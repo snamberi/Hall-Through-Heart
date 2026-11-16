@@ -126,6 +126,14 @@ var ego: Ego
 var relics: Relics
 ## Combat styles known and the one in use (see StyleBook).
 var styles: StyleBook
+## Saved sets of gear, abilities and relics (see Loadouts).
+var loadouts: Loadouts
+## Standing with merchants (see Trade).
+var trade: Trade
+## Saddle, barding and race records (see Stable).
+var stable: Stable
+## The timing bar over a rich node being worked (see GatherMeter).
+var _gather_meter: GatherMeter
 var hotbar: Hotbar
 ## Skin tone, hair, clothes, trousers and look (see Appearance).
 var appearance: Dictionary = Appearance.DEFAULT.duplicate()
@@ -134,7 +142,8 @@ var mount_id := ""
 ## What last hurt the player: an element, a status, or "blow". Shapes the
 ## words on the death screen.
 var last_harm := "blow"
-## Shift toggles between walking and sprinting; sprinting burns stamina.
+## The sprint key toggles between walking and sprinting (or, with the
+## "hold" setting, sprints while held); sprinting burns stamina.
 var sprinting := false
 const SPRINT_SPEED := 1.4
 const SPRINT_STAMINA := 7.0
@@ -185,6 +194,15 @@ func _ready() -> void:
 	styles.name = "Styles"
 	add_child(styles)
 	styles.changed.connect(_on_equipment_changed)
+	loadouts = Loadouts.new()
+	loadouts.name = "Loadouts"
+	add_child(loadouts)
+	trade = Trade.new()
+	trade.name = "Trade"
+	add_child(trade)
+	stable = Stable.new()
+	stable.name = "Stable"
+	add_child(stable)
 	var hands := HandFX.new()
 	hands.setup(self)
 	add_child(hands)
@@ -279,7 +297,7 @@ func _physics_process(delta: float) -> void:
 		State.GATHER:
 			_process_gather(delta)
 
-	_visual.modulate.a = 0.45 if _invulnerable_left > 0.0 else 1.0
+	_show_invulnerable(delta)
 	move_and_slide()
 
 
@@ -458,8 +476,20 @@ func end_ability() -> void:
 
 ## Direction from the player to the mouse, or the facing if the mouse is on them.
 func aim_direction() -> Vector2:
+	if GameSettings.using_pad:
+		# The right stick aims; let go and you aim the way you face.
+		var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+		return stick.normalized() if stick.length() > 0.35 else facing
 	var aim := get_global_mouse_position() - global_position
 	return aim.normalized() if aim.length() > 1.0 else facing
+
+
+## Where the player points: the mouse, or with a gamepad a spot a step
+## ahead in the aimed direction (for gathering, placing and blinking).
+func pointer() -> Vector2:
+	if GameSettings.using_pad:
+		return global_position + aim_direction() * 46.0 + Vector2(0, -8)
+	return get_global_mouse_position()
 
 
 func face(direction: Vector2) -> void:
@@ -651,7 +681,7 @@ func _read_ground() -> void:
 			if (steed.get("snow", false) and tile in [TerrainTiles.Type.SNOW, TerrainTiles.Type.FROSTPINE, TerrainTiles.Type.PEAK]) \
 					or (steed.get("sand", false) and tile in [TerrainTiles.Type.SAND, TerrainTiles.Type.SALT]):
 				_ground_speed = maxf(_ground_speed, 1.0)
-			_ground_speed *= steed["speed"]
+			_ground_speed *= steed["speed"] * (1.0 + stable.speed_bonus())
 	if boating:
 		if TerrainTiles.is_water(tile):
 			_ground_speed = BOAT_SPEED
@@ -788,8 +818,10 @@ func take_damage(amount: float, source_position: Vector2, attacker_level: int = 
 		_parried(source_position)
 		return false
 	if _invulnerable_left > 0.0:
-		if state == State.DODGE and talents.has("perfect_dodge"):
-			buffs.add("perfect_dodge", "Perfect Dodge", 5.0, {"critical_chance": {"flat": 0.3}})
+		if state == State.DODGE:
+			_dodged()
+			if talents.has("perfect_dodge"):
+				buffs.add("perfect_dodge", "Perfect Dodge", 5.0, {"critical_chance": {"flat": 0.3}})
 		return false
 	if element != "":
 		# Part of the blow is the attacker's element; resistance turns it away.
@@ -813,7 +845,7 @@ func take_damage(amount: float, source_position: Vector2, attacker_level: int = 
 		_die()
 		return true
 	_invulnerable_left = maxf(_invulnerable_left, hurt_invulnerability)
-	if mount_id != "" and not Mount.MOUNTS[mount_id].get("steady", false):
+	if mount_id != "" and not Mount.MOUNTS[mount_id].get("steady", false) and not stable.steady():
 		dismount()
 	if state == State.GATHER:
 		_stop_gathering()
@@ -896,6 +928,7 @@ func ride(id: String) -> String:
 		return "You cannot ride here."
 	mount_id = id
 	_mount.ride(id)
+	stable.apply_riding(true)
 	_visual.position.y = -Mount.SEAT
 	RingBurst.spawn(get_parent(), global_position, Color(0.9, 0.85, 0.7), 40.0)
 	Events.codex_event.emit("mounts", 1)
@@ -907,6 +940,7 @@ func dismount() -> void:
 		return
 	mount_id = ""
 	_mount.put_away()
+	stable.apply_riding(false)
 	_visual.position.y = 0.0
 
 
@@ -1073,7 +1107,10 @@ func _process_move(delta: float) -> void:
 	if input != Vector2.ZERO:
 		facing = input.normalized()
 		_face_visual(input.x)
-	if Input.is_action_just_pressed("sprint"):
+	if GameSettings.sprint_mode == "hold":
+		# Hold to sprint: only while the key is down.
+		sprinting = Input.is_action_pressed("sprint") and stamina.current >= 1.0
+	elif Input.is_action_just_pressed("sprint"):
 		sprinting = not sprinting
 		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -50), "Sprinting" if sprinting else "Walking", UITheme.DIM, 12)
 	var pace := 1.0
@@ -1191,6 +1228,37 @@ func _try_dodge() -> void:
 	_state_time_left = dodge_duration
 	_dodge_cooldown_left = dodge_cooldown / stats.get_stat("dodge_efficiency")
 	_invulnerable_left = maxf(_invulnerable_left, dodge_duration)
+
+
+## Feedback for a blow that a dodge's untouchable moment turned away: a
+## pale "Dodged" over the player (at most once a second), a white flash and
+## a short ring, so a well-timed roll reads as clearly as a hit.
+var _dodged_shown_at := -10.0
+var _dodge_flash := 0.0
+
+
+func _dodged() -> void:
+	_dodge_flash = 0.18
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _dodged_shown_at < 1.0:
+		return
+	_dodged_shown_at = now
+	DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -44), "Dodged", Color(0.75, 0.9, 1.0), 13)
+	HitSpark.spawn(get_parent(), global_position + Vector2(0, -16), Color(0.7, 0.88, 1.0))
+	Audio.play("swing", -10.0, 0.25)
+
+
+## While the player cannot be hurt they are see-through; during a dodge
+## they also take a cool tint so the safe window can be read at a glance,
+## and they flash white the moment a dodge turns a blow away.
+func _show_invulnerable(delta: float) -> void:
+	_dodge_flash = maxf(_dodge_flash - delta, 0.0)
+	if _dodge_flash > 0.0:
+		_visual.modulate = Color(2.2, 2.2, 2.4, 0.9)
+	elif _invulnerable_left > 0.0:
+		_visual.modulate = Color(0.78, 0.9, 1.25, 0.55) if state == State.DODGE else Color(1, 1, 1, 0.45)
+	else:
+		_visual.modulate = Color.WHITE
 
 
 ## A rush in a direction that cannot be hit, for relic powers.
@@ -1337,7 +1405,7 @@ var _confirm_break_left := 0.0
 
 ## Finds what the mouse is pointing at, each frame the player is free.
 func _update_hover() -> void:
-	var mouse := get_global_mouse_position()
+	var mouse := pointer()
 	var found: ResourceNode = null
 	var best := POINT_RADIUS
 	for node: ResourceNode in get_tree().get_nodes_in_group("resource_nodes"):
@@ -1398,7 +1466,7 @@ func _try_interact(by_key: bool) -> bool:
 	var npc := nearest_npc()
 	var prop := nearest_prop()
 	if not by_key:
-		var mouse := get_global_mouse_position()
+		var mouse := pointer()
 		if npc and (npc.global_position + Vector2(0, -20)).distance_to(mouse) > 46.0:
 			npc = null
 		if prop and (prop.global_position + Vector2(0, -20)).distance_to(mouse) > maxf(46.0, prop.reach * 0.6):
@@ -1412,7 +1480,7 @@ func _try_interact(by_key: bool) -> bool:
 	# the animal is the nearer of the two.
 	if animal and prop and prop.global_position.distance_to(global_position) < animal.global_position.distance_to(global_position):
 		animal = null
-	if animal and (by_key or (animal.global_position + Vector2(0, -16)).distance_to(get_global_mouse_position()) < 40.0):
+	if animal and (by_key or (animal.global_position + Vector2(0, -16)).distance_to(pointer()) < 40.0):
 		DamageNumber.spawn_text(get_parent(), animal.global_position + Vector2(0, -56), feed_animal(animal), Color(1.0, 0.85, 0.9), 12)
 		return true
 	if prop:
@@ -1436,6 +1504,10 @@ func _start_gathering(node: ResourceNode) -> void:
 	gather_target = node
 	gather_seconds = node.gather_seconds(self)
 	gather_progress = 0.0
+	if node.rich:
+		_gather_meter = GatherMeter.new()
+		_gather_meter.position = Vector2(0, -96.0 if node.is_tall() else -50.0)
+		node.add_child(_gather_meter)
 	_swing_left = 0.0
 	state = State.GATHER
 	velocity = Vector2.ZERO
@@ -1455,6 +1527,17 @@ func _process_gather(delta: float) -> void:
 	if moving or (break_record.is_empty() and not is_instance_valid(gather_target)):
 		_stop_gathering()
 		return
+	# On a rich node, striking on the beat of the timing bar.
+	if is_instance_valid(_gather_meter) and (Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("interact")):
+		match _gather_meter.strike():
+			1:
+				gather_progress += gather_seconds * 0.12
+				DamageNumber.spawn_text(get_parent(), gather_target.global_position + Vector2(0, -70), "Perfect!", UITheme.GOLD, 13)
+				Audio.play("level_up", -16.0, 0.3)
+				shake_camera(2.0)
+			0:
+				gather_progress = maxf(gather_progress - 0.3, 0.0)
+				DamageNumber.spawn_text(get_parent(), gather_target.global_position + Vector2(0, -70), "Miss", UITheme.DIM, 11)
 	# Swing the tool: each blow lands with a sound and a spray of chips.
 	_swing_left -= delta
 	if _swing_left <= 0.0:
@@ -1471,8 +1554,9 @@ func _process_gather(delta: float) -> void:
 				DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -40), problem, UITheme.BAD, 12)
 			return
 		var node := gather_target
+		var perfects: int = _gather_meter.perfects if is_instance_valid(_gather_meter) else 0
 		_stop_gathering()
-		node.harvest(self)
+		node.harvest(self, perfects)
 
 
 ## One blow of the tool landing on what is being worked.
@@ -1498,6 +1582,9 @@ func _work_blow() -> void:
 
 
 func _stop_gathering() -> void:
+	if is_instance_valid(_gather_meter):
+		_gather_meter.queue_free()
+	_gather_meter = null
 	gather_target = null
 	break_record = {}
 	gather_progress = 0.0

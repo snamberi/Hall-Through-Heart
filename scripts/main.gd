@@ -107,6 +107,16 @@ func _ready() -> void:
 	bounties.name = "Bounties"
 	add_child(bounties)
 	bounties.setup(_world, _player, _spawner)
+	var festivals := Festivals.new()
+	festivals.name = "Festivals"
+	add_child(festivals)
+	festivals.setup(_player, _day_night)
+	var rifts := HeartRift.new()
+	rifts.name = "HeartRift"
+	add_child(rifts)
+	var projects := VillageProjects.new()
+	projects.name = "VillageProjects"
+	add_child(projects)
 	$Villages.setup(_world)
 	$Exploration.setup(_player, _world)
 	_resources.setup(_world)
@@ -154,6 +164,8 @@ func _ready() -> void:
 	_menus.setup(_player)
 	_debug_hud.setup(_world, _player)
 	_player.died.connect(_on_player_died)
+	# Before a boss fight, a save: dying in it never costs the walk there.
+	Events.boss_engaged.connect(func(_boss: Node) -> void: SaveGame.request_save())
 
 
 func save_data() -> Dictionary:

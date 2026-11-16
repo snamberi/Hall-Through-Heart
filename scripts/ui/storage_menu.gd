@@ -31,6 +31,7 @@ func _build() -> void:
 	_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(_heading)
 	_tip = ItemTooltip.new()
+	_tip.side_by_side = true
 	add_child(_tip)
 	# What a click does, said once with the keys shown, and a search.
 	var top := HBoxContainer.new()
@@ -180,7 +181,7 @@ func _take(saved: Dictionary, amount: int) -> bool:
 		return false
 	amount = clampi(amount, 1, item.count)
 	item.count = amount
-	if not player.inventory.add(item):
+	if not player.inventory.add(item, false):
 		_say("Your bag is full: %d of %d slots used. Store or drop something first." % [player.inventory.items.size(), player.inventory.capacity()])
 		return false
 	if amount >= int(saved.get("count", 1)):

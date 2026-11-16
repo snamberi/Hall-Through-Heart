@@ -14,7 +14,7 @@ const FRAME := Vector2(760.0, 440.0)
 ## Controls, grouped: [heading, actions].
 const GROUPS := [
 	["Movement", ["move_up", "move_down", "move_left", "move_right", "dodge", "sprint", "mount"]],
-	["Combat", ["attack", "parry", "ability_1", "ability_2", "ability_3", "ability_4", "ability_swap", "relic_ability", "quick_use"]],
+	["Combat", ["attack", "parry", "ability_1", "ability_2", "ability_3", "ability_4", "ability_swap", "relic_ability", "quick_use", "loadout_next"]],
 	["World", ["interact", "build_mode", "recall_home"]],
 	["Hotbar", ["hotbar_1", "hotbar_2", "hotbar_3", "hotbar_4", "hotbar_5", "hotbar_6", "hotbar_7", "hotbar_8", "hotbar_9", "hotbar_10"]],
 	["Menus", ["toggle_menu", "open_inventory", "open_quests", "open_map"]],
@@ -73,12 +73,12 @@ func _ready() -> void:
 		_check(page, "damage_numbers", "Show damage numbers")
 	)
 	_pages["Comfort"] = _page(holder, func(page: VBoxContainer) -> void:
+		_choice(page, "sprint_mode", "Sprint key", [["toggle", "Press to toggle"], ["hold", "Hold to sprint"]])
 		_check(page, "screen_shake", "Screen shake")
 		_slider(page, "shake_strength", "Shake strength", 0.0, 1.5)
 		_slider(page, "damage_number_size", "Damage number size", 0.7, 1.6)
 		_check(page, "high_contrast", "High contrast text (brighter quiet text, outlined letters)")
 		_check(page, "reduce_flashes", "Reduce flashes (lightning and other bright bursts)")
-		page.add_child(UITheme.label("High contrast applies to screens as they are next drawn.", 14, UITheme.DIM))
 	)
 	_pages["Controls"] = _controls_page(holder)
 

@@ -16,6 +16,10 @@ signal level_up(level: int)
 ## Every tenth level.
 signal milestone_reached(level: int)
 signal mastery_level_up(weapon_type: String, level: int)
+## Something was picked up: the HUD's feed merges repeats into one line.
+signal pickup_noted(name: String, count: int, color: Color)
+## A boss has noticed the player and is coming (the game saves first).
+signal boss_engaged(boss: Node)
 signal player_died(xp_lost: int)
 ## The player picked something up. `item` is the saved form (Item.to_dict()).
 signal item_acquired(item: Dictionary)
@@ -45,5 +49,9 @@ signal dismantle_requested
 signal splash(at: Vector2)
 ## The player opened a furnace (its building record).
 signal furnace_opened(record: Dictionary)
+## A trophy stand was used: choose the trophy shown on it.
+signal trophy_stand_opened(record: Dictionary)
+## A village's project board was read (see VillageProjects).
+signal project_board_opened(center: Vector2i)
 ## A loot chest was opened: {"items": [saved items], "title", "take_only"}.
 signal loot_opened(container: Dictionary)

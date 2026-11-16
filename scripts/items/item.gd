@@ -20,6 +20,8 @@ var sockets: Array[String] = []
 var set_id := ""
 ## Materials worked into it, oldest first (see Infusions).
 var infusions: Array[String] = []
+## A runeword bound into the piece (see Runes), or "".
+var runeword := ""
 ## For forged gear: the tier of metal it was made from (its name and look
 ## follow the metal, not its level) and how strong that and the materials'
 ## rarity made it (1.0 is ordinary).
@@ -28,15 +30,30 @@ var quality := 1.0
 ## A keeper: the player has locked this piece so that bulk selling, marking,
 ## salvaging and discarding leave it alone. Gear only.
 var locked := false
+## A number that tells this one piece from every other (gear, tools and
+## relics; 0 until needed). Loadouts remember pieces by it.
+var uid := 0
+static var _next_uid := 1
+## Newly arrived and not looked at yet: the bag marks it "new" until it is
+## hovered or chosen.
+var fresh := false
 
 
 ## A gathered or dropped material, which now and then comes out finer than
 ## usual (see ItemDB.roll_material_rarity).
-static func create_rolled(item_id: String, p_count: int = 1) -> Item:
+static func create_rolled(item_id: String, p_count: int = 1, luck := 0.0) -> Item:
 	var item := create(item_id, p_count)
 	if item and ItemDB.is_material(item_id):
-		item.rarity = ItemDB.roll_material_rarity(item_id)
+		item.rarity = ItemDB.roll_material_rarity(item_id, luck)
 	return item
+
+
+## This piece's uid, given one first if it had none.
+func ensure_uid() -> int:
+	if uid == 0:
+		uid = _next_uid
+		_next_uid += 1
+	return uid
 
 
 static func create(item_id: String, p_count: int = 1) -> Item:
@@ -73,6 +90,10 @@ static func from_dict(data: Dictionary) -> Item:
 	item.forged_tier = maxi(int(data.get("forged", 0)), 0)
 	item.quality = clampf(float(data.get("quality", 1.0)), 0.3, 3.0)
 	item.locked = bool(data.get("locked", false))
+	item.runeword = str(data.get("runeword", "")) if Runes.WORDS.has(str(data.get("runeword", ""))) else ""
+	item.fresh = bool(data.get("fresh", false))
+	item.uid = int(data.get("uid", 0))
+	_next_uid = maxi(_next_uid, item.uid + 1)
 	var saved_infusions: Variant = data.get("infusions", [])
 	if saved_infusions is Array:
 		for material: Variant in saved_infusions:
@@ -96,6 +117,10 @@ func to_dict() -> Dictionary:
 		# Relics keep the rarity they dropped at; materials have a fixed one.
 		if rarity != int(definition().get("material_rarity", 0)):
 			plain["rarity"] = rarity
+		if fresh:
+			plain["fresh"] = true
+		if uid != 0 and not is_stackable():
+			plain["uid"] = uid
 		return plain
 	var data := {"id": id, "rarity": rarity, "level": level, "upgrade": upgrade, "mods": mods.duplicate(true), "enchant": enchant.duplicate()}
 	if not sockets.is_empty():
@@ -104,12 +129,18 @@ func to_dict() -> Dictionary:
 		data["set"] = set_id
 	if not infusions.is_empty():
 		data["infusions"] = infusions.duplicate()
+	if runeword != "":
+		data["runeword"] = runeword
 	if forged_tier > 0:
 		data["forged"] = forged_tier
 	if not is_equal_approx(quality, 1.0):
 		data["quality"] = snappedf(quality, 0.001)
 	if locked:
 		data["locked"] = true
+	if fresh:
+		data["fresh"] = true
+	if uid != 0:
+		data["uid"] = uid
 	return data
 
 
@@ -276,6 +307,7 @@ func all_modifiers() -> Array[Dictionary]:
 			result.append(Gems.modifier(gem, slot()))
 	for material in infusions:
 		result.append(Infusions.modifier(material, level))
+	result.append_array(Runes.modifiers(runeword, level))
 	return result
 
 

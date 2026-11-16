@@ -16,7 +16,7 @@ const DOLL_SLOT := 50.0
 ## From the top of one equipment slot to the top of the next (its name
 ## sits in the gap).
 const DOLL_PITCH := 62.0
-const DOLL_SIZE := Vector2(336.0, 376.0)
+const DOLL_SIZE := Vector2(336.0, 368.0)
 ## Equipment slots down each side of the character.
 const LEFT_SLOTS: Array[String] = ["necklace", "ring_1", "ring_2", "artifact", "backpack", "belt"]
 const RIGHT_SLOTS: Array[String] = ["helmet", "chest", "legs", "boots", "off_hand"]
@@ -51,8 +51,12 @@ var _upgrade: Button
 var _enchant: Button
 var _infuse: Button
 var _socket: Button
-var _salvage: Button
-var _discard: Button
+var _bag_fresh: Array[Panel] = []
+var _set_buttons: Array[Button] = []
+var _salvage: HoldButton
+var _discard: HoldButton
+## From this rarity (rare) salvaging or discarding must be held down.
+const HOLD_FROM_RARITY := 2
 var _lock: Button
 var _secondary: Button
 var _pick_toggle: Button
@@ -212,10 +216,29 @@ func _build() -> void:
 			doll.add_child(name_label)
 			doll.add_child(button)
 			_slot_buttons[slot] = button
+	var set_row := HBoxContainer.new()
+	set_row.add_theme_constant_override("separation", 4)
+	middle.add_child(set_row)
 	_set_label = UITheme.label("", 14, UITheme.GOOD)
-	_set_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_set_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_set_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_set_label.custom_minimum_size.y = 18.0
-	middle.add_child(_set_label)
+	set_row.add_child(_set_label)
+	# Saved sets of gear, abilities and relics: click wears, right- or
+	# Shift-click saves what is worn now.
+	var sets_title := UITheme.label("Sets", 14, UITheme.DIM)
+	sets_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	set_row.add_child(sets_title)
+	for index in Loadouts.SLOTS:
+		var set_button := UITheme.button(str(index + 1), func() -> void: _use_set(index, Input.is_key_pressed(KEY_SHIFT)), 30.0)
+		set_button.custom_minimum_size = Vector2(30, 26)
+		set_button.gui_input.connect(func(event: InputEvent) -> void:
+			var click := event as InputEventMouseButton
+			if click and click.pressed and click.button_index == MOUSE_BUTTON_RIGHT:
+				_use_set(index, true)
+		)
+		set_row.add_child(set_button)
+		_set_buttons.append(set_button)
 	middle.add_child(UITheme.rule())
 	# The weapons and tools the hotbar's first keys draw: not the belt that
 	# is worn (that is an equipment slot above).
@@ -255,7 +278,7 @@ func _build() -> void:
 			var gap := Control.new()
 			gap.custom_minimum_size.x = 6.0
 			belt.add_child(gap)
-	var hint := UITheme.label("Hover an item, press 1-9 for the hotbar or %s for quick use" % GameSettings.describe("quick_use").split(" / ")[0], 14, UITheme.DIM)
+	var hint := UITheme.label("Hover: 1-9 hotbar, %s quick use  ·  Shift-click equips or uses" % GameSettings.describe("quick_use").split(" / ")[0], 14, UITheme.DIM)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size = Vector2(DOLL_SIZE.x, 0)
@@ -338,10 +361,11 @@ func _build() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size.x = 14.0
 	risky.add_child(gap)
-	_salvage = UITheme.danger_button("Salvage", func() -> void: _act(Crafting.salvage), 100.0)
+	# Rare and better pieces must be held down to salvage or throw away.
+	_salvage = HoldButton.make("Salvage", func() -> void: _act(Crafting.salvage), func() -> bool: return _precious([_selected]), 100.0)
 	_salvage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	risky.add_child(_salvage)
-	_discard = UITheme.danger_button("Discard", _discard_selected, 100.0)
+	_discard = HoldButton.make("Discard", _discard_selected, func() -> bool: return _precious(_marked if not _marked.is_empty() else [_selected]), 100.0)
 	_discard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	risky.add_child(_discard)
 
@@ -382,6 +406,21 @@ func _ensure_slots(count: int) -> void:
 		lock.visible = false
 		button.add_child(lock)
 		_bag_locks.append(lock)
+		# A small gold dot on what has just arrived and not been looked at.
+		var fresh := Panel.new()
+		var dot := StyleBoxFlat.new()
+		dot.bg_color = UITheme.GOLD
+		dot.border_color = Color("1a1408")
+		dot.set_border_width_all(1)
+		dot.set_corner_radius_all(5)
+		fresh.add_theme_stylebox_override("panel", dot)
+		fresh.position = Vector2(SLOT_SIZE - 13, 3)
+		fresh.size = Vector2(10, 10)
+		fresh.tooltip_text = "New"
+		fresh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fresh.visible = false
+		button.add_child(fresh)
+		_bag_fresh.append(fresh)
 		_bag_marks.append(MarkOverlay.attach(button))
 		_grid.add_child(button)
 		_bag_buttons.append(button)
@@ -399,7 +438,17 @@ static func category(item: Item) -> String:
 	return "materials"
 
 
+func _refresh_sets() -> void:
+	for index in _set_buttons.size():
+		var button := _set_buttons[index]
+		var empty := player.loadouts.is_empty(index)
+		button.modulate = Color(1, 1, 1) if not empty else Color(0.6, 0.6, 0.65)
+		button.theme_type_variation = &"PrimaryButton" if player.loadouts.current == index and not empty else &""
+		button.tooltip_text = ("Set %d (empty). Right- or Shift-click to save what you wear now." % (index + 1)) if empty else ("Set %d: click to wear its gear, abilities and relics.\nRight- or Shift-click to save over it." % (index + 1))
+
+
 func refresh() -> void:
+	_refresh_sets()
 	var inventory := player.inventory
 	# Forget a selection that no longer exists (discarded, used up, salvaged).
 	if _selected and not _selected in inventory.items and _equipped_slot(_selected) == "":
@@ -433,6 +482,7 @@ func refresh() -> void:
 		_bag_counts[index].text = str(item.count) if item and item.count > 1 else ""
 		_bag_marks[index].visible = item != null and item in _marked
 		_bag_locks[index].visible = item != null and item.locked
+		_bag_fresh[index].visible = item != null and item.fresh
 	for slot in _belt_marks:
 		_belt_marks[slot].visible = player.equipment.active_slot == slot and player.equipment.equipped.has(slot)
 	for slot in _slot_buttons:
@@ -520,7 +570,10 @@ func _refresh_details() -> void:
 	var keeper := item != null and item.locked
 	_discard.disabled = (not in_bag and _marked.is_empty()) or (keeper and _marked.is_empty())
 	_discard.text = ("Really? (%d)" % _marked.size() if _confirming else "Discard %d" % _marked.size()) if not _marked.is_empty() else ("Really?" if _confirming else "Discard")
-	_discard.tooltip_text = "Locked: unlock it first." if keeper else "Throws the item away for good. Asks twice."
+	var precious := _precious(_marked if not _marked.is_empty() else [item])
+	if precious and not _confirming:
+		_discard.text = "Discard" + (" %d" % _marked.size() if not _marked.is_empty() else "")
+	_discard.tooltip_text = "Locked: unlock it first." if keeper else ("Rare or better: hold the button down to throw it away for good." if precious else "Throws the item away for good. Asks twice.")
 	_secondary.visible = item != null and (item.is_consumable() or item.is_placeable() or (item.is_equipment() and item.is_upgradable()))
 	if _secondary.visible:
 		if item.is_equipment():
@@ -544,6 +597,11 @@ func _refresh_details() -> void:
 	_socket.tooltip_text = "" if not _socket.disabled else ("Only gear has sockets." if not gear else "This piece has no sockets.")
 	_salvage.disabled = not in_bag or not gear or keeper
 	_salvage.tooltip_text = "Locked: unlock it first." if keeper else ("Breaks the piece down into materials. It is gone for good." if gear and in_bag else "Only gear in the bag can be salvaged.")
+	# Rare pieces need the button held; the hint says so rather than a longer
+	# label, so the row keeps its width.
+	_salvage.text = "Salvage"
+	if gear and item.rarity >= HOLD_FROM_RARITY and in_bag and not keeper:
+		_salvage.tooltip_text = "Rare or better: hold the button down to break it into materials."
 	_lock.disabled = item == null or category(item) != "gear" or item.is_stackable()
 	_lock.text = "Unlock" if keeper else "Lock"
 
@@ -577,6 +635,8 @@ func _number_cell(cell: Array, divided: bool) -> Control:
 
 func _select(item: Item) -> void:
 	_selected = item
+	if item:
+		item.fresh = false
 	_confirming = false
 	_message.text = _costs(item)
 	_message.add_theme_color_override("font_color", UITheme.DIM)
@@ -590,6 +650,10 @@ func _typing() -> bool:
 
 func _hover(item: Item) -> void:
 	_hovered = item
+	# Looking at it is enough: it is no longer new.
+	if item and item.fresh:
+		item.fresh = false
+		_seen_one.call_deferred()
 	_refresh_details()
 
 
@@ -725,9 +789,18 @@ func _open_gems() -> void:
 	popup.popup_hide.connect(popup.queue_free)
 
 
+## Whether any of these is rare or better (and so must be held to lose).
+func _precious(items: Array) -> bool:
+	for item: Variant in items:
+		if item is Item and item.rarity >= HOLD_FROM_RARITY:
+			return true
+	return false
+
+
 func _discard_selected() -> void:
-	# Throwing things away asks twice.
-	if not _confirming:
+	# Throwing plain things away asks twice; precious ones were held down.
+	var held := _precious(_marked if not _marked.is_empty() else [_selected])
+	if not _confirming and not held:
 		_confirming = true
 		refresh()
 		return
@@ -823,6 +896,9 @@ func _wire(button: Button, item_of: Callable, empty_text: String = "") -> void:
 			refresh()
 			return
 		_select(item)
+		# Shift-click: the item's main action at once (equip, use, place).
+		if item != null and Input.is_key_pressed(KEY_SHIFT):
+			_use_selected()
 	)
 	button.mouse_entered.connect(func() -> void:
 		var item: Item = item_of.call()
@@ -891,3 +967,25 @@ func _input(event: InputEvent) -> void:
 			_message.text = "%s is on hotbar slot %d." % [item.display_name(), index + 1] if problem == "" else problem
 			get_viewport().set_input_as_handled()
 			return
+
+
+## Something stopped being new: redraw the marks (and the menu's count).
+func _seen_one() -> void:
+	for index in _bag_fresh.size():
+		var item := _bag_item(index)
+		_bag_fresh[index].visible = item != null and item.fresh
+	SaveGame.request_save()
+	player.inventory.changed.emit()
+
+
+## Wears saved set `index`, or with `keep` saves what is worn into it.
+func _use_set(index: int, keep: bool) -> void:
+	if keep:
+		player.loadouts.save_set(index)
+		_message.text = "Set %d saved: gear, abilities and relics. %s wears the next set." % [index + 1, GameSettings.describe("loadout_next").split(" / ")[0]]
+		_message.add_theme_color_override("font_color", UITheme.GOOD)
+	else:
+		var problem := player.loadouts.wear_set(index)
+		_message.text = problem
+		_message.add_theme_color_override("font_color", UITheme.BAD)
+	refresh()

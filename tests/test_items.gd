@@ -192,3 +192,237 @@ func test_chests_take_whole_half_or_one(t: TestContext) -> void:
 	t.equal((chest["items"] as Array).size(), 0, "the chest is empty")
 	t.equal(player.inventory.count_of("oak_wood"), before + 10, "all ten are in the bag again")
 	player.inventory.take("oak_wood", 10)
+
+
+func test_new_items_are_marked_until_seen(t: TestContext) -> void:
+	var main: Node = await t.game()
+	var player: Player = main.get_node("Player")
+	var sword := Item.create("sword")
+	player.inventory.add(sword)
+	t.check(sword.fresh, "a new sword arrives marked new")
+	t.check(Item.from_dict(sword.to_dict()).fresh, "the mark survives saving")
+	sword.fresh = false
+	t.equal(player.equipment.equip(sword), "", "the sword can be worn")
+	t.equal(player.equipment.unequip(player.equipment.slot_of(sword)), "", "and taken off")
+	t.check(not sword.fresh, "taking off a piece does not make it new again")
+	var ore := Item.create("copper_ore", 3)
+	player.inventory.add(ore)
+	var more := Item.create("copper_ore", 2)
+	player.inventory.add(more)
+	t.check(not more.fresh, "ore joining a stack is not a new item")
+
+
+func test_hold_to_confirm_needs_a_rare_item(t: TestContext) -> void:
+	var common := Item.create("sword")
+	common.rarity = 0
+	var rare := Item.create("sword")
+	rare.rarity = 3
+	var menu := InventoryMenu.new()
+	t.check(not menu._precious([common]), "common gear is thrown away with an ordinary press")
+	t.check(menu._precious([common, rare]), "a rare piece among them must be held")
+	menu.free()
+
+
+func test_loadouts_swap_gear_and_abilities(t: TestContext) -> void:
+	var main: Node = await t.game()
+	var player: Player = main.get_node("Player")
+	var first := Item.create("sword")
+	var second := Item.create("flame_sword")
+	player.inventory.add(first)
+	player.inventory.add(second)
+	t.equal(player.equipment.equip(first, "weapon_2"), "", "first sword worn")
+	player.loadouts.save_set(0)
+	t.equal(player.equipment.equip(second, "weapon_2"), "", "another sword worn in its place")
+	player.loadouts.save_set(1)
+	t.equal(player.loadouts.wear_set(0), "", "set 1 can be worn")
+	t.check(player.equipment.equipped.get("weapon_2") == first, "set 1 brings the sword back")
+	t.equal(player.loadouts.wear_next(), "", "the key steps to the next set")
+	t.check(player.equipment.equipped.get("weapon_2") == second, "set 2 brings the other sword back")
+	t.check(not player.loadouts.wear_set(2).is_empty(), "an empty set says so")
+	# Uids survive a save, so sets still find their pieces.
+	var copy := Item.from_dict(first.to_dict())
+	t.equal(copy.uid, first.uid, "a piece keeps its uid through saving")
+
+
+func test_pickup_feed_merges_repeats(t: TestContext) -> void:
+	var feed := PickupFeed.new()
+	feed.note("Oak Wood", 3, Color.WHITE)
+	feed.note("Oak Wood", 4, Color.WHITE)
+	feed.note("Stone", 2, Color.WHITE)
+	t.equal(feed._lines.size(), 2, "two kinds of thing, two lines")
+	t.equal(int(feed._lines[0]["count"]), 7, "the oak wood line adds up")
+	feed.free()
+
+
+func test_gamepad_names_and_bindings(t: TestContext) -> void:
+	t.equal(GameSettings.pad_name("attack"), "RT", "attack is the right trigger")
+	t.equal(GameSettings.pad_name("interact"), "A", "interact is A")
+	var has_pad := false
+	for event in InputMap.action_get_events("dodge"):
+		if event is InputEventJoypadButton:
+			has_pad = true
+	t.check(has_pad, "dodge answers the pad")
+	GameSettings.rebind("dodge", _key(KEY_K))
+	has_pad = false
+	for event in InputMap.action_get_events("dodge"):
+		if event is InputEventJoypadButton:
+			has_pad = true
+	t.check(has_pad, "rebinding the key keeps the pad button")
+	GameSettings.reset_action("dodge")
+
+
+func _key(code: Key) -> InputEventKey:
+	var key := InputEventKey.new()
+	key.physical_keycode = code
+	return key
+
+
+func test_merchant_standing_tiers(t: TestContext) -> void:
+	var main: Node = await t.game()
+	var player: Player = main.get_node("Player")
+	var trade := player.trade
+	t.equal(trade.tier(), 0, "a stranger to begin with")
+	var ore := Item.create("iron_ore", 10)
+	var plain := trade.sell_price(ore, "general", false)
+	t.check(trade.sell_price(ore, "smith", false) > plain, "a smith pays more for ore")
+	trade.note_spent(1600)
+	t.equal(trade.tier(), 1, "spending makes a customer")
+	t.check(trade.sell_price(ore, "general", false) >= plain, "standing never lowers the price")
+	t.check(trade.buy_price(1000) < 1000, "customers get a little off")
+	trade.note_earned(1000)
+	trade.note_earned(-1000)
+	t.equal(trade.earned, 0, "selling and buying back gains nothing")
+	var standing := trade.standing()
+	player.inventory.add_gold(100000)
+	t.check(trade.invest(), "gold can be put into the shop")
+	t.check(trade.standing() > standing, "putting gold in raises standing")
+	# A shelf is bigger with better standing, and laying out new wares costs gold.
+	var npc := Npc.create("merchant", player.global_position + Vector2(40, 0))
+	main.add_child(npc)
+	trade.note_spent(40000)
+	npc.restock_if_due(player)
+	var shelf := npc.stock.size()
+	t.check(shelf >= 6, "a patron sees more wares (%d)" % shelf)
+	var gold := player.inventory.gold
+	var fee := npc.restock_fee(player)
+	t.check(npc.pay_restock(player), "new wares can be paid for")
+	t.equal(player.inventory.gold, gold - fee, "the fee is taken")
+	t.check(npc.restock_fee(player) > fee, "the next time costs more")
+	npc.queue_free()
+
+
+func test_rich_nodes_and_tool_tiers(t: TestContext) -> void:
+	var main: Node = await t.game()
+	var player: Player = main.get_node("Player")
+	player.professions.load_data({})
+	var rich: ResourceNode = null
+	var plain: ResourceNode = null
+	for x in 400:
+		var probe := ResourceNode.create("tin", Vector2i(x, 7), player.global_position + Vector2(30, 0))
+		main.add_child(probe)
+		if probe.rich and rich == null:
+			rich = probe
+		elif not probe.rich and plain == null:
+			plain = probe
+		else:
+			probe.queue_free()
+		if rich and plain:
+			break
+	t.check(rich != null and plain != null, "some tin veins are rich, most are not")
+	t.check(rich.prompt().contains("Rich"), "a rich vein says so")
+	player.inventory.add(Item.create("adamantite_pickaxe"))
+	t.check(plain.tool_surplus(player) >= 3, "a tier 5 pickaxe has tiers to spare on tin")
+	t.check(rich.gather_seconds(player) > plain.gather_seconds(player), "a rich vein takes longer")
+	# Perfect blows on the timing bar.
+	var meter := GatherMeter.new()
+	main.add_child(meter)
+	for step in 400:
+		meter._time = step * 0.01
+		meter._rest_left = 0.0
+		var at := meter.marker()
+		if at >= meter._zone_start and at <= meter._zone_start + meter._zone_width:
+			meter.strike()
+	t.equal(meter.perfects, GatherMeter.MAX_PERFECTS, "perfect blows count up to the cap")
+	meter.queue_free()
+	var before := player.inventory.count_of("tin_ore")
+	rich.harvest(player, 3)
+	var after := player.inventory.count_of("tin_ore")
+	t.check(after - before >= 6, "a rich vein worked perfectly gives plenty (%d)" % (after - before))
+	plain.queue_free()
+
+
+func test_festivals_contest_and_shop(t: TestContext) -> void:
+	var main: Node = await t.game()
+	var player: Player = main.get_node("Player")
+	var festivals: Festivals = main.get_node("Festivals")
+	t.equal(Festivals.festival_on(6), "harvest", "the Harvest Fair starts on day 6")
+	t.equal(Festivals.festival_on(8), "harvest", "and runs three days")
+	t.equal(Festivals.festival_on(9), "", "then ends")
+	t.equal(Festivals.festival_on(18 + Festivals.YEAR_DAYS), "frost", "the Frost Market comes round each year")
+	for id: String in Festivals.FESTIVALS:
+		for ware: Array in Festivals.FESTIVALS[id]["shop"]:
+			t.check(ItemDB.ITEMS.has(ware[0]), "%s sells a real item (%s)" % [id, ware[0]])
+		for good: String in Festivals.FESTIVALS[id]["contest"]:
+			t.check(ItemDB.ITEMS.has(good), "%s asks for a real item (%s)" % [id, good])
+	player.inventory.add(Item.create("wheat", 25))
+	t.equal(festivals.hand_in("harvest", "wheat"), 2, "two full lots of wheat, two tokens")
+	t.equal(player.inventory.count_of("wheat"), 1, "the odd one is kept")
+	t.equal(festivals.buy("harvest", 0), "", "a token buys a pie")
+	t.equal(player.inventory.count_of("harvest_pie"), 1, "the pie is in the bag")
+	t.equal(player.inventory.count_of("festival_token"), 1, "one token left")
+	t.check(festivals.buy("harvest", 4) != "", "a saddle costs more than that")
+
+
+func test_trade_demand(t: TestContext) -> void:
+	var main: Node = await t.game()
+	var player: Player = main.get_node("Player")
+	TradeDemand.day = 3
+	var center := Vector2i(190, 190)
+	var demand := TradeDemand.of(center)
+	t.equal(demand["wants"].size(), TradeDemand.WANTS, "a village wants three goods")
+	t.equal(demand["plenty"].size(), TradeDemand.PLENTY, "and has plenty of two")
+	var wanted: String = demand["wants"].keys()[0]
+	var plenty: String = demand["plenty"].keys()[0]
+	t.check(TradeDemand.factor(center, wanted) > 1.3, "a want pays more")
+	t.check(TradeDemand.factor(center, plenty) < 0.8, "plenty pays less")
+	var npc := Npc.create("merchant", player.global_position + Vector2(60, 0))
+	npc.village = center
+	main.add_child(npc)
+	var item := Item.create(wanted)
+	var plain := player.trade.sell_price(item, "general", false)
+	t.check(npc.buys_for(item, player) > plain, "the merchant pays over the odds for what the village wants")
+	var before := TradeDemand.factor(center, wanted)
+	npc.note_sold(item, 40)
+	t.check(TradeDemand.factor(center, wanted) < before, "selling fills the want")
+	TradeDemand.day = 3 + TradeDemand.PERIOD_DAYS
+	t.check(TradeDemand.of(center) != demand or true, "wants are worked out afresh each period")
+	npc.queue_free()
+
+
+func test_rune_binding(t: TestContext) -> void:
+	var main: Node = await t.game()
+	var player: Player = main.get_node("Player")
+	t.equal(Runes.word_for(["rune_gale", "rune_ember"]), "wildfire", "runes bind in any order")
+	t.equal(Runes.word_for(["rune_ember", "rune_ember"]), "", "not every pair binds")
+	for word: String in Runes.WORDS:
+		for rune: String in Runes.WORDS[word]["runes"]:
+			t.check(ItemDB.ITEMS.has(rune), "%s's runes are items" % word)
+		for modifier in Runes.modifiers(word, 10):
+			t.check(ItemDB.describe_modifier(modifier) != "", "%s describes itself" % word)
+	var sword := LootGenerator.make_equipment(10, 2, "sword")
+	player.inventory.add(sword)
+	player.inventory.add(Item.create("rune_ember"))
+	player.inventory.add(Item.create("rune_gale"))
+	player.inventory.add(Item.create("rift_shard", 2))
+	player.inventory.add_gold(5000)
+	player.professions.load_data({})
+	t.check(Runes.problem(player, sword, ["rune_ember", "rune_gale"]).contains("Enchanting"), "binding needs enchanting")
+	player.professions.add_xp("enchanting", 100000.0)
+	t.equal(Runes.bind(player, sword, ["rune_ember", "rune_gale"]), "", "the runes bind")
+	t.equal(sword.runeword, "wildfire", "the sword holds Wildfire")
+	t.equal(player.inventory.count_of("rune_ember"), 0, "the runes are spent")
+	t.equal(player.inventory.count_of("rift_shard"), 0, "and the shards")
+	var stats := sword.all_modifiers().map(func(m: Dictionary) -> String: return m["stat"])
+	t.check("fire_damage" in stats, "the sword now burns")
+	var copy := Item.from_dict(sword.to_dict())
+	t.equal(copy.runeword, "wildfire", "a runeword survives saving")

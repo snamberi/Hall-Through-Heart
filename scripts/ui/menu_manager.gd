@@ -26,6 +26,7 @@ const SCREENS: Array[Dictionary] = [
 	{"id": "talents", "title": "Talents", "icon": 28, "text": "Passive gifts", "side": true, "group": "Character"},
 	{"id": "mastery", "title": "Mastery", "icon": 0, "text": "Weapon skill", "side": true, "group": "Character"},
 	{"id": "evolution", "title": "Evolution", "icon": 39, "text": "Your race's paths", "side": true, "group": "Character"},
+	{"id": "runes", "title": "Runes", "icon": 156, "text": "Bind runes into gear", "side": true, "group": "Character"},
 	{"id": "codex", "title": "Codex", "icon": 53, "text": "Bestiary and feats", "side": true, "group": "Collection"},
 	{"id": "pets", "title": "Pets", "icon": 95, "text": "Companions, mounts", "side": true, "group": "Collection"},
 	{"id": "relics", "title": "Relics", "icon": 102, "text": "Boss relics and powers", "side": true, "group": "Collection"},
@@ -35,7 +36,7 @@ const SCREENS: Array[Dictionary] = [
 ## Screens with a key of their own (rebindable): action -> screen id.
 const SHORTCUTS := {"open_inventory": "inventory", "open_quests": "journal", "open_map": "map"}
 ## Where a screen's Back button leads, when not to the wheel. "" closes.
-const BACK := {"settings": "pause", "teacher": "", "villager": "", "furnace": "", "shop": "", "quest_board": "", "bounty_board": "", "waystones": "", "recruit": "", "storage": ""}
+const BACK := {"settings": "pause", "teacher": "", "villager": "", "furnace": "", "shop": "", "quest_board": "", "bounty_board": "", "waystones": "", "recruit": "", "storage": "", "trophies": "", "projects": "", "rift": "", "festival": "", "trade_board": "shop"}
 
 var _menus: Dictionary[String, GameMenu] = {}
 ## "" when closed, "wheel", or a screen id.
@@ -123,6 +124,20 @@ func setup(player: Player) -> void:
 	_add("build", BuildMenu.new())
 	_add("wardrobe", WardrobeMenu.new())
 	_add("storage", StorageMenu.new())
+	_add("trophies", TrophyMenu.new())
+	_add("projects", ProjectsMenu.new())
+	_add("rift", RiftMenu.new())
+	_add("festival", FestivalMenu.new())
+	_add("trade_board", TradeBoardMenu.new())
+	_add("runes", RuneMenu.new())
+	Events.project_board_opened.connect(func(center: Vector2i) -> void:
+		(_menus["projects"] as ProjectsMenu).center = center
+		open("projects")
+	)
+	Events.trophy_stand_opened.connect(func(record: Dictionary) -> void:
+		(_menus["trophies"] as TrophyMenu).stand = record
+		open("trophies")
+	)
 	Events.screen_requested.connect(func(id: String) -> void:
 		if id == "wheel":
 			open_wheel()
@@ -303,6 +318,8 @@ func badge_for(id: String) -> int:
 			return 1 if _player.class_id == "adventurer" and _player.leveling.level >= HeroClasses.CHOICE_LEVEL else 0
 		"abilities":
 			return _player.abilities.unspent_points() if _player.abilities.has_method("unspent_points") else 0
+		"inventory":
+			return _player.inventory.fresh_count()
 	return 0
 
 
@@ -316,6 +333,10 @@ func badge_total() -> int:
 
 ## Talking to someone opens their screen.
 func _on_npc_interacted(npc: Node) -> void:
+	if npc.kind == "festival":
+		(_menus["festival"] as FestivalMenu).festival = npc.offer.get("festival", "harvest")
+		open("festival")
+		return
 	if npc.kind == "master":
 		(_menus["teacher"] as TeacherMenu).style = npc.offer.get("style", "fist")
 		(_menus["teacher"] as TeacherMenu).master = npc.title_text
@@ -350,7 +371,9 @@ func _on_npc_interacted(npc: Node) -> void:
 func _input(event: InputEvent) -> void:
 	if _player == null:
 		return
-	if event.is_action_pressed("ui_cancel"):
+	var from_pad := event is InputEventJoypadButton or event is InputEventJoypadMotion
+	if event.is_action_pressed("ui_cancel") and not (from_pad and not is_open()):
+		# (On a gamepad B is the dodge in play; it only backs out of menus.)
 		if is_open():
 			close()
 		else:
@@ -364,9 +387,9 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif _shortcut(event):
 		get_viewport().set_input_as_handled()
-	elif _open_id == "wheel" and event is InputEventKey and event.pressed and not event.echo and _wheel_key(event):
+	elif _open_id == "wheel" and (event is InputEventKey or from_pad) and event.is_pressed() and not event.is_echo() and _wheel_key(event):
 		get_viewport().set_input_as_handled()
-	elif is_open() and event is InputEventKey and event.pressed and get_viewport().gui_get_focus_owner() == null:
+	elif is_open() and (event is InputEventKey or from_pad) and event.is_pressed() and get_viewport().gui_get_focus_owner() == null:
 		# The first arrow or Tab press on a screen picks up its first control,
 		# so every screen can be worked from the keyboard.
 		for action: String in ["ui_focus_next", "ui_focus_prev", "ui_up", "ui_down", "ui_left", "ui_right"]:
@@ -393,10 +416,11 @@ func _shortcut(event: InputEvent) -> bool:
 
 ## The wheel from the keyboard: numbers open a wedge, the arrows step
 ## round it and Enter opens the lit one.
-func _wheel_key(event: InputEventKey) -> bool:
+func _wheel_key(event: InputEvent) -> bool:
 	if get_viewport().gui_get_focus_owner() != null:
 		return false
-	var number := event.keycode - KEY_0 if event.keycode >= KEY_1 and event.keycode <= KEY_8 else 0
+	var key := event as InputEventKey
+	var number := key.keycode - KEY_0 if key and key.keycode >= KEY_1 and key.keycode <= KEY_8 else 0
 	if number > 0:
 		return _wheel.open_lit(number)
 	if event.is_action_pressed("ui_right") or event.is_action_pressed("ui_down"):

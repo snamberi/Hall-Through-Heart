@@ -75,6 +75,10 @@ static func focus_on(world_position: Vector2, place: String) -> void:
 
 
 func _build() -> void:
+	# The waypoint and the legend's filters belong to this world.
+	waypoint = null
+	hidden_groups = {}
+	SaveGame.register("map", self)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 12)
 	content.add_child(head)
@@ -141,6 +145,7 @@ func _build() -> void:
 				hidden_groups.erase(group[0])
 			else:
 				hidden_groups[group[0]] = true
+			SaveGame.request_save()
 			_view.queue_redraw()
 		)
 		line.add_child(check)
@@ -236,6 +241,8 @@ func _show_picked() -> void:
 	var offset := Vector2(tile - _player_tile())
 	var tiles := roundi(offset.length())
 	_pick_distance.text = "You are here." if tiles < 2 else "%s tiles to the %s" % [InventoryMenu._thousands(tiles), MagicMenu._compass(offset)]
+	if _picked.get("kind", "") in ["village", "merchant"]:
+		_pick_text.text += "\nMerchants bring new wares in %d min." % ceili(Npc.restock_in() / 60.0)
 	var on_it := waypoint != null and _world.world_to_cell(waypoint) == tile
 	_waypoint_button.text = "Clear waypoint" if on_it else "Set waypoint here"
 	_waypoint_button.disabled = false
@@ -246,6 +253,7 @@ func _toggle_waypoint() -> void:
 		waypoint = null
 	else:
 		waypoint = _world.cell_to_world(_picked["tile"])
+	SaveGame.request_save()
 	_show_picked()
 	_view.queue_redraw()
 
@@ -288,6 +296,20 @@ func _on_view_input(event: InputEvent) -> void:
 			_dirty = true
 			_view.queue_redraw()
 		_describe(event.position)
+
+
+func save_data() -> Dictionary:
+	return {"waypoint": [waypoint.x, waypoint.y] if waypoint != null else [], "hidden": hidden_groups.keys()}
+
+
+func load_data(data: Dictionary) -> void:
+	var spot: Variant = data.get("waypoint", [])
+	waypoint = Vector2(float(spot[0]), float(spot[1])) if spot is Array and spot.size() == 2 else null
+	hidden_groups = {}
+	var hidden: Variant = data.get("hidden", [])
+	if hidden is Array:
+		for group: Variant in hidden:
+			hidden_groups[str(group)] = true
 
 
 ## Picks the marker under a point, or else the spot itself.
@@ -488,3 +510,10 @@ func _draw_icon(at: Vector2, kind: String) -> void:
 	var size := 24.0 if kind in ["village", "temple", "boss", "home"] else 20.0
 	_view.draw_circle(at + Vector2(0, 1), size * 0.5, Color(0, 0, 0, 0.45))
 	MapIcons.draw(_view, at, kind, size)
+	# Where merchants trade, a small tag: minutes until new wares.
+	if kind in ["village", "merchant"] and _scale() >= 3.0:
+		var words := "%dm" % ceili(Npc.restock_in() / 60.0)
+		var font := UITheme.body_bold()
+		var spot := at + Vector2(size * 0.45, size * 0.55)
+		_view.draw_rect(Rect2(spot + Vector2(-2, -12), Vector2(font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 4, 15)), Color(0.04, 0.05, 0.08, 0.85))
+		_view.draw_string(font, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UITheme.GOLD)

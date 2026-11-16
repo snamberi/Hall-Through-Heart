@@ -78,8 +78,8 @@ const STATUSES := {
 ## Courses of food. Each course is its own buff, so one meal, one drink and
 ## one treat can all work at once; another of the same course replaces it.
 ## Food not listed here is a meal.
-const DRINKS: Array[String] = ["frost_tea", "hunters_brew", "swiftfoot_tea", "ironbark_tonic", "sages_infusion", "ember_ale", "sunroot_cordial"]
-const TREATS: Array[String] = ["berry_tart", "thornberry_jam", "frostberry_tart", "sweet_roll", "candied_frostberries", "pumpkin_bread"]
+const DRINKS: Array[String] = ["mulled_cider", "frost_tea", "hunters_brew", "swiftfoot_tea", "ironbark_tonic", "sages_infusion", "ember_ale", "sunroot_cordial"]
+const TREATS: Array[String] = ["harvest_pie", "berry_tart", "thornberry_jam", "frostberry_tart", "sweet_roll", "candied_frostberries", "pumpkin_bread"]
 const COURSE_NAMES := {"meal": "Meal", "drink": "Drink", "treat": "Treat"}
 
 
@@ -612,6 +612,63 @@ const ITEMS := {
 		"text": "Soft root fingers that pick herbs, water your farm plots, and harvest and replant them when ripe."},
 	"root_hollow": {"name": "Root Hollow", "decor": Prop.Decor.ROOT_HOLLOW, "icon": 54, "material_rarity": 1, "place": "root_hollow", "value": 120,
 		"text": "A great hollow stump. Root-tech nearby fills it with what it gathers. Holds 24 stacks."},
+	# --- pet gear: a collar and a charm (see Pets); "pet" is the pet's side,
+	# "owner" what its owner gains while it follows
+	"leather_collar": {"name": "Leather Collar", "icon": 150, "tint": Color("b08a60"), "material_rarity": 0, "pet_gear": "collar", "pet": {"damage": 0.1}, "value": 60,
+		"text": "A plain, well-oiled collar. A pet wearing it hits 10% harder."},
+	"spiked_collar": {"name": "Spiked Collar", "icon": 150, "tint": Color("8a8a96"), "material_rarity": 1, "pet_gear": "collar", "pet": {"damage": 0.2, "speed": 0.05}, "value": 220,
+		"text": "Iron studs on thick leather. Its wearer hits 20% harder and 5% faster."},
+	"silver_collar": {"name": "Silver Collar", "icon": 150, "tint": Color("dfe6ee"), "material_rarity": 2, "pet_gear": "collar", "pet": {"damage": 0.15}, "owner": {"armor": {"percent": 0.03}}, "value": 480,
+		"text": "Bright silver links. The pet hits 15% harder, and it keeps you on your guard: +3% armour."},
+	"lucky_charm": {"name": "Lucky Charm", "icon": 151, "tint": Color("9ae08a"), "material_rarity": 1, "pet_gear": "charm", "pet": {"reach": 0.3}, "owner": {"magic_find": {"flat": 0.04}}, "value": 260,
+		"text": "A clover set in brass. Its pet fetches from 30% further, and finds you finer things: +4% magic find."},
+	"swift_charm": {"name": "Swift Charm", "icon": 151, "tint": Color("9ad0f0"), "material_rarity": 1, "pet_gear": "charm", "pet": {"speed": 0.1}, "owner": {"move_speed": {"percent": 0.02}}, "value": 300,
+		"text": "A feather sealed in glass. The pet strikes 10% faster, and you step 2% quicker."},
+	"heart_charm": {"name": "Heart Charm", "icon": 151, "tint": Color("f07080"), "material_rarity": 2, "pet_gear": "charm", "pet": {"heal": 0.01}, "owner": {"max_health": {"percent": 0.02}}, "value": 640,
+		"text": "A drop of heartstone. Each of the pet's blows mends 1% of your health; +2% maximum health."},
+	# --- mount tack: a saddle and barding fit every mount (see Stable)
+	"riding_saddle": {"name": "Riding Saddle", "icon": 152, "tint": Color("b08a60"), "material_rarity": 0, "tack": "saddle", "tack_speed": 0.06, "value": 150,
+		"text": "A plain saddle that sits well. Any mount runs 6% faster under it."},
+	"racing_saddle": {"name": "Racing Saddle", "icon": 152, "tint": Color("d8c090"), "material_rarity": 2, "tack": "saddle", "tack_speed": 0.12, "value": 420,
+		"text": "Light and shaped for speed. Any mount runs 12% faster."},
+	"heartwood_saddle": {"name": "Heartwood Saddle", "icon": 152, "tint": Color("e07a6a"), "material_rarity": 3, "tack": "saddle", "tack_speed": 0.18, "value": 1200,
+		"text": "Its tree is warm to the touch. Any mount runs 18% faster."},
+	"padded_barding": {"name": "Padded Barding", "icon": 153, "tint": Color("c8b48a"), "material_rarity": 0, "tack": "barding", "tack_armour": 0.1, "value": 160,
+		"text": "Quilted wool over the chest. +10% armour while riding."},
+	"iron_barding": {"name": "Iron Barding", "icon": 153, "tint": Color("a8b0bc"), "material_rarity": 1, "tack": "barding", "tack_armour": 0.2, "steady": true, "value": 480,
+		"text": "Plates over the chest and flanks. +20% armour while riding, and blows no longer throw you from the saddle."},
+	"heartsteel_barding": {"name": "Heartsteel Barding", "icon": 153, "tint": Color("e0606a"), "material_rarity": 3, "tack": "barding", "tack_armour": 0.3, "tack_speed": 0.04, "steady": true, "value": 1400,
+		"text": "Dark red steel, light as leather. +30% armour while riding, 4% faster, and you cannot be thrown."},
+	# --- runes (see Runes)
+	"rune_ember": {"name": "Ember Rune", "icon": 156, "material_rarity": 2, "value": 90,
+		"text": "Warm to hold; it smells of smoke. Two or three runes bind into a runeword on a weapon or armour (Rune Binding)."},
+	"rune_rime": {"name": "Rime Rune", "icon": 157, "material_rarity": 2, "value": 90,
+		"text": "Frost grows in its grooves. Two or three runes bind into a runeword on a weapon or armour (Rune Binding)."},
+	"rune_venom": {"name": "Venom Rune", "icon": 158, "material_rarity": 2, "value": 90,
+		"text": "The carving weeps green. Two or three runes bind into a runeword on a weapon or armour (Rune Binding)."},
+	"rune_gloom": {"name": "Gloom Rune", "icon": 159, "material_rarity": 2, "value": 90,
+		"text": "It drinks the light around it. Two or three runes bind into a runeword on a weapon or armour (Rune Binding)."},
+	"rune_dawn": {"name": "Dawn Rune", "icon": 160, "material_rarity": 2, "value": 90,
+		"text": "It glows faintly, like the sky before morning. Two or three runes bind into a runeword on a weapon or armour (Rune Binding)."},
+	"rune_gale": {"name": "Gale Rune", "icon": 161, "material_rarity": 2, "value": 90,
+		"text": "It will not lie still on a table. Two or three runes bind into a runeword on a weapon or armour (Rune Binding)."},
+	"rune_stone": {"name": "Stone Rune", "icon": 162, "material_rarity": 2, "value": 90,
+		"text": "Heavier than it should be. Two or three runes bind into a runeword on a weapon or armour (Rune Binding)."},
+	"rune_blood": {"name": "Blood Rune", "icon": 163, "material_rarity": 2, "value": 90,
+		"text": "It beats, slowly. Two or three runes bind into a runeword on a weapon or armour (Rune Binding)."},
+	# --- festivals (see Festivals)
+	"festival_token": {"name": "Festival Token", "icon": 155, "tint": Color("f0c860"), "material_rarity": 1, "value": 30,
+		"text": "Stamped with the year's sign. The Festival Keeper takes them for festival goods."},
+	"blood_token": {"name": "Blood Token", "icon": 155, "tint": Color("e05060"), "material_rarity": 2, "value": 60,
+		"text": "Warm, and it should not be. The Hooded Trader of the Blood Moon Bazaar takes them."},
+	"harvest_pie": {"name": "Harvest Pie", "icon": 70, "tint": Color("e8a050"), "material_rarity": 2, "use": {"buff": "food", "name": "Harvest Cheer", "duration": 600.0, "mods": {"max_health": {"percent": 0.08}, "health_regen": {"flat": 1.0}}},
+		"value": 40, "text": "Baked for the Harvest Fair. +8% maximum health and +1 health a second for 10 minutes."},
+	"mulled_cider": {"name": "Mulled Cider", "icon": 69, "tint": Color("d08040"), "material_rarity": 2, "use": {"buff": "food", "name": "Warmed Through", "duration": 600.0, "mods": {"frost_resist": {"flat": 0.3}, "stamina_regen": {"percent": 0.25}}},
+		"value": 40, "text": "Spiced and steaming, from the Frost Market. +30% frost resistance and stamina back 25% faster for 10 minutes."},
+	"rift_shard": {"name": "Rift Shard", "icon": 154, "material_rarity": 3, "value": 120,
+		"text": "A splinter of a closed Heart Rift, still beating faintly. Runes are bound with it."},
+	"trophy_stand": {"name": "Trophy Stand", "decor": Prop.Decor.TROPHY_STAND, "icon": 149, "material_rarity": 1, "place": "trophy_stand", "value": 120,
+		"text": "A stand for a beaten boss's trophy. Set it inside a house, then choose a trophy for it: each one on show gives a small lasting bonus."},
 	"storage_chest": {"name": "Storage Chest", "icon": 55, "material_rarity": 0, "place": "chest", "value": 50, "text": "Holds 24 stacks. Use it from your bag to set it down."},
 	"bed": {"name": "Bed", "icon": 57, "material_rarity": 0, "place": "bed", "value": 60, "text": "Sleep in it to make this place home. Use it from your bag to set it down."},
 	# --- shaping the land: each lays one tile of ground outdoors (taken up
@@ -871,9 +928,10 @@ static func is_material(item_id: String) -> bool:
 
 ## A material's rarity as found: its usual one, sometimes one or two better
 ## and very rarely three.
-static func roll_material_rarity(item_id: String) -> int:
+## `luck` above 0 makes a finer roll likelier (a better tool, a rich node).
+static func roll_material_rarity(item_id: String, luck := 0.0) -> int:
 	var base := int(ITEMS[item_id].get("material_rarity", 0))
-	var roll := randf()
+	var roll := randf() / (1.0 + maxf(luck, 0.0))
 	var step := 3 if roll < 0.008 else 2 if roll < 0.045 else 1 if roll < 0.2 else 0
 	return clampi(base + step, 0, RARITIES.size() - 1)
 
