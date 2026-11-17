@@ -55,6 +55,11 @@ func _ready() -> void:
 	trial.name = "FlightTrial"
 	add_child(trial)
 	trial.setup(_player, _instances, _world, _spawner)
+	# Saint Lull's House for Foundlings, out in the wheat.
+	var lull := SaintLull.new()
+	lull.name = "SaintLull"
+	add_child(lull)
+	lull.setup(_player, _world, _instances, _spawner, _day_night)
 	# The monsters' factions and what they have learned of the player.
 	var factions := Factions.new()
 	factions.name = "Factions"
@@ -102,6 +107,11 @@ func _ready() -> void:
 	raids.name = "Raids"
 	add_child(raids)
 	raids.setup(_player, settlers, _spawner, _world, _day_night)
+	# Your town of Named monsters, by your home.
+	var town := MonsterTown.new()
+	town.name = "MonsterTown"
+	add_child(town)
+	town.setup(_player, settlers, _day_night)
 	_day_night.day_changed.connect(func(_day: int) -> void:
 		buildings.dry_plots()
 		settlers.morning()
@@ -184,6 +194,47 @@ func _ready() -> void:
 	_spawner.setup(_world, _player)
 	_loot.setup(_player)
 	_hud.setup(_player)
+	# Arrows at the screen's edge, monster cards and the damage meter.
+	var overlay := OverlayHUD.new()
+	overlay.name = "OverlayHUD"
+	add_child(overlay)
+	overlay.setup(_player)
+	# Photo mode, and the log of what was said and seen.
+	var photo := PhotoMode.new()
+	photo.name = "PhotoMode"
+	add_child(photo)
+	photo.setup(_player)
+	var chronicle := Chronicle.new()
+	chronicle.name = "Chronicle"
+	add_child(chronicle)
+	# The Heart's voice and your own, over the screen.
+	var voices := Voices.new()
+	voices.name = "Voices"
+	add_child(voices)
+	voices.setup(_player)
+	# The Maw: remnants to devour, and the Echoes they give.
+	var echoes := Echoes.new()
+	echoes.name = "Echoes"
+	add_child(echoes)
+	echoes.setup(_player)
+	# The Pact, its gates, and a Shade Sovereign's shadows.
+	var pact := ThePact.new()
+	pact.name = "ThePact"
+	add_child(pact)
+	pact.setup(_player, _world, _instances, _spawner, _day_night)
+	var gates := Gates.new()
+	gates.name = "Gates"
+	add_child(gates)
+	gates.setup(_player, _world, _instances, _spawner, _day_night, _loot)
+	var shadows := Shadows.new()
+	shadows.name = "Shadows"
+	add_child(shadows)
+	shadows.setup(_player, pact)
+	# Your presence, let loose.
+	var aura := DreadAura.new()
+	aura.name = "DreadAura"
+	_player.add_child(aura)
+	aura.setup(_player)
 	_menus.setup(_player)
 	_debug_hud.setup(_world, _player)
 	_player.died.connect(_on_player_died)

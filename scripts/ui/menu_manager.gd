@@ -27,16 +27,20 @@ const SCREENS: Array[Dictionary] = [
 	{"id": "mastery", "title": "Mastery", "icon": 0, "text": "Weapon skill", "side": true, "group": "Character"},
 	{"id": "evolution", "title": "Evolution", "icon": 39, "text": "Your race's paths", "side": true, "group": "Character"},
 	{"id": "runes", "title": "Runes", "icon": 156, "text": "Bind runes into gear", "side": true, "group": "Character"},
+	{"id": "echoes", "title": "Echoes", "icon": 123, "text": "What you have devoured", "side": true, "group": "Character"},
+	{"id": "pact", "title": "The Pact", "icon": 41, "text": "Status, rite, shadows, gates", "side": true, "group": "Character"},
 	{"id": "codex", "title": "Codex", "icon": 53, "text": "Bestiary and feats", "side": true, "group": "Collection"},
 	{"id": "pets", "title": "Pets", "icon": 95, "text": "Companions, mounts", "side": true, "group": "Collection"},
+	{"id": "town", "title": "Town", "icon": 56, "text": "Your monster citizens", "side": true, "group": "Collection"},
 	{"id": "relics", "title": "Relics", "icon": 102, "text": "Boss relics and powers", "side": true, "group": "Collection"},
 	{"id": "wardrobe", "title": "Wardrobe", "icon": 7, "text": "Looks and colours", "side": true, "group": "Collection"},
+	{"id": "log", "title": "Log", "icon": 41, "text": "What was said and seen", "side": true, "group": "System"},
 	{"id": "pause", "title": "Settings", "icon": 5, "text": "Options and saving", "side": true, "group": "System"},
 ]
 ## Screens with a key of their own (rebindable): action -> screen id.
-const SHORTCUTS := {"open_inventory": "inventory", "open_quests": "journal", "open_map": "map"}
+const SHORTCUTS := {"open_inventory": "inventory", "open_quests": "journal", "open_map": "map", "open_system": "pact"}
 ## Where a screen's Back button leads, when not to the wheel. "" closes.
-const BACK := {"settings": "pause", "teacher": "", "villager": "", "furnace": "", "shop": "", "quest_board": "", "bounty_board": "", "waystones": "", "recruit": "", "storage": "", "trophies": "", "projects": "", "rift": "", "festival": "", "trade_board": "shop"}
+const BACK := {"dialogue": "", "cipher": "", "settings": "pause", "teacher": "", "villager": "", "furnace": "", "shop": "", "quest_board": "", "bounty_board": "", "waystones": "", "recruit": "", "storage": "", "trophies": "", "projects": "", "rift": "", "festival": "", "trade_board": "shop"}
 
 var _menus: Dictionary[String, GameMenu] = {}
 ## "" when closed, "wheel", or a screen id.
@@ -159,8 +163,24 @@ func setup(player: Player) -> void:
 		open("furnace")
 	)
 	_add("map", MapMenu.new())
+	_add("log", LogMenu.new())
+	_add("dialogue", DialogueMenu.new())
+	_add("cipher", CipherMenu.new())
+	_add("echoes", EchoesMenu.new())
+	_add("town", TownMenu.new())
+	_add("pact", PactMenu.new())
 	_add("pause", PauseMenu.new())
 	_add("settings", SettingsMenu.new())
+
+
+## Losing the window's focus pauses the game (Settings: pause when unfocused).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and GameSettings.pause_unfocused and _player != null and not is_open():
+		var photo: Node = get_parent().get_node_or_null("PhotoMode")
+		if photo and photo.active:
+			return
+		if not _player.is_dead():
+			open("pause")
 
 
 func is_open() -> bool:
@@ -333,6 +353,11 @@ func badge_total() -> int:
 
 ## Talking to someone opens their screen.
 func _on_npc_interacted(npc: Node) -> void:
+	# Someone in a story: their own conversation.
+	if npc.kind == "story" and (npc.offer.get("talk") as Callable).is_valid():
+		npc.attend(_player.global_position)
+		(npc.offer["talk"] as Callable).call(npc)
+		return
 	if npc.kind == "festival":
 		(_menus["festival"] as FestivalMenu).festival = npc.offer.get("festival", "harvest")
 		open("festival")

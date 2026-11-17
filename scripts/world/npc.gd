@@ -11,6 +11,7 @@ const KINDS := {
 	"recruit": {"name": "Wanderer", "prompt": "Talk", "sheet": "res://assets/sprites/npc_warden.png"},
 	"master": {"name": "Master", "prompt": "Speak with the master", "sheet": "res://assets/sprites/npc_warden.png"},
 	"festival": {"name": "Festival Keeper", "prompt": "Visit the festival stall", "sheet": "res://assets/sprites/npc_merchant.png"},
+	"story": {"name": "", "prompt": "Talk", "sheet": "res://assets/sprites/npc_merchant.png"},
 }
 ## A merchant's wares change this often, in seconds.
 const RESTOCK_SECONDS := 1200.0
@@ -363,6 +364,7 @@ func say(text: String, seconds: float = 3.5) -> void:
 	if _bubble == null:
 		return
 	_bubble.text = text
+	Chronicle.say(get_tree(), "speech", villager_name if villager_name != "" else title_text, text)
 	_bubble.reset_size()
 	_bubble.position.x = -_bubble.get_minimum_size().x / 4.0
 	_bubble.visible = true

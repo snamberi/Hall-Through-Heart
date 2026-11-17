@@ -419,6 +419,17 @@ const INDEX := {
 	"worn_pickaxe": 404,
 	"wraith_cloth": 405,
 	"wrap_briar": 406,
+	"bedroll": 407,
+	"benefactor_pen": 408,
+	"lull_doll": 409,
+	"matron_lantern": 410,
+	"noble_mask": 411,
+	"gate_key_a": 412,
+	"gate_key_b": 413,
+	"gate_key_c": 414,
+	"gate_key_d": 415,
+	"gate_key_e": 416,
+	"gate_key_s": 417,
 }
 
 static func has(id: String) -> bool:
