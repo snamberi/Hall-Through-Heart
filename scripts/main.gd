@@ -50,6 +50,21 @@ func _ready() -> void:
 	_world.setup(_active_seed)
 	_instances.setup(_player, _world, _spawner, _loot)
 	_structures.setup(_world, _player, _spawner, _loot, _instances)
+	# The Sky Shrine's trial, where flight is won.
+	var trial := FlightTrial.new()
+	trial.name = "FlightTrial"
+	add_child(trial)
+	trial.setup(_player, _instances, _world, _spawner)
+	# The monsters' factions and what they have learned of the player.
+	var factions := Factions.new()
+	factions.name = "Factions"
+	add_child(factions)
+	factions.setup(_day_night)
+	# The world's memory of what was done in it (trails, clearings, scars).
+	var memory := WorldMemory.new()
+	memory.name = "WorldMemory"
+	add_child(memory)
+	memory.setup(_player, _world)
 	if saved_world.has("checkpoint"):
 		var point: Array = saved_world["checkpoint"]
 		_checkpoint = Vector2(point[0], point[1])
@@ -126,6 +141,14 @@ func _ready() -> void:
 	add_child(heart)
 	move_child(heart, $Atmosphere.get_index() + 1)
 	heart.setup(_player)
+	# Only the world round the player thinks and moves (graphics settings).
+	var active := ActiveArea.new()
+	active.name = "ActiveArea"
+	add_child(active)
+	active.setup(_player)
+	var bloom := Bloom.new()
+	bloom.name = "Bloom"
+	add_child(bloom)
 	var ambience := Ambience.new()
 	ambience.name = "Ambience"
 	add_child(ambience)

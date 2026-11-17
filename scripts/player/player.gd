@@ -91,6 +91,15 @@ var _unstick_left := 0.0
 var indoors := false
 ## Share of normal speed the ground underfoot allows.
 var _ground_speed := 1.0
+## Won for good in the Trial of Panic (FlightTrial). While flying the
+## player rides the air above the land: faster, over water and cliffs and
+## everything that stands on the ground.
+var flight_unlocked := false
+var flying := false
+## Falling through the Trial of Panic: steered only left and right.
+var falling := false
+const FLIGHT_SPEED := 1.5
+const FALL_SPEED := 300.0
 var _world: World
 ## Consecutive basic attacks, for the mastery combo finisher.
 var _combo_count := 0
@@ -108,6 +117,19 @@ const EXPOSE_SECONDS := 2.0
 const FINISHER_DAMAGE := 3.0
 var parry_left := 0.0
 var _parry_cooldown := 0.0
+## Holding a shield up (right mouse held with a shield on): blows from the
+## way it faces are stopped, for stamina. See ShieldGuard.
+var blocking := false
+var block_direction := Vector2.DOWN
+var _block_cooldown := 0.0
+var _guard: ShieldGuard
+## How wide the shield covers: blows from within this angle of the way it
+## faces are blocked (cosine of 75 degrees).
+const BLOCK_ARC := 0.26
+## How fast you move behind a raised shield.
+const BLOCK_SPEED := 0.45
+## Share of a blocked blow paid in stamina instead.
+const BLOCK_STAMINA := 0.35
 
 @onready var health: Health = $Health
 @onready var stamina: ResourcePool = $Stamina
@@ -174,7 +196,11 @@ func _ready() -> void:
 			class_id = chosen_class
 			# Class points start to come at the level a class used to be chosen.
 			class_chosen_at = HeroClasses.CHOICE_LEVEL
-	_animator.apply_appearance(appearance)
+	apply_look()
+	GameSettings.changed.connect(func() -> void:
+		if flight_unlocked:
+			apply_look()
+	)
 	stats.setup(attributes, mastery)
 	stats.set_modifiers_quietly("race", Appearance.race_mods(appearance))
 	stats.set_modifiers_quietly("evolution", EvolutionDB.mods(race(), evolution_path, evolution_stage))
@@ -258,6 +284,9 @@ func _physics_process(delta: float) -> void:
 	_unbreakable_left = maxf(_unbreakable_left - delta, 0.0)
 	parry_left = maxf(parry_left - delta, 0.0)
 	_parry_cooldown = maxf(_parry_cooldown - delta, 0.0)
+	_block_cooldown = maxf(_block_cooldown - delta, 0.0)
+	if blocking:
+		_hold_block()
 	potion_cooldown_left = maxf(potion_cooldown_left - delta, 0.0)
 	_combo_left = maxf(_combo_left - delta, 0.0)
 	_read_ground()
@@ -297,6 +326,9 @@ func _physics_process(delta: float) -> void:
 		State.GATHER:
 			_process_gather(delta)
 
+	if flying:
+		# Hovering: lifted off the ground, bobbing gently.
+		_visual.position.y = -14.0 + sin(Time.get_ticks_msec() / 260.0) * 1.5
 	_show_invulnerable(delta)
 	move_and_slide()
 
@@ -567,6 +599,8 @@ func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2) -> void:
 
 ## Uses a consumable from the bag. Returns "" on success or why it failed.
 func use_item(item: Item) -> String:
+	if item.definition().has("satchel") and item in inventory.items:
+		return inventory.bind_satchel(item)
 	if item.definition().has("boat") and item in inventory.items:
 		return board_boat()
 	if item.definition().has("mount") and item in inventory.items:
@@ -664,6 +698,13 @@ func quick_potion() -> void:
 func _read_ground() -> void:
 	if _world == null:
 		_world = get_parent().get_node_or_null("World")
+	if flying and indoors:
+		land()
+	if flying:
+		_ground_speed = FLIGHT_SPEED
+		swimming = false
+		deep_water = false
+		return
 	if _world == null or _world.generator == null or indoors:
 		_ground_speed = 1.0
 		swimming = false
@@ -700,7 +741,8 @@ func _read_ground() -> void:
 	if swimming != was_swimming:
 		Events.splash.emit(global_position)
 	# Climbing gives a wider view.
-	_height_zoom = 1.5 if tile == TerrainTiles.Type.PEAK else 1.75 if tile == TerrainTiles.Type.ROCK else 2.0
+	var height := _world.generator.height_at(_world.world_to_cell(global_position))
+	_height_zoom = 1.5 if height >= 2 else 1.75 if tile == TerrainTiles.Type.ROCK else 1.85 if height == 1 else 2.0
 
 
 ## A safety net: if the player ever ends up inside a wall (a cave edge,
@@ -817,6 +859,11 @@ func take_damage(amount: float, source_position: Vector2, attacker_level: int = 
 	if parry_left > 0.0:
 		_parried(source_position)
 		return false
+	if blocking and _shield_covers(source_position) and _invulnerable_left <= 0.0:
+		if _blocked(amount, source_position):
+			return false
+		# The guard broke under it: half the blow gets through.
+		amount *= 0.5
 	if _invulnerable_left > 0.0:
 		if state == State.DODGE:
 			_dodged()
@@ -881,6 +928,8 @@ func apply_status(id: String, duration: float, power: float) -> void:
 func _die() -> void:
 	state = State.DEAD
 	velocity = Vector2.ZERO
+	land()
+	falling = false
 	camera.offset = Vector2.ZERO
 	gather_target = null
 	_afflictions.clear()
@@ -929,7 +978,7 @@ func ride(id: String) -> String:
 	mount_id = id
 	_mount.ride(id)
 	stable.apply_riding(true)
-	_visual.position.y = -Mount.SEAT
+	_visual.position.y = -Mount.seat(id)
 	RingBurst.spawn(get_parent(), global_position, Color(0.9, 0.85, 0.7), 40.0)
 	Events.codex_event.emit("mounts", 1)
 	return ""
@@ -1059,18 +1108,69 @@ func take_up_magic(school: String) -> String:
 
 
 func save_data() -> Dictionary:
-	return {"evolution_path": evolution_path, "evolution_stage": evolution_stage, "magic_school": magic_school, "magic_schools": magic_schools.duplicate(), "class_id": class_id, "show_helmet": show_helmet, "class_chosen_at": class_chosen_at, "class_ranks": class_ranks.duplicate(), "appearance": appearance.duplicate()}
+	return {"evolution_path": evolution_path, "evolution_stage": evolution_stage, "magic_school": magic_school, "magic_schools": magic_schools.duplicate(), "class_id": class_id, "show_helmet": show_helmet, "class_chosen_at": class_chosen_at, "class_ranks": class_ranks.duplicate(), "appearance": appearance.duplicate(), "flight_unlocked": flight_unlocked}
+
+
+## Takes to the air, or lands. Flight is won in the Trial of Panic.
+func toggle_flight() -> void:
+	if not flight_unlocked:
+		return
+	if flying:
+		land()
+		return
+	if indoors or is_dead():
+		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -50), "No room to fly here", UITheme.BAD, 13)
+		return
+	if mount_id != "":
+		dismount()
+	flying = true
+	# Over the land: nothing on the ground stops you.
+	collision_mask = 0
+	Audio.play("flutter", -4.0)
+	RingBurst.spawn(get_parent(), global_position, Color(0.95, 0.92, 0.8), 36.0)
+	apply_look()
+
+
+func land() -> void:
+	if not flying:
+		return
+	flying = false
+	collision_mask = 1
+	_visual.position.y = -Mount.seat(mount_id) if mount_id != "" else 0.0
+	Audio.play("flutter", -8.0)
+	apply_look()
+
+
+## Whether the wings of flight show now (a setting: only while flying,
+## always, or never).
+func wings_shown() -> bool:
+	if not flight_unlocked:
+		return false
+	match GameSettings.wing_display:
+		"always":
+			return true
+		"never":
+			return false
+	return flying
+
+
+## Redraws the player in their appearance, with the wings of flight when shown.
+func apply_look() -> void:
+	var look := appearance.duplicate()
+	look["flight_wings"] = wings_shown()
+	_animator.apply_appearance(look)
 
 
 ## Changes how the player looks and redraws them.
 func set_appearance(changes: Dictionary) -> void:
 	appearance.merge(changes, true)
-	_animator.apply_appearance(appearance)
+	apply_look()
 	stats.set_modifiers("race", Appearance.race_mods(appearance))
 	SaveGame.request_save()
 
 
 func load_data(data: Dictionary) -> void:
+	flight_unlocked = bool(data.get("flight_unlocked", false))
 	class_id = str(data.get("class_id", class_id))
 	magic_school = str(data.get("magic_school", ""))
 	if not MagicDB.SCHOOLS.has(magic_school):
@@ -1097,13 +1197,19 @@ func load_data(data: Dictionary) -> void:
 		appearance = Appearance.DEFAULT.duplicate()
 		appearance.merge(saved_look, true)
 	if is_node_ready():
-		_animator.apply_appearance(appearance)
+		apply_look()
 		stats.set_modifiers("race", Appearance.race_mods(appearance))
 		_apply_evolution()
 
 
 func _process_move(delta: float) -> void:
 	var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if falling:
+		# The Trial of Panic: the fall carries you down; you can only lean.
+		velocity = Vector2(input.x * 260.0, FALL_SPEED)
+		return
+	if Input.is_action_just_pressed("toggle_flight"):
+		toggle_flight()
 	if input != Vector2.ZERO:
 		facing = input.normalized()
 		_face_visual(input.x)
@@ -1121,6 +1227,9 @@ func _process_move(delta: float) -> void:
 		else:
 			stamina.spend(SPRINT_STAMINA * stats.get_stat("stamina_cost_multiplier") * delta)
 			pace = SPRINT_SPEED
+	if blocking:
+		pace = BLOCK_SPEED
+		sprinting = false
 	velocity = velocity.move_toward(input * stats.get_stat("move_speed") * _ground_speed * pace, acceleration * delta)
 	if deep_water:
 		# Both hands are busy keeping afloat.
@@ -1149,14 +1258,92 @@ func _process_move(delta: float) -> void:
 			DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -50), problem, UITheme.BAD, 13)
 	elif Input.is_action_just_pressed("interact") and _try_interact(not Input.is_action_just_pressed("parry")):
 		pass
-	elif Input.is_action_just_pressed("parry") and _parry_cooldown == 0.0 and not placing and not swimming:
+	elif Input.is_action_just_pressed("parry") and not placing and not swimming and held_shield() != null and mount_id == "" and _block_cooldown == 0.0:
+		_start_block()
+	elif Input.is_action_just_pressed("parry") and _parry_cooldown == 0.0 and not placing and not swimming and held_shield() == null:
 		_start_parry()
 	elif Input.is_action_just_pressed("recall_home"):
 		Events.recall_requested.emit()
 	elif Input.is_action_just_pressed("attack") and not placing and not HudMenuButton.hovered and _try_work():
 		pass
-	elif Input.is_action_pressed("attack") and _attack_cooldown_left == 0.0 and not placing and not HudMenuButton.hovered:
+	elif Input.is_action_pressed("attack") and _attack_cooldown_left == 0.0 and not placing and not HudMenuButton.hovered and not blocking:
 		attack(aim_direction())
+
+
+## The shield worn in the off hand, if any (not while both hands hold a
+## weapon).
+func held_shield() -> Item:
+	var item := equipment.get_item("off_hand")
+	if item == null or not item.definition().has("armor"):
+		return null
+	var weapon := equipment.in_hand()
+	if weapon and weapon.definition().get("two_handed", false):
+		return null
+	return item
+
+
+## Raises the shield toward the mouse. Its first moment is a parry.
+func _start_block() -> void:
+	blocking = true
+	block_direction = aim_direction()
+	if _parry_cooldown == 0.0:
+		parry_left = PARRY_WINDOW * 0.8
+		_parry_cooldown = PARRY_COOLDOWN
+	if _guard == null:
+		_guard = ShieldGuard.new()
+		add_child(_guard)
+	_guard.dress(held_shield())
+	_guard.direction = block_direction
+	_guard.visible = true
+	_animator.set_guarding(true)
+	Audio.play("swing", -12.0, 0.1)
+
+
+## Keeps the shield up and turned toward the mouse while the button is
+## held, and lowers it when it is let go or anything else takes over.
+func _hold_block() -> void:
+	if not Input.is_action_pressed("parry") or state != State.MOVE or held_shield() == null or mount_id != "" or swimming or is_dead():
+		_end_block()
+		return
+	block_direction = aim_direction()
+	_guard.direction = block_direction
+	if absf(block_direction.x) > 0.1:
+		_face_visual(block_direction.x)
+
+
+func _end_block() -> void:
+	blocking = false
+	if _guard:
+		_guard.visible = false
+	_animator.set_guarding(false)
+
+
+## Whether a blow from this place meets the raised shield.
+func _shield_covers(source_position: Vector2) -> bool:
+	var toward := global_position.direction_to(source_position)
+	return toward == Vector2.ZERO or toward.dot(block_direction) >= BLOCK_ARC
+
+
+## A blow on the raised shield: it stops it for stamina. Returns false if
+## the stamina ran out and the guard broke instead.
+func _blocked(amount: float, source_position: Vector2) -> bool:
+	var cost := maxf(4.0, amount * BLOCK_STAMINA) * stats.get_stat("stamina_cost_multiplier")
+	if not stamina.spend(cost):
+		_end_block()
+		_block_cooldown = 1.2
+		stamina.current = 0.0
+		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -46), "Guard broken", UITheme.BAD, 14)
+		Audio.play("hit", -2.0, 0.05)
+		shake_camera(5.0)
+		return false
+	_guard.flash()
+	HitSpark.spawn(get_parent(), global_position + block_direction * 14.0 + Vector2(0, -16), Color(0.85, 0.92, 1.0), false)
+	DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -44), "Blocked", Color(0.8, 0.9, 1.0), 12)
+	Audio.play("mine", -4.0, 0.12)
+	velocity += source_position.direction_to(global_position) * 90.0
+	shake_camera(1.5)
+	Events.codex_event.emit("blocks", 1)
+	return true
 
 
 func _start_parry() -> void:

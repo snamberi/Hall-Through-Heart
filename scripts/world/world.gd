@@ -46,6 +46,21 @@ func _ready() -> void:
 func setup(world_seed: int) -> void:
 	generator = WorldGenerator.new(world_seed)
 	_tile_set = TerrainTiles.build_tileset()
+	load_radius = GameSettings.load_radius()
+	if not GameSettings.graphics_changed.is_connected(_on_graphics_changed):
+		GameSettings.graphics_changed.connect(_on_graphics_changed)
+
+
+## The graphics settings changed: load as far as the view distance says and
+## build every chunk again in the new detail.
+func _on_graphics_changed() -> void:
+	load_radius = GameSettings.load_radius()
+	for chunk: Vector2i in _chunks.keys():
+		_chunks[chunk].queue_free()
+		_chunks.erase(chunk)
+		chunk_freed.emit(chunk)
+	if target != null:
+		_recenter(cell_to_chunk(world_to_cell(target.global_position)))
 
 
 func world_to_cell(world_position: Vector2) -> Vector2i:
@@ -76,10 +91,17 @@ func loaded_chunk_count() -> int:
 ## Builds every chunk around a position immediately. Use after teleporting
 ## so the target never stands on missing ground.
 func load_around_now(world_position: Vector2) -> void:
-	_recenter(cell_to_chunk(world_to_cell(world_position)))
+	var center := cell_to_chunk(world_to_cell(world_position))
+	_recenter(center)
+	# The near ones now; any further out (long view distances) over the
+	# next frames.
+	var later: Array[Vector2i] = []
 	for chunk in _queue:
-		_build_chunk(chunk)
-	_queue.clear()
+		if _chunk_distance(chunk, center) <= 2:
+			_build_chunk(chunk)
+		else:
+			later.append(chunk)
+	_queue = later
 
 
 func _process(_delta: float) -> void:
@@ -200,14 +222,19 @@ func _build_chunk(chunk: Vector2i, announce: bool = true) -> void:
 				if TerrainTiles.priority(other) > rank:
 					fringes[side].set_cell(here, TerrainTiles.FRINGE_SOURCE, Vector2i(1, other), TURNS[side])
 	# Cliffs: the faces, edges and shadows where high ground drops away.
+	var heights: PackedInt32Array = []
+	heights.resize(span * span)
 	var has_high := false
-	for type in types:
-		if type in TerrainTiles.HIGH:
-			has_high = true
-			break
+	for y in span:
+		for x in span:
+			var height := generator.height_at(origin + Vector2i(x - 1, y - 1))
+			heights[y * span + x] = height
+			has_high = has_high or height > 0
 	if has_high:
 		var cliffs := CliffFaces.new()
 		cliffs.types = types
+		cliffs.heights = heights
+		cliffs.stairs = generator.is_stairs
 		cliffs.span = span
 		cliffs.origin = origin
 		cliffs.levelled = levelled

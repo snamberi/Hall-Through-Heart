@@ -22,6 +22,10 @@ const ROWS: Array[Dictionary] = [
 	{"name": "death", "frames": 8, "fps": 10.0, "loop": false},
 	{"name": "rebirth", "frames": 8, "fps": 8.0, "loop": false},
 	{"name": "ride", "frames": 4, "fps": 5.0, "loop": true},
+	{"name": "thrust", "frames": 6, "fps": 15.0, "loop": false},
+	{"name": "smash", "frames": 7, "fps": 13.0, "loop": false},
+	{"name": "shoot", "frames": 6, "fps": 13.0, "loop": false},
+	{"name": "cast", "frames": 6, "fps": 13.0, "loop": false},
 ]
 ## Below this speed the player walks rather than runs, in pixels/second.
 const RUN_SPEED := 150.0
@@ -36,6 +40,7 @@ const LAYERS: Array[Dictionary] = [
 	{"name": "cape", "behind": true},
 	{"name": "look_ears", "behind": false},
 	{"name": "look_race", "behind": false},
+	{"name": "look_outfit", "behind": false},
 	{"name": "look_eyes", "behind": false},
 	{"name": "look_mark", "behind": false},
 	{"name": "look_race_accent", "behind": false},
@@ -87,6 +92,11 @@ const AURA_FROM_RARITY := 4
 const LAYER_SHADER := """
 shader_type canvas_item;
 uniform vec4 tint : source_color = vec4(1.0);
+// With a ramp, grey art takes the chosen colour's own three tones exactly
+// (light, mid, dark) instead of being multiplied darker.
+uniform vec4 tint_mid : source_color = vec4(1.0);
+uniform vec4 tint_dark : source_color = vec4(1.0);
+uniform float use_ramp = 0.0;
 uniform vec4 rarity_color : source_color = vec4(1.0);
 uniform float outline_mix = 0.0;
 uniform float glow = 0.0;
@@ -96,10 +106,12 @@ uniform float sparkle = 0.0;
 uniform float water_line = 9999.0;
 varying float local_y;
 varying vec2 local_pos;
+varying vec4 modulate;
 
 void vertex() {
 	local_y = VERTEX.y;
 	local_pos = VERTEX;
+	modulate = COLOR;
 }
 
 float hash(vec2 p) {
@@ -113,6 +125,12 @@ void fragment() {
 	vec4 pixel = texture(TEXTURE, UV);
 	float outline = step(pixel.r + pixel.g + pixel.b, 0.125) * pixel.a;
 	vec3 body = COLOR.rgb * tint.rgb + rarity_color.rgb * glow * 0.3;
+	float spread = max(max(pixel.r, pixel.g), pixel.b) - min(min(pixel.r, pixel.g), pixel.b);
+	if (use_ramp > 0.5 && spread < 0.08 && outline < 0.5) {
+		float level = pixel.g;
+		vec3 tone = level > 0.88 ? tint.rgb : (level > 0.68 ? tint_mid.rgb : (level > 0.5 ? tint_dark.rgb : tint_dark.rgb * 0.78));
+		body = tone * modulate.rgb + rarity_color.rgb * glow * 0.3;
+	}
 	vec3 edge = rarity_color.rgb;
 	vec3 result = mix(body, mix(COLOR.rgb, edge, outline_mix), outline);
 	float inside = (1.0 - outline) * step(0.5, pixel.a);
@@ -289,7 +307,7 @@ func _spawn_ripple() -> void:
 
 func _on_splash(at: Vector2) -> void:
 	var drops := CPUParticles2D.new()
-	drops.amount = 16
+	drops.amount = GameSettings.particle_amount(16)
 	drops.lifetime = 0.5
 	drops.one_shot = true
 	drops.explosiveness = 1.0
@@ -408,7 +426,7 @@ func _show_features() -> void:
 		BodyFit.follow(sprite, self)
 		sprite.visible = true
 		var look_material := sprite.material as ShaderMaterial
-		look_material.set_shader_parameter("tint", _features[slot]["tint"])
+		Appearance.apply_tint(look_material, _features[slot])
 		look_material.set_shader_parameter("rarity_color", Color.BLACK)
 		look_material.set_shader_parameter("outline_mix", 0.0)
 		look_material.set_shader_parameter("glow", 0.0)
@@ -433,11 +451,34 @@ func _update_hood() -> void:
 	hood_material.set_shader_parameter("glow", 0.0)
 
 
-## Plays the swing, fitted into `duration` seconds. `heavy` uses the bigger
-## wind-up meant for abilities.
+## Each kind of weapon's own blow: [quick attack, heavy attack]. Swords and
+## the like keep the plain swing and the big wind-up.
+const ATTACK_ROWS := {
+	"spears": ["thrust", "thrust"], "daggers": ["thrust", "attack"], "axes": ["attack", "smash"],
+	"greatswords": ["attack", "smash"], "bows": ["shoot", "shoot"], "staves": ["cast", "cast"],
+	# By the weapon's own look, where it differs from its kind.
+	"halberd": ["thrust", "smash"], "club": ["smash", "smash"],
+}
+
+
+## Plays the blow for what is in hand, fitted into `duration` seconds.
+## `heavy` uses the bigger wind-up meant for abilities.
 func play_attack(duration: float, heavy: bool = false) -> void:
-	_busy = "heavy" if heavy else "attack"
+	var rows: Array = ATTACK_ROWS.get(_held_type(), ["attack", "heavy"])
+	_busy = rows[1] if heavy else rows[0]
+	if not sprite_frames or not sprite_frames.has_animation(_busy):
+		_busy = "heavy" if heavy else "attack"
 	_play_for(_busy, duration, true)
+
+
+func _held_type() -> String:
+	if _player == null or _player.equipment == null or _player.equipment.weapon() == null:
+		return ""
+	var definition := _player.equipment.weapon().definition()
+	var look := str(definition.get("visual", ""))
+	if ATTACK_ROWS.has(look):
+		return look
+	return str(definition.get("weapon", {}).get("type", ""))
 
 
 func play_hurt() -> void:
@@ -458,6 +499,14 @@ func play_rebirth() -> void:
 
 
 func _choose_animation(delta: float) -> void:
+	if _player.falling:
+		# Falling: tumbling over and over (the dash's quarter turns).
+		if animation != "dodge":
+			play("dodge")
+		pause()
+		frame = 1 + int(Time.get_ticks_msec() / 110) % 4
+		_busy = ""
+		return
 	match _player.state:
 		Player.State.DEAD, Player.State.REVIVING:
 			return
@@ -521,14 +570,27 @@ func _on_animation_finished() -> void:
 
 ## Shows `item` on a layer using the sheet at assets/sprites/<path>.png, or
 ## hides the layer when item is null. Metal layers are tinted by tier.
+## While a shield is raised it is drawn by ShieldGuard, so the one carried
+## in the hand is hidden.
+var _guarding := false
+
+
+func set_guarding(on: bool) -> void:
+	_guarding = on
+	if _layers.has("shield") and _layers["shield"].get_meta("worn", false):
+		_layers["shield"].visible = not on
+
+
 func _set_layer(layer: String, item: Item, path: String, tier_tint: bool = true, tint: Color = Color.WHITE) -> void:
 	var sprite := _layers[layer]
 	if item == null or path == "" or path.ends_with("/"):
 		sprite.visible = false
+		sprite.set_meta("worn", false)
 		return
 	BodyFit.wear(sprite, path, layer, _appearance)
 	BodyFit.follow(sprite, self)
-	sprite.visible = true
+	sprite.visible = not (layer == "shield" and _guarding)
+	sprite.set_meta("worn", true)
 	var material := sprite.material as ShaderMaterial
 	# Worn gear is drawn as part of the body: its own metal, a plain dark
 	# outline, no coloured edge or glow. Rarity shows in the aura underfoot.

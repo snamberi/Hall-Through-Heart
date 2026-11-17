@@ -76,9 +76,33 @@ var display_name := "Husk"
 var level := 1
 var rank := Rank.NORMAL
 var target: Player
+## How far off this monster notices the player, as a share of AGGRO_RADIUS
+## (more where magic still hums in the air; see WorldMemory).
+var senses := 1.0
+## Its faction (see Factions), "" for beasts and the factionless.
+var faction := ""
+## How its faction believes the player fights ("melee", "ranged", "magic"
+## or ""): a blow of another kind catches it off guard (False Reputation).
+var expected := ""
+## Comes spread out and weaving (its faction knows the player shoots).
+var spread := false
+## Damage shrugged off, by element or "magic", 0 to 1 (its faction's lessons).
+var wards: Dictionary = {}
+## Running for its life to tell its faction what it saw.
+var fleeing := false
+## What it has learned of the player: {"styles": {style: n}, "elements": {element: n}}.
+var _lessons := {"styles": {}, "elements": {}}
+var _warned: Dictionary = {}
+var _surprised := false
+var _flee_checked := false
 var state := State.WANDER
 ## Roughly how wide the enemy is; used for hits and for spacing from others.
 var body_radius := 13.0
+## Its own sounds (see Audio.play_creature): when it next calls out, how
+## far it has walked since its last footfall, and a short gap between hurts.
+var _call_in := randf_range(2.0, 9.0)
+var _stride := 0.0
+var _hurt_quiet := 0.0
 ## Shorter names for the animator.
 var windup_time := 0.45
 var lunge_time := 0.22
@@ -219,7 +243,10 @@ func _ready() -> void:
 		health.max_health *= BossDB.BOSSES[boss_id]["health"]
 		health.current = health.max_health
 	body_radius = _data["radius"] * size
-	_visual.scale = Vector2(size, size)
+	# Animals are drawn at their own size (tools/generate_animals.py): only a
+	# rank or a giant's growth is added on top, and plain ones stay crisp.
+	var shown := size / float(_data["size"]) if enemy_id in NATIVE_SIZE else size
+	_visual.scale = Vector2(shown, shown)
 	_visual.modulate = _tint
 	_animator.sheet = EnemyDB.sheet(enemy_id)
 	_animator.rebuild()
@@ -234,7 +261,7 @@ func _ready() -> void:
 ## Experience this enemy is worth at its level and rank.
 func xp_value() -> int:
 	var value: float = _data["xp"] * RANK_DATA[rank]["xp"] * pow(level, XP_LEVEL_EXPONENT) * (1.0 + REWARD_PER_MODIFIER * modifiers.size())
-	return maxi(roundi(value * (0.3 if is_fragment else 1.0) * Difficulty.value("xp") * (1.5 if DayNight.blood_moon else 1.0)), 1)
+	return maxi(roundi(value * (0.3 if is_fragment else 1.0) * Difficulty.value("xp") * (1.5 if DayNight.blood_moon else 1.0) * (1.5 if fleeing else 1.0)), 1)
 
 
 func has_trait(id: String) -> bool:
@@ -264,6 +291,7 @@ func _physics_process(delta: float) -> void:
 	_update_statuses(delta)
 	if state == State.DEAD:
 		return
+	_sound_life(delta)
 	if shield_max > 0.0 and _since_hurt > SHIELD_REGEN_DELAY and shield < shield_max:
 		shield = minf(shield + shield_max * 0.25 * delta, shield_max)
 		queue_redraw()
@@ -286,13 +314,16 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 
+	if fleeing:
+		_flee(delta, to_target, distance)
+		return
 	# Back above ground if a burrow was cut short.
 	if state != State.WINDUP and _visual.modulate.a < 1.0 and _attack["kind"] == "burrow":
 		_visual.modulate.a = 1.0
 	match state:
 		State.WANDER:
 			velocity = _direction * _speed * 0.4 * _ground_speed
-			if has_target and distance < AGGRO_RADIUS and (not Difficulty.monsters_passive() or _since_hurt < 30.0) and not target.buffs.has("night_veil"):
+			if has_target and distance < AGGRO_RADIUS * senses and (not Difficulty.monsters_passive() or _since_hurt < 30.0) and not target.buffs.has("night_veil"):
 				state = State.CHASE
 				# A boss turning on you is a moment worth saving before.
 				if rank >= Rank.BOSS and not _engaged:
@@ -414,45 +445,37 @@ func _draw() -> void:
 ## edged brighter as it nears. Areas are rings, swipes cones, lunges and
 ## charges lanes, pounces a landing ring and shots an aiming line.
 const TELEGRAPH := Color(1.0, 0.24, 0.2)
+## Beasts whose sheets are drawn at the size they are shown.
+const NATIVE_SIZE: Array[String] = ["deer", "wild_hare", "wild_pig", "mountain_goat", "pheasant", "desert_lizard", "snow_fox",
+	"shore_crab", "marsh_toad", "sheep", "cow", "chicken", "lamb", "calf", "chick", "bear", "grey_wolf", "giant_spider", "web_spider"]
 
 
 func _draw_telegraph() -> void:
 	var progress := clampf(1.0 - _state_time_left / maxf(windup_time, 0.01), 0.0, 1.0)
-	var fill := Color(TELEGRAPH, 0.1 + 0.18 * progress)
-	var edge := Color(TELEGRAPH.lerp(Color(1.0, 0.85, 0.6), progress * 0.6), 0.55 + 0.4 * progress)
+	var now := Time.get_ticks_msec() / 1000.0
+	# Hotter and brighter as the blow comes; a flash in the last moment.
+	var hot := TELEGRAPH.lerp(Color(1.0, 0.86, 0.55), progress * 0.55)
+	var flash := 1.0 if progress > 0.88 and fmod(now * 14.0, 1.0) < 0.5 else 0.0
 	var facing := _direction if _direction != Vector2.ZERO else Vector2.RIGHT
 	match _attack["kind"]:
 		"slam", "cloud", "explode", "spin", "burrow":
-			var radius: float = _attack["radius"]
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.75))
-			draw_circle(Vector2.ZERO, radius * progress, fill)
-			draw_arc(Vector2.ZERO, radius, 0.0, TAU, 40, edge, 2.0)
-			draw_set_transform(Vector2.ZERO)
+			_tele_area(Vector2.ZERO, float(_attack["radius"]), progress, hot, flash, now)
 		"swipe", "thrust", "combo":
 			var reach: float = float(_attack.get("range", 60.0)) + 12.0
 			var arc := deg_to_rad(float(_attack.get("arc", 100.0)))
-			var points := PackedVector2Array([Vector2.ZERO])
-			for i in 13:
-				points.append(Vector2.from_angle(facing.angle() - arc / 2.0 + arc * i / 12.0) * reach * Vector2(1.0, 0.75))
-			draw_colored_polygon(points, fill)
-			points.append(Vector2.ZERO)
-			draw_polyline(points, edge, 2.0)
+			_tele_cone(facing, reach, arc, progress, hot, flash, now)
 		"lunge", "charge", "swoop":
 			var length := maxf(float(_attack.get("range", 0.0)), 70.0) * (2.2 if _attack["kind"] == "charge" else 1.3)
-			var side := facing.orthogonal() * body_radius
-			var tip := facing * length * Vector2(1.0, 0.75)
-			var lane := PackedVector2Array([side, side + tip, -side + tip, -side])
-			draw_colored_polygon(PackedVector2Array([side, side + tip * progress, -side + tip * progress, -side]), fill)
-			lane.append(side)
-			draw_polyline(lane, edge, 2.0)
+			_tele_lane(facing, length, body_radius, progress, hot, flash, now)
 		"pounce":
 			if is_instance_valid(target):
 				var landing := to_local(global_position + (target.global_position - global_position).limit_length(float(_attack["range"]) * 1.15))
-				var radius := float(_attack.get("radius", 40.0))
-				draw_set_transform(landing, 0.0, Vector2(1.0, 0.75))
-				draw_circle(Vector2.ZERO, radius * progress, fill)
-				draw_arc(Vector2.ZERO, radius, 0.0, TAU, 32, edge, 2.0)
-				draw_set_transform(Vector2.ZERO)
+				# A dotted leap arc from here to where it will land.
+				for k in 12:
+					var t := (float(k) + fmod(now * 3.0, 1.0)) / 12.0
+					var at := landing * t + Vector2(0, -sin(t * PI) * 26.0)
+					draw_rect(Rect2(at.round() - Vector2(1, 1), Vector2(2, 2)), Color(hot, 0.5 + 0.4 * t))
+				_tele_area(landing, float(_attack.get("radius", 40.0)), progress, hot, flash, now)
 		"shoot", "spit":
 			if is_instance_valid(target):
 				var aim := global_position.direction_to(target.global_position)
@@ -461,9 +484,94 @@ func _draw_telegraph() -> void:
 				var spread := deg_to_rad(float(_attack.get("spread", 30.0))) if shots > 1 else 0.0
 				for i in shots:
 					var angle := -spread / 2.0 + spread * i / maxf(shots - 1, 1) if shots > 1 else 0.0
-					var line := aim.rotated(angle) * length
-					draw_line(Vector2.ZERO, line * progress, Color(edge, edge.a * 0.9), 2.0)
-					draw_line(line * progress, line, Color(edge, 0.18), 1.0)
+					_tele_shot(aim.rotated(angle), length, progress, hot, flash, now)
+
+
+## The ground a blow will fall on, seen at the world's slant: a dark wash, a
+## brighter fill growing toward the strike, a thick rim with an inner line,
+## and short dashes turning slowly round it.
+func _tele_area(center: Vector2, radius: float, progress: float, hot: Color, flash: float, now: float) -> void:
+	draw_set_transform(center, 0.0, Vector2(1.0, 0.72))
+	draw_circle(Vector2.ZERO, radius, Color(0.08, 0.0, 0.02, 0.22))
+	draw_circle(Vector2.ZERO, radius * progress, Color(hot, 0.16 + 0.14 * progress + 0.2 * flash))
+	draw_arc(Vector2.ZERO, radius * progress, 0.0, TAU, 40, Color(hot.lightened(0.3), 0.55), 1.0)
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color(0.12, 0.02, 0.04, 0.7), 5.0)
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color(hot, 0.75 + 0.25 * flash), 3.0)
+	draw_arc(Vector2.ZERO, radius - 5.0, 0.0, TAU, 40, Color(hot, 0.3), 1.0)
+	var spin := now * 0.8
+	for k in 12:
+		var a := spin + TAU * k / 12.0
+		draw_arc(Vector2.ZERO, radius + 4.0, a, a + 0.22, 4, Color(hot, 0.6), 2.0)
+	draw_set_transform(Vector2.ZERO)
+
+
+## A sweep in front: the cone's dark wash, a brighter wedge sweeping out,
+## a thick edge, and chevrons along its middle pointing the way.
+func _tele_cone(facing: Vector2, reach: float, arc: float, progress: float, hot: Color, flash: float, now: float) -> void:
+	var slant := Vector2(1.0, 0.72)
+	var outer := PackedVector2Array([Vector2.ZERO])
+	var inner := PackedVector2Array([Vector2.ZERO])
+	for i in 17:
+		var dir := Vector2.from_angle(facing.angle() - arc / 2.0 + arc * i / 16.0)
+		outer.append(dir * reach * slant)
+		inner.append(dir * reach * progress * slant)
+	draw_colored_polygon(outer, Color(0.08, 0.0, 0.02, 0.22))
+	draw_colored_polygon(inner, Color(hot, 0.18 + 0.14 * progress + 0.2 * flash))
+	var rim := outer.slice(1)
+	draw_polyline(rim, Color(0.12, 0.02, 0.04, 0.7), 5.0)
+	draw_polyline(rim, Color(hot, 0.8 + 0.2 * flash), 3.0)
+	draw_line(Vector2.ZERO, outer[1], Color(hot, 0.55), 2.0)
+	draw_line(Vector2.ZERO, outer[outer.size() - 1], Color(hot, 0.55), 2.0)
+	_chevrons(facing, reach * 0.85, hot, now)
+
+
+## The lane a charge will run: dark wash, fill running forward, dashed
+## edges, and chevrons marching along it.
+func _tele_lane(facing: Vector2, length: float, half: float, progress: float, hot: Color, flash: float, now: float) -> void:
+	var slant := Vector2(1.0, 0.72)
+	var side := facing.orthogonal() * half
+	var tip := facing * length * slant
+	draw_colored_polygon(PackedVector2Array([side, side + tip, -side + tip, -side]), Color(0.08, 0.0, 0.02, 0.22))
+	draw_colored_polygon(PackedVector2Array([side, side + tip * progress, -side + tip * progress, -side]), Color(hot, 0.18 + 0.14 * progress + 0.2 * flash))
+	for edge: Vector2 in [side, -side]:
+		var dashes := int(length / 12.0)
+		for k in dashes:
+			var a := edge + tip * (float(k) / dashes)
+			var b := edge + tip * (float(k) + 0.6) / dashes
+			draw_line(a, b, Color(hot, 0.85), 2.0)
+	draw_line(side + tip, -side + tip, Color(hot, 0.9), 3.0)
+	_chevrons(facing, length * 0.92, hot, now)
+
+
+## Chevrons along a direction, drifting outward.
+func _chevrons(facing: Vector2, length: float, hot: Color, now: float) -> void:
+	var slant := Vector2(1.0, 0.72)
+	var across := facing.orthogonal()
+	var count := maxi(int(length / 22.0), 2)
+	for k in count:
+		var t := fmod(float(k) / count + now * 0.6, 1.0)
+		var at := facing * length * t * slant
+		var back := -facing * 5.0
+		var alpha := 0.7 * sin(t * PI)
+		draw_line(at + back + across * 5.0, at, Color(hot.lightened(0.25), alpha), 2.0)
+		draw_line(at + back - across * 5.0, at, Color(hot.lightened(0.25), alpha), 2.0)
+
+
+## A shot's line: dots marching to a reticle at its end.
+func _tele_shot(direction: Vector2, length: float, progress: float, hot: Color, flash: float, now: float) -> void:
+	var count := int(length / 10.0)
+	for k in count:
+		var t := (float(k) + fmod(now * 4.0, 1.0)) / count
+		if t > progress + 0.15:
+			continue
+		var at := direction * length * t
+		draw_rect(Rect2(at.round() - Vector2(1, 1), Vector2(3, 3)), Color(hot, 0.35 + 0.5 * t))
+	var end := direction * length
+	var size := 7.0 - 3.0 * progress
+	draw_arc(end, size + 3.0, 0.0, TAU, 16, Color(0.12, 0.02, 0.04, 0.6), 4.0)
+	draw_arc(end, size + 3.0, 0.0, TAU, 16, Color(hot, 0.7 + 0.3 * flash), 2.0)
+	for dir: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+		draw_line(end + dir * (size + 5.0), end + dir * (size + 10.0), Color(hot, 0.8), 2.0)
 
 
 ## Returns the health actually removed, so callers can reward real damage only.
@@ -477,6 +585,9 @@ func take_damage(
 	if element != "":
 		# Elemental damage riding on a blow: its own coloured number, and no
 		# extra shove, dodge, or thorns.
+		amount *= 1.0 - float(wards.get(element, 0.0))
+		_learn("elements", element)
+		_warn(element, "%s! Scatter!" % element.capitalize())
 		if shield > 0.0:
 			var soaked := minf(shield, amount)
 			shield -= soaked
@@ -488,6 +599,25 @@ func take_damage(
 		return health.take_damage(amount)
 	if has_trait("armored"):
 		amount *= 0.65
+	var style := Factions.style_of(weapon_type)
+	if style != "":
+		if style == "magic":
+			amount *= 1.0 - float(wards.get("magic", 0.0))
+		# False Reputation: ready for one way of fighting, met with another.
+		if expected != "" and style != expected and not _surprised:
+			_surprised = true
+			amount *= Factions.SURPRISE
+			DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -24), "Caught off guard!", Color(1.0, 0.85, 0.4), 13)
+			Events.codex_event.emit("off_guard", 1)
+		_learn("styles", style)
+		match style:
+			"ranged":
+				_warn("ranged", "Archer! Spread out!")
+			"magic":
+				_warn("magic", "Sorcery! Ward yourselves!")
+			_:
+				if int(_lessons["styles"].get("melee", 0)) >= 2:
+					_warn("melee", "Shields up!")
 	if "evasive" in modifiers and state != State.WINDUP and randf() < EVADE_CHANCE:
 		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -30), "Evaded", Color(0.85, 0.85, 0.95), 13)
 		velocity = knockback.normalized().rotated(PI / 2.0 * (1 if randf() < 0.5 else -1)) * 260.0
@@ -517,6 +647,10 @@ func take_damage(
 	_animator.scale = Vector2(1.18, 0.84)
 	if health.is_dead():
 		return dealt
+	_maybe_flee()
+	if _hurt_quiet <= 0.0:
+		_hurt_quiet = 0.18
+		_voice("hurt", -4.0)
 	# Poise: a blow only interrupts an enemy that is not mid-attack and has
 	# not just been staggered, and big or armoured enemies shrug off most of
 	# the shove. Without this, quick swings could lock an enemy in place.
@@ -803,9 +937,9 @@ func _chase_velocity(to_target: Vector2, distance: float, delta: float) -> Vecto
 	# Ranged enemies back away when the player gets too close.
 	if _attack["kind"] in ["shoot", "spit"] and distance < _attack["range"] * 0.45:
 		heading = -heading
-	if has_trait("erratic"):
-		_weave += delta * 7.0
-		heading = heading.rotated(sin(_weave) * 0.9)
+	if has_trait("erratic") or spread:
+		_weave += delta * (7.0 if has_trait("erratic") else 4.5)
+		heading = heading.rotated(sin(_weave) * (0.9 if has_trait("erratic") else 0.7))
 	return heading * _speed * _speed_multiplier() + _separation()
 
 
@@ -845,6 +979,35 @@ func _update_modifiers(delta: float) -> void:
 
 
 ## What some modifiers leave behind when the enemy dies.
+## Plays one of this creature's own sounds where it stands. Bosses and the
+## bigger ranks sound deeper.
+func _voice(kind: String, volume_db: float) -> void:
+	var deeper := 0.72 if boss_id != "" else (0.85 if rank >= Rank.CHAMPION else (0.93 if rank == Rank.ELITE else 1.0))
+	Audio.play_creature(enemy_id, kind, global_position, volume_db + (3.0 if boss_id != "" else 0.0), deeper)
+
+
+## Calls out now and then, and its feet fall as it walks, near the player
+## only. On soft ground (snow, sand, mud, ash) it leaves prints.
+func _sound_life(delta: float) -> void:
+	_hurt_quiet = maxf(_hurt_quiet - delta, 0.0)
+	var near := target != null and is_instance_valid(target) and global_position.distance_squared_to(target.global_position) < 700.0 * 700.0
+	if not near:
+		return
+	_call_in -= delta
+	if _call_in <= 0.0:
+		var wild := has_trait("wild") or _data.has("wild")
+		_call_in = randf_range(6.0, 14.0) if wild else randf_range(4.0, 10.0)
+		_voice("idle", -9.0)
+	var moved := velocity.length() * delta
+	if moved > 0.4:
+		_stride += moved
+		var stride_length := 30.0 * maxf(_visual.scale.x, 0.6) * (1.6 if rank >= Rank.MINIBOSS else 1.0)
+		if _stride >= stride_length:
+			_stride = 0.0
+			_voice("step", -17.0 if rank < Rank.MINIBOSS else -9.0)
+			Footsteps.print_for(enemy_id, global_position, velocity)
+
+
 func _death_effects() -> void:
 	if "explosive" in modifiers:
 		var color: Color = MODIFIERS["explosive"]["color"]
@@ -933,6 +1096,109 @@ func _pick_wander() -> void:
 
 
 ## Small push away from nearby enemies so a pack does not stack on one spot.
+## What a blow taught it.
+func _learn(group: String, key: String) -> void:
+	var seen: Dictionary = _lessons[group]
+	seen[key] = int(seen.get(key, 0)) + 1
+
+
+## Shouts what it learned to its kin nearby (now and then), who take it to
+## heart and get ready for it.
+func _warn(kind: String, words: String) -> void:
+	if faction == "" or state == State.DEAD:
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - float(_warned.get(kind, -99.0)) < 6.0:
+		return
+	var heard := false
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var other := node as Enemy
+		if other and other != self and other.faction == faction and other.state != State.DEAD \
+				and other.global_position.distance_to(global_position) < 340.0:
+			other.hear_warning(kind, _lessons)
+			heard = true
+	if not heard:
+		return
+	_warned[kind] = now
+	DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -14), words, Factions.LIST[faction]["color"], 12)
+
+
+## Kin warned it: it learns what the warner learned and gets ready.
+func hear_warning(kind: String, lessons: Dictionary) -> void:
+	for group: String in lessons:
+		for key: String in lessons[group]:
+			var seen: Dictionary = _lessons[group]
+			seen[key] = maxi(int(seen.get(key, 0)), 1)
+	match kind:
+		"ranged":
+			spread = true
+		"melee":
+			if shield <= 0.0:
+				shield_max = maxf(shield_max, health.max_health * 0.2)
+				shield = shield_max
+				if not "shielded" in modifiers:
+					modifiers.append("shielded")
+				RingBurst.spawn(get_parent(), global_position + Vector2(0, -14), MODIFIERS["shielded"]["color"], 36.0)
+				queue_redraw()
+		_:
+			# Sorcery or an element: brace against it, and scatter.
+			wards[kind] = maxf(float(wards.get(kind, 0.0)), 0.25)
+			spread = true
+
+
+## Allies who saw it die learn how it was killed.
+func _witnessed() -> void:
+	var style := Factions.style_of(_last_weapon_type)
+	if faction == "" or style == "":
+		return
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var other := node as Enemy
+		if other and other != self and other.faction == faction and other.global_position.distance_to(global_position) < 300.0:
+			other._learn("styles", style)
+
+
+## A badly hurt monster of a faction may run for it, to carry word home.
+func _maybe_flee() -> void:
+	if _flee_checked or fleeing or faction == "" or rank >= Rank.MINIBOSS or boss_id != "" or is_fragment \
+			or lair_home != Vector2.INF or health.current > health.max_health * 0.25:
+		return
+	_flee_checked = true
+	if randf() < 0.45:
+		fleeing = true
+		state = State.CHASE
+		_visual.modulate = _tint
+		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -14), "Flees!", Color(0.9, 0.9, 0.75), 12)
+
+
+func _flee(delta: float, to_target: Vector2, distance: float) -> void:
+	velocity = -to_target.normalized() * _speed * 1.15 * _ground_speed if distance > 0.0 else Vector2.ZERO
+	velocity += _separation() * 0.3
+	if absf(velocity.x) > 1.0:
+		_visual.scale.x = absf(_visual.scale.x) * signf(velocity.x)
+	move_and_slide()
+	_avoid_getting_stuck(delta)
+	if distance > 620.0:
+		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -10), "Escaped", Color(0.8, 0.8, 0.7), 12)
+		escape()
+		queue_free()
+
+
+## It got away alive: its faction hears all it learned.
+func escape() -> void:
+	if faction == "" or state == State.DEAD:
+		return
+	var told := false
+	for group: String in _lessons:
+		if not (_lessons[group] as Dictionary).is_empty():
+			told = true
+	if not told:
+		return
+	var factions: Factions = get_tree().get_first_node_in_group("factions")
+	if factions:
+		factions.report(faction, _lessons)
+		_lessons = {"styles": {}, "elements": {}}
+
+
 func _separation() -> Vector2:
 	var push := Vector2.ZERO
 	for node in get_tree().get_nodes_in_group("enemies"):
@@ -940,7 +1206,8 @@ func _separation() -> Vector2:
 		if other == null or other == self:
 			continue
 		var offset := global_position - other.global_position
-		var spacing := body_radius + other.body_radius + 8.0
+		# Monsters who know the player shoots keep well apart.
+		var spacing := body_radius + other.body_radius + (64.0 if spread and other.faction == faction else 8.0)
 		if offset.length() < spacing and offset.length() > 0.01:
 			push += offset.normalized() * (spacing - offset.length()) * 6.0
 	return push
@@ -983,12 +1250,18 @@ func _on_died() -> void:
 	velocity = Vector2.ZERO
 	queue_redraw()
 	$Collision.set_deferred("disabled", true)
+	_voice("death", -1.0)
 	_death_effects()
 	var xp := xp_value()
 	DamageNumber.spawn_text(
 		get_parent(), global_position + Vector2(0, -24), "+%d XP" % xp, Color(0.45, 0.7, 1.0), 12
 	)
 	died.emit(self)
+	_witnessed()
+	if fleeing:
+		# Cut down before it could warn its faction.
+		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -16), "Silenced", Color(1.0, 0.85, 0.4), 13)
+		Events.codex_event.emit("silenced", 1)
 	Events.enemy_killed.emit({
 		"id": enemy_id,
 		"name": display_name,

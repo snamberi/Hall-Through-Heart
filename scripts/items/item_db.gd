@@ -9,7 +9,8 @@ const ICONS: Texture2D = preload("res://assets/icons/items.png")
 const ICON_SIZE := 22
 const ICON_COLUMNS := 8
 const GOLD_ICON := 17
-const MAX_STACK := 999
+## The most of one thing a single bag or chest slot holds.
+const MAX_STACK := 128
 
 ## Index is the rarity number stored on items.
 ## "mods": random modifiers rolled. "power": multiplier on base damage/armor.
@@ -665,8 +666,34 @@ const ITEMS := {
 		"value": 40, "text": "Baked for the Harvest Fair. +8% maximum health and +1 health a second for 10 minutes."},
 	"mulled_cider": {"name": "Mulled Cider", "icon": 69, "tint": Color("d08040"), "material_rarity": 2, "use": {"buff": "food", "name": "Warmed Through", "duration": 600.0, "mods": {"frost_resist": {"flat": 0.3}, "stamina_regen": {"percent": 0.25}}},
 		"value": 40, "text": "Spiced and steaming, from the Frost Market. +30% frost resistance and stamina back 25% faster for 10 minutes."},
+	"bottomless_satchel": {"name": "Bottomless Satchel", "icon": 164, "material_rarity": 5, "satchel": true, "value": 25000,
+		"text": "Sewn from rift-cloth around a heartstone clasp. Use it to bind it to you: every material you carry goes into it, and it never fills."},
 	"rift_shard": {"name": "Rift Shard", "icon": 154, "material_rarity": 3, "value": 120,
 		"text": "A splinter of a closed Heart Rift, still beating faintly. Runes are bound with it."},
+	# --- more walls
+	"sandstone_wall": {"name": "Sandstone Wall", "icon": 42, "tint": Color("e0c088"), "wall": "sandstone", "material_rarity": 0, "place": "wall", "value": 9, "text": "Warm cut sandstone in long slabs. Walls join their neighbours."},
+	"dark_brick_wall": {"name": "Dark Brick Wall", "icon": 126, "tint": Color("7a6878"), "wall": "dark_brick", "material_rarity": 1, "place": "wall", "value": 14, "text": "Smoke-dark bricks in pale mortar. Walls join their neighbours."},
+	"ice_wall": {"name": "Ice Wall", "icon": 132, "tint": Color("bfe8ff"), "wall": "ice", "material_rarity": 1, "place": "wall", "value": 16, "text": "Blocks of clear blue ice that never melt. Walls join their neighbours."},
+	"obsidian_wall": {"name": "Obsidian Wall", "icon": 128, "tint": Color("6a5a84"), "wall": "obsidian", "material_rarity": 3, "place": "wall", "value": 70, "text": "Black glass in tall slabs, edged with violet. Walls join their neighbours."},
+	"cobble_wall": {"name": "Cobblestone Wall", "icon": 127, "tint": Color("a89e8e"), "wall": "cobble", "material_rarity": 0, "place": "wall", "value": 7, "text": "Rough field stones and creeping ivy. Walls join their neighbours."},
+	# --- more ground
+	"packed_snow": {"name": "Packed Snow", "icon": 42, "tint": Color("eef4ff"), "ground": TerrainTiles.Type.SNOW, "material_rarity": 0, "place": "ground", "value": 2, "text": "Lays a tile of packed snow outdoors."},
+	"salt_flat": {"name": "Salt Flat", "icon": 42, "tint": Color("f0ecd8"), "ground": TerrainTiles.Type.SALT, "material_rarity": 0, "place": "ground", "value": 2, "text": "Lays a tile of white salt crust."},
+	"ash_heap": {"name": "Ash Heap", "icon": 42, "tint": Color("8a8a90"), "ground": TerrainTiles.Type.ASH, "material_rarity": 0, "place": "ground", "value": 2, "text": "Lays a tile of grey ash."},
+	"clay_mud": {"name": "Clay Mud", "icon": 42, "tint": Color("8a6a4a"), "ground": TerrainTiles.Type.MUD, "material_rarity": 0, "place": "ground", "value": 2, "text": "Lays a tile of soft brown mud."},
+	"dry_grass_turf": {"name": "Dry Grass Turf", "icon": 44, "tint": Color("b0a060"), "ground": TerrainTiles.Type.DEAD_GRASS, "material_rarity": 0, "place": "ground", "value": 2, "text": "Lays a tile of dry yellow grass."},
+	"crimson_moss": {"name": "Crimson Moss", "icon": 44, "tint": Color("c04a5a"), "ground": TerrainTiles.Type.CRIMSON, "material_rarity": 1, "place": "ground", "value": 4, "text": "Lays a tile of red moss from the Crimson Wastes."},
+	"mushroom_turf": {"name": "Mushroom Turf", "icon": 44, "tint": Color("8a6ac0"), "ground": TerrainTiles.Type.FUNGAL, "material_rarity": 1, "place": "ground", "value": 4, "text": "Lays a tile of spongy fungal ground."},
+	"cinder_path": {"name": "Cinder Path", "icon": 42, "tint": Color("5a4a4a"), "ground": TerrainTiles.Type.CINDER, "material_rarity": 0, "place": "ground", "value": 3, "text": "Lays a tile of black cinders."},
+	# --- more furniture
+	"anvil": {"name": "Anvil", "decor": Prop.Decor.ANVIL, "icon": 54, "material_rarity": 1, "place": "anvil", "value": 90, "text": "A smith's anvil on an oak stump. Use it to set it down."},
+	"weapon_rack": {"name": "Weapon Rack", "decor": Prop.Decor.WEAPON_RACK, "icon": 54, "material_rarity": 0, "place": "weapon_rack", "value": 60, "text": "A rack with a sword, a spear and an axe. Use it to set it down."},
+	"bench": {"name": "Bench", "decor": Prop.Decor.BENCH, "icon": 54, "material_rarity": 0, "place": "bench", "value": 20, "text": "A plain wooden bench. Use it to set it down."},
+	"hay_bale": {"name": "Hay Bale", "decor": Prop.Decor.HAY_BALE, "icon": 54, "material_rarity": 0, "place": "hay_bale", "value": 12, "text": "A tied bale of hay. Use it to set it down."},
+	"flower_bed": {"name": "Flower Bed", "decor": Prop.Decor.FLOWER_BED, "icon": 54, "material_rarity": 0, "place": "flower_bed", "value": 24, "text": "A wooden box of flowers. Use it to set it down."},
+	"cupboard": {"name": "Cupboard", "decor": Prop.Decor.CUPBOARD, "icon": 54, "material_rarity": 1, "place": "cupboard", "value": 60, "text": "A tall painted cupboard with plates on top. Use it to set it down."},
+	"fountain": {"name": "Fountain", "decor": Prop.Decor.FOUNTAIN, "icon": 54, "material_rarity": 2, "place": "fountain", "value": 220, "text": "A round stone fountain. Outdoors only. Use it to set it down."},
+	"stone_planter": {"name": "Stone Planter", "decor": Prop.Decor.STONE_PLANTER, "icon": 54, "material_rarity": 0, "place": "stone_planter", "value": 30, "text": "A square stone planter with a trimmed shrub. Use it to set it down."},
 	"trophy_stand": {"name": "Trophy Stand", "decor": Prop.Decor.TROPHY_STAND, "icon": 149, "material_rarity": 1, "place": "trophy_stand", "value": 120,
 		"text": "A stand for a beaten boss's trophy. Set it inside a house, then choose a trophy for it: each one on show gives a small lasting bonus."},
 	"storage_chest": {"name": "Storage Chest", "icon": 55, "material_rarity": 0, "place": "chest", "value": 50, "text": "Holds 24 stacks. Use it from your bag to set it down."},
@@ -924,6 +951,16 @@ static func is_material(item_id: String) -> bool:
 	return not def.is_empty() and not def.has("slot") and not def.has("use") and not def.has("place") and not def.has("tool") \
 		and not def.has("backpack") and not def.has("relic") and not def.has("belt") and not def.has("gem") and not def.get("currency", false) \
 		and not def.has("mount") and not def.has("boat") and not def.has("treasure_map")
+
+
+## What the Bottomless Satchel takes: materials only (ores, ingots, wood,
+## herbs, hides, monster parts, runes, shards...), not gear for pets or
+## mounts, keys, blade pieces or anything that is used or worn.
+static func is_satchel_material(item_id: String) -> bool:
+	if not is_material(item_id):
+		return false
+	var def: Dictionary = ITEMS[item_id]
+	return not (def.has("pet_gear") or def.has("tack") or def.has("blade_piece") or def.has("satchel")) and not item_id in ["dungeon_key", "boss_trophy", "festival_token", "blood_token"]
 
 
 ## A material's rarity as found: its usual one, sometimes one or two better

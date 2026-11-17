@@ -7,11 +7,12 @@ const SHEET: Texture2D = preload("res://assets/sprites/props.png")
 const FRAMES := 14
 const REACH := 70.0
 const DECOR: Texture2D = preload("res://assets/sprites/decor.png")
-const DECOR_FRAMES := 41
+const DECOR_FRAMES := 49
 enum Decor { FLOOR, RUBBLE, STATUE, BRAZIER, BANNER, BONES, CRATE, BARREL, WELL, FENCE, LANTERN, STALL, SIGNPOST,
 	RUG, SHELF, PLANT_POT, TABLE, CHAIR, CANDLES, CAGE, TENT, OBELISK, PALISADE, SPIKE_TRAP, BALLISTA, SOIL, SCARECROW,
 	TORCH, FIREPLACE, WAYSTONE, WAYSTONE_LIT, GRAVESTONE, RUINED_TOWER, CART,
-	ROOT_CUTTER, ROOT_DELVER, ROOT_TENDER, ROOT_HOLLOW, FARMHOUSE, FURNACE, TROPHY_STAND }
+	ROOT_CUTTER, ROOT_DELVER, ROOT_TENDER, ROOT_HOLLOW, FARMHOUSE, FURNACE, TROPHY_STAND,
+	ANVIL, WEAPON_RACK, BENCH, HAY_BALE, FLOWER_BED, CUPBOARD, FOUNTAIN, STONE_PLANTER }
 static var LIGHT: Texture2D = _make_light()
 ## Frame numbers in the sheet.
 enum Art { PILLAR, WALL, CHEST, CHEST_OPEN, ALTAR, CAVE, PORTAL, LADDER, TABLE, BED, DOOR, CAMPFIRE, TOTEM, HOUSE }
@@ -196,6 +197,12 @@ func add_light(strength: float = 0.9, reach: float = 1.6, tint := Color(1.0, 0.8
 		flame.smoke = entry[2]
 		flame.kind = entry[3]
 		add_child(flame)
+	# Simple lighting (graphics settings): the flame, but no glow round it.
+	if GameSettings.lighting == 0:
+		return
+	if GameSettings.lighting >= 3:
+		strength *= 1.12
+		reach *= 1.15
 	var light := FlickerLight.new()
 	light.texture = LIGHT
 	light.texture_scale = reach

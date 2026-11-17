@@ -349,3 +349,208 @@ func test_village_projects(t: TestContext) -> void:
 	player.buffs.add("well_rested", "Well Rested", 60.0, {"xp_gain": {"flat": 0.1}})
 	player.leveling.add_xp(10)
 	t.check(player.leveling.level > level or player.leveling.xp - xp == 11, "well rested gives a tenth more experience")
+
+
+func test_every_creature_has_its_own_sounds(t: TestContext) -> void:
+	for id: String in EnemyDB.ENEMIES:
+		for kind: String in ["idle", "hurt", "death", "step"]:
+			t.check(Audio.creature_stream(id, kind) != null, "%s has a %s sound" % [id, kind])
+		t.check(Footsteps.CREATURE_FEET.has(id), "%s's feet are known" % id)
+	t.check(Audio.creature_stream("husk", "idle") != Audio.creature_stream("rotten_corpse", "idle"), "kin sound different")
+
+
+func test_graphics_presets_and_the_active_area(t: TestContext) -> void:
+	var was := GameSettings.graphics_preset
+	GameSettings.apply_preset("low")
+	t.equal(GameSettings.shaders, "off", "low turns shaders off")
+	t.equal(GameSettings.load_radius(), 1, "low loads a short way")
+	t.check(GameSettings.particle_amount(40) == 10, "low draws a quarter of the particles")
+	t.check(TerrainTiles.ground_material() == null, "no ground shader with shaders off")
+	GameSettings.set_value("lighting", 3)
+	t.equal(GameSettings.graphics_preset, "custom", "changing one value alone makes the preset custom")
+	GameSettings.apply_preset("ultra")
+	t.equal(GameSettings.load_radius(), 4, "ultra loads furthest")
+	t.check(GameSettings.particle_amount(40) == 60, "ultra draws half again as many particles")
+	# Far things sleep, near things wake.
+	var area := ActiveArea.new()
+	var player := Node2D.new()
+	var near := Node2D.new()
+	var far := Node2D.new()
+	t.tree.root.add_child(player)
+	t.tree.root.add_child(near)
+	t.tree.root.add_child(far)
+	t.tree.root.add_child(area)
+	near.add_to_group("critters")
+	far.add_to_group("critters")
+	near.global_position = Vector2(200, 0)
+	far.global_position = Vector2(9000, 0)
+	area.setup(player)
+	area.refresh()
+	t.equal(far.process_mode, Node.PROCESS_MODE_DISABLED, "a far creature stops thinking")
+	t.equal(near.process_mode, Node.PROCESS_MODE_INHERIT, "a near one keeps on")
+	far.global_position = Vector2(300, 0)
+	area.refresh()
+	t.equal(far.process_mode, Node.PROCESS_MODE_INHERIT, "and wakes when the player comes near")
+	for node: Node in [area, player, near, far]:
+		node.queue_free()
+	GameSettings.apply_preset(was if was in GameSettings.PRESETS else "high")
+
+
+func test_flight_is_won_in_the_trial_of_panic(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var trial: FlightTrial = main.get_node("FlightTrial")
+	var instances: Instances = main.get_node("Instances")
+	var shrine: Vector2i = (main.get_node("World") as World).generator.sky_shrine_cell()
+	t.check(Vector2(shrine).length() > 700.0, "the Sky Shrine stands far out (%s)" % shrine)
+	trial.enter(player)
+	await t.frames(3)
+	t.check(instances.is_inside() and instances.room.title == "Puzzlementson", "the shrine opens on Puzzlementson")
+	t.equal(trial.solved, 0, "no puzzle solved yet")
+	# Out of order does nothing; dying loses the way.
+	trial._solve(3)
+	t.equal(trial.solved, 0, "puzzles are solved in order")
+	for k in 3:
+		trial._solve(k)
+	t.equal(trial.solved, 3, "three solved")
+	instances.leave()
+	await t.frames(2)
+	t.equal(trial.solved, 0, "leaving (or dying) starts the trial over")
+	t.check(not player.flight_unlocked, "no wings yet")
+	# All ten, the Edge, the fall.
+	trial.enter(player)
+	await t.frames(3)
+	for k in 10:
+		trial._solve(k)
+	t.equal(trial.solved, 10, "all ten puzzles solved")
+	trial._start_fall()
+	await t.frames(3)
+	t.check(player.falling, "the player falls")
+	t.check(instances.room.title == "The Trial of Panic", "into the Trial of Panic")
+	player.global_position = Vector2(player.global_position.x, trial._fall_end + 4.0)
+	await t.frames(4)
+	t.check(player.flight_unlocked, "surviving the fall awakens flight")
+	t.check(player.flying and not instances.is_inside(), "and the player rises into the open sky")
+	t.check(Appearance.layers({"race": "human", "flight_wings": true}).get("wings", {}).get("sheet", "") == "wings_3", "with the wings of flight")
+	player.toggle_flight()
+	t.check(not player.flying and player.collision_mask == 1, "T lands again")
+	t.check(player.save_data().get("flight_unlocked", false), "flight is kept in the save")
+	t.close_game()
+
+
+func test_the_world_remembers(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var world: World = main.get_node("World")
+	var memory: WorldMemory = main.get_node("WorldMemory")
+	var here := world.world_to_cell(player.global_position)
+	# Felling: stumps, then a clearing.
+	for i in WorldMemory.CLEARING:
+		memory.note(here, "chops")
+	t.equal(memory.count(here, "chops"), WorldMemory.CLEARING, "felled trees are counted for the area")
+	var spawner: ResourceSpawner = main.get_node("Resources")
+	var stump := spawner._stump(player.global_position)
+	t.check(stump is ResourceSpawner.Stump, "a felled tree leaves a stump")
+	stump.queue_free()
+	# Footsteps wear a trail.
+	var tile := here + Vector2i(3, 0)
+	memory.trails["%d,%d" % [tile.x, tile.y]] = WorldMemory.TRAIL
+	t.equal(memory.wear(tile), 2, "a well-walked tile is a dirt trail")
+	t.equal(memory.wear(tile + Vector2i(9, 9)), 0, "an unwalked one is not")
+	# Death three times in a place grows a Sorrow Bloom; a boss leaves a scar.
+	for i in WorldMemory.SORROW:
+		memory.note(here, "deaths")
+	memory.boss_fell("hollow_king")
+	memory._show_near(player.global_position)
+	var blooms := memory.get_children().filter(func(n: Node) -> bool: return n is WorldMemory.SorrowBloom)
+	var scars := memory.get_children().filter(func(n: Node) -> bool: return n is WorldMemory.BossScar)
+	t.equal(blooms.size(), 1, "a Sorrow Bloom grows where the player fell again and again")
+	t.equal(scars.size(), 1, "the ground stays scarred where a boss fell")
+	(blooms[0] as WorldMemory.SorrowBloom)._kneel(player)
+	t.check(player.buffs.has("sorrows_lesson"), "kneeling at the bloom teaches Sorrow's Lesson")
+	# Villagers have heard about it all.
+	var talk := memory.rumours(here)
+	t.check(talk.size() >= 2, "villagers speak of what happened nearby (%d rumours)" % talk.size())
+	# Blood draws monsters; magic sharpens their senses.
+	for i in 120:
+		memory.note(here, "kills")
+	for i in 60:
+		memory.note(here, "magic")
+	t.check(memory.violence(here) > 1.2, "more monsters stir where much blood was spilled")
+	t.check(memory.harmonics(here) > 1.4, "monsters hear further where magic was cast")
+	# Abandoned camps count their days.
+	t.equal(memory.days_abandoned("camp:test", 3), 0, "a camp's first day empty")
+	t.equal(memory.days_abandoned("camp:test", 8), 5, "and five days later")
+	var saved := memory.save_data()
+	t.check(saved["scars"].size() == 1 and saved["areas"].size() >= 1, "the memory is kept in the save")
+	# Resonance: the song from the inscription opens the hidden chamber.
+	var structures: Structures = main.get_node("Structures")
+	var placed: Array = []
+	structures._resonance(here + Vector2i(20, 0), "ruin:test", 5, placed)
+	var stones := placed.filter(func(n: Node) -> bool: return n is Prop and (n as Prop).prompt_text.begins_with("Strike the"))
+	t.equal(stones.size(), 4, "a ruin with four chime stones")
+	for node: Node in placed:
+		structures.add_child(node)
+	var song := RandomNumberGenerator.new()
+	song.seed = hash("ruin:test:song")
+	for i in 5:
+		var index := song.randi_range(0, 3)
+		(stones[index] as Prop).on_interact.call(player)
+	t.check(structures.used.has("ruin:test:resonance"), "the song struck in order wakes the ruin")
+	t.check(placed.any(func(n: Node) -> bool: return n is Prop and (n as Prop).prompt_text == "Descend into the hidden chamber"), "and a stair opens to a hidden chamber")
+	for node: Node in placed:
+		node.queue_free()
+	t.close_game()
+
+
+func test_factions_learn_how_you_fight(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var spawner: EnemySpawner = main.get_node("Enemies")
+	var factions: Factions = main.get_node("Factions")
+	var at := player.global_position + Vector2(400, 0)
+	t.equal(Factions.of("husk"), "hollow", "husks are of the Hollow Host")
+	t.equal(Factions.of("deer"), "", "deer belong to no faction")
+	# One shot with a bow, and it gets away: the Host hears of an archer.
+	var scout := spawner.spawn_at(at, 1, Enemy.Rank.NORMAL, "husk")
+	scout.take_damage(1.0, Vector2.ZERO, false, "bows")
+	scout.escape()
+	t.check(factions.knows("hollow", "styles", "ranged") > 0.0, "an escaped husk tells of the bow")
+	t.equal(factions.knows("feral", "styles", "ranged"), 0.0, "other factions know nothing of it")
+	scout.queue_free()
+	factions.report("hollow", {"styles": {"ranged": 9}})
+	t.equal(factions.belief("hollow"), "ranged", "the Hollow Host now believe you an archer")
+	# Their next come ready for arrows (spread out), not for blades.
+	var spread := 0
+	var fresh: Array[Enemy] = []
+	for i in 8:
+		var husk := spawner.spawn_at(at + Vector2(i * 70, 200), 1, Enemy.Rank.NORMAL, "husk")
+		fresh.append(husk)
+		if husk.spread:
+			spread += 1
+	t.check(spread >= 3, "most come spread out (%d of 8)" % spread)
+	t.equal(fresh[0].expected, "ranged", "and expect a bow")
+	# False Reputation: a sword catches them off guard.
+	var before := fresh[0].health.current
+	fresh[0].take_damage(10.0, Vector2.ZERO, false, "swords")
+	t.check(is_equal_approx(before - fresh[0].health.current, 10.0 * Factions.SURPRISE), "the first sword blow lands harder (%.1f)" % (before - fresh[0].health.current))
+	before = fresh[0].health.current
+	fresh[0].take_damage(10.0, Vector2.ZERO, false, "swords")
+	t.check(is_equal_approx(before - fresh[0].health.current, 10.0), "only the first")
+	# Warnings: fire makes kin brace; blades make them raise shields.
+	var a := spawner.spawn_at(at + Vector2(0, 400), 1, Enemy.Rank.NORMAL, "husk")
+	var b := spawner.spawn_at(at + Vector2(60, 400), 1, Enemy.Rank.NORMAL, "husk")
+	a.take_damage(2.0, Vector2.ZERO, false, "", "fire")
+	t.check(float(b.wards.get("fire", 0.0)) > 0.0 and b.spread, "a husk burned shouts a warning: its kin brace against fire")
+	a.take_damage(1.0, Vector2.ZERO, false, "axes")
+	a.take_damage(1.0, Vector2.ZERO, false, "axes")
+	t.check(b.shield > 0.0, "struck twice up close, it calls shields up")
+	# Knowledge fades while the player keeps away.
+	var sure := factions.knows("hollow", "styles", "ranged")
+	(factions.known["hollow"] as Dictionary)["day"] = int((factions.known["hollow"] as Dictionary)["day"]) - 3
+	t.check(factions.knows("hollow", "styles", "ranged") < sure * 0.5, "three days away and they forget much of it")
+	t.check(not factions.rumours().is_empty() or factions.belief("hollow") == "", "villagers repeat what the monsters say")
+	t.check(factions.save_data()["known"].has("hollow"), "faction knowledge is kept in the save")
+	for enemy: Enemy in fresh + [a, b]:
+		enemy.queue_free()
+	t.close_game()
