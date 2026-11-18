@@ -34,6 +34,15 @@ func _ready() -> void:
 	if _active_seed == 0:
 		_active_seed = int(randi())
 	var saved_world := SaveGame.get_section("world")
+	var visiting := Net.is_guest() and SaveGame.guest
+	if visiting:
+		# Someone else's world: their seed, their rules, their hour.
+		_active_seed = int(Net.world.get("seed", _active_seed))
+		# Never hardcore as a guest: a death in someone else's world must not
+		# delete the visitor's own (a server's permadeath bars them instead).
+		Difficulty.hardcore = false
+		Difficulty.current = str(Net.world.get("difficulty", "normal"))
+		saved_world = {"day": int(Net.world.get("day", 1)), "time": float(Net.world.get("time", 0.3))}
 	_day_night.day = maxi(int(saved_world.get("day", 1)), 1)
 	_day_night.time = clampf(float(saved_world.get("time", _day_night.time)), 0.0, 0.999)
 	_day_night.setup(_player)
@@ -178,6 +187,21 @@ func _ready() -> void:
 	ground_fx.name = "GroundFX"
 	add_child(ground_fx)
 	ground_fx.setup(_player, _world, _day_night)
+	# What fights leave on the ground.
+	var marks := FightMarks.new()
+	marks.name = "FightMarks"
+	add_child(marks)
+	marks.setup(_player)
+	# The wind made visible, and the year turning.
+	var wind_fx := WindFX.new()
+	wind_fx.name = "WindFX"
+	add_child(wind_fx)
+	wind_fx.setup(_player, _world, _day_night)
+	# What stands by still water, held upside down in it.
+	var reflections := Reflections.new()
+	reflections.name = "Reflections"
+	add_child(reflections)
+	reflections.setup(_player, _world, ground_fx)
 	$Npcs.setup(_world)
 	var villages: Villages = $Villages
 	_world.levelled = func(cell: Vector2i) -> bool: return _structures.is_reserved(cell) or villages.is_built_up(cell)
@@ -190,6 +214,13 @@ func _ready() -> void:
 		_player.global_position = resume
 		_player.camera.reset_smoothing()
 		_world.load_around_now(resume)
+	if visiting and Net.world.get("spawn") is Vector2:
+		# Wake beside the host.
+		var near: Vector2 = Net.world["spawn"] + Vector2(48, 24)
+		var spot := _world.cell_to_world(_world.generator.find_walkable_near(_world.world_to_cell(near)))
+		_player.global_position = spot
+		_player.camera.reset_smoothing()
+		_world.load_around_now(spot)
 	_world.target = _player
 	_spawner.setup(_world, _player)
 	_loot.setup(_player)
@@ -230,11 +261,31 @@ func _ready() -> void:
 	shadows.name = "Shadows"
 	add_child(shadows)
 	shadows.setup(_player, pact)
+	# What the player's race does that no other can.
+	var race_traits := RaceTraits.new()
+	race_traits.name = "RaceTraits"
+	add_child(race_traits)
+	race_traits.setup(_player, _day_night)
+	# What a Necromancer raises and a Spellcaster conjures.
+	var summons := Summons.new()
+	summons.name = "Summons"
+	_player.add_child(summons)
+	summons.setup(_player)
 	# Your presence, let loose.
 	var aura := DreadAura.new()
 	aura.name = "DreadAura"
 	_player.add_child(aura)
 	aura.setup(_player)
+	# Thumbs on a phone.
+	var touch := TouchControls.new()
+	touch.name = "TouchControls"
+	add_child(touch)
+	touch.setup(_player)
+	# Playing together over the network.
+	var party := Party.new()
+	party.name = "Party"
+	add_child(party)
+	party.setup(_player, _day_night, _instances)
 	_menus.setup(_player)
 	_debug_hud.setup(_world, _player)
 	_player.died.connect(_on_player_died)

@@ -27,6 +27,12 @@ static func fire(player: Player, direction: Vector2, config: Dictionary, multipl
 	var projectile := Projectile.new()
 	projectile._player = player
 	projectile._direction = direction
+	# Keen-eyed races send their shots faster and further.
+	var aim := float(RaceTraits.value(player.race(), "aim", 1.0)) if player else 1.0
+	if aim != 1.0:
+		config = config.duplicate()
+		config["speed"] = float(config.get("speed", 600.0)) * aim
+		config["range"] = float(config.get("range", 520.0)) * aim
 	projectile._config = config
 	projectile._multiplier = multiplier
 	projectile.position = player.global_position + Vector2(0, -14) + direction * 18.0
@@ -93,6 +99,8 @@ func _finish() -> void:
 	var blast: float = _config.get("explode", 0.0)
 	if blast > 0.0:
 		RingBurst.spawn(get_parent(), global_position, color, blast)
+		var status: String = str((_config.get("status", {}) as Dictionary).get("status", "")) if _config.get("status") is Dictionary else ""
+		FightMarks.leave(get_tree(), FightMarks.for_blast(status, color), global_position + Vector2(0, 12))
 		_player.shake_camera(6.0)
 		var caught: Array = _hit.duplicate()
 		_player.strike_circle(global_position, blast, _multiplier, _config.get("knockback", 200.0), caught)

@@ -5,16 +5,17 @@ extends Control
 const GAME := "res://scenes/main.tscn"
 ## The logo and the panorama behind everything (tools/generate_title.py):
 ## the sky stands still; the layers in front drift past at their own pace,
-## in whole art pixels, wrapping round.
+## a screen pixel at a time (so they glide rather than hop a whole art
+## pixel at once), wrapping round.
 const LOGO: Texture2D = preload("res://assets/ui/logo.png")
 const SKY: Texture2D = preload("res://assets/ui/title_sky.png")
 const SKY_SIZE := Vector2(427, 240)
 const LAYER_WIDTH := 640.0
 ## [picture, art pixels a second]
 const LAYERS := [
-	[preload("res://assets/ui/title_far.png"), 1.0],
-	[preload("res://assets/ui/title_hills.png"), 3.0],
-	[preload("res://assets/ui/title_woods.png"), 8.0],
+	[preload("res://assets/ui/title_far.png"), 1.5],
+	[preload("res://assets/ui/title_hills.png"), 4.0],
+	[preload("res://assets/ui/title_woods.png"), 10.0],
 ]
 
 var _pages: Dictionary[String, Control] = {}
@@ -27,11 +28,17 @@ var _difficulty_buttons: Dictionary[String, Button] = {}
 var _difficulty_text: Label
 var _armed_delete := ""
 var _hardcore: CheckBox
-var _class := "adventurer"
+var _class := "warrior"
 var _class_buttons: Dictionary[String, Button] = {}
 var _class_text: RichTextLabel
 var _figure: LookPreview
 var _editor: AppearanceEditor
+var _servers: ServersPage
+## "Your server is running": shown on the title while one of ours is up.
+var _running_banner: PanelContainer
+var _running_text: Label
+var _running_id := ""
+var _banner_left := 0.0
 
 
 func _ready() -> void:
@@ -48,6 +55,15 @@ func _ready() -> void:
 	_pages["home"] = _home_page()
 	_pages["load"] = _load_page()
 	_pages["new"] = _new_page()
+	var together := MultiplayerPage.new()
+	together.back.connect(show_page.bind("home"))
+	together.play.connect(_enter_world)
+	together.servers.connect(show_page.bind("servers"))
+	_pages["together"] = together
+	_servers = ServersPage.new()
+	_servers.back.connect(show_page.bind("together"))
+	_servers.play.connect(_enter_world)
+	_pages["servers"] = _servers
 	var settings := SettingsPanel.new()
 	settings.closed.connect(show_page.bind("home"))
 	_pages["settings"] = _framed(settings)
@@ -55,6 +71,11 @@ func _ready() -> void:
 		center.add_child(page)
 	stack.queue_free()
 	show_page("home")
+
+
+func _enter_world(id: String, as_guest: bool) -> void:
+	SaveGame.use_slot(id, as_guest)
+	get_tree().change_scene_to_file(GAME)
 
 
 func show_page(page: String) -> void:
@@ -82,7 +103,7 @@ func _draw() -> void:
 	for layer: Array in LAYERS:
 		var picture: Texture2D = layer[0]
 		var width := LAYER_WIDTH * scale
-		var shift := fmod(floorf(now * float(layer[1])), LAYER_WIDTH) * scale
+		var shift := fmod(floorf(now * float(layer[1]) * scale), width)
 		var x := origin.x - shift
 		while x < size.x:
 			draw_texture_rect(picture, Rect2(Vector2(x, origin.y), Vector2(width, view.y)), false)
@@ -92,7 +113,7 @@ func _draw() -> void:
 		var seed := float(index) * 37.13
 		var drift := fmod(now * (0.02 + fmod(seed, 0.03)) + fmod(seed, 1.0), 1.0)
 		var at := Vector2(fmod(seed * 91.7, size.x), size.y * 0.92 - drift * size.y * 0.7)
-		draw_rect(Rect2((at / scale).floor() * scale, Vector2(scale, scale)), Color(1.0, 0.55, 0.3, 0.55 * (1.0 - drift)))
+		draw_rect(Rect2(at.floor(), Vector2(scale, scale)), Color(1.0, 0.55, 0.3, 0.55 * (1.0 - drift)))
 
 
 ## The heartbeat: two quick thumps, then a rest (0 to 1).
@@ -101,7 +122,49 @@ static func _beat(now: float) -> float:
 	return maxf(exp(-pow((t - 0.1) / 0.06, 2.0)), 0.7 * exp(-pow((t - 0.32) / 0.06, 2.0)))
 
 
-func _process(_delta: float) -> void:
+## A server of ours is up (perhaps from before the game was opened): say
+## so, with a way straight back in.
+func _running_banner_panel() -> PanelContainer:
+	_running_banner = PanelContainer.new()
+	_running_banner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_running_banner.visible = false
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	_running_banner.add_child(row)
+	var words := VBoxContainer.new()
+	row.add_child(words)
+	words.add_child(UITheme.heading("Your Server Is Running", 18))
+	_running_text = UITheme.label("", 14, UITheme.DIM)
+	words.add_child(_running_text)
+	var rejoin := UITheme.primary_button("Rejoin", func() -> void:
+		show_page("servers")
+		_servers.rejoin(_running_id)
+	, 120.0)
+	rejoin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(rejoin)
+	var manage := UITheme.button("Manage", show_page.bind("servers"), 110.0)
+	manage.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(manage)
+	return _running_banner
+
+
+func _refresh_banner() -> void:
+	var server := ServerStore.running()
+	_running_banner.visible = not server.is_empty()
+	if server.is_empty():
+		_running_id = ""
+		return
+	_running_id = server["id"]
+	var status: Dictionary = server["status"]
+	_running_text.text = "%s  -  world %s  -  %d/%d players  -  day %d" % [server["config"]["name"], server["config"]["world_name"],
+		int(status.get("player_count", 0)), int(status.get("max_players", 8)), int(status.get("day", 1))]
+
+
+func _process(delta: float) -> void:
+	_banner_left -= delta
+	if _banner_left <= 0.0 and _pages.has("home") and _pages["home"].visible:
+		_banner_left = 2.0
+		_refresh_banner()
 	queue_redraw()
 	# A page too big for a small window (or a large interface size) shrinks to fit.
 	var room := get_viewport().get_visible_rect().size - Vector2(24.0, 24.0)
@@ -140,6 +203,7 @@ func _home_page() -> Control:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 24.0
 	box.add_child(gap)
+	box.add_child(_running_banner_panel())
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(panel)
@@ -151,6 +215,7 @@ func _home_page() -> Control:
 	play.custom_minimum_size.y = 56.0
 	UITheme.font_size(play, 24)
 	buttons.add_child(play)
+	buttons.add_child(UITheme.button("Multiplayer", show_page.bind("together"), 320.0))
 	buttons.add_child(UITheme.button("Settings", show_page.bind("settings"), 320.0))
 	buttons.add_child(UITheme.button("Quit", get_tree().quit, 320.0))
 	return box
@@ -410,10 +475,10 @@ func _new_page() -> Control:
 	classes.add_theme_constant_override("h_separation", 6)
 	classes.add_theme_constant_override("v_separation", 6)
 	class_box.add_child(classes)
-	for id: String in HeroClasses.CLASSES:
+	for id: String in HeroClasses.CHOICES:
 		var data: Dictionary = HeroClasses.CLASSES[id]
 		var button := Button.new()
-		button.text = "  " + (data["name"] if id != "adventurer" else "Decide later")
+		button.text = "  " + data["name"]
 		button.icon = ItemDB.icon(data["icon"])
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.toggle_mode = true
@@ -526,7 +591,7 @@ func _new_page() -> Control:
 	_next_button = UITheme.primary_button("Next  >", _step_next, 240.0)
 	buttons.add_child(_next_button)
 	_choose_difficulty("normal")
-	_choose_class("adventurer")
+	_choose_class("warrior")
 	_on_look_changed(_appearance)
 	_show_step("look")
 	return _framed(box)
@@ -594,7 +659,7 @@ func _randomise_look() -> void:
 func _randomise_all() -> void:
 	_remember()
 	_set_look(Appearance.random())
-	_choose_class(HeroClasses.CLASSES.keys().pick_random())
+	_choose_class(HeroClasses.CHOICES.pick_random())
 
 
 func _remember() -> void:
@@ -643,10 +708,7 @@ func _update_summary() -> void:
 	var seed_words := _seed_field.text.strip_edges() if _seed_field.text.strip_edges() != "" else "random"
 	var lines: PackedStringArray = []
 	lines.append("[color=#%s]Race[/color]  [color=#%s]%s[/color]  [color=#%s](for life)[/color]" % [dim, gold, Appearance.RACES[worn["race"]]["name"], dim])
-	if _class == "adventurer":
-		lines.append("[color=#%s]Class[/color]  [color=#%s]Adventurer[/color]  [color=#%s](choose for good at level %d)[/color]" % [dim, gold, dim, HeroClasses.CHOICE_LEVEL])
-	else:
-		lines.append("[color=#%s]Class[/color]  [color=#%s]%s[/color]  [color=#%s](for life; its abilities open at level %d)[/color]" % [dim, gold, HeroClasses.CLASSES[_class]["name"], dim, HeroClasses.CHOICE_LEVEL])
+	lines.append("[color=#%s]Class[/color]  [color=#%s]%s[/color]  [color=#%s](for life; its first ability is yours from the start)[/color]" % [dim, gold, HeroClasses.CLASSES[_class]["name"], dim])
 	lines.append("[color=#%s]World[/color]  [color=#%s]%s[/color]  [color=#%s]·  seed %s  ·[/color]  [color=#%s]%s[/color]" % [dim, gold, world_name, dim, seed_words,
 		UITheme.BAD.to_html(false) if _hardcore.button_pressed else gold, "Hardcore (Insane)" if _hardcore.button_pressed else Difficulty.display_name(_difficulty)])
 	_summary.text = "\n".join(lines)
@@ -683,7 +745,15 @@ func _choose_class(id: String) -> void:
 		var weapons: PackedStringArray = []
 		for weapon: String in data["weapons"]:
 			weapons.append(weapon.capitalize())
-		lines.append("[color=#%s]Favours %s. Signature skills, opening from level %d:[/color]" % [UITheme.DIM.to_html(false), ", ".join(weapons).to_lower(), HeroClasses.CHOICE_LEVEL])
+		var penalty := HeroClasses.off_class_penalty("normal")
+		lines.append("[color=#%s]Trains with %s (+%d%% damage). Any other weapon: %d%% damage, %d%% slower (on Normal).[/color]" % [UITheme.DIM.to_html(false), ", ".join(weapons).to_lower(),
+			roundi(HeroClasses.WEAPON_BONUS * 100.0), roundi(float(penalty[0]) * 100.0), roundi(float(penalty[1]) * 100.0)])
+		var kit: PackedStringArray = []
+		for entry: Array in data.get("kit", []):
+			if ItemDB.ITEMS.has(entry[0]):
+				kit.append(("%s x%d" % [ItemDB.ITEMS[entry[0]]["name"], int(entry[1])]) if int(entry[1]) > 1 else str(ItemDB.ITEMS[entry[0]]["name"]))
+		lines.append("[color=#%s]Starts with: %s.[/color]" % [UITheme.INFO.to_html(false), ", ".join(kit)])
+		lines.append("[color=#%s]Class abilities, opening as the class levels up:[/color]" % UITheme.DIM.to_html(false))
 	_class_text.text = "\n".join(lines)
 	if _class_skills:
 		for child in _class_skills.get_children():
@@ -723,5 +793,7 @@ func _create() -> void:
 
 
 func _play(id: String) -> void:
+	if Net.online() or Net.mode == "joining":
+		Net.leave("")
 	SaveGame.use_slot(id)
 	get_tree().change_scene_to_file(GAME)
