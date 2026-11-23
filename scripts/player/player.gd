@@ -70,6 +70,8 @@ var _surge_speed := 0.0
 var _dodge_direction := Vector2.ZERO
 ## The level the class was chosen at, and ranks learned in its tree.
 var class_chosen_at := 10
+## The second class, taken up at level 75 ("" until then).
+var second_class := ""
 ## Passive ranks bought in the class tree (abilities open by class level).
 var class_ranks: Dictionary = {}
 ## Class level and the experience toward the next (see HeroClasses).
@@ -83,6 +85,9 @@ var gather_seconds := 0.0
 var gather_progress := 0.0
 ## True while in deep water: slow, and unable to fight or gather.
 var swimming := false
+## The trinkets worn and what they have grown into (scripts/player/trinkets.gd).
+const TRINKETS_SCRIPT := preload("res://scripts/player/trinkets.gd")
+var trinkets: Node
 ## True while choosing where to set something down; clicks place it
 ## instead of attacking.
 var placing := false
@@ -266,6 +271,12 @@ func _ready() -> void:
 	talents.setup(leveling, stats)
 	_apply_class()
 	equipment.setup(inventory, leveling, attributes)
+	trinkets = TRINKETS_SCRIPT.new()
+	trinkets.name = "Trinkets"
+	add_child(trinkets)
+	trinkets.setup(self)
+	trinkets.changed.connect(_update_ground_mask)
+	_update_ground_mask()
 	if not inventory.starter_given:
 		# A new character starts with its class's kit: the weapon it trains
 		# with in hand, a piece or two of armour on, and supplies in the bag.
@@ -649,6 +660,13 @@ func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2) -> void:
 func use_item(item: Item) -> String:
 	if item.id == "bedroll" and item in inventory.items:
 		return sleep_rough()
+	if item.definition().get("use", {}).has("orb") and item in inventory.items:
+		# The least awakened trinket worn takes it.
+		var lowest: Item = null
+		for worn: Item in trinkets.worn().values():
+			if worn.trinket_level < 3 and (lowest == null or worn.trinket_level < lowest.trinket_level):
+				lowest = worn
+		return trinkets.awaken(lowest) if lowest else "Wear a trinket that is not yet fully awakened."
 	if item.definition().get("use", {}).has("gate_key") and item in inventory.items:
 		var gates: Gates = get_parent().get_node_or_null("Gates")
 		var problem := gates.use_key(str(item.definition()["use"]["gate_key"])) if gates else "Nothing happens."
@@ -702,7 +720,8 @@ func use_item(item: Item) -> String:
 	if not use.has("buff"):
 		if potion_cooldown_left > 0.0:
 			return "Wait %.0fs before another potion." % ceilf(potion_cooldown_left)
-		potion_cooldown_left = 8.0
+		# The Alchemist's Bandolier, grown, has the next ready sooner.
+		potion_cooldown_left = 8.0 * (0.67 if trinkets and trinkets.has_gift("alchemists_bandolier") else 1.0)
 	if use.has("heal"):
 		health.heal(health.max_health * use["heal"])
 	if use.has("mana"):
@@ -790,6 +809,14 @@ func _read_ground() -> void:
 		Events.splash.emit(global_position)
 	var was_swimming := swimming
 	swimming = TerrainTiles.is_water(tile)
+	# The Tide Charm's Waterwalker: water is ground underfoot.
+	if swimming and trinkets and trinkets.has_power("waterwalker"):
+		swimming = false
+		deep_water = false
+		if not was_swimming:
+			return
+		Events.splash.emit(global_position)
+		return
 	deep_water = tile == TerrainTiles.Type.DEEP_WATER
 	# Some races swim far better (or worse) than others; the cold-blooded
 	# slow on snow.
@@ -797,6 +824,8 @@ func _read_ground() -> void:
 		_ground_speed *= float(RaceTraits.value(race(), "water", 1.0))
 	elif tile in [TerrainTiles.Type.SNOW, TerrainTiles.Type.FROSTPINE, TerrainTiles.Type.PEAK]:
 		_ground_speed *= float(RaceTraits.value(race(), "cold", 1.0))
+	if swimming and trinkets and trinkets.has_gift("tide_charm"):
+		_ground_speed = maxf(_ground_speed, 0.85)
 	if swimming and buffs.has("tidestride"):
 		# The Tidewalker's relic: water is no slower than land.
 		_ground_speed = maxf(_ground_speed, 1.0)
@@ -854,6 +883,26 @@ func choose_class(id: String) -> String:
 	class_level = maxi(class_level, 1)
 	_apply_class()
 	_on_equipment_changed()
+	class_changed.emit()
+	abilities.changed.emit()
+	SaveGame.request_save()
+	return ""
+
+
+## Takes up a second class, for good. "" on success, or why not.
+func choose_second_class(id: String) -> String:
+	if class_id == "adventurer":
+		return "Choose your first class first."
+	if second_class != "":
+		return "Your second path is already chosen."
+	if leveling.level < HeroClasses.SECOND_CLASS_LEVEL:
+		return "Requires level %d." % HeroClasses.SECOND_CLASS_LEVEL
+	if not id in HeroClasses.CHOICES or id == class_id:
+		return "Choose a class other than your own."
+	second_class = id
+	_apply_class()
+	_on_equipment_changed()
+	Events.announcement.emit("SECOND CLASS: %s" % str(HeroClasses.CLASSES[id]["name"]).to_upper(), "Half its strengths, its weapons, and its first abilities on your Class set.")
 	class_changed.emit()
 	abilities.changed.emit()
 	SaveGame.request_save()
@@ -1225,7 +1274,7 @@ func take_up_magic(school: String) -> String:
 
 
 func save_data() -> Dictionary:
-	return {"evolution_path": evolution_path, "evolution_stage": evolution_stage, "magic_school": magic_school, "magic_schools": magic_schools.duplicate(), "class_id": class_id, "show_helmet": show_helmet, "class_chosen_at": class_chosen_at, "class_ranks": class_ranks.duplicate(), "class_level": class_level, "class_xp": class_xp, "appearance": appearance.duplicate(), "flight_unlocked": flight_unlocked, "pinned_recipe": pinned_recipe}
+	return {"evolution_path": evolution_path, "evolution_stage": evolution_stage, "magic_school": magic_school, "magic_schools": magic_schools.duplicate(), "class_id": class_id, "second_class": second_class, "show_helmet": show_helmet, "class_chosen_at": class_chosen_at, "class_ranks": class_ranks.duplicate(), "class_level": class_level, "class_xp": class_xp, "appearance": appearance.duplicate(), "flight_unlocked": flight_unlocked, "pinned_recipe": pinned_recipe}
 
 
 ## Sleeps on a bedroll till morning, if it is night and no monster is
@@ -1301,6 +1350,14 @@ func death_recap() -> String:
 	return "Slain by %s.  %d damage taken in the last 10 s, most of it from %s.\nLast blows: %s" % [last[1], roundi(total), worst, ",  ".join(blows)]
 
 
+## What stops the player on foot: walls, and cliff faces unless a
+## Wayfarer's Anklet has made a Mountain Goat of them.
+func _update_ground_mask() -> void:
+	if flying:
+		return
+	collision_mask = TerrainTiles.WALL_COLLISION | (0 if trinkets and trinkets.has_power("mountain_goat") else TerrainTiles.CLIFF_COLLISION)
+
+
 ## Takes to the air, or lands. Flight is won in the Trial of Panic.
 func toggle_flight() -> void:
 	if not flight_unlocked:
@@ -1325,7 +1382,7 @@ func land() -> void:
 	if not flying:
 		return
 	flying = false
-	collision_mask = 1
+	_update_ground_mask()
 	_visual.position.y = -Mount.seat(mount_id) if mount_id != "" else 0.0
 	Audio.play("flutter", -8.0)
 	apply_look()
@@ -1369,6 +1426,7 @@ func load_data(data: Dictionary) -> void:
 	flight_unlocked = bool(data.get("flight_unlocked", false))
 	pinned_recipe = str(data.get("pinned_recipe", ""))
 	class_id = str(data.get("class_id", class_id))
+	second_class = str(data.get("second_class", ""))
 	magic_school = str(data.get("magic_school", ""))
 	if not MagicDB.SCHOOLS.has(magic_school):
 		magic_school = ""
@@ -1471,9 +1529,9 @@ func _process_move(delta: float) -> void:
 		_start_parry()
 	elif Input.is_action_just_pressed("recall_home"):
 		Events.recall_requested.emit()
-	elif Input.is_action_just_pressed("attack") and not placing and not HudMenuButton.hovered and _try_work():
+	elif Input.is_action_just_pressed("attack") and not placing and (TouchControls.active or not HudMenuButton.hovered) and _try_work():
 		pass
-	elif Input.is_action_pressed("attack") and _attack_cooldown_left == 0.0 and not placing and not HudMenuButton.hovered and not blocking:
+	elif Input.is_action_pressed("attack") and _attack_cooldown_left == 0.0 and not placing and (TouchControls.active or not HudMenuButton.hovered) and not blocking:
 		attack(aim_direction())
 
 
@@ -1621,7 +1679,9 @@ func _try_dodge() -> void:
 	state = State.DODGE
 	_state_time_left = dodge_duration
 	_dodge_cooldown_left = dodge_cooldown / stats.get_stat("dodge_efficiency")
-	_invulnerable_left = maxf(_invulnerable_left, dodge_duration)
+	# Quickstep Spurs' Phase Step: untouchable twice as long.
+	_invulnerable_left = maxf(_invulnerable_left, dodge_duration * (2.0 if trinkets and trinkets.has_power("phase_step") else 1.0))
+	Events.codex_event.emit("dashes", 1)
 
 
 ## Feedback for a blow that a dodge's untouchable moment turned away: a
@@ -1697,7 +1757,8 @@ func _on_equipment_changed() -> void:
 ## What the class makes of the weapon in hand: a bonus for its own kind,
 ## a penalty for anything else it does not train with.
 func class_weapon_mods() -> Dictionary:
-	var favoured: Array = HeroClasses.CLASSES.get(class_id, {}).get("weapons", [])
+	var favoured: Array = HeroClasses.CLASSES.get(class_id, {}).get("weapons", []).duplicate()
+	favoured.append_array(HeroClasses.CLASSES.get(second_class, {}).get("weapons", []))
 	if weapon_type in favoured:
 		return {"physical_damage": {"percent": HeroClasses.WEAPON_BONUS}}
 	if favoured.is_empty() or equipment == null or equipment.weapon() == null or fighting_bare():
@@ -1817,7 +1878,12 @@ var _confirm_break_left := 0.0
 
 
 ## Finds what the mouse is pointing at, each frame the player is free.
+## By touch there is no pointer: the nearest thing in reach is lit instead,
+## unless a foe is close (then the attack button fights).
 func _update_hover() -> void:
+	if TouchControls.active:
+		_update_touch_hover()
+		return
 	var mouse := pointer()
 	var found: ResourceNode = null
 	var best := POINT_RADIUS
@@ -1840,6 +1906,33 @@ func _update_hover() -> void:
 		var buildings: Buildings = get_parent().get_node_or_null("Buildings")
 		if buildings:
 			hover_record = buildings.record_at(mouse, global_position)
+
+
+func _update_touch_hover() -> void:
+	var found: ResourceNode = null
+	var foe_near := false
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := node as Enemy
+		if enemy and enemy.state != Enemy.State.DEAD and not enemy.is_wild() and not enemy._at_peace() \
+				and enemy.global_position.distance_to(global_position) < 150.0:
+			foe_near = true
+			break
+	if not foe_near:
+		var best := ResourceNode.REACH + 14.0
+		for node: ResourceNode in get_tree().get_nodes_in_group("resource_nodes"):
+			# Nearer counts for more, and more again in front.
+			var offset := node.global_position - global_position
+			var distance := offset.length() - maxf(facing.dot(offset.normalized()), 0.0) * 10.0
+			if distance < best:
+				best = distance
+				found = node
+	if found != hover_node:
+		if is_instance_valid(hover_node):
+			hover_node.set_lit(false)
+		hover_node = found
+		if found:
+			found.set_lit(true)
+	hover_record = {}
 
 
 ## Left click on something to work on: gather a node, or break down
@@ -2012,6 +2105,7 @@ func _apply_class() -> void:
 	if not HeroClasses.CLASSES.has(class_id):
 		class_id = "adventurer"
 	stats.set_modifiers("class", HeroClasses.CLASSES[class_id]["mods"])
+	stats.set_modifiers("second_class", HeroClasses.second_mods(second_class) if second_class != "" else {})
 	# Passives learned in the class tree.
 	var totals := {}
 	if HeroClasses.TREES.has(class_id):

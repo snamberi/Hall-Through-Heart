@@ -53,6 +53,10 @@ const SLOT_NAMES := {
 	"ring_1": "Ring",
 	"ring_2": "Ring",
 	"artifact": "Artifact",
+	"trinket_head": "Head charm",
+	"trinket_body": "Body charm",
+	"trinket_feet": "Foot charm",
+	"trinket_hands": "Hand charm",
 }
 
 ## Name prefix for metal gear by item level, matching the ore tiers.
@@ -302,6 +306,32 @@ const ITEMS := {
 	"voidwalker": {"name": "Voidwalkers", "icon": 9, "tint": Color("b88aff"), "slot": "boots", "unique": "void_rift", "min_rarity": 4, "drop_weight": 0.0, "armor": 3.0,
 		"implicit": [{"stat": "move_speed", "kind": "flat", "base": 10.0, "per_level": 0.1}]},
 	# --- Saint Lull's: the Matron's lantern and the Benefactor's pen.
+	"hunters_circlet": {"name": "Hunter's Circlet", "icon": 12, "tint": Color("c8a060"), "slot": "trinket_head", "trinket": true, "min_rarity": 3, "drop_weight": 0.0, "value": 400,
+		"text": "A circlet of antler and copper. It grows keener with every kill."},
+	"scholars_band": {"name": "Scholar's Band", "icon": 12, "tint": Color("7a9ae0"), "slot": "trinket_head", "trinket": true, "min_rarity": 3, "drop_weight": 0.0, "value": 400,
+		"text": "A silver band set with a sapphire. It remembers every spell you cast."},
+	"cooks_kerchief": {"name": "Cook's Kerchief", "icon": 12, "tint": Color("d86a4a"), "slot": "trinket_head", "trinket": true, "min_rarity": 3, "drop_weight": 0.0, "value": 400,
+		"text": "A red kerchief that smells of good bread. Every meal makes it warmer."},
+	"woodwrights_apron": {"name": "Woodwright's Apron", "icon": 12, "tint": Color("a07040"), "slot": "trinket_body", "trinket": true, "min_rarity": 3, "drop_weight": 0.0, "value": 400,
+		"text": "Heavy leather, nicked by a thousand axe strokes."},
+	"smiths_vest": {"name": "Smith's Vest", "icon": 12, "tint": Color("6a6a78"), "slot": "trinket_body", "trinket": true, "min_rarity": 3, "drop_weight": 0.0, "value": 400,
+		"text": "Scorched mail over leather. It learns from all you make."},
+	"alchemists_bandolier": {"name": "Alchemist's Bandolier", "icon": 12, "tint": Color("5ab08a"), "slot": "trinket_body", "trinket": true, "min_rarity": 3, "drop_weight": 0.0, "value": 400,
+		"text": "A strap of little phials. Each potion you drink, it remembers the taste."},
+	"wayfarers_anklet": {"name": "Wayfarer's Anklet", "icon": 12, "tint": Color("c8b070"), "slot": "trinket_feet", "trinket": true, "min_rarity": 3, "drop_weight": 0.0, "value": 400,
+		"text": "A brass anklet worn thin by long roads."},
+	"tide_charm": {"name": "Tide Charm", "icon": 12, "tint": Color("5ac0d0"), "slot": "trinket_feet", "trinket": true, "min_rarity": 3, "drop_weight": 0.0, "value": 400,
+		"text": "A shell on a cord. The sea in it rises the more you swim."},
+	"quickstep_spurs": {"name": "Quickstep Spurs", "icon": 12, "tint": Color("d0d4e0"), "slot": "trinket_feet", "trinket": true, "min_rarity": 3, "drop_weight": 0.0, "value": 400,
+		"text": "Silver spurs with no horse. Every dash sharpens them."},
+	"miners_gauntlets": {"name": "Miner's Gauntlets", "icon": 12, "tint": Color("8a7a6a"), "slot": "trinket_hands", "trinket": true, "min_rarity": 3, "drop_weight": 0.0, "value": 400,
+		"text": "Stone-dust gloves with iron knuckles."},
+	"duelists_grips": {"name": "Duelist's Grips", "icon": 12, "tint": Color("b04a5a"), "slot": "trinket_hands", "trinket": true, "min_rarity": 3, "drop_weight": 0.0, "value": 400,
+		"text": "Fine red gloves. Each parry tightens them."},
+	"brawlers_wraps": {"name": "Brawler's Wraps", "icon": 12, "tint": Color("d8c8a8"), "slot": "trinket_hands", "trinket": true, "min_rarity": 3, "drop_weight": 0.0, "value": 400,
+		"text": "Linen hand wraps, stained from use."},
+	"orb_of_awakening": {"name": "Orb of Awakening", "icon": 12, "tint": Color("f0d070"), "material_rarity": 4, "value": 2500, "use": {"orb": true},
+		"text": "Use it on a trinket (in the Trinkets window, or from the bag on your least awakened one) to raise it to level 3 at once. Found in one chest in a hundred."},
 	"matron_lantern": {"name": "The Matron's Lantern", "icon": 12, "tint": Color("fff0c0"), "slot": "artifact", "min_rarity": 4, "drop_weight": 0.0,
 		"implicit": [{"stat": "fire_damage", "kind": "flat", "base": 2.0, "per_level": 0.4}, {"stat": "shadow_resist", "kind": "flat", "base": 0.12, "per_level": 0.0}],
 		"text": "It burns white and never goes out. She carried it every night of her life."},
@@ -718,6 +748,7 @@ const ITEMS := {
 	"flower_bed": {"name": "Flower Bed", "decor": Prop.Decor.FLOWER_BED, "icon": 54, "material_rarity": 0, "place": "flower_bed", "value": 24, "text": "A wooden box of flowers. Use it to set it down."},
 	"cupboard": {"name": "Cupboard", "decor": Prop.Decor.CUPBOARD, "icon": 54, "material_rarity": 1, "place": "cupboard", "value": 60, "text": "A tall painted cupboard with plates on top. Use it to set it down."},
 	"fountain": {"name": "Fountain", "decor": Prop.Decor.FOUNTAIN, "icon": 54, "material_rarity": 2, "place": "fountain", "value": 220, "text": "A round stone fountain. Outdoors only. Use it to set it down."},
+	"waygate": {"name": "Waygate", "decor": Prop.Decor.WAYGATE, "icon": 54, "material_rarity": 2, "place": "waygate", "value": 260, "text": "A rune pillar of your own making. It joins the waystones: step between it and any stone you have woken. Outdoors only."},
 	"stone_planter": {"name": "Stone Planter", "decor": Prop.Decor.STONE_PLANTER, "icon": 54, "material_rarity": 0, "place": "stone_planter", "value": 30, "text": "A square stone planter with a trimmed shrub. Use it to set it down."},
 	"trophy_stand": {"name": "Trophy Stand", "decor": Prop.Decor.TROPHY_STAND, "icon": 149, "material_rarity": 1, "place": "trophy_stand", "value": 120,
 		"text": "A stand for a beaten boss's trophy. Set it inside a house, then choose a trophy for it: each one on show gives a small lasting bonus."},
@@ -1047,9 +1078,15 @@ static func describe_modifier(modifier: Dictionary) -> String:
 	var stat: String = modifier["stat"]
 	var value: float = modifier["value"]
 	var format := "number"
+	var listed := false
 	for entry in CharacterStats.DISPLAY:
 		if entry["id"] == stat:
 			format = entry["format"]
+			listed = true
+	# A share of something not on the character sheet (experience gained,
+	# say) is a percentage, not a whole number rounded to nothing.
+	if not listed and absf(value) < 1.0:
+		format = "percent"
 	var amount: String
 	if modifier["kind"] == "percent" or format in ["percent", "percent_fine", "bonus_percent", "multiplier"]:
 		amount = "%.1f%%" % (value * 100.0)
