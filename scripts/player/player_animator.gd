@@ -12,10 +12,10 @@ signal rebirth_finished
 const SHEET: Texture2D = preload("res://assets/sprites/player_sheet.png")
 const FRAME_SIZE := 96
 const ROWS: Array[Dictionary] = [
-	{"name": "idle", "frames": 4, "fps": 6.0, "loop": true},
-	{"name": "walk", "frames": 8, "fps": 11.0, "loop": true},
-	{"name": "run", "frames": 8, "fps": 12.0, "loop": true},
-	{"name": "attack", "frames": 6, "fps": 15.0, "loop": false},
+	{"name": "idle", "frames": 8, "fps": 6.0, "loop": true},
+	{"name": "walk", "frames": 12, "fps": 16.5, "loop": true, "wrap_row": 52},
+	{"name": "run", "frames": 12, "fps": 18.0, "loop": true, "wrap_row": 53},
+	{"name": "attack", "frames": 8, "fps": 20.0, "loop": false},
 	{"name": "heavy", "frames": 8, "fps": 13.0, "loop": false},
 	{"name": "dodge", "frames": 7, "fps": 16.0, "loop": false},
 	{"name": "hurt", "frames": 3, "fps": 12.0, "loop": false},
@@ -38,37 +38,37 @@ const ROWS: Array[Dictionary] = [
 	# Seen from behind (walking up) and in profile (walking sideways).
 	{"name": "idle_back", "frames": 4, "fps": 6.0, "loop": true, "row": 18, "col": 0},
 	{"name": "idle_side", "frames": 4, "fps": 6.0, "loop": true, "row": 18, "col": 4},
-	{"name": "walk_back", "frames": 8, "fps": 11.0, "loop": true, "row": 19},
-	{"name": "run_back", "frames": 8, "fps": 12.0, "loop": true, "row": 20},
-	{"name": "walk_side", "frames": 8, "fps": 11.0, "loop": true, "row": 21},
-	{"name": "run_side", "frames": 8, "fps": 12.0, "loop": true, "row": 22},
+	{"name": "walk_back", "frames": 12, "fps": 16.5, "loop": true, "row": 19, "wrap_row": 54},
+	{"name": "run_back", "frames": 12, "fps": 18.0, "loop": true, "row": 20, "wrap_row": 55},
+	{"name": "walk_side", "frames": 12, "fps": 16.5, "loop": true, "row": 21, "wrap_row": 56},
+	{"name": "run_side", "frames": 12, "fps": 18.0, "loop": true, "row": 22, "wrap_row": 57},
 	# The diagonals, seen three-quarter from the front and from behind.
 	{"name": "idle_fq", "frames": 4, "fps": 6.0, "loop": true, "row": 23, "col": 0},
 	{"name": "idle_bq", "frames": 4, "fps": 6.0, "loop": true, "row": 23, "col": 4},
-	{"name": "walk_fq", "frames": 8, "fps": 11.0, "loop": true, "row": 24},
-	{"name": "run_fq", "frames": 8, "fps": 12.0, "loop": true, "row": 25},
-	{"name": "walk_bq", "frames": 8, "fps": 11.0, "loop": true, "row": 26},
-	{"name": "run_bq", "frames": 8, "fps": 12.0, "loop": true, "row": 27},
+	{"name": "walk_fq", "frames": 12, "fps": 16.5, "loop": true, "row": 24, "wrap_row": 58},
+	{"name": "run_fq", "frames": 12, "fps": 18.0, "loop": true, "row": 25, "wrap_row": 59},
+	{"name": "walk_bq", "frames": 12, "fps": 16.5, "loop": true, "row": 26, "wrap_row": 60},
+	{"name": "run_bq", "frames": 12, "fps": 18.0, "loop": true, "row": 27, "wrap_row": 61},
 	# Every blow in every view (tools/generate_people.py VIEWED_BLOWS).
-	{"name": "attack_back", "frames": 6, "fps": 15.0, "loop": false, "row": 28},
+	{"name": "attack_back", "frames": 8, "fps": 20.0, "loop": false, "row": 28},
 	{"name": "heavy_back", "frames": 8, "fps": 13.0, "loop": false, "row": 29},
 	{"name": "thrust_back", "frames": 6, "fps": 15.0, "loop": false, "row": 30},
 	{"name": "smash_back", "frames": 7, "fps": 13.0, "loop": false, "row": 31},
 	{"name": "shoot_back", "frames": 6, "fps": 13.0, "loop": false, "row": 32},
 	{"name": "cast_back", "frames": 6, "fps": 13.0, "loop": false, "row": 33},
-	{"name": "attack_side", "frames": 6, "fps": 15.0, "loop": false, "row": 34},
+	{"name": "attack_side", "frames": 8, "fps": 20.0, "loop": false, "row": 34},
 	{"name": "heavy_side", "frames": 8, "fps": 13.0, "loop": false, "row": 35},
 	{"name": "thrust_side", "frames": 6, "fps": 15.0, "loop": false, "row": 36},
 	{"name": "smash_side", "frames": 7, "fps": 13.0, "loop": false, "row": 37},
 	{"name": "shoot_side", "frames": 6, "fps": 13.0, "loop": false, "row": 38},
 	{"name": "cast_side", "frames": 6, "fps": 13.0, "loop": false, "row": 39},
-	{"name": "attack_fq", "frames": 6, "fps": 15.0, "loop": false, "row": 40},
+	{"name": "attack_fq", "frames": 8, "fps": 20.0, "loop": false, "row": 40},
 	{"name": "heavy_fq", "frames": 8, "fps": 13.0, "loop": false, "row": 41},
 	{"name": "thrust_fq", "frames": 6, "fps": 15.0, "loop": false, "row": 42},
 	{"name": "smash_fq", "frames": 7, "fps": 13.0, "loop": false, "row": 43},
 	{"name": "shoot_fq", "frames": 6, "fps": 13.0, "loop": false, "row": 44},
 	{"name": "cast_fq", "frames": 6, "fps": 13.0, "loop": false, "row": 45},
-	{"name": "attack_bq", "frames": 6, "fps": 15.0, "loop": false, "row": 46},
+	{"name": "attack_bq", "frames": 8, "fps": 20.0, "loop": false, "row": 46},
 	{"name": "heavy_bq", "frames": 8, "fps": 13.0, "loop": false, "row": 47},
 	{"name": "thrust_bq", "frames": 6, "fps": 15.0, "loop": false, "row": 48},
 	{"name": "smash_bq", "frames": 7, "fps": 13.0, "loop": false, "row": 49},
@@ -77,22 +77,10 @@ const ROWS: Array[Dictionary] = [
 ]
 ## The blows that have a row for each view.
 const BLOWS: Array[String] = ["attack", "heavy", "thrust", "smash", "shoot", "cast"]
-## Which way the figure is seen, of eight, by its heading: "front" (coming
-## toward us), "fq" (three-quarter front, toward us and to a side), "side"
-## (in profile), "bq" (three-quarter back) or "back" (going away). The
-## sideways views are drawn facing right and mirrored for the left.
-static func view_of(heading: Vector2) -> String:
-	if heading.length() < 0.01:
-		return "front"
-	var angle := rad_to_deg(atan2(heading.y, absf(heading.x)))
-	if angle < -67.5:
-		return "back"
-	if angle < -22.5:
-		return "bq"
-	if angle <= 22.5:
-		return "side"
-	if angle <= 67.5:
-		return "fq"
+## Which way the figure is seen. Every character is drawn from the front,
+## mirrored to face left or right, whichever way it goes, swims, shoots or
+## swings; the other views stay in the sheets but are not shown.
+static func view_of(_heading: Vector2) -> String:
 	return "front"
 
 
@@ -132,25 +120,36 @@ const LAYERS: Array[Dictionary] = [
 	{"name": "shield", "behind": false},
 	{"name": "weapon", "behind": false},
 ]
-## How each piece of armour looks when worn: "plate" (three styles, by
-## item level, tinted with its metal), or a look in its own colours.
+## How each piece of armour looks when worn: "plate" (mail for the first
+## metal, then three plate styles as the metal improves, all tinted with
+## it), or a look in its own colours.
 const ARMOUR_LOOKS := {"helmet": "plate", "leather_cap": "leather", "ember_crown": "crown",
 	"chestplate": "plate", "leather_vest": "leather", "fur_cloak": "fur",
 	"greaves": "plate", "leather_leggings": "leather", "boots": "plate", "leather_boots": "leather", "voidwalker": "plate",
 	"heartsworn_helm": "heart", "heartsworn_cuirass": "heart", "heartsworn_greaves": "heart", "heartsworn_sabatons": "heart"}
-const PLATE_STYLE_LEVELS: Array[int] = [20, 45]
+## Item levels where metal armour moves on: mail below the first (Copper),
+## plate from Iron, finer plate from Gilded, crested plate from Adamantite.
+const PLATE_STYLE_LEVELS: Array[int] = [10, 30, 65]
+## Armour of these rarities is trimmed whatever its upgrades: epic in
+## bronze, legendary and mythic in gold with runes glowing in its colour
+## (the same marks a blacksmith's +3 and +6 leave).
+const RARITY_TRIM := {3: 3, 4: 6, 5: 6}
 
 
 ## The layer sheet for a worn piece, e.g. "layers/helmet_plate_2".
 static func armour_sheet(part: String, item: Item) -> String:
 	var look: String = ARMOUR_LOOKS.get(item.id, "plate")
-	# Helmets and chest pieces have three plate styles; legs and boots one.
-	if look == "plate" and part in ["helmet", "chest"]:
-		var style := 1
+	# Helmets and chest pieces have mail and three plate styles; legs mail
+	# and plate; boots one.
+	if look == "plate" and part != "boots":
+		var style := 0
 		for level: int in PLATE_STYLE_LEVELS:
 			if item.level >= level:
 				style += 1
-		look = "plate_%d" % style
+		if style == 0:
+			look = "chain"
+		elif part in ["helmet", "chest"]:
+			look = "plate_%d" % style
 	return "layers/%s_%s" % [part, look]
 
 
@@ -451,7 +450,7 @@ func update_equipment(equipment: Equipment, show_helmet: bool) -> void:
 		var piece: Item = entry[1]
 		var sheet := armour_sheet(entry[0], piece) if piece else ""
 		# Plate takes its metal's colour; leather, fur and gold keep their own.
-		_set_layer(entry[0], piece, sheet, sheet.contains("_plate"))
+		_set_layer(entry[0], piece, sheet, sheet.contains("_plate") or sheet.contains("_chain"))
 	var plate_chest: bool = chest != null and ARMOUR_LOOKS.get(chest.id, "plate") == "plate"
 	_set_layer("shoulders", chest if plate_chest and chest.rarity >= SHOULDERS_FROM_RARITY else null, "layers/shoulders")
 	_set_layer("cape", chest if chest and chest.rarity >= CAPE_FROM_RARITY else null, "layers/cape")
@@ -571,7 +570,7 @@ func play_attack(duration: float, heavy: bool = false) -> void:
 	_busy = rows[1] if heavy else rows[0]
 	if not sprite_frames or not sprite_frames.has_animation(_busy):
 		_busy = "heavy" if heavy else "attack"
-	# The blow faces where it is aimed, in eight directions.
+	# The blow faces where it is aimed (mirrored left or right).
 	if _player and not _player.swimming:
 		_view = view_of(_player.facing)
 		_busy = _viewed(_busy)
@@ -762,8 +761,12 @@ func _set_layer(layer: String, item: Item, path: String, tier_tint: bool = true,
 	material.set_shader_parameter("glow", 0.0)
 	# Only the weapon in hand shows its rarity, and only as a passing gleam.
 	var look: Array = RARITY_LOOK[clampi(item.rarity, 0, RARITY_LOOK.size() - 1)] if layer == "weapon" and item.is_equipment() else [0.0, 5.0, 0.0]
-	material.set_shader_parameter("upgrade", float(item.upgrade))
-	sprite.set_meta("upgrade", item.upgrade)
+	# The finest armour is trimmed and runed even before the smith touches it.
+	var marks := item.upgrade
+	if layer in ["helmet", "chest", "legs", "boots", "shoulders"]:
+		marks = maxi(marks, int(RARITY_TRIM.get(item.rarity, 0)))
+	material.set_shader_parameter("upgrade", float(marks))
+	sprite.set_meta("upgrade", marks)
 	material.set_shader_parameter("glint", look[0])
 	material.set_shader_parameter("glint_period", look[1])
 	material.set_shader_parameter("sparkle", look[2])

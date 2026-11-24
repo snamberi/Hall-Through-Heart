@@ -12,14 +12,18 @@ func test_people_are_drawn_from_every_side(t: TestContext) -> void:
 	var deepest := 0
 	for row: Dictionary in PlayerAnimator.ROWS:
 		deepest = maxi(deepest, int(row.get("row", PlayerAnimator.ROWS.find(row))))
+		deepest = maxi(deepest, int(row.get("wrap_row", 0)))
 	for path: String in ["res://assets/sprites/player_sheet.png", "res://assets/sprites/looks/hair_0.png", "res://assets/sprites/layers/chest_plate_1.png"]:
 		var sheet: Texture2D = load(path)
 		t.check(sheet.get_height() >= (deepest + 1) * PlayerAnimator.FRAME_SIZE, "%s holds every row" % path.get_file())
-	t.equal(PlayerAnimator.view_of(Vector2(0, -100)), "back", "going up, seen from behind")
-	t.equal(PlayerAnimator.view_of(Vector2(100, 10)), "side", "going sideways, in profile")
+	t.equal(PlayerAnimator.view_of(Vector2(0, -100)), "front", "going up, still seen from the front")
+	t.equal(PlayerAnimator.view_of(Vector2(100, 10)), "front", "going sideways, seen from the front")
 	t.equal(PlayerAnimator.view_of(Vector2(0, 100)), "front", "coming down, from the front")
 	var frames := BodyFit.frames("people/body_h2_b1")
-	t.check(frames.has_animation("walk_side") and frames.get_frame_count("walk_side") == 8, "the profile walk has its eight frames")
+	t.check(frames.has_animation("walk_side") and frames.get_frame_count("walk_side") == 12, "the profile walk has its twelve frames")
+	# Frames past the eighth carry on in the walk's own wrap row.
+	var ninth := frames.get_frame_texture("walk_side", 8) as AtlasTexture
+	t.equal(int(ninth.region.position.y), 56 * PlayerAnimator.FRAME_SIZE, "the ninth step is on the wrap row")
 
 
 func test_each_class_has_its_own_stance(t: TestContext) -> void:
@@ -142,8 +146,17 @@ func test_new_beasts_and_wolf_packs(t: TestContext) -> void:
 	var main := await t.game()
 	var spawner = main.get_node("Enemies")
 	var before := main.get_tree().get_nodes_in_group("enemies").size()
-	spawner.spawn_at(Vector2(4000, 4000), 3, Enemy.Rank.NORMAL, "grey_wolf")
-	spawner._spawn_pack("grey_wolf", Vector2(4000, 4000), 3)
+	# On dry ground near the player, whatever this world's rivers and seas.
+	var world = main.get_node("World")
+	var player: Player = main.get_node("Player")
+	var at := player.global_position + Vector2(160, 0)
+	for step in 64:
+		var spot := player.global_position + Vector2(160, 0).rotated(step * 0.7) * (1.0 + step / 16.0)
+		if world.generator.is_dry_land(world.world_to_cell(spot)):
+			at = spot
+			break
+	spawner.spawn_at(at, 3, Enemy.Rank.NORMAL, "grey_wolf")
+	spawner._spawn_pack("grey_wolf", at, 3)
 	await main.get_tree().process_frame
 	var wolves := main.get_tree().get_nodes_in_group("enemies").filter(func(e: Node) -> bool: return (e as Enemy).enemy_id in ["grey_wolf", "alpha_wolf"])
 	t.check(wolves.size() >= 2 and wolves.size() <= 6, "wolves come as a pack of up to six (%d)" % wolves.size())
