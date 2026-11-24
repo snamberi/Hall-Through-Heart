@@ -69,6 +69,7 @@ static func tracked_pin() -> int:
 	return -1
 
 var _view: Control
+var _ground: TextureRect
 var _hover: Label
 var _minimap: CheckBox
 var _region: Label
@@ -91,7 +92,8 @@ var _world: World
 var _exploration: Exploration
 ## The map cell at the middle of the view.
 var _center := Vector2.ZERO
-var _zoom_index := 2
+## Kept between openings: the map opens at the zoom you left it.
+static var _zoom_index := 2
 var _dragging := false
 var _image: Image
 var _texture: ImageTexture
@@ -159,6 +161,15 @@ func _build() -> void:
 	_view.mouse_filter = Control.MOUSE_FILTER_STOP
 	_view.gui_input.connect(_on_view_input)
 	_view.draw.connect(_draw_view)
+	# The land itself, blended smoothly between cells (its own filter, so
+	# the markers drawn over it stay crisp); drawn behind the view's marks.
+	_ground = TextureRect.new()
+	_ground.show_behind_parent = true
+	_ground.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_ground.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_ground.stretch_mode = TextureRect.STRETCH_SCALE
+	_ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_view.add_child(_ground)
 	left.add_child(_view)
 	_hover = UITheme.label("", 15)
 	_hover.custom_minimum_size.x = VIEW.x
@@ -287,7 +298,7 @@ func refresh() -> void:
 	elif waypoint != null:
 		_picked = {"tile": _world.world_to_cell(waypoint), "name": "Your waypoint", "kind": ""}
 	var here := _player_tile()
-	_region.text = "%s  ·  area level %d" % [TerrainTiles.display_name(_world.generator.tile_type_at(here)), _world.generator.enemy_level_at(here)]
+	_region.text = "%s  ·  area level %d  ·  you are at %d, %d" % [TerrainTiles.display_name(_world.generator.tile_type_at(here)), _world.generator.enemy_level_at(here), here.x, here.y]
 	_show_picked()
 	_dirty = true
 	_view.queue_redraw()
@@ -563,8 +574,9 @@ func _draw_view() -> void:
 		_dirty = false
 		_render(origin, cells, clampi(int(scale / 3.0), 1, 4))
 	var offset := (Vector2(origin) - _center) * scale + _view.size / 2.0
-	_view.draw_rect(Rect2(Vector2.ZERO, _view.size), Color("07080c"))
-	_view.draw_texture_rect(_texture, Rect2(offset, Vector2(cells) * scale), false)
+	_ground.texture = _texture
+	_ground.position = offset
+	_ground.size = Vector2(cells) * scale
 	_collect_icons(origin, cells, offset, scale)
 	for icon: Array in _icons:
 		_draw_icon(icon[0], icon[1])
@@ -609,10 +621,10 @@ func _draw_view() -> void:
 		var font := UITheme.body_bold()
 		var words: String = _marker[1]
 		var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-		_view.draw_rect(Rect2(spot + Vector2(-width / 2.0 - 6.0, -50.0), Vector2(width + 12.0, 24.0)), Color(0.04, 0.05, 0.08, 0.85))
+		_view.draw_rect(Rect2(spot + Vector2(-width / 2.0 - 6.0, -50.0), Vector2(width + 12.0, 24.0)), Color(0.071, 0.054, 0.040, 0.85))
 		_view.draw_string(font, spot + Vector2(-width / 2.0, -32.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UITheme.GOLD)
 	# A frame around the map.
-	_view.draw_rect(Rect2(Vector2.ZERO, _view.size), Color("402f1c"), false, 4.0)
+	_view.draw_rect(Rect2(Vector2.ZERO, _view.size), Color(UITheme.EDGE), false, 4.0)
 	_view.draw_rect(Rect2(Vector2(2, 2), _view.size - Vector2(4, 4)), Color("8a683a"), false, 1.5)
 
 
@@ -713,7 +725,7 @@ static func _draw_skull(canvas: CanvasItem, at: Vector2, scale: float) -> void:
 
 ## A small compass rose: north is up.
 func _draw_compass(middle: Vector2) -> void:
-	_view.draw_circle(middle, 22.0, Color(0.03, 0.04, 0.07, 0.8))
+	_view.draw_circle(middle, 22.0, Color(0.058, 0.044, 0.033, 0.8))
 	_view.draw_arc(middle, 22.0, 0.0, TAU, 32, Color("8a683a"), 1.5)
 	_view.draw_colored_polygon(PackedVector2Array([middle + Vector2(0, -16), middle + Vector2(5, 0), middle + Vector2(-5, 0)]), UITheme.BAD)
 	_view.draw_colored_polygon(PackedVector2Array([middle + Vector2(0, 16), middle + Vector2(5, 0), middle + Vector2(-5, 0)]), Color(0.8, 0.8, 0.85))
@@ -759,5 +771,5 @@ func _draw_icon(at: Vector2, kind: String) -> void:
 		var words := "%dm" % ceili(Npc.restock_in() / 60.0)
 		var font := UITheme.body_bold()
 		var spot := at + Vector2(size * 0.45, size * 0.55)
-		_view.draw_rect(Rect2(spot + Vector2(-2, -12), Vector2(font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 4, 15)), Color(0.04, 0.05, 0.08, 0.85))
+		_view.draw_rect(Rect2(spot + Vector2(-2, -12), Vector2(font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 4, 15)), Color(0.071, 0.054, 0.040, 0.85))
 		_view.draw_string(font, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UITheme.GOLD)

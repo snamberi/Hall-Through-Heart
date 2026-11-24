@@ -7,7 +7,7 @@ extends Control
 
 const CHIP := 30.0
 const GAP := 6.0
-const KIND_COLORS := {"meal": Color("e0b050"), "drink": Color("7aa8ff"), "treat": Color("e07aa8"), "potion": Color("7ae08a")}
+const KIND_COLORS := {"bond": Color("f2c14e"), "meal": Color("e0b050"), "drink": Color("7aa8ff"), "treat": Color("e07aa8"), "potion": Color("7ae08a")}
 
 var _player: Player
 var _font: Font
@@ -45,7 +45,7 @@ func _draw() -> void:
 		var buff: Dictionary = _player.buffs.active[id]
 		var rect := Rect2(index * (CHIP + GAP), 0, CHIP, CHIP)
 		var color: Color = KIND_COLORS.get(buff.get("kind", ""), Color(0.75, 0.72, 0.65))
-		draw_style_box(UITheme.slot("slot"), rect.grow(2.0))
+		draw_style_box(UITheme.hud_slot("hud_slot"), rect.grow(2.0))
 		var icon: Texture2D = buff.get("icon")
 		if icon:
 			draw_texture_rect(icon, rect.grow(-3.0), false)
@@ -58,8 +58,11 @@ func _draw() -> void:
 		var seconds := ceili(float(buff["time"]))
 		var words := "%d:%02d" % [seconds / 60, seconds % 60] if seconds >= 60 else "%ds" % seconds
 		var low := seconds <= 15
+		if buff.get("lasting", false):
+			words = "bond"
+			low = false
 		draw_string_outline(_font, Vector2(rect.position.x - 4.0, rect.end.y + 13.0), words, HORIZONTAL_ALIGNMENT_CENTER, CHIP + 8.0, 13, 3, Color(0, 0, 0, 0.8))
-		draw_string(_font, Vector2(rect.position.x - 4.0, rect.end.y + 13.0), words, HORIZONTAL_ALIGNMENT_CENTER, CHIP + 8.0, 13, UITheme.BAD if low else UITheme.TEXT)
+		draw_string(_font, Vector2(rect.position.x - 4.0, rect.end.y + 13.0), words, HORIZONTAL_ALIGNMENT_CENTER, CHIP + 8.0, 13, UITheme.ON_WORLD_BAD if low else UITheme.ON_WORLD)
 		index += 1
 	if _hover != "" and _player.buffs.active.has(_hover):
 		_draw_detail(_player.buffs.active[_hover])
@@ -86,6 +89,8 @@ func _draw_detail(buff: Dictionary) -> void:
 	for stat: String in mods:
 		for kind: String in mods[stat]:
 			lines.append(ItemDB.describe_modifier({"stat": stat, "kind": kind, "value": float(mods[stat][kind])}))
+	if buff.has("why"):
+		lines.append(str(buff["why"]))
 	var course: String = ItemDB.COURSE_NAMES.get(buff.get("kind", ""), "")
 	if course != "":
 		lines.append("%s - one at a time" % course)
@@ -95,4 +100,4 @@ func _draw_detail(buff: Dictionary) -> void:
 	var box := Rect2(Vector2(0, CHIP + 22.0), Vector2(width + 16.0, lines.size() * 18.0 + 10.0))
 	draw_style_box(UITheme.tooltip_box(), box)
 	for k in lines.size():
-		draw_string(_font, box.position + Vector2(8, 20 + k * 18.0), lines[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UITheme.HEADING if k == 0 else UITheme.TEXT)
+		draw_string(_font, box.position + Vector2(8, 20 + k * 18.0), lines[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UITheme.ON_WORLD_HEADING if k == 0 else UITheme.ON_WORLD)

@@ -1,4 +1,7 @@
 extends Node2D
+const GOBLIN_CAMPS := preload("res://scripts/world/goblin_camps.gd")
+const BONDS := preload("res://scripts/progression/bonds.gd")
+const TRADES := preload("res://scripts/progression/trades.gd")
 
 ## Loaded by path, so a game whose script cache predates these still runs.
 const SharedWorld := preload("res://scripts/net/net_world.gd")
@@ -111,6 +114,17 @@ func _ready() -> void:
 	errands.name = "Errands"
 	add_child(errands)
 	errands.setup(_player)
+	var trades: Node = TRADES.new()
+	trades.name = "Trades"
+	_player.add_child(trades)
+	_player.trades = trades
+	SaveGame.register("trades", trades)
+	trades.setup(_player)
+	var bonds: Node = BONDS.new()
+	bonds.name = "Bonds"
+	add_child(bonds)
+	bonds.setup(_player)
+	SaveGame.register("bonds", bonds)
 	var settlers := Settlers.new()
 	settlers.name = "Settlers"
 	add_child(settlers)
@@ -155,6 +169,11 @@ func _ready() -> void:
 	projects.name = "VillageProjects"
 	add_child(projects)
 	$Villages.setup(_world)
+	var camps: Node2D = GOBLIN_CAMPS.new()
+	camps.name = "GoblinCamps"
+	camps.y_sort_enabled = true
+	add_child(camps)
+	camps.setup(_world)
 	$Exploration.setup(_player, _world)
 	_resources.setup(_world)
 	$Atmosphere.setup(_player, _world, _day_night)
@@ -300,6 +319,16 @@ func _ready() -> void:
 	_player.died.connect(_on_player_died)
 	# Before a boss fight, a save: dying in it never costs the walk there.
 	Events.boss_engaged.connect(func(_boss: Node) -> void: SaveGame.request_save())
+	# Bosses arrive and fall as moments: bars, slow time, a name on a card.
+	Events.boss_engaged.connect(func(boss: Node) -> void:
+		var enemy := boss as Enemy
+		if enemy == null:
+			return
+		var title := str(BossDB.BOSSES[enemy.boss_id]["name"]) if BossDB.BOSSES.has(enemy.boss_id) else str(EnemyDB.ENEMIES.get(enemy.enemy_id, {}).get("name", "A great foe"))
+		var words := str(Codex.LORE.get(enemy.enemy_id, "It has waited for you."))
+		_cinematic.play_boss_intro(_player, enemy, title, words))
+	Events.boss_defeated.connect(func(boss_id: String) -> void:
+		_cinematic.play_boss_fall(str(BossDB.BOSSES[boss_id]["name"]) if BossDB.BOSSES.has(boss_id) else boss_id.capitalize()))
 
 
 func save_data() -> Dictionary:

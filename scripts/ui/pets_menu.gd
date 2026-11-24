@@ -72,7 +72,7 @@ func _portrait(pet: Dictionary) -> Texture2D:
 	var atlas := AtlasTexture.new()
 	if pet["kind"] == "critter":
 		atlas.atlas = Critter.SHEET
-		atlas.region = Rect2(Critter.KINDS.find(pet["species"]) * Critter.FRAMES * 24, 0, 24, 24)
+		atlas.region = Rect2(Critter.KINDS.find(pet["species"]) * Critter.FRAMES * Critter.SIZE, 0, Critter.SIZE, Critter.SIZE)
 	else:
 		atlas.atlas = EnemyDB.sheet(pet["species"])
 		atlas.region = Rect2(20, 22, 56, 56)
@@ -188,7 +188,7 @@ func _empty_state() -> void:
 	var shadow := TextureRect.new()
 	var atlas := AtlasTexture.new()
 	atlas.atlas = Critter.SHEET
-	atlas.region = Rect2(0, 0, 24, 24)
+	atlas.region = Rect2(0, 0, Critter.SIZE, Critter.SIZE)
 	shadow.texture = atlas
 	shadow.custom_minimum_size = Vector2(48, 48)
 	shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -243,11 +243,11 @@ func _inspector(index: int) -> void:
 	var points := pets.points_left(pet)
 	for tab: Array in [["about", "About"], ["talents", "Talents & gear" + ("  (%d)" % points if points > 0 else "")]]:
 		var chosen: bool = _pet_tab == tab[0]
-		var tab_button := UITheme.button(tab[1], func() -> void:
+		var tab_button := UITheme.tab(tab[1], func() -> void:
 			_pet_tab = tab[0]
 			refresh()
 		, 172.0)
-		tab_button.add_theme_stylebox_override("normal", UITheme.card("card_selected" if chosen else "card", 4))
+		tab_button.set_pressed_no_signal(chosen)
 		tabs.add_child(tab_button)
 	if _pet_tab == "talents":
 		_talents_page(index)

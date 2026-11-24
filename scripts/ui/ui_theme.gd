@@ -1,7 +1,8 @@
 class_name UITheme
 extends RefCounted
-## The game's interface style: pixel-art panels of dark navy cloth in heavy
-## riveted bronze frames, stone buttons, sunken slots, gold headings, and
+## The game's interface style: pixel-art boards of dark walnut bound in
+## bronze with gold trim (like the covers of an old book), aged-vellum
+## pages, wooden plaque buttons, leather slots, gold headings, and
 ## the Almendra typeface. The art is drawn by tools/generate_ui.py at twice
 ## size, so its pixels match the game's.
 ##
@@ -11,17 +12,93 @@ extends RefCounted
 ## Type: Almendra is the display face (titles and headings); everything
 ## meant to be read is set in Alegreya, with lining figures so numbers sit
 ## level. Gold has one job: it marks what is chosen. Ordinary cards and
-## buttons wear quiet steel; keyboard focus is a bright double ring.
+## buttons wear dark oak; keyboard focus is a bright double ring.
 
-const TEXT := Color("e6dfcf")
-const DIM := Color("8f8a80")
-const GOLD := Color("f2c14e")
-const HEADING := Color("e8c878")
-const GOOD := Color("8fd66a")
-const BAD := Color("e0555a")
-const INFO := Color("6fb6ff")
+## The interface styles the player can choose in Settings (art drawn by
+## tools/generate_ui_styles.py into assets/ui/themes/<style>/): name, and
+## the inks set on it: text, quiet text, headings, gold (what is chosen),
+## rules, good, bad, info.
+const STYLES := {
+	"parchment": {"metal": "a8784a", "tones": ["2a1e12", "4a3826", "6a5034"], "name": "Parchment Book", "ink": ["3a2818", "6a5638", "5a2a10", "8a4a10", "a88a5a", "2e7a2a", "b02a2a", "1e5a9a"]},
+	"forge": {"metal": "d06020", "tones": ["111113", "2a2a2e", "45454e"], "name": "Forged Iron", "ink": ["e8e4dc", "8e8a84", "ffb060", "ff9a40", "45454e", "8fd66a", "ff5a5a", "6fb6ff"]},
+	"dwarven": {"metal": "a87a30", "tones": ["1e1e22", "34343a", "50505a"], "name": "Dwarven Hall", "ink": ["eceae4", "9c9a94", "f0c070", "e0b050", "50505a", "8fd66a", "e0555a", "6fb6ff"]},
+	"ashen": {"metal": "a89a80", "tones": ["0f0e0d", "2a2826", "3e3a36"], "name": "Ashen Bone", "ink": ["ece8e0", "8e8880", "f0e8d8", "e8dcc0", "3e3a36", "9ad890", "e06a6a", "8ac0ff"]},
+	"walnut": {"metal": "c8902e", "tones": ["120d09", "33281e", "403020"], "name": "Walnut & Gold (legacy)", "ink": ["e6dfcf", "9a8c74", "e8c878", "f2c14e", "5a4630", "8fd66a", "e0555a", "6fb6ff"]},
+	"navy": {"metal": "8a6234", "tones": ["0a0c14", "2a2c36", "39415a"], "name": "Midnight Navy (legacy)", "ink": ["e6dfcf", "8f8a80", "e8c878", "f2c14e", "39415a", "8fd66a", "e0555a", "6fb6ff"]},
+}
+const DEFAULT_STYLE := "parchment"
+## The style in use (GameSettings.ui_style).
+static var style := DEFAULT_STYLE
+## Whether a style's inks have been put in use yet.
+static var styled := false
+
+static var TEXT := Color("e6dfcf")
+static var DIM := Color("9a8c74")
+static var GOLD := Color("f2c14e")
+static var HEADING := Color("e8c878")
+static var GOOD := Color("8fd66a")
+static var BAD := Color("e0555a")
+static var INFO := Color("6fb6ff")
 ## A quiet line colour for rules and neutral borders.
-const LINE := Color("39415a")
+static var LINE := Color("5a4630")
+## The style's own darks: the deepest well (bar tracks, stages), a shade
+## for backdrops, and an edge for borders.
+## The style's trim metal, for thin rules and rings drawn over the world.
+static var METAL := Color("c8902e")
+static var WELL := Color("120d09")
+static var SHADE := Color("33281e")
+static var EDGE := Color("403020")
+## Text drawn straight over the world (not on a panel): always light, with
+## a dark outline, whatever the style.
+const ON_WORLD := Color("ece6d8")
+const ON_WORLD_DIM := Color("b0a690")
+const ON_WORLD_GOLD := Color("f2c14e")
+const ON_WORLD_HEADING := Color("e8c878")
+const ON_WORLD_GOOD := Color("8fd66a")
+const ON_WORLD_BAD := Color("e0555a")
+const ON_WORLD_INFO := Color("6fb6ff")
+
+
+## Puts a style in use: its art and its inks. Screens built before keep
+## what they had until they are built again (Settings reloads the scene).
+static func use_style(id: String) -> void:
+	if not STYLES.has(id):
+		id = DEFAULT_STYLE
+	style = id
+	styled = true
+	var ink: Array = STYLES[id]["ink"]
+	TEXT = Color(ink[0])
+	DIM = Color(ink[1])
+	HEADING = Color(ink[2])
+	GOLD = Color(ink[3])
+	LINE = Color(ink[4])
+	GOOD = Color(ink[5])
+	BAD = Color(ink[6])
+	INFO = Color(ink[7])
+	METAL = Color(STYLES[id]["metal"])
+	var tones: Array = STYLES[id]["tones"]
+	WELL = Color(tones[0])
+	SHADE = Color(tones[1])
+	EDGE = Color(tones[2])
+	_theme = null
+	_textures.clear()
+
+
+static var _textures: Dictionary = {}
+
+
+## A piece of interface art in the style in use (falling back to the base
+## set in assets/ui/).
+static func art(file: String) -> Texture2D:
+	if not _textures.has(file):
+		var themed := "res://assets/ui/themes/%s/%s.png" % [style, file]
+		_textures[file] = load(themed) if ResourceLoader.exists(themed) else load("res://assets/ui/%s.png" % file)
+	return _textures[file]
+
+
+## Whether the style's pages are light (so text on them is dark).
+static func light_pages() -> bool:
+	return style == "parchment"
 ## Text sizes: what is read, what is secondary, and the smallest allowed.
 const BODY := 16
 const SMALL := 14
@@ -140,9 +217,28 @@ static func refresh_contrast(tree: SceneTree) -> void:
 static func ink(color: Color) -> Color:
 	if not GameSettings.high_contrast:
 		return color
+	# On light pages contrast means darker ink; on dark ones, brighter.
+	if light_pages():
+		return TEXT if color == DIM else color.darkened(0.25)
 	if color == DIM:
 		return Color("cfc8ba")
 	return color.lightened(0.18)
+
+
+## A bright accent colour (a rarity's, a status's, a gem's) made readable
+## as text on this style's pages: on light pages it is darkened until it
+## stands out from the paper; dark pages take it as it is.
+static func accent(color: Color) -> Color:
+	if not light_pages():
+		return ink(color)
+	# Its hue kept and its colour kept strong; only its brightness drops.
+	var result := color
+	var saturation := maxf(color.s, 0.8) if color.s > 0.2 else color.s
+	for i in 8:
+		if result.get_luminance() <= 0.3:
+			break
+		result = Color.from_hsv(color.h, saturation, result.v * 0.86, color.a)
+	return ink(result)
 
 
 ## Body text that wraps within a width.
@@ -176,6 +272,14 @@ static func button(text: String, action: Callable, minimum_width: float = 84.0) 
 	return result
 
 
+## A tab along the top of a page (pressed while its page is shown).
+static func tab(text: String, action: Callable, minimum_width: float = 120.0) -> Button:
+	var result := button(text, action, minimum_width)
+	result.theme_type_variation = "TabButton"
+	result.toggle_mode = true
+	return result
+
+
 ## The one main action of a screen or panel: a gold button.
 static func primary_button(text: String, action: Callable, minimum_width: float = 120.0) -> Button:
 	var result := button(text, action, minimum_width)
@@ -195,7 +299,7 @@ static func danger_button(text: String, action: Callable, minimum_width: float =
 ## "Active", "Locked". `kind` is "gold" (chosen), "good", "bad", "info" or
 ## "plain".
 static func badge(text: String, kind: String = "plain") -> PanelContainer:
-	var colors := {"gold": GOLD, "good": GOOD, "bad": BAD, "info": INFO, "plain": Color("aab0c4")}
+	var colors := {"gold": GOLD, "good": GOOD, "bad": BAD, "info": INFO, "plain": Color("c8bca0")}
 	var color: Color = colors.get(kind, colors["plain"])
 	var box := PanelContainer.new()
 	var style := StyleBoxFlat.new()
@@ -221,8 +325,8 @@ static func badge(text: String, kind: String = "plain") -> PanelContainer:
 static func key_cap(text: String) -> PanelContainer:
 	var box := PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("1a2032")
-	style.border_color = Color("8a90a4")
+	style.bg_color = Color("2a1e14")
+	style.border_color = Color("a89070")
 	style.set_border_width_all(1)
 	style.border_width_bottom = 3
 	style.set_corner_radius_all(3)
@@ -280,11 +384,11 @@ static func rule(width: float = 0.0) -> ColorRect:
 
 ## The small padlock and tick pictures used for locked and done things.
 static func lock_texture() -> Texture2D:
-	return load("res://assets/ui/lock.png")
+	return art("lock")
 
 
 static func tick_texture() -> Texture2D:
-	return load("res://assets/ui/tick.png")
+	return art("tick")
 
 
 ## Puts keyboard focus on the first thing in `root` that can take it.
@@ -326,7 +430,7 @@ static func inset_panel() -> PanelContainer:
 
 static func _frame(file: String, margin: int, content: int) -> StyleBoxTexture:
 	var box := StyleBoxTexture.new()
-	box.texture = load("res://assets/ui/%s.png" % file)
+	box.texture = art(file)
 	box.set_texture_margin_all(margin)
 	box.set_content_margin_all(content)
 	# The middles and edges repeat rather than stretch, so no pixel smears.
@@ -344,6 +448,18 @@ static func card(kind: String = "card", content: int = 10) -> StyleBoxTexture:
 
 ## An item slot: "slot", "slot_hover" or "slot_active".
 static func slot(kind: String = "slot") -> StyleBoxTexture:
+	return _frame(kind, 8, 4)
+
+
+## The plate the HUD's pieces sit on over the world: the style's material
+## and metal, always dark enough for the HUD's light text.
+static func hud_plate() -> StyleBoxTexture:
+	return _frame("hud_plate", 8, 0)
+
+
+## A HUD slot ("hud_slot", "hud_slot_hover", "hud_slot_active"): the style's
+## metal round a dark well.
+static func hud_slot(kind: String = "hud_slot") -> StyleBoxTexture:
 	return _frame(kind, 8, 4)
 
 
@@ -380,7 +496,7 @@ static func tooltip_box() -> StyleBoxTexture:
 ## A worked rule to put under a heading.
 static func divider(width: float = 160.0) -> TextureRect:
 	var rule := TextureRect.new()
-	rule.texture = load("res://assets/ui/divider.png")
+	rule.texture = art("divider")
 	rule.custom_minimum_size = Vector2(width, 10.0)
 	rule.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	rule.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -399,7 +515,7 @@ static func _flat(fill: Color, border: Color, width: int = 1, margin: int = 6) -
 ## The ring drawn round whatever has keyboard focus.
 static func focus_box() -> StyleBoxTexture:
 	var box := StyleBoxTexture.new()
-	box.texture = load("res://assets/ui/focus.png")
+	box.texture = art("focus")
 	box.set_texture_margin_all(6)
 	box.set_expand_margin_all(3)
 	box.draw_center = false
@@ -435,6 +551,18 @@ static func _build() -> Theme:
 	theme.set_color("font_focus_color", "PrimaryButton", Color("140c02"))
 	theme.set_color("font_hover_pressed_color", "PrimaryButton", Color("140c02"))
 	theme.set_font("font", "PrimaryButton", body_bold())
+	# Tabs: folder tabs standing on their page; the open one is the page's
+	# own colour, joined to it.
+	theme.set_type_variation("TabButton", "Button")
+	for state: Array in [["normal", "tab"], ["hover", "tab_hover"], ["pressed", "tab_active"], ["hover_pressed", "tab_active"], ["disabled", "tab"]]:
+		var box := _frame(state[1], 6, 6)
+		box.content_margin_left = 14.0
+		box.content_margin_right = 14.0
+		box.content_margin_bottom = 4.0
+		theme.set_stylebox(state[0], "TabButton", box)
+	theme.set_color("font_pressed_color", "TabButton", HEADING)
+	theme.set_color("font_hover_pressed_color", "TabButton", HEADING)
+	theme.set_font("font", "TabButton", body_bold())
 	# Destructive actions: red-rimmed.
 	theme.set_type_variation("DangerButton", "Button")
 	for state: Array in [["normal", "button_danger"], ["hover", "button_danger_hover"], ["pressed", "button_danger_hover"]]:
@@ -450,7 +578,7 @@ static func _build() -> Theme:
 	theme.set_color("font_pressed_color", "Button", Color("ffe7a8"))
 	theme.set_color("font_hover_pressed_color", "Button", Color("ffe7a8"))
 	# Disabled labels stay legible: dim, not invisible.
-	theme.set_color("font_disabled_color", "Button", Color("7a7c86"))
+	theme.set_color("font_disabled_color", "Button", Color("7e7264"))
 
 	theme.set_color("font_color", "Label", TEXT)
 	theme.set_color("font_color", "CheckBox", TEXT)
@@ -463,53 +591,53 @@ static func _build() -> Theme:
 		pad.set_content_margin_all(4)
 		theme.set_stylebox(state, "CheckBox", pad)
 	theme.set_stylebox("focus", "CheckBox", focus_box())
-	theme.set_icon("checked", "CheckBox", load("res://assets/ui/check_on.png"))
-	theme.set_icon("unchecked", "CheckBox", load("res://assets/ui/check_off.png"))
-	theme.set_icon("checked_disabled", "CheckBox", load("res://assets/ui/check_on.png"))
-	theme.set_icon("unchecked_disabled", "CheckBox", load("res://assets/ui/check_off.png"))
+	theme.set_icon("checked", "CheckBox", art("check_on"))
+	theme.set_icon("unchecked", "CheckBox", art("check_off"))
+	theme.set_icon("checked_disabled", "CheckBox", art("check_on"))
+	theme.set_icon("unchecked_disabled", "CheckBox", art("check_off"))
 	theme.set_constant("h_separation", "CheckBox", 10)
 	theme.set_color("default_color", "RichTextLabel", TEXT)
 	theme.set_font("bold_font", "RichTextLabel", body_bold())
 
 	# Sliders: a clear track, a filled part, and a handle big enough to catch.
-	var track := _flat(Color("0a0c14"), Color("39415a"), 1, 0)
+	var track := _flat(Color(WELL), Color("5a4630"), 1, 0)
 	track.content_margin_top = 4
 	track.content_margin_bottom = 4
-	var filled := _flat(Color("8a6234"), Color("0a0c14"), 1, 0)
-	var filled_lit := _flat(Color("c8902e"), Color("0a0c14"), 1, 0)
+	var filled := _flat(Color("8a6234"), Color(WELL), 1, 0)
+	var filled_lit := _flat(Color("c8902e"), Color(WELL), 1, 0)
 	theme.set_stylebox("slider", "HSlider", track)
 	theme.set_stylebox("grabber_area", "HSlider", filled)
 	theme.set_stylebox("grabber_area_highlight", "HSlider", filled_lit)
-	theme.set_icon("grabber", "HSlider", load("res://assets/ui/grabber.png"))
-	theme.set_icon("grabber_highlight", "HSlider", load("res://assets/ui/grabber_hover.png"))
-	theme.set_icon("grabber_disabled", "HSlider", load("res://assets/ui/grabber.png"))
+	theme.set_icon("grabber", "HSlider", art("grabber"))
+	theme.set_icon("grabber_highlight", "HSlider", art("grabber_hover"))
+	theme.set_icon("grabber_disabled", "HSlider", art("grabber"))
 
 	# Text boxes.
-	var field := _flat(Color("0a0d15"), Color("4e5876"), 1, 5)
+	var field := _flat(Color("140f0a"), Color("6a5034"), 1, 5)
 	field.content_margin_left = 9
 	field.content_margin_right = 9
-	var field_focus := _flat(Color("0c1019"), GOLD, 2, 4)
+	var field_focus := _flat(Color("18120c"), GOLD, 2, 4)
 	field_focus.content_margin_left = 8
 	field_focus.content_margin_right = 8
 	theme.set_stylebox("normal", "LineEdit", field)
 	theme.set_stylebox("focus", "LineEdit", field_focus)
 	theme.set_stylebox("read_only", "LineEdit", field)
 	theme.set_color("font_color", "LineEdit", TEXT)
-	theme.set_color("font_placeholder_color", "LineEdit", Color("6c7080"))
+	theme.set_color("font_placeholder_color", "LineEdit", Color("8a7c66"))
 	theme.set_color("caret_color", "LineEdit", GOLD)
 
 	# Slim scroll bars that do not shout.
 	for bar: String in ["VScrollBar", "HScrollBar"]:
-		var groove := _flat(Color("0a0c14", 0.6), Color("0a0c14", 0.0), 0, 3)
+		var groove := _flat(Color(WELL, 0.6), Color(WELL, 0.0), 0, 3)
 		theme.set_stylebox("scroll", bar, groove)
 		theme.set_stylebox("scroll_focus", bar, groove)
-		theme.set_stylebox("grabber", bar, _flat(Color("39415a"), Color("0a0c14"), 1, 3))
-		theme.set_stylebox("grabber_highlight", bar, _flat(Color("8a6234"), Color("0a0c14"), 1, 3))
-		theme.set_stylebox("grabber_pressed", bar, _flat(Color("c8902e"), Color("0a0c14"), 1, 3))
+		theme.set_stylebox("grabber", bar, _flat(Color("5a4630"), Color(WELL), 1, 3))
+		theme.set_stylebox("grabber_highlight", bar, _flat(Color("8a6234"), Color(WELL), 1, 3))
+		theme.set_stylebox("grabber_pressed", bar, _flat(Color("c8902e"), Color(WELL), 1, 3))
 
 	# Drop-down lists.
 	theme.set_stylebox("focus", "OptionButton", focus_box())
-	theme.set_stylebox("panel", "PopupMenu", _flat(Color("0e1220"), Color("8a6234"), 2, 6))
+	theme.set_stylebox("panel", "PopupMenu", _flat(Color("1c140e"), Color("8a6234"), 2, 6))
 	theme.set_stylebox("hover", "PopupMenu", _flat(Color("2a2414"), GOLD, 1, 4))
 	theme.set_color("font_color", "PopupMenu", TEXT)
 	theme.set_color("font_hover_color", "PopupMenu", Color.WHITE)
@@ -518,13 +646,13 @@ static func _build() -> Theme:
 	theme.set_font_size("font_size", "TooltipLabel", px(SMALL))
 
 	var bar_back := StyleBoxFlat.new()
-	bar_back.bg_color = Color("0a0c14")
-	bar_back.border_color = Color("403020")
+	bar_back.bg_color = Color(WELL)
+	bar_back.border_color = Color(EDGE)
 	bar_back.set_border_width_all(1)
 	var bar_fill := StyleBoxFlat.new()
-	bar_fill.bg_color = Color("9aa3b4")
+	bar_fill.bg_color = Color("c8b48a")
 	bar_fill.set_border_width_all(1)
-	bar_fill.border_color = Color("0a0c14")
+	bar_fill.border_color = Color(WELL)
 	theme.set_stylebox("background", "ProgressBar", bar_back)
 	theme.set_stylebox("fill", "ProgressBar", bar_fill)
 	return theme

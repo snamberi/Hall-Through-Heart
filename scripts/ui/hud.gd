@@ -2,6 +2,7 @@ extends CanvasLayer
 ## On-screen player status: health, experience, stamina, level, and messages.
 
 const EVIL_HEART := preload("res://scripts/ui/evil_heart.gd")
+const PIXEL_DIGITS := preload("res://scripts/ui/pixel_digits.gd")
 var _player: Player
 var _banner_tween: Tween
 
@@ -42,17 +43,16 @@ func setup(player: Player) -> void:
 		return player.mana.current / player.mana.max_value, func() -> String:
 		return "%d / %d" % [roundi(player.mana.current), roundi(player.mana.max_value)], "MP")
 	# Experience: named, with the numbers beside the slim bar.
+	Events.xp_gained.connect(func(_amount: int, _source: String) -> void: _xp_flash = 0.45)
 	_xp_text = Control.new()
 	_xp_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_xp_text.position = Vector2(4.0, 112.0)
 	_xp_text.size = Vector2(330.0, 22.0)
 	_xp_text.draw.connect(func() -> void:
-		var font := UITheme.get_theme().default_font
 		_xp_text.draw_string_outline(UITheme.body_bold(), Vector2(8, 17), "XP", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 3, Color(0, 0, 0, 0.8))
 		_xp_text.draw_string(UITheme.body_bold(), Vector2(8, 17), "XP", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1.0, 0.86, 0.5))
-		var numbers := "%d / %d" % [player.leveling.xp, player.leveling.xp_to_next()]
-		_xp_text.draw_string_outline(font, Vector2(256, 17), numbers, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 3, Color(0, 0, 0, 0.8))
-		_xp_text.draw_string(font, Vector2(256, 17), numbers, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.9, 0.86, 0.76))
+		var numbers := "%d/%d" % [player.leveling.xp, player.leveling.xp_to_next()]
+		PIXEL_DIGITS.draw(_xp_text, Vector2(258, 7), numbers, 2, Color(0.9, 0.86, 0.76))
 	)
 	add_child(_xp_text)
 	$Minimap.setup(player, player.get_parent().get_node("World"))
@@ -65,7 +65,7 @@ func setup(player: Player) -> void:
 	player.class_changed.connect(_refresh)
 	Events.level_up.connect(_on_level_up)
 	Events.profession_level_up.connect(func(id: String, level: int) -> void:
-		DamageNumber.spawn_text(player.get_parent(), player.global_position + Vector2(0, -52), "%s %d" % [Professions.NAMES[id], level], UITheme.GOLD, 15)
+		DamageNumber.spawn_text(player.get_parent(), player.global_position + Vector2(0, -52), "%s %d" % [Professions.NAMES[id], level], UITheme.ON_WORLD_GOLD, 15)
 		Audio.play("level_up", -10.0, 0.0)
 	)
 	_gather.draw.connect(_draw_gather)
@@ -89,7 +89,7 @@ func setup(player: Player) -> void:
 	add_child(feed)
 	_boss_bar.draw.connect(_draw_boss_bar)
 	Events.biome_discovered.connect(func(biome: String, xp: int) -> void:
-		DamageNumber.spawn_text(player.get_parent(), player.global_position + Vector2(0, -60), "Discovered: %s  (+%d XP)" % [biome, xp], UITheme.INFO, 14)
+		DamageNumber.spawn_text(player.get_parent(), player.global_position + Vector2(0, -60), "Discovered: %s  (+%d XP)" % [biome, xp], UITheme.ON_WORLD_INFO, 14)
 	)
 	# Two bars: the abilities (a dock by the hotbar, or the classic column
 	# on the left, as the player likes) and the hotbar along the bottom.
@@ -270,6 +270,7 @@ func _show_banner(title: String, detail: String) -> void:
 
 
 func _process(_delta: float) -> void:
+	_flash_xp(_delta)
 	_place_bars()
 	if Input.is_action_just_pressed("build_mode") and not get_tree().paused and not _player.is_dead():
 		_palette.toggle()
@@ -286,9 +287,9 @@ func _draw_gather() -> void:
 	var width := _gather.size.x
 	if _player.state == Player.State.GATHER and _player.gather_seconds > 0.0:
 		var share := clampf(_player.gather_progress / _player.gather_seconds, 0.0, 1.0)
-		_gather.draw_rect(Rect2(0, 22, width, 12), Color(0.04, 0.05, 0.08, 0.9))
-		_gather.draw_rect(Rect2(2, 24, (width - 4.0) * share, 8), UITheme.GOLD)
-		_gather.draw_rect(Rect2(0, 22, width, 12), Color("8a683a"), false, 1.0)
+		_gather.draw_rect(Rect2(0, 22, width, 12), Color(0.071, 0.054, 0.040, 0.9))
+		_gather.draw_rect(Rect2(2, 24, (width - 4.0) * share, 8), UITheme.ON_WORLD_GOLD)
+		_gather.draw_rect(Rect2(0, 22, width, 12), UITheme.METAL, false, 1.0)
 		return
 	if _player.state != Player.State.MOVE:
 		return
@@ -297,13 +298,13 @@ func _draw_gather() -> void:
 	if npc:
 		var talk := "%s  %s" % [use_key, npc.prompt()]
 		_gather.draw_string_outline(font, Vector2(0, 16), talk, HORIZONTAL_ALIGNMENT_CENTER, width, 16, 4, Color.BLACK)
-		_gather.draw_string(font, Vector2(0, 16), talk, HORIZONTAL_ALIGNMENT_CENTER, width, 16, UITheme.GOLD)
+		_gather.draw_string(font, Vector2(0, 16), talk, HORIZONTAL_ALIGNMENT_CENTER, width, 16, UITheme.ON_WORLD_GOLD)
 		return
 	var prop := _player.nearest_prop()
 	if prop:
 		var action := "%s  %s" % [use_key, prop.prompt_text] if prop.on_interact.is_valid() else prop.prompt_text
 		_gather.draw_string_outline(font, Vector2(0, 16), action, HORIZONTAL_ALIGNMENT_CENTER, width, 16, 4, Color.BLACK)
-		_gather.draw_string(font, Vector2(0, 16), action, HORIZONTAL_ALIGNMENT_CENTER, width, 16, UITheme.GOLD if prop.on_interact.is_valid() else UITheme.DIM)
+		_gather.draw_string(font, Vector2(0, 16), action, HORIZONTAL_ALIGNMENT_CENTER, width, 16, UITheme.ON_WORLD_GOLD if prop.on_interact.is_valid() else UITheme.ON_WORLD_DIM)
 		return
 	# What a left click would work on: the thing under the mouse first.
 	var text := ""
@@ -319,7 +320,7 @@ func _draw_gather() -> void:
 	if text == "":
 		return
 	_gather.draw_string_outline(font, Vector2(0, 16), text, HORIZONTAL_ALIGNMENT_CENTER, width, 16, 4, Color.BLACK)
-	_gather.draw_string(font, Vector2(0, 16), text, HORIZONTAL_ALIGNMENT_CENTER, width, 16, UITheme.TEXT if good else UITheme.BAD)
+	_gather.draw_string(font, Vector2(0, 16), text, HORIZONTAL_ALIGNMENT_CENTER, width, 16, UITheme.ON_WORLD if good else UITheme.ON_WORLD_BAD)
 
 
 ## Draws `bar` as an ornate gauge: a dark trough, the fill with a sheen and
@@ -331,7 +332,7 @@ var _bar_frame: StyleBoxTexture = _open_frame()
 
 
 static func _open_frame() -> StyleBoxTexture:
-	var box := UITheme.slot("slot_hover")
+	var box := UITheme.hud_slot("hud_slot_hover")
 	box.draw_center = false
 	return box
 
@@ -363,14 +364,14 @@ func _bind(bar: Control, fill: Color, icon: int, fraction: Callable, values: Cal
 			bar.draw_style_box(_bar_frame, Rect2(Vector2(-3, -3), size + Vector2(6, 6)))
 		else:
 			# A slim bar gets a slim frame: the slot frame's lip would cover it.
-			bar.draw_rect(Rect2(Vector2(-1, -1), size + Vector2(2, 2)), Color("8a6234"), false, 1.0)
+			bar.draw_rect(Rect2(Vector2(-1, -1), size + Vector2(2, 2)), UITheme.METAL, false, 1.0)
 			bar.draw_rect(Rect2(Vector2(0, 0), Vector2(size.x, 1)), Color(1, 0.9, 0.6, 0.25))
 		if icon >= 0:
 			var medal := Vector2(-16.0, size.y / 2.0)
 			var radius := maxf(size.y / 2.0 + 3.0, 11.0)
-			bar.draw_circle(medal, radius + 2.0, Color("402f1c"))
-			bar.draw_circle(medal, radius, Color(0.07, 0.08, 0.13))
-			bar.draw_arc(medal, radius, 0.0, TAU, 24, Color("b08a4a"), 1.5)
+			bar.draw_circle(medal, radius + 2.0, Color(UITheme.EDGE))
+			bar.draw_circle(medal, radius, Color(UITheme.WELL).lerp(Color(UITheme.SHADE), 0.5))
+			bar.draw_arc(medal, radius, 0.0, TAU, 24, UITheme.METAL, 1.5)
 			# The heart on the health bar beats with the player's own.
 			var beat := (radius - 3.0) * (1.0 + 0.28 * Heartbeat.pulse if icon == 35 else 1.0)
 			if icon == 35 and Heartbeat.tension > 0.22:
@@ -392,8 +393,8 @@ func _bind(bar: Control, fill: Color, icon: int, fraction: Callable, values: Cal
 				bar.draw_string_outline(font, Vector2(x, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 3, Color(0, 0, 0, 0.85))
 				bar.draw_string(font, Vector2(x, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(1, 0.97, 0.9))
 				x += font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 8.0
-			bar.draw_string_outline(font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 3, Color(0, 0, 0, 0.85))
-			bar.draw_string(font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(1, 0.97, 0.9))
+			# The numbers in pixel digits, two screen pixels to a cell.
+			PIXEL_DIGITS.draw(bar, Vector2(x, roundf(size.y / 2.0) - 5.0), text.replace(" ", ""), 2, Color(1, 0.97, 0.9))
 	)
 
 
@@ -425,7 +426,7 @@ func _draw_boss_bar() -> void:
 	# Banner behind the name.
 	var banner := Rect2(bar.position.x + 40.0, 2, bar.size.x - 80.0, 24)
 	_boss_bar.draw_rect(banner, Color(0.12, 0.03, 0.04, 0.85))
-	_boss_bar.draw_rect(banner, Color("8a683a"), false, 1.0)
+	_boss_bar.draw_rect(banner, UITheme.METAL, false, 1.0)
 	var title := "%s%s   Lv %d" % [Enemy.RANK_DATA[boss.rank]["title"] if boss.named_id == "" else "", boss.display_name, boss.level]
 	_boss_bar.draw_string_outline(font, Vector2(banner.position.x, 20), title, HORIZONTAL_ALIGNMENT_CENTER, banner.size.x, 19, 5, Color.BLACK)
 	_boss_bar.draw_string(font, Vector2(banner.position.x, 20), title, HORIZONTAL_ALIGNMENT_CENTER, banner.size.x, 19, Color(1.0, 0.6, 0.48))
@@ -441,25 +442,24 @@ func _draw_boss_bar() -> void:
 	for quarter in [0.25, 0.5, 0.75]:
 		var x: float = bar.position.x + bar.size.x * quarter
 		_boss_bar.draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(0, 0, 0, 0.6), 2.0)
-	_boss_bar.draw_rect(bar.grow(3.0), Color("402f1c"), false, 3.0)
+	_boss_bar.draw_rect(bar.grow(3.0), Color(UITheme.EDGE), false, 3.0)
 	_boss_bar.draw_rect(bar.grow(1.0), Color("d9b26a"), false, 1.0)
 	# Spikes on the right end.
 	var tip := Vector2(bar.end.x + 3.0, bar.get_center().y)
-	_boss_bar.draw_colored_polygon(PackedVector2Array([tip + Vector2(0, -9), tip + Vector2(14, 0), tip + Vector2(0, 9)]), Color("402f1c"))
+	_boss_bar.draw_colored_polygon(PackedVector2Array([tip + Vector2(0, -9), tip + Vector2(14, 0), tip + Vector2(0, 9)]), Color(UITheme.EDGE))
 	_boss_bar.draw_colored_polygon(PackedVector2Array([tip + Vector2(0, -5), tip + Vector2(9, 0), tip + Vector2(0, 5)]), Color("d9b26a"))
-	var numbers := "%d / %d" % [ceili(boss.health.current), ceili(boss.health.max_health)]
-	_boss_bar.draw_string_outline(UITheme.get_theme().default_font, Vector2(bar.position.x, bar.position.y + 14), numbers, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, 13, 3, Color.BLACK)
-	_boss_bar.draw_string(UITheme.get_theme().default_font, Vector2(bar.position.x, bar.position.y + 14), numbers, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, 13, Color.WHITE)
+	var numbers := "%d/%d" % [ceili(boss.health.current), ceili(boss.health.max_health)]
+	PIXEL_DIGITS.draw(_boss_bar, Vector2(bar.position.x + floorf((bar.size.x - PIXEL_DIGITS.width(numbers, 2)) / 2.0), bar.get_center().y - 5.0), numbers, 2, Color.WHITE)
 	# The face, in a medallion overlapping the bar's left end.
 	var center := Vector2(30, 34)
-	_boss_bar.draw_circle(center, 31.0, Color("402f1c"))
+	_boss_bar.draw_circle(center, 31.0, Color(UITheme.EDGE))
 	_boss_bar.draw_circle(center, 28.0, Color(0.1, 0.04, 0.06))
 	_boss_bar.draw_circle(center, 28.0, Color(0.9, 0.2, 0.15, 0.15 + 0.2 * pulse))
 	var face := _portrait(boss.enemy_id)
 	if face:
 		_boss_bar.draw_texture_rect(face, Rect2(center - Vector2(25, 25), Vector2(50, 50)), false)
 	_boss_bar.draw_arc(center, 28.0, 0.0, TAU, 40, Color("d9b26a"), 2.0)
-	_boss_bar.draw_arc(center, 31.0, 0.0, TAU, 40, Color("8a683a"), 1.0)
+	_boss_bar.draw_arc(center, 31.0, 0.0, TAU, 40, UITheme.METAL, 1.0)
 	# Modifiers in their colours under the bar.
 	var names: PackedStringArray = []
 	for id in boss.modifiers:
@@ -491,3 +491,15 @@ func _portrait(id: String) -> Texture2D:
 		face = atlas
 	_portraits[id] = face
 	return face
+
+
+## The experience bar flashes bright as experience comes in.
+var _xp_flash := 0.0
+
+
+func _flash_xp(delta: float) -> void:
+	if _xp_flash <= 0.0:
+		return
+	_xp_flash = maxf(_xp_flash - delta, 0.0)
+	var glow := 1.0 + _xp_flash * 1.6
+	_xp_bar.modulate = Color(glow, glow, glow * 0.9)

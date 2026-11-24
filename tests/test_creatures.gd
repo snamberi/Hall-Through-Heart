@@ -55,6 +55,9 @@ func test_monsters_show_their_rank_and_die_their_own_way(t: TestContext) -> void
 	await t.frames(2)
 	var look := elite._animator.material as ShaderMaterial
 	t.check(look != null and int(look.get_shader_parameter("pattern")) == 0, "an Elite wears its gold outline")
+	# (An Elite may have rolled a dodge or a shield, which would eat the blow.)
+	elite.modifiers.erase("evasive")
+	elite.shield = 0.0
 	elite.take_damage(1.0, Vector2(60, 0))
 	t.check(elite._animator._flinch_left > 0.0, "a blow shows the drawn hurt frames")
 	t.equal(elite._animator.scale, Vector2.ONE, "and nothing is stretched")
@@ -69,7 +72,7 @@ func test_allies_and_pets_are_drawn_for_themselves(t: TestContext) -> void:
 	var wolf: Texture2D = load("res://assets/sprites/enemies/grey_wolf.png")
 	t.check(wolf.get_height() >= 96 * 9, "monster sheets carry a pet's resting rows")
 	var critters: Texture2D = Critter.SHEET
-	t.equal(critters.get_width(), Critter.KINDS.size() * Critter.FRAMES * 24, "critters have their fidget frames")
+	t.equal(critters.get_width(), Critter.KINDS.size() * Critter.FRAMES * Critter.SIZE, "critters have their fidget frames")
 
 
 func test_riders_legs_are_drawn_on_their_mounts(t: TestContext) -> void:
@@ -125,3 +128,23 @@ func test_creatures_swim_and_keep_their_distance(t: TestContext) -> void:
 	# Chases end, flight is rare, shields are rarer.
 	t.check(Enemy.shield_chance() <= 0.075, "one monster in twenty comes shielded (%.3f)" % Enemy.shield_chance())
 	t.check(Enemy.CHASE_PATIENCE[Enemy.Rank.NORMAL] < 15.0, "a common monster soon tires of a chase")
+
+
+func test_new_beasts_and_wolf_packs(t: TestContext) -> void:
+	var beasts := ["elk", "badger", "hedgehog", "moonstag", "snow_leopard", "musk_ox", "ice_bear", "frostmane", "camel", "sand_cat",
+		"jackal", "sunscale_basilisk", "river_otter", "moss_tortoise", "swamp_boar", "sporeback_deer", "cinder_hound", "ember_salamander",
+		"thornback_boar", "crimson_lynx", "void_prowler", "void_hare", "salt_antelope", "mountain_ram", "dawn_unicorn"]
+	t.equal(beasts.size(), 25, "twenty-five new creatures")
+	for id: String in beasts:
+		t.check(EnemyDB.ENEMIES.has(id), "%s lives in the world" % id)
+		t.check(ResourceLoader.exists("res://assets/sprites/enemies/%s.png" % id), "%s has its own art" % id)
+		t.check(ItemDB.LOOT_TABLES.has(id), "%s leaves something behind" % id)
+	var main := await t.game()
+	var spawner = main.get_node("Enemies")
+	var before := main.get_tree().get_nodes_in_group("enemies").size()
+	spawner.spawn_at(Vector2(4000, 4000), 3, Enemy.Rank.NORMAL, "grey_wolf")
+	spawner._spawn_pack("grey_wolf", Vector2(4000, 4000), 3)
+	await main.get_tree().process_frame
+	var wolves := main.get_tree().get_nodes_in_group("enemies").filter(func(e: Node) -> bool: return (e as Enemy).enemy_id in ["grey_wolf", "alpha_wolf"])
+	t.check(wolves.size() >= 2 and wolves.size() <= 6, "wolves come as a pack of up to six (%d)" % wolves.size())
+	t.check(wolves.any(func(e: Node) -> bool: return (e as Enemy).enemy_id == "alpha_wolf"), "led by an alpha")

@@ -9,6 +9,11 @@ extends CharacterBody2D
 ## Loaded by path, so a game whose script cache predates these still runs.
 const SharedWorld := preload("res://scripts/net/net_world.gd")
 const Look := preload("res://scripts/enemies/monster_look.gd")
+const XP_MOTES := preload("res://scripts/effects/xp_motes.gd")
+## Each attack's own look as it lands (see AbilityFX).
+const FX := preload("res://scripts/effects/ability_fx.gd")
+## What each kind of area attack looks like where it lands.
+const BLAST_LOOKS := {"slam": "earth", "burrow": "earth", "explode": "flame", "cloud": "grave", "spin": "wind", "pounce": "roar"}
 
 signal died(enemy: Enemy)
 
@@ -285,7 +290,9 @@ func _ready() -> void:
 	_animator.rebuild()
 	_look = Look.dress(self, _animator)
 	# Walkers are stopped by walls; fliers by nothing.
-	collision_mask = 0 if _data.get("flying", false) else TerrainTiles.WALL_COLLISION | TerrainTiles.CLIFF_COLLISION
+	# Flyers pass over cliffs and water, but never through walls: a bat in a
+	# dungeon, a raid or a portal's arena stays inside it.
+	collision_mask = TerrainTiles.WALL_COLLISION if _data.get("flying", false) else TerrainTiles.WALL_COLLISION | TerrainTiles.CLIFF_COLLISION
 	_add_nameplate(rank_data, size)
 	StatusFX.attach(self, func() -> Array: return _statuses.keys(), 40.0 * size, body_radius)
 	health.died.connect(_on_died)
@@ -314,7 +321,26 @@ func is_area_attack() -> bool:
 	return _attack["kind"] in ["slam", "cloud", "explode", "spin", "burrow"]
 
 
+## Walking toward or away from us, a creature shows a narrower profile, as
+## if turned (in tenths, so its pixels do not shimmer); side-on, its full
+## width. Upright folk (bandits, guards) are drawn in eight views instead.
+var _turn := 1.0
+
+
+func _turn_to_heading() -> void:
+	if _look == null:
+		return
+	var heading := velocity
+	var want := 1.0
+	if heading.length() > 15.0:
+		var upright := absf(heading.y) / heading.length()
+		want = 1.0 - 0.3 * smoothstep(0.6, 0.95, upright)
+	_turn = move_toward(_turn, snappedf(want, 0.1), 0.05)
+	_look.set_shader_parameter("turn", snappedf(_turn, 0.1))
+
+
 func _physics_process(delta: float) -> void:
+	_turn_to_heading()
 	if net_puppet:
 		_puppet_step(delta)
 		return
@@ -575,7 +601,8 @@ static func safe_color() -> Color:
 	return Color(0.6, 1.0, 0.6) if GameSettings.colorblind == "off" else Color(0.75, 0.9, 1.0)
 ## Beasts whose sheets are drawn at the size they are shown.
 const NATIVE_SIZE: Array[String] = ["deer", "wild_hare", "wild_pig", "mountain_goat", "pheasant", "desert_lizard", "snow_fox",
-	"shore_crab", "marsh_toad", "sheep", "cow", "chicken", "lamb", "calf", "chick", "bear", "grey_wolf", "giant_spider", "web_spider"]
+	"shore_crab", "marsh_toad", "sheep", "cow", "chicken", "lamb", "calf", "chick", "bear", "grey_wolf", "giant_spider", "web_spider",
+	"elk", "badger", "hedgehog", "moonstag", "snow_leopard", "musk_ox", "ice_bear", "frostmane", "camel", "sand_cat", "jackal", "sunscale_basilisk", "river_otter", "moss_tortoise", "swamp_boar", "sporeback_deer", "cinder_hound", "ember_salamander", "thornback_boar", "crimson_lynx", "void_prowler", "void_hare", "salt_antelope", "mountain_ram", "dawn_unicorn", "alpha_wolf"]
 
 
 func _draw_telegraph() -> void:
@@ -876,6 +903,13 @@ func _update_nameplate() -> void:
 	_nameplate.modulate.a = move_toward(_nameplate.modulate.a, target_alpha, 0.35)
 
 
+## Camp goblins: the camp they belong to, where it stands, and whether the
+## camp has been wronged (then they fight like any monster).
+var camp := ""
+var home_spot := Vector2.ZERO
+var angered := false
+
+
 ## A wild animal rather than a monster.
 func is_wild() -> bool:
 	return _data.get("wild", "") != ""
@@ -888,6 +922,26 @@ func _wild_turn(delta: float, has_target: bool, to_target: Vector2, distance: fl
 	var hurt := _since_hurt < 5.0
 	if _data["wild"] == "defend" and hurt:
 		return false
+	# Goblins of a camp: at peace until one of them is struck, then the
+	# whole camp takes up arms (see GoblinCamps).
+	if _data["wild"] == "neutral":
+		if hurt and not angered:
+			angered = true
+			for node in get_tree().get_nodes_in_group("enemies"):
+				var kin := node as Enemy
+				if kin and kin != self and kin.camp != "" and kin.camp == camp:
+					kin.angered = true
+		if angered:
+			return false
+		if state != State.WANDER:
+			_pick_wander()
+		# Stays near its tents.
+		if home_spot != Vector2.ZERO and global_position.distance_to(home_spot) > 150.0:
+			_direction = (home_spot - global_position).normalized()
+		velocity = _direction * _speed * 0.25 * _ground_speed
+		if _state_time_left == 0.0:
+			_pick_wander()
+		return true
 	if state in [State.STAGGER, State.DEAD]:
 		return false
 	var scared := has_target and (hurt or (distance < 90.0 and target.velocity.length() > 160.0))
@@ -961,6 +1015,10 @@ func _in_attack_range(distance: float) -> bool:
 func _strike(has_target: bool) -> void:
 	match _attack["kind"]:
 		"lunge", "charge", "swoop":
+			# Off it goes: dust kicked up behind, the air torn in front.
+			var dust: Array[Color] = [Color(0.55, 0.48, 0.38), Color(0.42, 0.36, 0.28)]
+			Debris.spawn(get_parent(), global_position - _direction * 10.0, dust, 6 if _attack["kind"] == "charge" else 3)
+			FX.play(get_parent(), global_position + _direction * 14.0, "wind", "burst", _attack.get("color", Color(1.0, 0.95, 0.85)), 26.0)
 			_enter(State.LUNGE, _attack.get("time", lunge_time))
 		"swipe", "thrust":
 			_swipe(_attack.get("arc", 110.0))
@@ -995,9 +1053,12 @@ func _strike(has_target: bool) -> void:
 			_enter(State.RECOVER, _attack["recover"])
 		"spin":
 			_blast()
+			# Whirling round: turned this way and that, a mirror at a time
+			# (never rotated, so its pixels stay square).
 			var spin := create_tween()
-			spin.tween_property(_visual, "rotation", TAU, 0.3)
-			spin.tween_callback(func() -> void: _visual.rotation = 0.0)
+			for k in 4:
+				spin.tween_callback(func() -> void: _visual.scale.x = -_visual.scale.x)
+				spin.tween_interval(0.075)
 			_enter(State.RECOVER, _attack["recover"])
 		"burrow":
 			_visual.modulate.a = 1.0
@@ -1048,6 +1109,7 @@ func _blast(radius: float = -1.0) -> void:
 		radius = _attack["radius"]
 	var color: Color = _attack.get("color", Color(1.0, 0.6, 0.3))
 	RingBurst.spawn(get_parent(), global_position, color, radius)
+	FX.play(get_parent(), global_position, BLAST_LOOKS.get(_attack["kind"], "earth"), "burst", color, radius)
 	HitSpark.spawn(get_parent(), global_position + Vector2(0, -10), color, true)
 	if SharedWorld.current:
 		SharedWorld.current.share_strike(self, {"k": "blast", "r": radius, "c": color})
@@ -1131,9 +1193,20 @@ func _try_blink(delta: float, to_target: Vector2, distance: float) -> void:
 	if _blink_left > 0.0 or distance < 140.0:
 		return
 	_blink_left = randf_range(3.5, 5.5)
+	var landing := target.global_position - to_target.normalized().rotated(randf_range(-1.2, 1.2)) * 150.0
+	# Never through a wall: only to a spot in plain sight of both.
+	if not _clear_line(global_position, landing) or not _clear_line(landing, target.global_position):
+		return
 	RingBurst.spawn(get_parent(), global_position + Vector2(0, -14), Color(0.7, 0.9, 1.0), 40.0)
-	global_position = target.global_position - to_target.normalized().rotated(randf_range(-1.2, 1.2)) * 150.0
+	global_position = landing
 	RingBurst.spawn(get_parent(), global_position + Vector2(0, -14), Color(0.7, 0.9, 1.0), 40.0)
+
+
+## Whether nothing solid (a wall) stands between two points.
+func _clear_line(from: Vector2, to: Vector2) -> bool:
+	var query := PhysicsRayQueryParameters2D.create(from, to, TerrainTiles.WALL_COLLISION)
+	query.exclude = [get_rid()]
+	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
 
 
 ## The modifiers that act on their own over time.
@@ -1618,9 +1691,8 @@ func _on_died() -> void:
 	# whoever struck last, in their own game.
 	var ours := SharedWorld.current.enemy_fell(self, info) if SharedWorld.current and net_id != 0 else true
 	if ours:
-		DamageNumber.spawn_text(
-			get_parent(), global_position + Vector2(0, -24), "+%d XP" % xp, Color(0.45, 0.7, 1.0), 12
-		)
+		# The experience streams to the killer as sparks of gold.
+		XP_MOTES.burst(get_parent(), global_position, target if target else null, xp)
 	died.emit(self)
 	_witnessed()
 	if fleeing:

@@ -42,17 +42,64 @@ const ROWS: Array[Dictionary] = [
 	{"name": "run_back", "frames": 8, "fps": 12.0, "loop": true, "row": 20},
 	{"name": "walk_side", "frames": 8, "fps": 11.0, "loop": true, "row": 21},
 	{"name": "run_side", "frames": 8, "fps": 12.0, "loop": true, "row": 22},
+	# The diagonals, seen three-quarter from the front and from behind.
+	{"name": "idle_fq", "frames": 4, "fps": 6.0, "loop": true, "row": 23, "col": 0},
+	{"name": "idle_bq", "frames": 4, "fps": 6.0, "loop": true, "row": 23, "col": 4},
+	{"name": "walk_fq", "frames": 8, "fps": 11.0, "loop": true, "row": 24},
+	{"name": "run_fq", "frames": 8, "fps": 12.0, "loop": true, "row": 25},
+	{"name": "walk_bq", "frames": 8, "fps": 11.0, "loop": true, "row": 26},
+	{"name": "run_bq", "frames": 8, "fps": 12.0, "loop": true, "row": 27},
+	# Every blow in every view (tools/generate_people.py VIEWED_BLOWS).
+	{"name": "attack_back", "frames": 6, "fps": 15.0, "loop": false, "row": 28},
+	{"name": "heavy_back", "frames": 8, "fps": 13.0, "loop": false, "row": 29},
+	{"name": "thrust_back", "frames": 6, "fps": 15.0, "loop": false, "row": 30},
+	{"name": "smash_back", "frames": 7, "fps": 13.0, "loop": false, "row": 31},
+	{"name": "shoot_back", "frames": 6, "fps": 13.0, "loop": false, "row": 32},
+	{"name": "cast_back", "frames": 6, "fps": 13.0, "loop": false, "row": 33},
+	{"name": "attack_side", "frames": 6, "fps": 15.0, "loop": false, "row": 34},
+	{"name": "heavy_side", "frames": 8, "fps": 13.0, "loop": false, "row": 35},
+	{"name": "thrust_side", "frames": 6, "fps": 15.0, "loop": false, "row": 36},
+	{"name": "smash_side", "frames": 7, "fps": 13.0, "loop": false, "row": 37},
+	{"name": "shoot_side", "frames": 6, "fps": 13.0, "loop": false, "row": 38},
+	{"name": "cast_side", "frames": 6, "fps": 13.0, "loop": false, "row": 39},
+	{"name": "attack_fq", "frames": 6, "fps": 15.0, "loop": false, "row": 40},
+	{"name": "heavy_fq", "frames": 8, "fps": 13.0, "loop": false, "row": 41},
+	{"name": "thrust_fq", "frames": 6, "fps": 15.0, "loop": false, "row": 42},
+	{"name": "smash_fq", "frames": 7, "fps": 13.0, "loop": false, "row": 43},
+	{"name": "shoot_fq", "frames": 6, "fps": 13.0, "loop": false, "row": 44},
+	{"name": "cast_fq", "frames": 6, "fps": 13.0, "loop": false, "row": 45},
+	{"name": "attack_bq", "frames": 6, "fps": 15.0, "loop": false, "row": 46},
+	{"name": "heavy_bq", "frames": 8, "fps": 13.0, "loop": false, "row": 47},
+	{"name": "thrust_bq", "frames": 6, "fps": 15.0, "loop": false, "row": 48},
+	{"name": "smash_bq", "frames": 7, "fps": 13.0, "loop": false, "row": 49},
+	{"name": "shoot_bq", "frames": 6, "fps": 13.0, "loop": false, "row": 50},
+	{"name": "cast_bq", "frames": 6, "fps": 13.0, "loop": false, "row": 51},
 ]
-## Which way the figure is seen while it moves: "front" (coming toward us),
-## "back" (going away) or "side", by its heading.
+## The blows that have a row for each view.
+const BLOWS: Array[String] = ["attack", "heavy", "thrust", "smash", "shoot", "cast"]
+## Which way the figure is seen, of eight, by its heading: "front" (coming
+## toward us), "fq" (three-quarter front, toward us and to a side), "side"
+## (in profile), "bq" (three-quarter back) or "back" (going away). The
+## sideways views are drawn facing right and mirrored for the left.
 static func view_of(heading: Vector2) -> String:
-	if heading.length() < 1.0:
+	if heading.length() < 0.01:
 		return "front"
-	if heading.y < -absf(heading.x) * 0.9:
+	var angle := rad_to_deg(atan2(heading.y, absf(heading.x)))
+	if angle < -67.5:
 		return "back"
-	if absf(heading.x) > absf(heading.y) * 1.1:
+	if angle < -22.5:
+		return "bq"
+	if angle <= 22.5:
 		return "side"
+	if angle <= 67.5:
+		return "fq"
 	return "front"
+
+
+## The row for a blow in the view now shown, if the sheet has it.
+func _viewed(row: String) -> String:
+	var viewed := row + "_" + _view
+	return viewed if _view != "front" and sprite_frames and sprite_frames.has_animation(viewed) else row
 ## Below this speed the player walks rather than runs, in pixels/second.
 const RUN_SPEED := 150.0
 
@@ -130,6 +177,11 @@ uniform float glint = 0.0;
 uniform float glint_period = 5.0;
 uniform float sparkle = 0.0;
 uniform float water_line = 9999.0;
+// Blacksmith upgrades show on the gear itself: +1 polishes it brighter,
+// +3 gilds its rim in a trim of bronze (gold from +6), +6 cuts runes into
+// it that glow in its rarity's colour, +9 sets its outline smouldering.
+uniform float upgrade = 0.0;
+uniform vec4 trim : source_color = vec4(0.78, 0.56, 0.29, 1.0);
 varying float local_y;
 varying vec2 local_pos;
 varying vec4 modulate;
@@ -167,6 +219,28 @@ void fragment() {
 		float sweep = mix(-60.0, 60.0, cycle / 0.16);
 		float band = step(cycle, 0.16) * (1.0 - smoothstep(0.0, 3.5, abs(local_pos.x + local_pos.y * 0.6 - sweep)));
 		result += (rarity_color.rgb * 0.7 + vec3(0.35)) * band * glint * inside;
+	}
+	if (upgrade > 0.5 && inside > 0.5) {
+		result *= 1.0 + 0.05 * min(upgrade, 3.0);
+		float rim = 0.0;
+		for (int k = 0; k < 4; k++) {
+			vec2 d = k == 0 ? vec2(1.0, 0.0) : (k == 1 ? vec2(-1.0, 0.0) : (k == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0)));
+			vec4 n = texture(TEXTURE, UV + d * TEXTURE_PIXEL_SIZE);
+			rim = max(rim, max(1.0 - n.a, step(n.r + n.g + n.b, 0.125) * n.a));
+		}
+		if (upgrade >= 3.0) {
+			vec3 metal = upgrade >= 6.0 ? vec3(0.95, 0.78, 0.32) : trim.rgb;
+			result = mix(result, metal * (0.7 + 0.45 * pixel.g), rim * 0.8);
+		}
+		if (upgrade >= 6.0) {
+			vec2 cell = floor(UV / TEXTURE_PIXEL_SIZE);
+			float rune = step(0.9, hash(floor(cell / 2.0) * 3.1 + 0.5)) * (1.0 - rim);
+			float pulse = 0.55 + 0.45 * sin(TIME * 2.4 + cell.x * 0.4 + cell.y * 0.2);
+			result = mix(result, rarity_color.rgb * 1.25 + vec3(0.18), rune * pulse * 0.85);
+		}
+	}
+	if (upgrade >= 9.0 && outline > 0.5) {
+		result = mix(result, rarity_color.rgb, 0.55 + 0.35 * sin(TIME * 3.0));
 	}
 	// The finest twinkle: a pixel here and there flashes white.
 	if (sparkle > 0.0) {
@@ -365,7 +439,7 @@ func update_equipment(equipment: Equipment, show_helmet: bool) -> void:
 		var tool_kind: String = held.definition()["tool"]["kind"]
 		_set_layer("weapon", held, "weapons/" + tool_kind, false, held.definition().get("tint", Color.WHITE))
 	else:
-		_set_layer("weapon", held, "weapons/" + str(held.definition().get("visual", "")) if held else "", false)
+		_set_layer("weapon", held, weapon_sheet(held) if held else "", false)
 	# A shield stays on the back while both hands are busy.
 	var both_hands: bool = held != null and (held.is_tool() or held.definition().get("two_handed", false))
 	_set_layer("shield", null if both_hands else equipment.get_item("off_hand"), "layers/shield")
@@ -497,6 +571,10 @@ func play_attack(duration: float, heavy: bool = false) -> void:
 	_busy = rows[1] if heavy else rows[0]
 	if not sprite_frames or not sprite_frames.has_animation(_busy):
 		_busy = "heavy" if heavy else "attack"
+	# The blow faces where it is aimed, in eight directions.
+	if _player and not _player.swimming:
+		_view = view_of(_player.facing)
+		_busy = _viewed(_busy)
 	_play_for(_busy, duration, true)
 
 
@@ -541,8 +619,9 @@ func _choose_animation(delta: float) -> void:
 			return
 		Player.State.GATHER:
 			# Keep swinging for as long as the work takes.
-			if animation != "attack" or not is_playing():
-				_play_for("attack", 0.55, true)
+			var swing := _viewed("attack")
+			if animation != swing or not is_playing():
+				_play_for(swing, 0.55, true)
 			_busy = ""
 			return
 		Player.State.DODGE:
@@ -597,10 +676,13 @@ func _loop(animation_name: String) -> void:
 ## Seen from behind, a cape, wings and tail hang over the back instead of
 ## behind the body.
 func _turn_behind_layers() -> void:
-	var from_behind := String(animation).ends_with("_back")
+	var from_behind := String(animation).ends_with("_back") or String(animation).ends_with("_bq")
 	for layer in LAYERS:
 		if layer["behind"] and _layers.has(layer["name"]):
 			(_layers[layer["name"]] as CanvasItem).show_behind_parent = not from_behind
+	# Seen from behind, what is held is in front of the body, away from us.
+	if _layers.has("weapon"):
+		_layers["weapon"].show_behind_parent = from_behind
 
 
 func _play_for(animation_name: String, duration: float, restart: bool = false) -> void:
@@ -609,6 +691,7 @@ func _play_for(animation_name: String, duration: float, restart: bool = false) -
 	speed_scale = SheetAnimations.seconds(sprite_frames, animation_name) / maxf(duration, 0.05)
 	stop()
 	play(animation_name)
+	_turn_behind_layers()
 
 
 func _on_animation_finished() -> void:
@@ -616,6 +699,33 @@ func _on_animation_finished() -> void:
 		rebirth_finished.emit()
 	if animation == _busy and animation != "death":
 		_busy = ""
+
+
+## A weapon grows finer to look at as it grows stronger: grade 1 honed, 2
+## gilded, 3 runed (tools/generate_people.py GRADES), by its level or its
+## upgrades, whichever is further along.
+const GRADE_LEVELS: Array[int] = [20, 45, 80]
+const GRADE_UPGRADES: Array[int] = [2, 5, 8]
+
+
+static func weapon_grade(item: Item) -> int:
+	var grade := 0
+	for k in 3:
+		if item.level >= GRADE_LEVELS[k] or item.upgrade >= GRADE_UPGRADES[k]:
+			grade = k + 1
+	return grade
+
+
+## The sheet for a weapon in hand at its grade (falling back to plain art).
+static func weapon_sheet(item: Item) -> String:
+	var base := "weapons/" + str(item.definition().get("visual", ""))
+	var grade := weapon_grade(item)
+	while grade > 0:
+		var graded := "%s_g%d" % [base, grade]
+		if ResourceLoader.exists("res://assets/sprites/%s.png" % graded):
+			return graded
+		grade -= 1
+	return base
 
 
 ## Shows `item` on a layer using the sheet at assets/sprites/<path>.png, or
@@ -652,6 +762,8 @@ func _set_layer(layer: String, item: Item, path: String, tier_tint: bool = true,
 	material.set_shader_parameter("glow", 0.0)
 	# Only the weapon in hand shows its rarity, and only as a passing gleam.
 	var look: Array = RARITY_LOOK[clampi(item.rarity, 0, RARITY_LOOK.size() - 1)] if layer == "weapon" and item.is_equipment() else [0.0, 5.0, 0.0]
+	material.set_shader_parameter("upgrade", float(item.upgrade))
+	sprite.set_meta("upgrade", item.upgrade)
 	material.set_shader_parameter("glint", look[0])
 	material.set_shader_parameter("glint_period", look[1])
 	material.set_shader_parameter("sparkle", look[2])
@@ -667,7 +779,7 @@ func worn() -> Array:
 			continue
 		var sprite: AnimatedSprite2D = _layers[name]
 		if sprite.get_meta("worn", false):
-			out.append({"l": name, "s": str(sprite.get_meta("sheet", "")), "t": sprite.get_meta("tint", Color.WHITE)})
+			out.append({"l": name, "s": str(sprite.get_meta("sheet", "")), "t": sprite.get_meta("tint", Color.WHITE), "u": int(sprite.get_meta("upgrade", 0))})
 	return out
 
 

@@ -247,7 +247,7 @@ func nearest_sites(cell: Vector2i, count: int, reach: int = 6, skip: Array = [],
 				if center != null:
 					var distance := Vector2(Vector2i(center) - cell).length()
 					if distance > WorldGenerator.VILLAGE_RADIUS:
-						found.append({"kind": "village", "name": "Village", "cell": center, "distance": distance})
+						found.append({"kind": "village", "name": _world.generator.village_name(center), "cell": center, "distance": distance})
 	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["distance"] < b["distance"])
 	return found.slice(0, count)
 
@@ -413,6 +413,10 @@ func _build_ruin(cell: Vector2i, key: String, level: int, random: RandomNumberGe
 				fallen.append(cell + Vector2i(dx, dy))
 	for piece in StoneWall.build(wall_cells, func(c: Vector2i) -> Vector2: return _at(c)):
 		placed.append(piece)
+	# Ivy has climbed the old walls and spills down their faces.
+	for wall: Vector2i in wall_cells:
+		if (wall.y == cell.y - 4 or absi(wall.x - cell.x) == 4) and absi(hash(wall)) % 5 < 2:
+			_decor(placed, Prop.Decor.IVY_WALL, wall, 0.0, false, Vector2(0, 6))
 	# Where the wall came down, its blocks still lie in a heap.
 	for gap: Vector2i in fallen:
 		if random.randf() < 0.7:
@@ -987,7 +991,7 @@ func _build_arches(cell: Vector2i, key: String, level: int, random: RandomNumber
 ## An abandoned farmstead: a cottage, plots gone to weeds, a scarecrow, a
 ## well and a tipped cart, with seed and food left in the store.
 func _build_farmstead(cell: Vector2i, key: String, level: int, random: RandomNumberGenerator, placed: Array) -> void:
-	var house := Prop.create(Prop.Art.HOUSE, _at(cell + Vector2i(-2, -2)), 30.0, "Enter the farmhouse", func(_p: Player) -> void:
+	var house := Prop.create_building(Prop.People.HUMAN, 7, _at(cell + Vector2i(-2, -2)), 30.0, "Enter the farmhouse", func(_p: Player) -> void:
 		_instances.enter_dwelling("cottage", "Farmhouse", level, hash(key), used.has(key + ":inside"), func() -> void: used[key + ":inside"] = true, "farmer")
 	)
 	HouseStyles.dress(house, _world.generator.tile_type_at(cell))

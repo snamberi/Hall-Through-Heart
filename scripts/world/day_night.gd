@@ -89,6 +89,11 @@ func _process(delta: float) -> void:
 	_burn_torch(delta)
 	_read_biome(delta)
 	var night := is_night()
+	if night != was_night and not indoors and not blood_moon_tonight():
+		if night:
+			Events.announcement.emit("NIGHT FALLS", "Monsters grow bolder. Light a torch, or sleep in a bed till dawn")
+		else:
+			Events.announcement.emit("DAWN", "Day %d" % day)
 	if night and not was_night and not indoors:
 		blood_moon = blood_moon_tonight()
 		if blood_moon:
@@ -192,6 +197,8 @@ func _apply() -> void:
 	sky = Color(sky.r * biome.r, sky.g * biome.g, sky.b * biome.b)
 	color = Color(0.82, 0.8, 0.78).lerp(Color(0.07, 0.075, 0.12), cave_dark) if indoors else sky.lerp(Color(0.95, 0.97, 1.0), _lightning)
 	SunShadow.update(time, darkness(), indoors, _lightning)
+	if _player:
+		SunShadow.update_lights(get_tree(), _player.global_position, clampf(gloom() * 1.4, 0.0, 1.0))
 	if _light:
 		var dark := gloom()
 		if torch_left > 0.0 and dark > 0.2:

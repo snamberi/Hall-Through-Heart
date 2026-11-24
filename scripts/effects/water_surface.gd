@@ -33,11 +33,15 @@ const PUDDLE := Color("4a6276")
 const PUDDLE_LIP := Color("8eaabb")
 const PUDDLE_DEEP := Color("27333f")
 const RIPPLE := Color("a6bccb")
+## The sun's light playing on a shallow bed, and the sand and pebbles there.
+const CAUSTIC := Color("cfe8e0")
+const BED := Color("8a7a5a")
 
 const SHADER := """
 shader_type canvas_item;
 // TEXTURE is the chunk's own mask (one texel a tile, two tiles of border):
-// red is land, green is ground that holds puddles.
+// red is land, green is ground that holds puddles, blue is shallow water,
+// alpha is a river's flow (its angle; zero where no river runs).
 uniform sampler2D noise : repeat_enable, filter_linear;
 uniform float wave_time = 0.0;
 uniform float daylight = 1.0;
@@ -60,6 +64,8 @@ uniform vec4 puddle : source_color;
 uniform vec4 puddle_lip : source_color;
 uniform vec4 puddle_deep : source_color;
 uniform vec4 ripple : source_color;
+uniform vec4 caustic : source_color;
+uniform vec4 bed : source_color;
 varying vec2 world;
 
 const float TILE = 44.0;
@@ -128,9 +134,13 @@ void fragment() {
 	vec2 px = cell * 2.0 + 1.0;
 	vec2 per_world = TEXTURE_PIXEL_SIZE / TILE;
 	vec2 here = UV + (px - world) * per_world;
-	vec2 mask = texture(TEXTURE, here).rg;
+	vec3 mask3 = texture(TEXTURE, here).rgb;
+	vec2 mask = mask3.rg;
 	// The tile's own texel, exactly: land is land, water is water.
-	vec2 own = texture(TEXTURE, (floor(here / TEXTURE_PIXEL_SIZE) + 0.5) * TEXTURE_PIXEL_SIZE).rg;
+	vec4 own4 = texture(TEXTURE, (floor(here / TEXTURE_PIXEL_SIZE) + 0.5) * TEXTURE_PIXEL_SIZE);
+	vec3 own3 = own4.rgb;
+	vec2 own = own3.rg;
+	bool river = own4.a > 0.02;
 	// How far out from the bank (in world units; below zero is land). The
 	// mask grades across one tile; past that, the land a tile further on
 	// grades the next.
@@ -149,6 +159,55 @@ void fragment() {
 	vec4 col = vec4(0.0);
 	float night = 1.0 - daylight;
 	if (d > 0.0) {
+		// --- depth: where the shallows shelve off into deep water a dark
+		// band runs along the drop; on the shallow bed itself, sand and
+		// pebbles show through and the sun's light plays over them in a
+		// moving net (caustics), in whole pixels and only by day.
+		float shallow = mask3.b;
+		if (own3.b < 0.5 && shallow > 0.12) {
+			float band = (shallow - 0.12) / 0.38;
+			if (band > 0.55 || dither < band / 0.55) {
+				col = over(col, vec4(0.0, 0.02, 0.06, 0.2));
+			}
+		} else if (own3.b > 0.5) {
+			float grit = hash12(cell + 3.0);
+			if (grit > 0.965 && d > 6.0) {
+				col = over(col, vec4(grit > 0.99 ? caustic.rgb : bed.rgb, 0.2));
+			}
+			// The net shows in drifting patches where the sun gets through,
+			// thin and broken, never as a pattern over the whole bed.
+			float patch = texture(noise, px / 220.0 + vec2(wave_time * 0.004, wave_time * 0.002)).r;
+			if (daylight > 0.1 && d > 6.0 && patch > 0.52) {
+				vec2 q = px / 34.0;
+				float a = abs(sin(q.x * 2.1 + wave_time * 0.7 + sin(q.y * 1.7 + wave_time * 0.5) * 1.5));
+				float b = abs(sin(q.y * 2.4 - wave_time * 0.6 + sin(q.x * 1.3 - wave_time * 0.4) * 1.7));
+				float net = min(a, b);
+				float edge = smoothstep(0.52, 0.66, patch);
+				if (net < 0.05 && dither < edge) {
+					col = over(col, vec4(caustic.rgb, (0.16 * clear_sky + 0.04) * daylight));
+				}
+			}
+		}
+		// --- a river's current: short streaks of lighter water running
+		// downstream in lanes, each lane at its own pace, with a fleck of
+		// foam at the head of some.
+		if (river) {
+			float ang = (own4.a - 0.04) / 0.96 * 6.2831853;
+			vec2 dir = vec2(cos(ang), sin(ang));
+			vec2 perp = vec2(-dir.y, dir.x);
+			float u = dot(px, dir);
+			float v = dot(px, perp);
+			float lane = floor(v / 6.0);
+			float h = hash12(vec2(lane, 7.0));
+			float dash = fract((u - wave_time * (18.0 + 12.0 * h)) / (28.0 + 16.0 * h) + h);
+			if (mod(v, 6.0) < 2.0) {
+				if (dash < 0.14) {
+					col = over(col, vec4(swell.rgb, 0.4));
+				} else if (dash < 0.18 && h > 0.5) {
+					col = over(col, vec4(foam_mid.rgb, 0.45));
+				}
+			}
+		}
 		// --- the sky in the water
 		if (d > 10.0) {
 			if (clear_sky > 0.0 && daylight > 0.05) {
@@ -184,6 +243,28 @@ void fragment() {
 				}
 			}
 		}
+		// --- the open water's own movement: short crests of light that
+		// drift with the current and wink in and out, a dark trough under
+		// each, whole pixels only; fewer far out, more where it is shallow.
+		if (d > 6.0) {
+			float drift = wave_time * 0.32;
+			vec2 lane = vec2(floor(cell.x / 10.0 + drift + floor(cell.y / 6.0) * 0.37), floor(cell.y / 6.0));
+			float h = hash12(lane);
+			float busy = d > 60.0 ? 0.8 : 0.68;
+			if (h > busy) {
+				float lx = floor(fract(cell.x / 10.0 + drift + floor(cell.y / 6.0) * 0.37) * 10.0);
+				float ly = mod(cell.y, 6.0);
+				float life = 0.5 + 0.5 * sin(wave_time * 1.15 + h * 53.0);
+				float len = 2.0 + floor(fract(h * 13.7) * 4.0);
+				if (life > 0.3 && lx >= 3.0 && lx < 3.0 + len) {
+					if (ly < 1.0) {
+						col = over(col, vec4(swell.rgb, (0.26 + 0.2 * life) * (0.45 + 0.55 * daylight)));
+					} else if (ly < 2.0 && lx >= 4.0) {
+						col = over(col, vec4(0.0, 0.02, 0.07, 0.16 * life));
+					}
+				}
+			}
+		}
 		// --- the waves. The bank's own ragged edge lies over all this, so
 		// the foam always meets the shore just where it is drawn. Foam comes
 		// in clumps and lace (two drifting noises), never in a pattern.
@@ -198,7 +279,9 @@ void fragment() {
 		float back_t = clamp((phase - 0.55) / 0.45, 0.0, 1.0);
 		float left = 1.0 - back_t;
 		float rising = smoothstep(0.0, 0.16, phase);
-		if (phase < 0.6) {
+		if (river) {
+			// A river's banks take no swell, only the line of foam below.
+		} else if (phase < 0.6) {
 			// The swell: a lighter body with a crest at its leading edge,
 			// broken where the lace is thin.
 			if (d >= front + 2.0 && d < front + 8.0 && (d < front + 6.0 || dither < 0.5)) {
@@ -280,7 +363,7 @@ static var material: ShaderMaterial
 ## Ground that holds puddles in the rain (not sand, snow or salt, which
 ## drink it or freeze it).
 const PUDDLE_GROUND: Array[int] = [TerrainTiles.Type.DARK_GRASS, TerrainTiles.Type.DEAD_GRASS, TerrainTiles.Type.MUD, TerrainTiles.Type.BOG,
-	TerrainTiles.Type.PATH, TerrainTiles.Type.ASH, TerrainTiles.Type.THORN, TerrainTiles.Type.CRIMSON, TerrainTiles.Type.FUNGAL, TerrainTiles.Type.ROCK]
+	TerrainTiles.Type.PATH, TerrainTiles.Type.TRACK, TerrainTiles.Type.ASH, TerrainTiles.Type.THORN, TerrainTiles.Type.CRIMSON, TerrainTiles.Type.FUNGAL, TerrainTiles.Type.ROCK]
 const BORDER := 2
 
 
@@ -300,7 +383,8 @@ static func shared_material() -> ShaderMaterial:
 		material.shader = shader
 		material.set_shader_parameter("noise", texture)
 		for pair: Array in [["foam_hi", FOAM_HI], ["foam_mid", FOAM_MID], ["swell", SWELL], ["film", FILM], ["cloud", CLOUD], ["star", STAR],
-				["moon", MOON], ["puddle", PUDDLE], ["puddle_lip", PUDDLE_LIP], ["puddle_deep", PUDDLE_DEEP], ["ripple", RIPPLE]]:
+				["moon", MOON], ["puddle", PUDDLE], ["puddle_lip", PUDDLE_LIP], ["puddle_deep", PUDDLE_DEEP], ["ripple", RIPPLE],
+				["caustic", CAUSTIC], ["bed", BED]]:
 			material.set_shader_parameter(pair[0], pair[1])
 	return material
 
@@ -308,9 +392,9 @@ static func shared_material() -> ShaderMaterial:
 ## The surface for one chunk: a node drawing the chunk's mask through the
 ## shared material. Goes first among the chunk's children, so the fringes
 ## of the land are drawn over it. `type_at` gives the terrain of a tile.
-static func chunk_surface(origin: Vector2i, size: int, type_at: Callable) -> Node2D:
+static func chunk_surface(origin: Vector2i, size: int, type_at: Callable, flow_at: Callable = Callable()) -> Node2D:
 	var span := size + BORDER * 2
-	var image := Image.create(span, span, false, Image.FORMAT_RG8)
+	var image := Image.create(span, span, false, Image.FORMAT_RGBA8)
 	var any_water := false
 	var any_hollow := false
 	for y in span:
@@ -320,7 +404,12 @@ static func chunk_surface(origin: Vector2i, size: int, type_at: Callable) -> Nod
 			any_water = any_water or not land
 			var hollow := type in PUDDLE_GROUND
 			any_hollow = any_hollow or hollow
-			image.set_pixel(x, y, Color(1.0 if land else 0.0, 1.0 if hollow else 0.0, 0.0))
+			var flow := 0.0
+			if not land and flow_at.is_valid():
+				var along: Vector2 = flow_at.call(origin + Vector2i(x - BORDER, y - BORDER))
+				if along != Vector2.ZERO:
+					flow = 0.04 + fposmod(along.angle(), TAU) / TAU * 0.96
+			image.set_pixel(x, y, Color(1.0 if land else 0.0, 1.0 if hollow else 0.0, 1.0 if type == TerrainTiles.Type.SHALLOW_WATER else 0.0, flow))
 	var node := ChunkSurface.new()
 	node.name = "Surface"
 	node.mask = ImageTexture.create_from_image(image)

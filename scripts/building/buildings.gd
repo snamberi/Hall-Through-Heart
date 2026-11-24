@@ -74,7 +74,8 @@ const UPGRADE_COSTS := {
 }
 ## How big the house looks from outside at each tier.
 ## Whole-number sizes only, so the pixels stay square.
-const HOUSE_SCALE := {1: 2.0, 2: 2.0, 3: 3.0}
+## Which human house (row frame) each tier of the player's house is.
+const HOUSE_ART := {1: 0, 2: 2, 3: 14}
 const CHEST_SLOTS := 24
 ## Seconds between uses of the recall home.
 const RECALL_COOLDOWN := 300.0
@@ -193,7 +194,10 @@ func _plot_prompt(record: Dictionary) -> String:
 		return "Harvest the %s" % name.to_lower()
 	if not record.get("watered", false):
 		return "Water the %s  (%d%% grown)" % [name.to_lower(), roundi(growth * 100.0)]
-	return "%s growing  (%d%%)" % [name, roundi(growth * 100.0)]
+	# Watered: about how long until it can be picked, in days or hours.
+	var days := (1.0 - growth) * float(Crops.CROPS[crop]["days"]) / Crops.WATERED
+	var left := "%.1f days" % days if days >= 1.0 else "%d hours" % maxi(1, roundi(days * 24.0))
+	return "%s growing  (%d%%, ripe in about %s)" % [name, roundi(growth * 100.0), left]
 
 
 ## Sows, waters, or harvests a plot.
@@ -215,6 +219,10 @@ func tend_plot(player: Player, record: Dictionary, seed_id: String = "") -> Stri
 	elif float(record.get("growth", 0.0)) >= 1.0:
 		var data: Dictionary = Crops.CROPS[crop]
 		var count := randi_range(data["yield"][0], data["yield"][1])
+		# A Farmer brings in more.
+		if player.trades:
+			var extra: float = player.trades.bonus("harvest") * count
+			count += int(extra) + (1 if randf() < extra - int(extra) else 0)
 		player.inventory.add(Item.create(data["item"], count))
 		if randf() < 0.6:
 			player.inventory.add(Item.create(data["seed"], randi_range(1, 2)))
@@ -776,14 +784,25 @@ func _spawn(record: Dictionary) -> void:
 		prop = Prop.create(kind["art"], at, kind["solid"], kind["prompt"], _use.bind(record))
 	if record["kind"] == "house":
 		var tier: int = clampi(int(record.get("tier", 1)), 1, MAX_TIER)
-		prop.sprite().scale = Vector2.ONE * HOUSE_SCALE[tier]
-		prop.sprite().position.y = -25.0 * HOUSE_SCALE[tier]
+		# Drawn full size (tools/generate_houses.py): a cottage, a house of
+		# two storeys, and a towered manor.
+		var art := prop.sprite()
+		art.texture = Prop.HOUSES
+		art.hframes = Prop.HOUSE_VARIANTS
+		art.vframes = 4
+		art.frame = Prop.People.HUMAN * Prop.HOUSE_VARIANTS + int(HOUSE_ART[tier])
+		art.scale = Vector2.ONE
+		art.position.y = -46.0
+		prop.set_meta("building", Prop.People.HUMAN)
 		if not in_room:
 			var world: World = get_parent().get_node("World")
 			HouseStyles.dress(prop, world.tile_type_at_position(at), str(record.get("style", "")))
 		prop.reach = 110.0 + 20.0 * (int(record.get("tier", 1)) - 1)
 	if record["kind"] == "table":
 		prop.add_to_group("crafting_tables")
+	if record["kind"] == "chest":
+		_props[record["id"]] = prop
+		label_chest(record)
 	if record.get("flip", false) and prop.sprite():
 		prop.sprite().flip_h = true
 	_props[record["id"]] = prop
@@ -810,6 +829,32 @@ func _spawn_waygate(prop: Prop, record: Dictionary) -> void:
 	prop.set_meta("waystone", key)
 	prop.add_light(0.5, 1.1, Waystones.GLOW)
 	prop.add_child(WaystoneGlow.new())
+
+
+## Shows a chest's name above it (or none, unnamed).
+func label_chest(record: Dictionary) -> void:
+	var prop: Variant = _props.get(record.get("id", -1))
+	if not is_instance_valid(prop):
+		return
+	var label: Label = (prop as Node).get_node_or_null("ChestName")
+	var text := str(record.get("name", ""))
+	if text == "":
+		if label:
+			label.queue_free()
+		return
+	if label == null:
+		label = Label.new()
+		label.name = "ChestName"
+		label.add_theme_font_override("font", UITheme.body_bold())
+		label.add_theme_font_size_override("font_size", 8)
+		label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		label.add_theme_constant_override("outline_size", 3)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.size = Vector2(120, 12)
+		label.position = Vector2(-60, -44)
+		label.z_index = 30
+		(prop as Node).add_child(label)
+	label.text = text
 
 
 ## A farmhouse: bigger than other furniture, its produce kept like a

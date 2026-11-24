@@ -20,6 +20,7 @@ const DEFAULTS := {
 	"damage_numbers": true,
 	"last_slot": "",
 	"ui_scale": 1.0,
+	"ui_style": UITheme.DEFAULT_STYLE,
 	"text_scale": 1.0,
 	"hud_layout": "compact",
 	"show_worn": false,
@@ -90,10 +91,12 @@ const REBINDABLE: Array[Array] = [
 	["photo_mode", "Photo mode (hide the interface)"], ["mark_junk", "Mark hovered item as junk"], ["lock_item", "Lock hovered item"],
 	["release_aura", "Release your aura (scares weaker monsters)"], ["open_system", "Open the System window"], ["shadow_swap", "Swap places with a shadow"], ["raise_shadow", "Raise a fallen foe as a shadow"],
 	["open_chat", "Chat (in a shared game)"],
+	["auto_run", "Auto-run (walk on until you steer or stop)"], ["craft_again", "Craft the last recipe again"],
+	["hotbar_back", "Back to the hotbar slot used before"],
 ]
 ## Actions the game adds itself when it starts (not in the project file):
 ## action -> default physical key (KEY_NONE for pad-only actions).
-const EXTRA_ACTIONS := {"toggle_flight": KEY_T, "open_inventory": KEY_I, "open_quests": KEY_J, "open_map": KEY_N, "hotbar_prev": KEY_NONE, "hotbar_next": KEY_NONE, "loadout_next": KEY_L, "photo_mode": KEY_F10, "mark_junk": KEY_DELETE, "lock_item": KEY_K, "release_aura": KEY_U, "open_system": KEY_P, "shadow_swap": KEY_Y, "raise_shadow": KEY_E, "open_chat": KEY_ENTER}
+const EXTRA_ACTIONS := {"toggle_flight": KEY_T, "open_inventory": KEY_I, "open_quests": KEY_J, "open_map": KEY_N, "hotbar_prev": KEY_NONE, "hotbar_next": KEY_NONE, "loadout_next": KEY_L, "photo_mode": KEY_F10, "mark_junk": KEY_DELETE, "lock_item": KEY_K, "release_aura": KEY_U, "open_system": KEY_P, "shadow_swap": KEY_Y, "raise_shadow": KEY_E, "open_chat": KEY_ENTER, "auto_run": KEY_O, "craft_again": KEY_PERIOD, "hotbar_back": KEY_COMMA}
 ## Gamepad layout, kept alongside whatever keys are bound: action ->
 ## [JOY_BUTTON_*] or ["axis", JOY_AXIS_*, direction].
 const PAD := {
@@ -129,6 +132,8 @@ var damage_numbers := true
 var last_slot := ""
 ## Size of everything on screen that is not the world itself.
 var ui_scale := 1.0
+## The interface style (UITheme.STYLES).
+var ui_style := UITheme.DEFAULT_STYLE
 ## Size of text alone, on top of the interface size (0.9 to 1.25).
 var text_scale := 1.0
 ## Where the ability slots sit: "compact" (a dock by the hotbar) or
@@ -245,6 +250,8 @@ func _ready() -> void:
 			if saved is Dictionary:
 				bindings = saved
 	ui_scale = clampf(ui_scale, 0.7, 1.3)
+	if not UITheme.STYLES.has(ui_style):
+		ui_style = UITheme.DEFAULT_STYLE
 	text_scale = clampf(text_scale, 0.9, 1.25)
 	shake_strength = clampf(shake_strength, 0.0, 1.5)
 	damage_number_size = clampf(damage_number_size, 0.7, 1.6)
@@ -493,7 +500,25 @@ func _events_to_data(events: Array) -> Array:
 	return result
 
 
+## Puts a new interface style in use and rebuilds the screen showing (the
+## game is saved first, so nothing is lost).
+func restyle(id: String) -> void:
+	if id == UITheme.style:
+		return
+	set_value("ui_style", id)
+	if not is_inside_tree():
+		return
+	if SaveGame.slot_id != "" and get_tree().get_first_node_in_group("player") != null:
+		SaveGame.save_now()
+	get_tree().reload_current_scene.call_deferred()
+
+
 func _apply() -> void:
+	if UITheme.style != ui_style or not UITheme.styled:
+		UITheme.use_style(ui_style)
+		# The pointer in the style's metal (not on phones, which have none).
+		if DisplayServer.get_name() != "headless" and not OS.has_feature("mobile"):
+			Input.set_custom_mouse_cursor(UITheme.art("cursor"), Input.CURSOR_ARROW, Vector2(2, 2))
 	_set_bus("Master", master_volume)
 	_set_bus("Music", music_volume)
 	_set_bus("SFX", sfx_volume)

@@ -84,3 +84,170 @@ func test_a_built_waygate_joins_the_waystones(t: TestContext) -> void:
 	t.equal(str(stones.known[key]["name"]), "Your Waygate", "named for you")
 	t.equal(buildings.take_down(record), "", "it can be taken down")
 	t.check(not stones.known.has(key), "and then it is no longer on the list")
+
+
+func test_quality_of_life_extras(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	# Craft again remembers the last recipe made.
+	var recipe := RecipeDB.find("bandage")
+	if not recipe.is_empty():
+		for item_id: String in recipe["inputs"]:
+			player.inventory.add(Item.create(item_id, int(recipe["inputs"][item_id]) * 2))
+		t.equal(Crafting.craft(player, recipe), "", "a bandage can be made")
+		t.equal(Crafting.last_recipe, "bandage", "and is remembered for craft-again")
+	# Travel between your own waygates costs nothing.
+	var stones: Waystones = main.get_node("Waystones")
+	stones.known["gate:900"] = {"name": "A", "cell": [5, 5]}
+	stones.known["gate:901"] = {"name": "B", "cell": [400, 400]}
+	stones.current = "gate:900"
+	t.equal(stones.fee("gate:901"), 0, "waygate to waygate is free")
+	stones.current = "sanctuary"
+	t.check(stones.fee("gate:901") > 0, "from a waystone it still costs")
+	# The tooltip says what a merchant pays.
+	t.check(ItemText.describe(Item.create("oak_wood", 5), player).contains("Sells for"), "tooltips show the sell price")
+	# Auto-run stops when struck.
+	player.auto_running = true
+	player.take_damage(1.0, player.global_position + Vector2(20, 0))
+	t.check(not player.auto_running, "a blow stops auto-run")
+
+
+func test_eight_directions_and_walls(t: TestContext) -> void:
+	var views := {Vector2(0, 1): "front", Vector2(1, 1): "fq", Vector2(1, 0): "side", Vector2(1, -1): "bq", Vector2(0, -1): "back",
+		Vector2(-1, -1): "bq", Vector2(-1, 0): "side", Vector2(-1, 1): "fq"}
+	for heading: Vector2 in views:
+		t.equal(PlayerAnimator.view_of(heading * 100.0), views[heading], "heading %s is seen %s" % [heading, views[heading]])
+	var frames := SheetAnimations.build(PlayerAnimator.SHEET, PlayerAnimator.FRAME_SIZE, PlayerAnimator.ROWS)
+	for name in ["walk_fq", "walk_bq", "attack_side", "shoot_back", "cast_bq", "thrust_fq"]:
+		t.check(frames.has_animation(name), "the sheet has %s" % name)
+	var main := await t.game()
+	var spawner = main.get_node("Enemies")
+	var bat: Enemy = spawner.spawn_at(main.get_node("Player").global_position + Vector2(200, 0), 1, Enemy.Rank.NORMAL, "carrion_bat")
+	await main.get_tree().physics_frame
+	t.check(EnemyDB.ENEMIES["carrion_bat"].get("flying", false), "the bat flies")
+	t.check(bat.collision_mask & TerrainTiles.WALL_COLLISION != 0, "a flying monster is stopped by walls")
+
+
+func test_peoples_villages_and_goblins(t: TestContext) -> void:
+	var main := await t.game()
+	var world: World = main.get_node("World")
+	var gen := world.generator
+	var kinds := {}
+	var castles := 0
+	var total := 0
+	for ry in range(-9, 10):
+		for rx in range(-9, 10):
+			var c: Variant = gen.village_center(Vector2i(rx, ry))
+			if c == null:
+				continue
+			total += 1
+			kinds[gen.village_culture(c)] = true
+			castles += 1 if gen.has_castle(c) else 0
+			t.check(gen.village_name(c) != "", "every village has a name")
+	t.check(kinds.has("human") and kinds.has("elf") and kinds.has("dwarf"), "humans, elves and dwarves all build villages")
+	t.check(castles > 0 and castles < total / 3, "a few villages have castles (%d of %d)" % [castles, total])
+	t.equal(gen.village_culture(gen.first_village()), "human", "the first village is human")
+	t.check(Prop.create_building(Prop.People.ELF, 3, Vector2.ZERO).is_house(), "a new house counts as a house")
+	var keepers: Array = VillagerLife.KEEPERS["elf"]
+	t.equal(VillagerLife.make(Vector2i(5, 5), 0, 1, "elf")["job"], keepers[0], "an elf village is kept by bladewardens")
+	t.equal(VillagerLife.make(Vector2i(5, 5), 2, 1, "dwarf")["job"], "thane", "a dwarf village is led by its thane")
+	# Camp goblins leave you be until one is struck; then the camp fights.
+	var spawner = main.get_node("Enemies")
+	var player: Player = main.get_node("Player")
+	var a: Enemy = spawner.spawn_at(player.global_position + Vector2(80, 0), 1, Enemy.Rank.NORMAL, "goblin")
+	var b: Enemy = spawner.spawn_at(player.global_position + Vector2(-80, 0), 1, Enemy.Rank.NORMAL, "goblin")
+	a.camp = "camp:test"
+	b.camp = "camp:test"
+	await main.get_tree().physics_frame
+	t.check(a.is_wild() and not a.angered, "a camp goblin starts at peace")
+	a.take_damage(1.0, player.global_position)
+	for i in 3:
+		await main.get_tree().physics_frame
+	t.check(a.angered and b.angered, "strike one goblin and the camp takes up arms")
+	t.check(not EnemyDB.ENEMIES["goblin_raider"].has("wild"), "raiders attack on sight")
+	t.check(main.get_node_or_null("GoblinCamps") != null, "goblin camps are built")
+
+
+func test_the_telling(t: TestContext) -> void:
+	var lore := preload("res://scripts/progression/lore.gd")
+	var seen := {}
+	for id: String in EnemyDB.ENEMIES:
+		t.check(Codex.LORE.has(id), "%s has lore" % id)
+		t.check(lore.family_of(id) != "", "%s belongs to a family" % id)
+	for kind: String in Structures.SITE_NAMES:
+		t.check(lore.PLACES.has(kind), "%s has a story" % kind)
+	t.equal(lore.open_chapters({}).size(), 1, "the first chapter is open from the start")
+	t.equal(lore.open_chapters({"villages": 1, "talks": 10, "kills": 50}).size(), 4, "chapters open with deeds")
+
+
+func test_bonds_connect_the_systems(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var bonds: Node = main.get_node("Bonds")
+	player.buffs.add("well_rested", "Well Rested", 600.0, {"xp_gain": {"flat": 0.1}})
+	player.buffs.add("food_meal", "Stew", 600.0, {"max_health": {"flat": 10.0}}, null, "meal")
+	var before := player.stats.get_stat("health_regen")
+	bonds._check()
+	t.check(player.buffs.has("bond_hearth"), "a meal and a night's rest wake Hearth and Home")
+	t.check(player.stats.get_stat("health_regen") > before, "the bond adds to the stats")
+	var names := {"bond_hearth": "Hearth and Home"}
+	var sources: Array = player.stats.sources_of("health_regen", names)
+	t.check(sources.any(func(s: Array) -> bool: return str(s[0]).contains("Hearth")), "the ledger names the bond as a source")
+	player.buffs.remove("well_rested")
+	bonds._check()
+	t.check(not player.buffs.has("bond_hearth"), "the bond goes when its reason does")
+	for k in 3:
+		bonds.note_kill()
+	bonds._check()
+	t.check(player.buffs.has("bond_momentum"), "three quick kills give Momentum")
+	t.check(player.buffs.has("bond_telling"), "the opened chapters of the Telling give a bond")
+
+
+func test_back_views_and_pixel_numbers(t: TestContext) -> void:
+	var husk: Texture2D = load("res://assets/sprites/husk_sheet.png")
+	t.check(husk.get_height() >= 11 * 96, "the husk's sheet has walking-away rows")
+	var frames := SheetAnimations.build(husk, 96, EnemyAnimator.ROWS + EnemyAnimator.BACK_ROWS)
+	t.check(frames.has_animation("walk_back"), "monsters can walk away from the viewer")
+	var main := await t.game()
+	var before := main.get_child_count()
+	DamageNumber.spawn(main, Vector2(100, 100), 42.0, Color.WHITE, true)
+	t.check(main.get_child_count() == before + 1 or not GameSettings.damage_numbers, "a hit shows a pixel number")
+
+
+func test_professions_main_and_side(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var trades: Node = player.trades
+	t.check(trades != null, "the player follows professions")
+	t.equal(trades.LIST.size(), 12, "twelve professions to choose from")
+	t.check(not trades.choose("miner", ["miner", "cook"] as Array[String]), "the main can't also be a side")
+	t.check(trades.choose("miner", ["guard", "merchant"] as Array[String]), "one main and two sides")
+	t.equal(trades.max_level("miner"), 15, "the main goes to 15")
+	t.equal(trades.max_level("guard"), 10, "a side goes to 10")
+	t.equal(trades.level("cook"), 0, "a profession not taken has no level")
+	var speed_before := player.professions.speed_multiplier("mining")
+	player.professions.add_xp("mining", 100000.0)
+	t.equal(trades.level("miner"), 15, "mining levels the Miner, to the main's cap")
+	t.check(player.professions.speed_multiplier("mining") > speed_before + 0.3, "a Miner mines faster")
+	trades._on_kill({"id": "husk", "xp": 100000})
+	t.equal(trades.level("guard"), 10, "putting monsters down levels the Guard, to the side cap")
+	t.check(player.stats.sources_of("armor").any(func(s: Array) -> bool: return s[0] == "Professions"), "a Guard is tougher, and the ledger says why")
+	var item := Item.create("iron_ingot")
+	var plain: int = maxi(roundi(item.value() * float(player.trade.tier_info()["share"])), 1)
+	trades.practice("merchant", 100000.0)
+	t.check(player.trade.sell_price(item) >= plain, "a Merchant sells dearer")
+
+
+func test_interface_styles(t: TestContext) -> void:
+	t.equal(UITheme.STYLES.size(), 6, "six interface styles to choose from")
+	var before := UITheme.style
+	for id: String in UITheme.STYLES:
+		UITheme.use_style(id)
+		t.check(UITheme.art("panel") != null and UITheme.art("button") != null, "%s has its art" % id)
+		t.check(ResourceLoader.exists("res://assets/ui/themes/%s/panel.png" % id), "%s's frame is drawn" % id)
+	UITheme.use_style("parchment")
+	t.check(UITheme.TEXT.get_luminance() < 0.4, "parchment pages take dark ink")
+	UITheme.use_style("forge")
+	t.check(UITheme.TEXT.get_luminance() > 0.6, "dark styles take light ink")
+	t.check(UITheme.ON_WORLD.get_luminance() > 0.6, "text over the world stays light in every style")
+	UITheme.use_style(before)

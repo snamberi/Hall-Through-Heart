@@ -37,8 +37,8 @@ func _build() -> void:
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("separation", 8)
 	content.add_child(tabs)
-	for tab: Array in [["bestiary", "Bestiary"], ["factions", "Factions"], ["achievements", "Achievements"], ["collection", "Collection"]]:
-		var button := UITheme.button(tab[1], func() -> void:
+	for tab: Array in [["lore", "The Telling"], ["bestiary", "Bestiary"], ["factions", "Factions"], ["achievements", "Achievements"], ["collection", "Collection"]]:
+		var button := UITheme.tab(tab[1], func() -> void:
 			_tab = tab[0]
 			_picked = ""
 			_filter = "all"
@@ -119,6 +119,8 @@ func refresh() -> void:
 			_achievements(codex)
 		"factions":
 			_factions(codex)
+		"lore":
+			_lore(codex)
 		_:
 			_collection(codex)
 
@@ -134,6 +136,77 @@ func _say(bbcode: String) -> void:
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.text = bbcode
 	_right.add_child(text)
+
+
+const LORE_BOOK := preload("res://scripts/progression/lore.gd")
+
+
+## The Telling: the world's history in chapters, opened by what the player
+## has done, then the peoples and places they have found. No ending: the
+## last chapter is the one being lived.
+func _lore(codex: Codex) -> void:
+	var chapters := LORE_BOOK.open_chapters(codex.stats)
+	var places := LORE_BOOK.known_places(codex.stats)
+	_left.add_child(UITheme.label("%d of %d chapters  ·  %d of %d places" % [chapters.size(), LORE_BOOK.CHAPTERS.size(), places.size(), LORE_BOOK.PLACES.size()], 15, UITheme.TEXT))
+	var pages := {}
+	_left.add_child(UITheme.label("THE HISTORY", 14, UITheme.GOLD))
+	for chapter: Dictionary in LORE_BOOK.CHAPTERS:
+		var open := chapter in chapters
+		var hint := "" if open else "  (%s)" % _chapter_hint(chapter)
+		pages["c:" + chapter["id"]] = [chapter["title"], chapter["text"]] if open else []
+		_lore_row(chapter["title"] + hint, "c:" + chapter["id"], open)
+	_left.add_child(UITheme.label("THE PEOPLES", 14, UITheme.GOLD))
+	for people: String in LORE_BOOK.PEOPLES:
+		var open := int(codex.stats.get("lore:people_" + people, 0)) > 0
+		var title := {"human": "Humans", "elf": "Elves", "dwarf": "Dwarves", "goblin": "Goblins"}[people] as String
+		pages["p:" + people] = [title, LORE_BOOK.PEOPLES[people]] if open else []
+		_lore_row(title if open else "???  (meet them)", "p:" + people, open)
+	_left.add_child(UITheme.label("THE PLACES", 14, UITheme.GOLD))
+	for kind: String in LORE_BOOK.PLACES:
+		var open := kind in places
+		var title: String = {"goblin_camp": "Goblin Camp", "castle": "Castle"}.get(kind, Structures.SITE_NAMES.get(kind, kind.capitalize()))
+		pages["s:" + kind] = [title, LORE_BOOK.PLACES[kind]] if open else []
+		if open:
+			_lore_row(title, "s:" + kind, true)
+	if places.size() < LORE_BOOK.PLACES.size():
+		_left.add_child(UITheme.label("%d more places to find" % (LORE_BOOK.PLACES.size() - places.size()), 13, UITheme.DIM))
+	# Bonds: where the game's systems meet (see Bonds).
+	var bonds: Node = player.get_parent().get_node_or_null("Bonds")
+	if bonds:
+		_left.add_child(UITheme.label("THE BONDS", 14, UITheme.GOLD))
+		for id: String in bonds.BONDS:
+			var bond: Dictionary = bonds.BONDS[id]
+			var open: bool = bonds.known.has(id)
+			var gives: PackedStringArray = []
+			var mods: Dictionary = bond.get("mods", bond.get("per", {}))
+			for stat: String in mods:
+				for kind: String in mods[stat]:
+					gives.append(ItemDB.describe_modifier({"stat": stat, "kind": kind, "value": float(mods[stat][kind])}))
+			var body := "%s\n\n%s%s" % [bond["why"], ", ".join(gives), " (for each)" if bond.has("per") else ""]
+			pages["b:" + id] = [bond["name"], body] if open else []
+			_lore_row(str(bond["name"]) if open else "???  (not yet woken)", "b:" + id, open)
+	var page: Array = pages.get(_picked, [])
+	if page.is_empty():
+		page = [chapters[0]["title"], chapters[0]["text"]]
+	_say("[font_size=22][color=#%s]%s[/color][/font_size]\n\n%s" % [UITheme.HEADING.to_html(false), page[0], page[1]])
+
+
+func _lore_row(text: String, id: String, open: bool) -> void:
+	var button := UITheme.button(text, func() -> void:
+		_picked = id
+		refresh()
+	, 500.0)
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.disabled = not open
+	button.toggle_mode = true
+	button.set_pressed_no_signal(_picked == id)
+	_left.add_child(button)
+
+
+static func _chapter_hint(chapter: Dictionary) -> String:
+	var hints := {"villages": "visit a village", "talks": "talk with people", "kills": "defeat monsters", "minibosses": "defeat a named monster",
+		"dungeons": "clear a crypt", "colossus_seen": "find a fallen colossus", "bosses": "defeat great bosses"}
+	return str(hints.get(chapter["stat"], "keep exploring"))
 
 
 func _bestiary(codex: Codex) -> void:
@@ -216,7 +289,7 @@ func _creature_tile(codex: Codex, id: String) -> Button:
 	picture.modulate = Color.WHITE if kills > 0 else Color(0.16, 0.14, 0.3)
 	button.add_child(picture)
 	if kills == 0:
-		var ask := UITheme.label("?", 30, Color(0.85, 0.75, 0.5, 0.55))
+		var ask := UITheme.label("?", 30, Color(UITheme.GOLD, 0.6))
 		ask.add_theme_font_override("font", UITheme.bold())
 		ask.position = Vector2(0, 26)
 		ask.size = Vector2(TILE.x, 40)
@@ -232,7 +305,8 @@ func _creature_tile(codex: Codex, id: String) -> Button:
 		button.add_child(mark)
 	var label := UITheme.label(("%d slain" % kills) if kills > 0 else "unknown", 14, UITheme.TEXT if kills > 0 else UITheme.DIM)
 	label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	label.offset_top = -20.0
+	label.offset_top = -26.0
+	label.offset_bottom = -6.0
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(label)
@@ -270,11 +344,11 @@ func _creature_page(codex: Codex, id: String) -> void:
 	var stage := Control.new()
 	stage.custom_minimum_size = Vector2(384, 150)
 	stage.draw.connect(func() -> void:
-		stage.draw_rect(Rect2(Vector2.ZERO, stage.size), Color("0b0e17"))
+		stage.draw_rect(Rect2(Vector2.ZERO, stage.size), Color(UITheme.WELL))
 		stage.draw_set_transform(Vector2(stage.size.x / 2.0, stage.size.y - 28.0), 0.0, Vector2(1.0, 0.3))
-		stage.draw_circle(Vector2.ZERO, 70.0, Color("2a2c36"))
+		stage.draw_circle(Vector2.ZERO, 70.0, Color(UITheme.SHADE))
 		stage.draw_set_transform(Vector2.ZERO)
-		stage.draw_rect(Rect2(Vector2.ZERO, stage.size), Color("403020"), false, 2.0)
+		stage.draw_rect(Rect2(Vector2.ZERO, stage.size), Color(UITheme.EDGE), false, 2.0)
 	)
 	var sprite := AnimatedSprite2D.new()
 	sprite.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -288,6 +362,10 @@ func _creature_page(codex: Codex, id: String) -> void:
 	var lines: PackedStringArray = []
 	lines.append("[font_size=22][color=#%s]%s[/color][/font_size]" % [UITheme.HEADING.to_html(false), data["name"]])
 	lines.append("[i][color=#%s]%s[/color][/i]" % [UITheme.DIM.to_html(false), Codex.LORE.get(id, "")])
+	var family := LORE_BOOK.family_of(id)
+	if family != "":
+		lines.append("")
+		lines.append("[color=#%s]%s[/color]  %s" % [UITheme.GOLD.to_html(false), LORE_BOOK.FAMILIES[family]["name"], LORE_BOOK.FAMILIES[family]["text"]])
 	lines.append("")
 	lines.append("Roams %s, from level %d. %s." % [", ".join((data["tiles"] as Array).slice(0, 4).map(func(t: int) -> String: return TerrainTiles.display_name(t))).to_lower(), data["min_level"],
 		{"night": "Comes out at night", "day": "Roams by day", "always": "Day and night"}[data.get("active", "night")]])
@@ -299,7 +377,7 @@ func _creature_page(codex: Codex, id: String) -> void:
 	bar.draw.connect(func() -> void:
 		var font := UITheme.get_theme().default_font
 		var track := Rect2(0, 4, bar.size.x, 12)
-		bar.draw_rect(track, Color(0.03, 0.035, 0.06))
+		bar.draw_rect(track, Color(UITheme.WELL))
 		bar.draw_rect(Rect2(track.position, Vector2(track.size.x * minf(float(kills) / goal, 1.0), track.size.y)), UITheme.GOLD if kills >= goal else Color("b0503a"))
 		bar.draw_rect(track, Color("8a683a"), false, 1.0)
 		for notch: Array in [[Codex.REVEAL["weakness"], "weakness"], [Codex.REVEAL["drops"], "drops"], [Codex.REVEAL["mark"], "mark"]]:
@@ -422,7 +500,7 @@ func _item_chip(item_id: String, words: String, dim: bool = false) -> Control:
 	chip.add_theme_stylebox_override("panel", ItemGrid.frame_style(null if dim else item, false))
 	var picture := TextureRect.new()
 	picture.texture = item.icon()
-	picture.modulate = Color(0.03, 0.03, 0.06) if dim else item.icon_tint()
+	picture.modulate = Color(0.050, 0.038, 0.028) if dim else item.icon_tint()
 	picture.position = Vector2(4, 4)
 	picture.size = Vector2(30, 30)
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -471,11 +549,11 @@ func _achievements(codex: Codex) -> void:
 			var font := UITheme.get_theme().default_font
 			var rect := Rect2(Vector2.ZERO, card.size)
 			card.draw_rect(rect, Color("1c1a12") if done else Color("151823"))
-			card.draw_rect(rect, UITheme.GOLD if done else Color("3a3e50"), false, 2.0 if done else 1.0)
+			card.draw_rect(rect, UITheme.GOLD if done else Color("4a3a2a"), false, 2.0 if done else 1.0)
 			# A medal: bright when earned, a dull blank when not.
 			var medal := Vector2(29, 29)
-			card.draw_circle(medal, 19.0, Color("403020"))
-			card.draw_circle(medal, 16.0, Color("f0cf6a") if done else Color("3a3e50"))
+			card.draw_circle(medal, 19.0, Color(UITheme.EDGE))
+			card.draw_circle(medal, 16.0, Color("f0cf6a") if done else Color("4a3a2a"))
 			card.draw_circle(medal, 11.0, Color("c09a3c") if done else Color("2a2c38"))
 			if done:
 				card.draw_colored_polygon(PackedVector2Array([medal + Vector2(0, -9), medal + Vector2(2.6, -3), medal + Vector2(9, -3), medal + Vector2(4, 1.4), medal + Vector2(6, 8),
@@ -489,7 +567,7 @@ func _achievements(codex: Codex) -> void:
 				rewards.append("look")
 			card.draw_string(font, Vector2(card.size.x - 160.0, 20), ", ".join(rewards), HORIZONTAL_ALIGNMENT_RIGHT, 150.0, 12, UITheme.GOLD if done else UITheme.DIM)
 			var track := Rect2(58, 44, card.size.x - 190.0, 7)
-			card.draw_rect(track, Color(0.03, 0.035, 0.06))
+			card.draw_rect(track, Color(UITheme.WELL))
 			card.draw_rect(Rect2(track.position, Vector2(track.size.x * minf(float(progress) / goal, 1.0), track.size.y)), UITheme.GOLD if done else Color("5a8ad0"))
 			card.draw_string(font, Vector2(card.size.x - 126.0, 52), "%d / %d" % [mini(progress, goal), goal], HORIZONTAL_ALIGNMENT_RIGHT, 116.0, 12, UITheme.GOOD if done else UITheme.TEXT)
 		)
@@ -588,7 +666,7 @@ func _knowledge_bar(title: String, share: float, tint: Color) -> void:
 	name.custom_minimum_size.x = 150.0
 	row.add_child(name)
 	var back := ColorRect.new()
-	back.color = Color(0.05, 0.06, 0.1)
+	back.color = Color(0.088, 0.067, 0.049)
 	back.custom_minimum_size = Vector2(160, 10)
 	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var fill := ColorRect.new()
