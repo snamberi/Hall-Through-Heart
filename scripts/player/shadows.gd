@@ -46,7 +46,7 @@ func setup(player: Player, pact: ThePact) -> void:
 
 
 func can_raise() -> bool:
-	return _pact != null and _pact.job == "shade_sovereign"
+	return _pact != null and _pact.job == "shade_sovereign" and ThePact.is_necromancer(_player)
 
 
 func capacity() -> int:
@@ -232,6 +232,11 @@ class ShadowSoldier:
 	var _strike_left := 0.0
 	var _target: Enemy = null
 	var _hits_taken := 0
+	var _look_left := 0.0
+	var _draw_left := 0.0
+	## Animations built once per kind of creature, shared by every shadow
+	## of it (building them is slow, and a Sovereign raises many).
+	static var _frames: Dictionary = {}
 
 	func setup(shadows: Shadows, soldier: Dictionary, place: int) -> void:
 		_shadows = shadows
@@ -240,7 +245,11 @@ class ShadowSoldier:
 
 	func _ready() -> void:
 		_sprite = AnimatedSprite2D.new()
-		_sprite.sprite_frames = SheetAnimations.build(EnemyDB.sheet(str(data["species"])), 96, EnemyAnimator.ROWS)
+		var species := str(data["species"])
+		if not _frames.has(species):
+			_frames[species] = SheetAnimations.build(EnemyDB.sheet(species), 96, EnemyAnimator.ROWS)
+		_sprite.sprite_frames = _frames[species]
+		_look_left = randf() * 0.3
 		_sprite.position = Vector2(0, -23)
 		_sprite.modulate = Color(0.16, 0.12, 0.24)
 		_sprite.play("idle")
@@ -257,9 +266,14 @@ class ShadowSoldier:
 			global_position = player.global_position
 			return
 		_strike_left -= delta
-		# Find something to fight near the player.
-		if _target == null or not is_instance_valid(_target) or _target.state == Enemy.State.DEAD or _target.global_position.distance_to(player.global_position) > Shadows.LEASH:
+		# Find something to fight near the player: a few times a second, each
+		# shadow at its own moment, not every shadow every frame.
+		_look_left -= delta
+		var lost := _target != null and (not is_instance_valid(_target) or _target.state == Enemy.State.DEAD or _target.global_position.distance_to(player.global_position) > Shadows.LEASH)
+		if lost:
 			_target = null
+		if _target == null and _look_left <= 0.0:
+			_look_left = 0.3
 			var best := 380.0
 			for node in get_tree().get_nodes_in_group("enemies"):
 				var enemy := node as Enemy
@@ -292,7 +306,11 @@ class ShadowSoldier:
 					_hits_taken = 0
 					down = 12.0
 					RingBurst.spawn(get_parent(), global_position, Color(0.3, 0.15, 0.5), 40.0)
-		queue_redraw()
+		# The smoke drifts slowly: drawn again some fifteen times a second.
+		_draw_left -= delta
+		if _draw_left <= 0.0:
+			_draw_left = 1.0 / 15.0
+			queue_redraw()
 
 	func _draw() -> void:
 		if down > 0.0:

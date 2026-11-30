@@ -1,16 +1,16 @@
 class_name PactMenu
 extends GameMenu
-## The Pact's window (P): four pages in its navy and bronze.
-##   Status: name, level, job, the six attributes with points to spend.
-##   Road:   the Tenday Road, and the penalty for leaving it.
+## The Pact's window (P): three pages in its navy and bronze.
+##   Trials:  the trials offered, or the one you are sworn to.
 ##   Shadows: your shadow soldiers (a Shade Sovereign's), called or not.
-##   Gates:  the open gates, cleared gates, Monarchs fallen, and the Vigil.
+##   Gates:   your hunter's rank, the open gates, Monarchs fallen, the Vigil.
+## (Your attributes are spent in the Character screen.)
 
-const PAGES: Array[Array] = [["status", "Status"], ["rite", "Tenday Road"], ["shadows", "Shadows"], ["gates", "Gates"]]
+const PAGES: Array[Array] = [["trials", "Trials"], ["shadows", "Shadows"], ["gates", "Gates"]]
 const ICE := Color("bfe4f0")
 const BRONZE := Color("c8904a")
 
-var _page := "status"
+var _page := "trials"
 var _tabs: Dictionary = {}
 var _body: VBoxContainer
 var _message: Label
@@ -63,11 +63,11 @@ func refresh() -> void:
 		_body.add_child(_line("The Pact is not yours.", 18, ICE))
 		_body.add_child(UITheme.paragraph("It is offered only to one who survives the Drowned Chapel: a crimson-and-gold gate that opens near you once you reach level %d. Find it, endure its bell, and touch its altar." % ThePact.CHAPEL_LEVEL, 740, 15, UITheme.TEXT))
 		return
+	if not _page in ["trials", "shadows", "gates"]:
+		_page = "trials"
 	match _page:
-		"status":
-			_status(pact)
-		"rite":
-			_rite(pact)
+		"trials":
+			_trials(pact)
 		"shadows":
 			_shadows()
 		"gates":
@@ -79,89 +79,61 @@ func _line(text: String, size: int = 15, color: Color = UITheme.TEXT) -> Label:
 	return label
 
 
-func _status(pact: ThePact) -> void:
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 40)
-	_body.add_child(top)
-	var left := VBoxContainer.new()
-	top.add_child(left)
-	left.add_child(_line("BEARER OF THE PACT", 16, BRONZE))
-	left.add_child(_line("LEVEL    %d" % player.leveling.level, 16, ICE))
-	left.add_child(_line("JOB      %s" % pact.job_name(), 16, ICE))
-	left.add_child(_line("RITES    %d finished" % pact.rites_finished, 14, UITheme.DIM))
-	var right := VBoxContainer.new()
-	top.add_child(right)
-	right.add_child(_line("HP   %d / %d" % [roundi(player.health.current), roundi(player.health.max_health)], 15, Color("e0606a")))
-	right.add_child(_line("MP   %d / %d" % [roundi(player.mana.current), roundi(player.mana.max_value)], 15, Color("6a9ae0")))
-	right.add_child(_line("Damage  %d    Armour  %d" % [roundi(player.stats.get_stat("physical_damage")), roundi(player.stats.get_stat("armor"))], 14, UITheme.TEXT))
+func _trials(pact: ThePact) -> void:
+	_body.add_child(_line("TRIALS OF THE PACT", 18, ICE))
+	_body.add_child(UITheme.paragraph("Nothing runs until you swear. Keep a sworn trial for 3 attribute points, gold, and sometimes a gate key. Let its days run out and the Pact takes you to the Pit of Atonement; renounce it and your heart is weakened for a while.", 740, 14, UITheme.DIM))
 	_body.add_child(UITheme.rule(740))
-	var attributes := player.attributes
-	_body.add_child(_line("Points to spend: %d" % attributes.unspent, 16, UITheme.GOLD if attributes.unspent > 0 else UITheme.DIM))
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 30)
-	grid.add_theme_constant_override("v_separation", 6)
-	_body.add_child(grid)
-	for id: String in Attributes.IDS:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		var name_label := _line("%s" % Attributes.NAMES[id].to_upper(), 15, ICE)
-		name_label.custom_minimum_size = Vector2(130, 0)
-		row.add_child(name_label)
-		var value := _line(str(attributes.points[id]), 15, UITheme.TEXT)
-		value.custom_minimum_size = Vector2(40, 0)
-		row.add_child(value)
-		var plus := UITheme.button("+", func() -> void:
-			attributes.spend(id, 1)
-			refresh()
-		, 40.0)
-		plus.disabled = attributes.unspent <= 0
-		plus.tooltip_text = Attributes.TEXT[id]
-		row.add_child(plus)
-		var plus_five := UITheme.button("+5", func() -> void:
-			attributes.spend(id, 5)
-			refresh()
-		, 48.0)
-		plus_five.disabled = attributes.unspent <= 0
-		row.add_child(plus_five)
-		grid.add_child(row)
-	if ThePact.JOBS.has(pact.job):
-		_body.add_child(UITheme.rule(740))
-		_body.add_child(UITheme.paragraph("%s: %s" % [pact.job_name(), ThePact.JOBS[pact.job]["text"]], 740, 14, UITheme.GOOD))
-
-
-func _rite(pact: ThePact) -> void:
-	var left := pact.days_left()
-	_body.add_child(_line("TENDAY ROAD  ·  %d day%s left" % [left, "" if left == 1 else "s"], 18, ICE))
-	for key: String in ThePact.RITE:
+	if not pact.sworn.is_empty():
+		var trial := pact.sworn
+		var left := pact.days_left()
+		_body.add_child(_line("SWORN:  %s" % ThePact.describe(trial), 17, BRONZE))
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		_body.add_child(row)
-		var done := pact.progress(key) >= pact.goal(key)
-		var label := _line(("✔ " if done else "   ") + str(ThePact.RITE[key][0]), 15, UITheme.GOOD if done else UITheme.TEXT)
-		label.custom_minimum_size = Vector2(260, 0)
-		row.add_child(label)
 		var bar := ProgressBar.new()
 		bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(320, 12)
-		bar.max_value = pact.goal(key)
-		bar.value = pact.progress(key)
+		bar.custom_minimum_size = Vector2(420, 14)
+		bar.max_value = int(trial["goal"])
+		bar.value = float(trial["progress"])
 		row.add_child(bar)
-		row.add_child(_line("%d / %d" % [pact.progress(key), pact.goal(key)], 14, UITheme.DIM))
-	_body.add_child(UITheme.rule(740))
-	if pact.rite_done:
-		_body.add_child(_line("Complete. The Pact is satisfied until a new road begins.", 15, UITheme.GOOD))
+		row.add_child(_line("%d / %d" % [int(trial["progress"]), int(trial["goal"])], 14, UITheme.TEXT))
+		_body.add_child(_line("%d day%s left  ·  judged at the dawn of day %d" % [left, "" if left == 1 else "s", int(trial["until"])], 14, Color("e0805a") if left <= 1 else UITheme.TEXT))
+		_body.add_child(UITheme.button("Renounce the trial (weakened heart)", func() -> void:
+			pact.renounce()
+			refresh()
+		, 340.0))
 	else:
-		_body.add_child(UITheme.paragraph("Reward: 3 attribute points, gold, and sometimes a gate key.", 740, 14, UITheme.TEXT))
-		_body.add_child(UITheme.paragraph("WARNING: leave the road unfinished when its ten days are out and you will be taken to the Pit of Atonement, to survive there until it lets you go.", 740, 14, Color("e0805a")))
-	_body.add_child(UITheme.paragraph("(The road and its messages can be turned off in Settings, Interface.)", 740, 12, UITheme.DIM))
+		if pact.offers.is_empty():
+			_body.add_child(_line("No trial is offered today. New ones come with the morning.", 15, UITheme.DIM))
+		for index in pact.offers.size():
+			var offer: Dictionary = pact.offers[index]
+			var card := PanelContainer.new()
+			card.add_theme_stylebox_override("panel", UITheme.card("card", 6))
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 12)
+			card.add_child(row)
+			var words := VBoxContainer.new()
+			words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(words)
+			words.add_child(_line(ThePact.describe(offer), 16, ICE))
+			var days := ThePact.days_of(offer["kind"])
+			words.add_child(UITheme.label("%d day%s to keep it, once sworn" % [days, "" if days == 1 else "s"], 13, UITheme.DIM))
+			row.add_child(UITheme.primary_button("Swear", func() -> void:
+				_message.text = pact.swear(index)
+				refresh()
+			, 120.0))
+			_body.add_child(card)
+	_body.add_child(UITheme.rule(740))
+	_body.add_child(_line("Kept %d  ·  Broken %d" % [pact.rites_finished, pact.trials_broken], 14, UITheme.DIM))
+	if ThePact.JOBS.has(pact.job):
+		_body.add_child(UITheme.paragraph("%s: %s" % [pact.job_name(), ThePact.JOBS[pact.job]["text"]], 740, 14, UITheme.GOOD))
 
 
 func _shadows() -> void:
 	var shadows: Shadows = player.get_parent().get_node_or_null("Shadows")
 	if shadows == null or not shadows.can_raise():
 		_body.add_child(_line("No shadows answer you.", 17, ICE))
-		_body.add_child(UITheme.paragraph("Only a Shade Sovereign raises the fallen. That job is won in the Vigil of Ashes, a hidden quest the Pact offers at level %d." % ThePact.VIGIL_LEVEL, 740, 15, UITheme.TEXT))
+		_body.add_child(UITheme.paragraph("Only a Shade Sovereign raises the fallen, and only a Necromancer can become one. That job is won in the Vigil of Ashes, a hidden quest the Pact offers a Necromancer at level %d." % ThePact.VIGIL_LEVEL, 740, 15, UITheme.TEXT))
 		return
 	_body.add_child(_line("SHADOWS  %d / %d" % [shadows.soldiers.size(), shadows.capacity()], 18, ICE))
 	_body.add_child(UITheme.paragraph("Raise a fresh-fallen monster with %s (harder the greater it was). Swap places with the shadow nearest the pointer: %s." % [GameSettings.describe("raise_shadow"), GameSettings.describe("shadow_swap")], 740, 14, UITheme.DIM))
@@ -211,6 +183,12 @@ func _gates(pact: ThePact) -> void:
 	if gates == null:
 		return
 	_body.add_child(_line("GATES  ·  %d cleared" % gates.cleared, 18, ICE))
+	var rank: String = Gates.ORDER[gates.hunter_rank]
+	var line := "HUNTER RANK  %s" % rank
+	if gates.hunter_rank < Gates.ORDER.size() - 1:
+		var next: String = Gates.ORDER[gates.hunter_rank + 1]
+		line += "   ·   %d / %d %s-rank gates cleared toward %s (and level %d)" % [gates.cleared_at_rank, Gates.CLEARS_TO_RISE, rank, next, int(Gates.RANKS[next]["from"])]
+	_body.add_child(_line(line, 15, Gates.RANKS[rank]["color"]))
 	var here := (player.get_parent().get_node("World") as World).world_to_cell(player.global_position)
 	if gates.gates.is_empty():
 		_body.add_child(UITheme.label("No gate is open near you. New ones open with the days.", 14, UITheme.DIM))
@@ -233,7 +211,7 @@ func _gates(pact: ThePact) -> void:
 	if pact.job != "":
 		_body.add_child(UITheme.label("Done. You are a %s." % pact.job_name(), 14, UITheme.GOOD))
 	else:
-		_body.add_child(UITheme.paragraph("A job change. Hold the grave-ring through five waves of the dead and their Warden.", 740, 14, UITheme.TEXT))
+		_body.add_child(UITheme.paragraph("A job change, for Necromancers alone. Hold the grave-ring through five waves of the dead and their Warden.", 740, 14, UITheme.TEXT))
 		var begin := UITheme.primary_button("Begin the Vigil", func() -> void:
 			player.get_parent().get_node("Menus").close()
 			_message.text = pact.begin_vigil()
