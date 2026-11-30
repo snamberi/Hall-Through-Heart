@@ -393,6 +393,7 @@ func enter_dungeon(dungeon_seed: int, level: int, boss_id: String, on_cleared: C
 			_spawner.add_child(boss)
 			info["enemies"].append(boss)
 			crypt.enemies.append(boss)
+			BossChamber.seal(crypt, rect, boss, _player, BossDB.BOSSES[boss_id]["color"])
 			for corner: Vector2i in [Vector2i(1, 1), Vector2i(rect.size.x - 2, 1), Vector2i(1, rect.size.y - 2), Vector2i(rect.size.x - 2, rect.size.y - 2)]:
 				var brazier := Prop.create_decor(Prop.Decor.BRAZIER, crypt.cell_position(rect.position + corner), 10.0)
 				brazier.add_light(1.0, 2.0)
@@ -506,6 +507,7 @@ func enter_rift(rift_seed: int, level: int, boss_id: String, affixes: Array[Stri
 			info["enemies"].append(boss)
 			rift.enemies.append(boss)
 			run.boss = boss
+			BossChamber.seal(rift, rect, boss, _player, BossDB.BOSSES[boss_id]["color"])
 		elif index > 0:
 			for i in random.randi_range(6, 8):
 				var cell := inner.position + Vector2i(random.randi_range(0, inner.size.x - 1), random.randi_range(0, inner.size.y - 1))

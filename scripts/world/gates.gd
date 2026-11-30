@@ -320,7 +320,7 @@ func enter(gate: Dictionary) -> void:
 			brazier.add_light(0.9, 1.6, (data["color"] as Color).lightened(0.3) if not red else Color(1.0, 0.4, 0.35))
 			room.add_prop(brazier)
 		if last:
-			_spawn_master(room, rank, room.cell_position(rect.get_center() + Vector2i(0, -2)), level, kinds, red)
+			_spawn_master(room, rank, room.cell_position(rect.get_center() + Vector2i(0, -2)), level, kinds, red, rect)
 	for k in random.randi_range(4, 8):
 		var rect := rects[random.randi_range(0, count - 1)]
 		var piece: int = [Prop.Decor.BONES, Prop.Decor.RUBBLE, Prop.Decor.STONE_SHARD, Prop.Decor.CANDLES][random.randi_range(0, 3)]
@@ -337,7 +337,7 @@ func enter(gate: Dictionary) -> void:
 		Voices.pact(get_tree(), "%s-RANK GATE" % rank, ["Defeat the gate's master to close it."])
 
 
-func _spawn_master(room: Room, rank: String, at: Vector2, level: int, kinds: Array, red: bool) -> void:
+func _spawn_master(room: Room, rank: String, at: Vector2, level: int, kinds: Array, red: bool, chamber := Rect2i()) -> void:
 	var data: Dictionary = RANKS[rank]
 	var master: Enemy = null
 	if rank == "S":
@@ -365,6 +365,9 @@ func _spawn_master(room: Room, rank: String, at: Vector2, level: int, kinds: Arr
 	_master = master
 	LightPillar.spawn(room, at, data["color"])
 	master.died.connect(_on_master_fallen.bind(rank, red))
+	# The master waits behind a great door in its own chamber.
+	if chamber.size != Vector2i.ZERO:
+		BossChamber.seal(room, chamber, master, _player, Color("e03a3a") if red else data["color"])
 
 
 ## A Monarch: the strongest form of a great boss, crowned and three times

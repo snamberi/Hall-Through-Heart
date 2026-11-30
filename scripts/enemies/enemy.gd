@@ -130,6 +130,9 @@ var modifiers: Array[String] = []
 var extra_modifiers: Array[String] = []
 ## Mini-bosses guard a spot and walk back to it rather than chase forever.
 var lair_home := Vector2.INF
+## Asleep behind a sealed door (see BossChamber): stands still, takes no
+## notice, until woken.
+var dormant := false
 ## Set before adding to the tree to make this a world boss (BossDB id).
 var boss_id := ""
 ## A named miniboss (MinibossDB), or "".
@@ -358,6 +361,12 @@ func adopt_add(add: Enemy) -> void:
 	_adds.append(add)
 
 
+## Woken by its chamber's door opening: it already knows you are there,
+## and the moment is not announced twice.
+func wake_from_dormancy() -> void:
+	_engaged = true
+
+
 ## Experience scaled by how far the foe's level is from yours: worth
 ## less and less once it is more than three levels below you (down to a
 ## tenth), a little more when it is above you (at most half again).
@@ -415,6 +424,9 @@ func _physics_process(delta: float) -> void:
 		_puppet_step(delta)
 		return
 	if state == State.DEAD:
+		return
+	if dormant:
+		velocity = Vector2.ZERO
 		return
 	_state_time_left = maxf(_state_time_left - delta, 0.0)
 	revive_shield = maxf(revive_shield - delta, 0.0)
