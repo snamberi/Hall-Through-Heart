@@ -458,6 +458,10 @@ func badge_for(id: String) -> int:
 			return points
 		"inventory":
 			return _player.inventory.fresh_count()
+		"pact":
+			# Gates standing open in the world, waiting to be cleared.
+			var gates: Node = _player.get_parent().get_node_or_null("Gates")
+			return (gates.get("gates") as Array).size() if gates else 0
 	return 0
 
 

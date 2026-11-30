@@ -32,9 +32,9 @@ const RED_POOL: Array[String] = ["frost_wolf", "frost_troll", "ghost", "ash_wrai
 ## form of one of the world's great bosses. [boss id, name].
 const MONARCHS: Array[Array] = [["cinderlord", "Vael, Monarch of Embers"], ["frostwarden", "Isarn, Monarch of the Long Winter"],
 	["hollow_king", "Orrun, Monarch of the Hollow"], ["briar_queen", "Thessaly, Monarch of Thorns"], ["unblinking_eye", "The Monarch Who Watches"]]
-const MAX_OPEN := 3
-const OPEN_CHANCE := 0.6
-const RED_CHANCE := 0.12
+const MAX_OPEN := 2
+const OPEN_CHANCE := 0.35
+const RED_CHANCE := 0.06
 const SHOW_DISTANCE := 1400.0
 
 ## Whether a red gate holds the player (no recall, no leaving).
@@ -45,6 +45,12 @@ signal changed
 ## [{"id", "rank", "cell", "day", "red", "broken", "spawned"}]
 var gates: Array = []
 var cleared := 0
+## Your hunter's rank (an index into ORDER): gates above it do not open
+## for you. It rises by clearing gates of your own rank, CLEARS_TO_RISE
+## of them, once you are also of the level for the next.
+var hunter_rank := 0
+var cleared_at_rank := 0
+const CLEARS_TO_RISE := 3
 var monarchs_fallen: Array = []
 var chapel_cell := Vector2i.MAX
 var _next_id := 1
@@ -84,6 +90,18 @@ func _pact() -> ThePact:
 ## The gate key for a level's rank.
 static func key_for_level(level: int) -> String:
 	return "gate_key_" + rank_for_level(level, 0.0).to_lower()
+
+
+## The rank of a gate that opens for a hunter: no higher than their own
+## rank, and more often one or two below it than at it.
+static func rank_for_hunter(level: int, rank_index: int, roll: float) -> String:
+	var best := ORDER.find(rank_for_level(level, 0.5))
+	var top := mini(best, rank_index)
+	if roll < 0.2:
+		return ORDER[maxi(top - 2, 0)]
+	if roll < 0.55:
+		return ORDER[maxi(top - 1, 0)]
+	return ORDER[top]
 
 
 ## A rank fitting a level (with a little luck upward).
@@ -127,7 +145,7 @@ func _on_new_day(_day: int) -> void:
 ## Opens a gate somewhere out from the player. Returns the gate.
 func open_gate(rank: String = "", red: Variant = null) -> Dictionary:
 	if rank == "":
-		rank = rank_for_level(_player.leveling.level, randf())
+		rank = rank_for_hunter(_player.leveling.level, hunter_rank, randf())
 	var from := _world.world_to_cell(_player.global_position)
 	var cell := _world.generator.find_walkable_near(from + Vector2i(Vector2.from_angle(randf() * TAU) * randf_range(40.0, 110.0)), 20)
 	var is_red: bool = red if red != null else (rank != "E" and randf() < RED_CHANCE)
@@ -380,6 +398,21 @@ func _on_monarch_fallen(_enemy: Enemy, title: String) -> void:
 	SaveGame.request_save()
 
 
+## A gate of your own rank cleared counts toward the next; enough of them,
+## and the level for it, and the Pact names you a rank higher.
+func _count_toward_rank(rank_index: int) -> void:
+	if rank_index < hunter_rank or hunter_rank >= ORDER.size() - 1:
+		return
+	cleared_at_rank += 1
+	var next: String = ORDER[hunter_rank + 1]
+	if cleared_at_rank >= CLEARS_TO_RISE and _player.leveling.level >= int(RANKS[next]["from"]):
+		hunter_rank += 1
+		cleared_at_rank = 0
+		Voices.pact(get_tree(), "RANK RISEN", ["You are a %s-rank hunter now." % next, "Gates of your rank will find you."])
+	elif cleared_at_rank >= CLEARS_TO_RISE:
+		Voices.pact(get_tree(), "RANK WAITS", ["You have cleared enough to rise.", "Reach level %d to be named %s-rank." % [int(RANKS[next]["from"]), next]])
+
+
 func _on_master_fallen(enemy: Enemy, rank: String, red: bool) -> void:
 	sealed = false
 	var room := _instances.room
@@ -393,15 +426,16 @@ func _on_master_fallen(enemy: Enemy, rank: String, red: bool) -> void:
 	var level := gate_level(rank)
 	var rank_index := ORDER.find(rank)
 	if _loot:
-		_loot.drop_gold(roundi((60 + level * 8) * (1.0 + rank_index * 0.6) * (1.6 if red else 1.0)), at)
-		for i in 1 + rank_index / 2 + (1 if red else 0):
-			_loot.drop_item(LootGenerator.make_equipment(level, clampi(1 + rank_index, 1, 5)), at + Vector2(randf_range(-50, 50), randf_range(-30, 30)))
-		if randf() < 0.3 + 0.1 * rank_index:
+		_loot.drop_gold(roundi((40 + level * 5) * (1.0 + rank_index * 0.4) * (1.4 if red else 1.0)), at)
+		for i in 1 + rank_index / 3 + (1 if red else 0):
+			_loot.drop_item(LootGenerator.make_equipment(level, clampi(rank_index, 1, 5)), at + Vector2(randf_range(-50, 50), randf_range(-30, 30)))
+		if randf() < 0.15 + 0.05 * rank_index:
 			_loot.drop_item(Item.create("gate_key_" + rank.to_lower()), at + Vector2(0, 20))
 	gates = gates.filter(func(g: Dictionary) -> bool: return g["id"] != _inside.get("id", -1))
 	_inside = {}
 	_master = null
 	Voices.pact(get_tree(), "GATE CLEARED", ["The %s-rank gate closes behind you." % rank, "Gates cleared: %d" % cleared])
+	_count_toward_rank(rank_index)
 	if room:
 		room.add_prop(Prop.create(Prop.Art.PORTAL, at + Vector2(0, 40), 0.0, "Step out of the gate", func(_p: Player) -> void: _instances.leave()))
 	changed.emit()
@@ -429,12 +463,16 @@ func use_key(rank: String) -> String:
 
 
 func save_data() -> Dictionary:
-	return {"gates": gates.duplicate(true), "cleared": cleared, "monarchs_fallen": monarchs_fallen, "chapel": [chapel_cell.x, chapel_cell.y], "next_id": _next_id}
+	return {"hunter_rank": hunter_rank, "cleared_at_rank": cleared_at_rank, "gates": gates.duplicate(true), "cleared": cleared, "monarchs_fallen": monarchs_fallen, "chapel": [chapel_cell.x, chapel_cell.y], "next_id": _next_id}
 
 
 func load_data(data: Dictionary) -> void:
 	gates = data.get("gates", []) if data.get("gates") is Array else []
 	cleared = int(data.get("cleared", 0))
+	# Saves from before hunter ranks: the rank your level would give,
+	# so no one is set back.
+	hunter_rank = clampi(int(data.get("hunter_rank", ORDER.find(rank_for_level(_player.leveling.level if _player else 1, 0.5)))), 0, ORDER.size() - 1)
+	cleared_at_rank = int(data.get("cleared_at_rank", 0))
 	monarchs_fallen = data.get("monarchs_fallen", []) if data.get("monarchs_fallen") is Array else []
 	var chapel: Variant = data.get("chapel", [])
 	chapel_cell = Vector2i(int(chapel[0]), int(chapel[1])) if chapel is Array and (chapel as Array).size() == 2 else Vector2i.MAX

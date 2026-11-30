@@ -43,7 +43,7 @@ func test_belts_open_relic_places_and_bag_room(t: TestContext) -> void:
 	player.inventory.add(belt)
 	t.equal(player.equipment.equip(belt), "", "wearing the reliquary belt")
 	t.equal(player.relics.slots(), 3, "relics worn with the reliquary belt")
-	t.equal(player.inventory.bonus_slots, before + 10, "bag room from the belt")
+	t.equal(player.inventory.bonus_slots, before + 20, "bag room from the belt")
 	for id: String in ["hearthstone", "gale_feather", "ironroot", "void_lens"]:
 		t.equal(player.relics.store(RelicDB.make(id, 2)), "", "storing %s" % id)
 	var damage := player.stats.get_stat("physical_damage")

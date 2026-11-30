@@ -31,15 +31,16 @@ outline pass and the lighting direction, so the style stays one style.
 | 1.12 | Map follows badly, minimap terrain jumps and lags behind its icons | Minimap image is rebuilt on tile change every 0.3s and drawn fixed; the big map rebuilds the whole image on every drag. | Minimap scrolls smoothly with the player; the map renders once into tiles and drags by moving them; follows the player while open. |
 | 1.13 | Movement feels jittery, pixel by pixel | 60 Hz physics with no interpolation, smoothed camera rounded separately, 3.33 px steps. | Turn on physics interpolation, move the camera in the physics step and snap the whole view once, whole-pixel speeds; check at 60/120/144 Hz. |
 
-## Phase 2: balance
+## Phase 2: balance — done
 
-- **Attributes**: 5 points per level (was 3). Each attribute caps at 1200 (spending, gear bonuses and saves all respect it).
-- **Critical chance**: hard cap 50%. Sources trimmed so the cap is reached late: luck gives 1% per 2 points (cap 25% from luck), the large +20%/+30% ability and dodge buffs become +8%/+10%.
-- **Boss XP**: boss rank XP multiplier 120 -> 25, miniboss 30 -> 10, and every kill's XP is scaled by level difference (enemies far below you give little; far above you give at most 1.5x). Target: a boss at your level is worth about half a level, not fifteen.
-- **Boss fights**: aim for 45-90 seconds at even level. Boss HP scales with player damage curve rather than flat x120; phases add mechanics, not just HP.
-- **Gates**: open at most one every 2-3 days, max 2 open, more low ranks (E/D twice as common as now), rank up only by clearing gates of your rank. Gate XP and rewards reduced; red gates rarer.
-- **Player power vs enemies**: percent bonuses from different systems multiply in groups instead of all adding into one pile (talents, gear, buffs as separate groups), enemy HP gains a gentle curve past level 40, rarity power x4 -> x2.6.
-- **Inventory**: base 200 slots; packs 12 / 20 / 35 / 50 slots; belts 8 / 15 / 20.
+- **Attributes**: 5 points per level (was 3); older characters get the 2 extra per level they already reached. Each attribute caps at 1200, gear bonuses included; points over the cap in old saves come back to spend.
+- **Critical chance**: hard cap 50%. Luck gives 1% per 2 points (at most 25% from luck; it used to reach 50% at 33 points). Hunter's Mark 20% -> 8%, Shadow Dance and Perfect Dodge 30% -> 10%, Eclipse 25% -> 10%; the crit gear roll grows a quarter as fast with level.
+- **Boss XP**: a boss is worth half a level at its own level, an ancient 15% (before: 6 levels at level 5, a third of one at 400). Champions 9 -> 6 kills' worth, elites 3.75 -> 3. Every kill is scaled by the level gap: from 4 levels below you it drops 12% a level (to a tenth); above you +5% a level (to +50%). A boss's adds give a quarter.
+- **Boss fights**: boss health halved. A player with no talents and a rare sword of their level now needs about 130 s at any level (it was 260 s); with abilities, talents and buffs that lands near 45-90 s.
+- **Gates**: at most 2 open, about one every 3 days, red gates half as common. A hunter rank: gates never open above it, and they are more often one or two ranks below it; clear 3 gates of your rank (and be of the level) to rise. Gold about a third less, fewer items, keys half as often.
+- **Player power**: instead of multiplying groups (which would have made it stronger), every summed percent bonus to damage, magic, health and armour softens past +100% (it can climb to +250% at most). Rarity power 4.0 -> 2.6 at mythic (1.2 / 1.45 / 1.75 / 2.15 between). Foes past level 40 gain a little extra health (x1.7 at 400).
+- **Inventory**: base 200 slots; packs 12 / 20 / 35 / 50; belts 8 / 15 / 20.
+- Also: archers and spitters face what they shoot at; The Pact menu shows a badge for open gates; the build palette and preview show lanterns, braziers, torches, candles and hearths lit.
 
 ## Phase 3: systems reworks
 

@@ -8,6 +8,7 @@ const FRAMES := 14
 const REACH := 70.0
 const DECOR: Texture2D = preload("res://assets/sprites/decor.png")
 const DECOR_FRAMES := 94
+const DECOR_LIT: Texture2D = preload("res://assets/sprites/decor_lit.png")
 enum Decor { FLOOR, RUBBLE, STATUE, BRAZIER, BANNER, BONES, CRATE, BARREL, WELL, FENCE, LANTERN, STALL, SIGNPOST,
 	RUG, SHELF, PLANT_POT, TABLE, CHAIR, CANDLES, CAGE, TENT, OBELISK, PALISADE, SPIKE_TRAP, BALLISTA, SOIL, SCARECROW,
 	TORCH, FIREPLACE, WAYSTONE, WAYSTONE_LIT, GRAVESTONE, RUINED_TOWER, CART,
@@ -212,7 +213,9 @@ static var _decor_icons: Dictionary = {}
 static func decor_icon(index: int) -> Texture2D:
 	if not _decor_icons.has(index):
 		var atlas := AtlasTexture.new()
-		atlas.atlas = DECOR
+		# Fire props are drawn unlit (a live flame burns on them in the
+		# world); their icons come from the sheet with the fire painted in.
+		atlas.atlas = DECOR_LIT if DECOR_FLAMES.has(index) else DECOR
 		atlas.region = Rect2(index * 64 + 4, 4, 56, 56)
 		_decor_icons[index] = atlas
 	return _decor_icons[index]

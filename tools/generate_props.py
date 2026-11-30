@@ -33,10 +33,18 @@ def flame(c, x, y, h=7, seed=0):
             c.put(x + dx + (r.choice((-1, 0, 0)) if k > h - 3 else 0), y - k, col)
 
 
+# True while drawing the lit icons (decor_lit.png): the flame is painted
+# in, since an icon has no live fire laid over it.
+LIT = False
+
+
 def wick(c, x, y, coal=False):
     """Where a live flame will burn (the game draws the fire itself, in
     FlameFX, so it is never painted twice): a charred wick, or for a fire
     bowl a few glowing coals."""
+    if LIT:
+        flame(c, x, y, 8 if coal else 4, x + y)
+        return
     if coal:
         for dx in (-2, -1, 0, 1, 2):
             c.put(x + dx, y, FLAME[3] if dx % 2 else FLAME[2])

@@ -58,7 +58,7 @@ static func _styles() -> Dictionary:
 			"moves": [W.arc("Shade Strike", "backstab", 2.2, 3.0, 90.0, 1.2, 250.0, "A strike from the shadow at their side.", {"color": DARK, "heal": 0.02}),
 				{"name": "Umbral Step", "shape": "blink", "icon_from": "shadow_step", "damage": 1.6, "stamina": 18.0, "cooldown": 5.0, "distance": 240.0, "radius": 70.0, "knockback": 200.0, "color": DARK, "text": "Vanish and step out of the dark where you point, striking all near."},
 				W.flurry("Night Flurry", "blade_flurry", 0.6, 7.0, 6, "Six blows from the dark.", {"color": DARK}),
-				{"name": "Eclipse", "shape": "veil", "icon_from": "smoke_bomb", "damage": 2.0, "stamina": 30.0, "cooldown": 30.0, "radius": 150.0, "duration": 5.0, "knockback": 300.0, "color": DARK, "mods": {"move_speed": {"percent": 0.3}, "critical_chance": {"flat": 0.25}}, "text": "Darkness bursts from you: foes lose you, and for 5 seconds you move faster and crit more."}]},
+				{"name": "Eclipse", "shape": "veil", "icon_from": "smoke_bomb", "damage": 2.0, "stamina": 30.0, "cooldown": 30.0, "radius": 150.0, "duration": 5.0, "knockback": 300.0, "color": DARK, "mods": {"move_speed": {"percent": 0.3}, "critical_chance": {"flat": 0.1}}, "text": "Darkness bursts from you: foes lose you, and for 5 seconds you move faster and crit more."}]},
 		"stone_palm": {"name": "Stone Palm", "color": STONE, "element": "", "strike": "heavy", "level": 12, "teacher": "Old Gorran of the Hill",
 			"cost": {"gold": 1500, "stone_heart": 3, "stone": 20},
 			"profile": {"type": "unarmed", "range": 50.0, "arc": 110.0, "cooldown": 0.42, "knockback": 650.0},

@@ -3610,6 +3610,14 @@ def write_decor_sheet():
     PROPS_V2.update(generate_props.PROPS)
     PROPS_V2.update(generate_props2.PROPS)
     sheet([decor(k) for k in DECOR], 64, 64).save(os.path.join(ROOT, "decor.png"))
+    # The same props with their fire painted in, for icons only (the
+    # build palette): in the world a live flame burns on the unlit art.
+    generate_props.LIT = True
+    sheet([decor(k) if k in LIT_ICONS else Image.new("RGBA", (64, 64)) for k in DECOR], 64, 64).save(os.path.join(ROOT, "decor_lit.png"))
+    generate_props.LIT = False
+
+
+LIT_ICONS = ["brazier", "lantern", "candles", "torch", "fireplace", "wall_torch"]
 
 
 if __name__ == "__main__":

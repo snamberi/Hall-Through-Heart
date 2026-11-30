@@ -1059,7 +1059,7 @@ func take_damage(amount: float, source_position: Vector2, attacker_level: int = 
 		if state == State.DODGE:
 			_dodged()
 			if talents.has("perfect_dodge"):
-				buffs.add("perfect_dodge", "Perfect Dodge", 5.0, {"critical_chance": {"flat": 0.3}})
+				buffs.add("perfect_dodge", "Perfect Dodge", 5.0, {"critical_chance": {"flat": 0.1}})
 		return false
 	if element != "":
 		# Part of the blow is the attacker's element; resistance turns it away.
