@@ -9,7 +9,7 @@ const DRAWN := {
 	"bone_archer": 1.0000,
 	"carrion_bat": 0.9000,
 	"cinder_imp": 0.9000,
-	"crag_golem": 1.2000,
+	"crag_golem": 1.3500,
 	"crimson_fiend": 1.0500,
 	"dire_boar": 1.1000,
 	"dune_mummy": 1.0500,
