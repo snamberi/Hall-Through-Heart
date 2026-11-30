@@ -12,31 +12,31 @@ const VILLAGES := preload("res://scripts/world/villages.gd")
 ## id -> name, what wakes it (shown on the buff), and what it gives. Some
 ## bonds grow with a count (see _check); "per" is what one step gives.
 const BONDS := {
-	"hearth": {"name": "Hearth and Home", "why": "A hot meal and a night's rest.",
+	"hearth": {"short": "Hearth", "name": "Hearth and Home", "why": "A hot meal and a night's rest.",
 		"mods": {"health_regen": {"flat": 2.0}, "max_health": {"percent": 0.05}}},
-	"full_table": {"name": "A Full Table", "why": "A meal, a drink and a treat at once.",
+	"full_table": {"short": "Feast", "name": "A Full Table", "why": "A meal, a drink and a treat at once.",
 		"mods": {"physical_damage": {"percent": 0.06}, "magic_power": {"percent": 0.06}, "move_speed": {"percent": 0.04}}},
-	"pilgrim": {"name": "Pilgrim's Grace", "why": "Blessed by a shrine and by the standing stones together.",
+	"pilgrim": {"short": "Pilgrim", "name": "Pilgrim's Grace", "why": "Blessed by a shrine and by the standing stones together.",
 		"mods": {"critical_damage": {"flat": 0.2}, "elemental_resistance": {"flat": 0.08}}},
-	"kin": {"name": "Among Kin", "why": "Walking among your own people.",
+	"kin": {"short": "Kin", "name": "Among Kin", "why": "Walking among your own people.",
 		"mods": {"gold_find": {"flat": 0.15}, "health_regen": {"flat": 1.0}}},
-	"worthy_steel": {"name": "Worthy Steel", "why": "A weapon grown fine in a hand that has earned it.",
+	"worthy_steel": {"short": "Steel", "name": "Worthy Steel", "why": "A weapon grown fine in a hand that has earned it.",
 		"per": {"critical_chance": {"flat": 0.015}}},
-	"torch_dark": {"name": "Torch in the Dark", "why": "Carrying light through the night.",
+	"torch_dark": {"short": "Torch", "name": "Torch in the Dark", "why": "Carrying light through the night.",
 		"mods": {"critical_damage": {"flat": 0.15}, "damage_taken": {"percent": -0.05}}},
-	"telling": {"name": "Keeper of the Telling", "why": "Every chapter of the world's story you have uncovered.",
+	"telling": {"short": "Telling", "name": "Keeper of the Telling", "why": "Every chapter of the world's story you have uncovered.",
 		"per": {"xp_gain": {"flat": 0.01}}},
-	"friend": {"name": "Friend of the Villages", "why": "Every errand done for villagers.",
+	"friend": {"short": "Friend", "name": "Friend of the Villages", "why": "Every errand done for villagers.",
 		"per": {"gold_find": {"flat": 0.01}}, "most": 10},
-	"goblin_wisdom": {"name": "Goblin Wisdom", "why": "Every lesson a goblin sage has taught you.",
+	"goblin_wisdom": {"short": "Goblin", "name": "Goblin Wisdom", "why": "Every lesson a goblin sage has taught you.",
 		"per": {"magic_find": {"flat": 0.03}, "xp_gain": {"flat": 0.02}}},
-	"kit_complete": {"name": "Kit Complete", "why": "A matched set of armour and a trinket worn with it.",
+	"kit_complete": {"short": "Kit", "name": "Kit Complete", "why": "A matched set of armour and a trinket worn with it.",
 		"mods": {"armor": {"percent": 0.08}, "dodge_efficiency": {"flat": 0.04}}},
-	"heart_in_tune": {"name": "Heart in Tune", "why": "A steady heart at full health.",
+	"heart_in_tune": {"short": "Tuned", "name": "Heart in Tune", "why": "A steady heart at full health.",
 		"mods": {"physical_damage": {"percent": 0.05}, "attack_speed": {"percent": 0.04}}},
-	"momentum": {"name": "Momentum", "why": "Three foes down in quick succession.",
+	"momentum": {"short": "Rush", "name": "Momentum", "why": "Three foes down in quick succession.",
 		"mods": {"attack_speed": {"percent": 0.12}, "move_speed": {"percent": 0.06}}},
-	"storm_sorcery": {"name": "Storm-fed Sorcery", "why": "Casting magic under a storm.",
+	"storm_sorcery": {"short": "Storm", "name": "Storm-fed Sorcery", "why": "Casting magic under a storm.",
 		"mods": {"magic_power": {"percent": 0.1}, "max_mana": {"percent": 0.08}}},
 }
 ## How long Momentum lasts after the third quick kill, and how quick.
@@ -129,7 +129,7 @@ func _check() -> void:
 				for kind: String in bond["per"][stat]:
 					mods[stat][kind] = float(bond["per"][stat][kind]) * amount
 		var title: String = bond["name"] if not bond.has("per") else "%s %s" % [bond["name"], _roman(amount)]
-		_player.buffs.bind("bond_" + id, title, mods, bond["why"], Buffs.icon_for("blessing"))
+		_player.buffs.bind("bond_" + id, title, mods, bond["why"], Buffs.icon_for("bond_" + id), bond["short"])
 		if not known.has(id):
 			known[id] = true
 			Events.announcement.emit("BOND: %s" % str(bond["name"]).to_upper(), bond["why"])

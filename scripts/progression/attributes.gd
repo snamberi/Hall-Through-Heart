@@ -26,6 +26,11 @@ const TEXT := {
 	"endurance": "More stamina, armour and staying power.",
 }
 
+## No attribute climbs past this, from points and gear together.
+const CAP := 1200
+## Points given per level before it rose to five, for topping up old saves.
+const OLD_PER_LEVEL := 3
+
 var unspent := 0
 var points: Dictionary[String, int] = {}
 
@@ -48,8 +53,8 @@ func grant_points(amount: int) -> void:
 func spend(id: String, amount: int = 1) -> int:
 	if not points.has(id):
 		return 0
-	var spent := clampi(amount, 0, unspent)
-	if spent == 0:
+	var spent := clampi(amount, 0, mini(unspent, CAP - points[id]))
+	if spent <= 0:
 		return 0
 	unspent -= spent
 	points[id] += spent
@@ -68,7 +73,7 @@ func reset() -> void:
 
 
 func save_data() -> Dictionary:
-	return {"unspent": unspent, "points": points.duplicate()}
+	return {"unspent": unspent, "points": points.duplicate(), "per_level": Leveling.STAT_POINTS_PER_LEVEL}
 
 
 func load_data(data: Dictionary) -> void:
@@ -76,4 +81,13 @@ func load_data(data: Dictionary) -> void:
 	var saved: Variant = data.get("points", {})
 	if saved is Dictionary:
 		for id in IDS:
-			points[id] = maxi(int(saved.get(id, 0)), 0)
+			# Over the cap (an old save): the extra comes back to spend.
+			var had := maxi(int(saved.get(id, 0)), 0)
+			points[id] = mini(had, CAP)
+			unspent += had - points[id]
+	# Saved when each level gave three points: the two more per level
+	# since given now, for every level already reached.
+	var rate := int(data.get("per_level", OLD_PER_LEVEL))
+	if rate < Leveling.STAT_POINTS_PER_LEVEL:
+		var level := int(SaveGame.get_section("leveling").get("level", 1))
+		unspent += maxi(level - 1, 0) * (Leveling.STAT_POINTS_PER_LEVEL - rate)

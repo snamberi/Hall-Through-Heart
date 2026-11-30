@@ -88,15 +88,23 @@ def spear():
 
 def bow():
     c = Canvas(W, H)
-    # A recurve: the limbs bow back, the tips flick forward.
-    limb = [(12, 3), (10, 5), (8, 9), (7, 14), (7, 19), (8, 24), (10, 28), (12, 30)]
-    for (x0, y0), (x1, y1) in zip(limb, limb[1:]):
-        c.fill("line", (x0, y0, x1, y1), WOOD[1], 2)
-    c.fill("line", (8, 9, 7, 14), WOOD[0]); c.fill("line", (7, 19, 8, 24), WOOD[2])
-    c.put(13, 3, WOOD[2]); c.put(13, 30, WOOD[2])
-    c.fill("rect", (7, 15, 9, 18), LEATHER[1]); c.put(7, 15, LEATHER[0])
+    # Held as an archer holds it, facing the way the figure faces: the
+    # grip in the fist (GRIP), the belly of the bow out in front, the limbs
+    # sweeping back toward the body and the string behind, nearest the
+    # archer. Drawn for a figure facing right; it flips with the figure.
+    top = [(8, 11), (9, 13), (10, 16), (11, 19), (11, 20)]
+    bottom = [(11, 23), (11, 25), (10, 28), (9, 30), (8, 31)]
+    for limb in (top, bottom):
+        for (x0, y0), (x1, y1) in zip(limb, limb[1:]):
+            c.fill("line", (x0, y0, x1, y1), WOOD[1], 2)
+    c.fill("line", (11, 19, 11, 24), WOOD[1], 2)
+    # Lit from the top-left: the upper limb's face catches it, the lower
+    # one falls into shade.
+    c.fill("line", (9, 13, 10, 16), WOOD[0]); c.fill("line", (10, 28, 9, 30), WOOD[2])
+    c.fill("rect", (10, 20, 12, 23), LEATHER[1]); c.put(10, 20, LEATHER[0]); c.put(12, 23, LEATHER[2])
+    c.put(7, 11, WOOD[2]); c.put(7, 31, WOOD[2])
     c.outline()
-    c.fill("line", (12, 4, 12, 29), TWINE)
+    c.fill("line", (8, 12, 8, 30), TWINE)
     return c.img
 
 

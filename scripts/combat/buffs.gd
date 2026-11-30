@@ -20,7 +20,10 @@ func setup(stats: CharacterStats) -> void:
 const EFFECT_SHEET: Texture2D = preload("res://assets/icons/effects.png")
 const EFFECT_ICONS: Array[String] = ["buff", "torchlight", "heart_racing", "heart_steady", "bloodthirst", "blessing", "henge",
 	"perfect_dodge", "chill", "burn", "poison", "bleed", "well_fed", "debuff",
-	"tidestride", "bulwark", "fortune", "night_veil"]
+	"tidestride", "bulwark", "fortune", "night_veil",
+	"bond_hearth", "bond_full_table", "bond_pilgrim", "bond_kin", "bond_worthy_steel", "bond_torch_dark",
+	"bond_telling", "bond_friend", "bond_goblin_wisdom", "bond_kit_complete", "bond_heart_in_tune",
+	"bond_momentum", "bond_storm_sorcery"]
 static var _effect_textures: Dictionary = {}
 
 
@@ -68,12 +71,13 @@ func has(id: String) -> bool:
 
 
 ## A bond (see Bonds): lasts as long as what wakes it holds, says why.
-func bind(id: String, display_name: String, modifiers: Dictionary, why: String, icon: Texture2D = null) -> void:
+func bind(id: String, display_name: String, modifiers: Dictionary, why: String, icon: Texture2D = null, short: String = "") -> void:
 	if active.has(id) and active[id].get("mods", {}) == modifiers:
 		return
 	add(id, display_name, 1.0, modifiers, icon, "bond")
 	active[id]["lasting"] = true
 	active[id]["why"] = why
+	active[id]["short"] = short if short != "" else display_name.get_slice(" ", 0)
 
 
 func remove(id: String) -> void:

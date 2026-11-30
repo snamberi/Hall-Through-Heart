@@ -273,8 +273,9 @@ func _build(center: Vector2i) -> Array:
 	var random := RandomNumberGenerator.new()
 	random.seed = hash(Vector3i(center.x, center.y, _world.generator.world_seed + 99))
 	var placed: Array = []
+	# Everything is gathered first and added at the end, once each prop
+	# has a tile of its own (PropSpacing).
 	var add := func(node: Node2D) -> Node2D:
-		add_child(node)
 		placed.append(node)
 		return node
 	var tile := _world.generator.tile_type_at(center + Vector2i(3, 3))
@@ -571,4 +572,9 @@ func _build(center: Vector2i) -> Array:
 			taken.append(plot)
 			_plots[VillageProjects.key_of(center) + ":" + project] = plot
 			_build_project(project, plot, center, add)
+	PropSpacing.untangle(placed, {}, func(c: Vector2i) -> bool:
+		return _world.generator.is_dry_land(c) and not _world.generator.tile_type_at(c) in [T.PATH, T.TRACK])
+	for node: Node in placed:
+		if node.get_parent() == null:
+			add_child(node)
 	return placed

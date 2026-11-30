@@ -43,7 +43,7 @@ const SIDE := 290.0
 static var hidden_groups: Dictionary = {}
 ## The player's waypoint in world pixels, or null: shown here and on the minimap.
 static var waypoint: Variant = null
-## The player's own pins: [{"tile": [x, y], "name", "style", "tracked"}].
+## The player's own pins: [{"tile": [x, y], "name", "style", "tracked", "note"}].
 static var pins: Array = []
 ## Where the player last fell (world pixels), or null once they have been back.
 static var last_death: Variant = null
@@ -79,6 +79,9 @@ var _pick_text: Label
 var _pick_distance: Label
 var _waypoint_button: Button
 var _pin_name: LineEdit
+## A pin's note ("iron here", "troll den"): shown when it is picked and by
+## its arrow at the screen's edge.
+var _pin_note: LineEdit
 var _pin_button: Button
 var _track_button: Button
 var _travel_button: Button
@@ -95,6 +98,10 @@ var _center := Vector2.ZERO
 ## Kept between openings: the map opens at the zoom you left it.
 static var _zoom_index := 2
 var _dragging := false
+## The part of the map last drawn into the ground texture.
+var _drawn_origin := Vector2i.ZERO
+var _drawn_cells := Vector2i.ZERO
+var _drawn_sub := 0
 var _image: Image
 var _texture: ImageTexture
 var _dirty := true
@@ -244,6 +251,19 @@ func _build() -> void:
 	_pin_name.custom_minimum_size = Vector2(SIDE - 24.0, 30)
 	UITheme.font_size(_pin_name, 15)
 	box.add_child(_pin_name)
+	_pin_note = LineEdit.new()
+	_pin_note.placeholder_text = "A note (iron here, troll den...)"
+	_pin_note.max_length = 60
+	_pin_note.custom_minimum_size = Vector2(SIDE - 24.0, 30)
+	UITheme.font_size(_pin_note, 14)
+	# Writing in it changes the picked pin's note at once.
+	_pin_note.text_changed.connect(func(text: String) -> void:
+		var at := pin_at(_picked.get("tile", Vector2i(1 << 30, 0))) if not _picked.is_empty() else -1
+		if at >= 0:
+			pins[at]["note"] = text.strip_edges()
+			SaveGame.request_save()
+	)
+	box.add_child(_pin_note)
 	var styles := HBoxContainer.new()
 	styles.add_theme_constant_override("separation", 4)
 	box.add_child(styles)
@@ -354,6 +374,10 @@ func _show_picked() -> void:
 		_style_buttons[index].set_pressed_no_signal(index == (int(pins[pinned]["style"]) if pinned >= 0 else _pin_style))
 	if pinned >= 0 and not _pin_name.has_focus():
 		_pin_name.text = str(pins[pinned]["name"])
+	if not _pin_note.has_focus():
+		_pin_note.text = str(pins[pinned].get("note", "")) if pinned >= 0 else ""
+	if pinned >= 0 and str(pins[pinned].get("note", "")) != "":
+		_pick_text.text += "\nNote: " + str(pins[pinned]["note"])
 	var stone := _waystone_key(tile)
 	_travel_button.visible = stone != "" and not player.indoors
 	if stone != "":
@@ -395,7 +419,7 @@ func _toggle_pin() -> void:
 		var name := _pin_name.text.strip_edges()
 		if name == "":
 			name = str(_picked.get("name", "Pin"))
-		pins.append({"tile": [tile.x, tile.y], "name": name, "style": _pin_style, "tracked": false})
+		pins.append({"tile": [tile.x, tile.y], "name": name, "style": _pin_style, "tracked": false, "note": _pin_note.text.strip_edges()})
 		_pin_name.text = ""
 	SaveGame.request_save()
 	_dirty = true
@@ -492,7 +516,8 @@ func _on_view_input(event: InputEvent) -> void:
 		if _dragging and (_moved or event.position.distance_to(_press_at) > 4.0):
 			_moved = true
 			_center -= event.relative / _scale()
-			_dirty = true
+			# Dragging only slides what is already drawn; the land is drawn
+			# again only when the view nears the edge of it.
 			_view.queue_redraw()
 		_describe(event.position)
 
@@ -568,12 +593,21 @@ func _describe(point: Vector2) -> void:
 
 func _draw_view() -> void:
 	var scale := _scale()
-	var cells := Vector2i((_view.size / scale).ceil()) + Vector2i(2, 2)
-	var origin := Vector2i((_center - Vector2(cells) / 2.0).floor())
-	if _dirty:
+	var need := Vector2i((_view.size / scale).ceil()) + Vector2i(2, 2)
+	var need_origin := Vector2i((_center - Vector2(need) / 2.0).floor())
+	var sub := clampi(int(scale / 3.0), 1, 4)
+	var drawn := Rect2i(_drawn_origin, _drawn_cells)
+	if _dirty or sub != _drawn_sub or not drawn.encloses(Rect2i(need_origin, need)):
 		_dirty = false
-		_render(origin, cells, clampi(int(scale / 3.0), 1, 4))
-	var offset := (Vector2(origin) - _center) * scale + _view.size / 2.0
+		# Drawn with a quarter of a view to spare on every side, so a drag
+		# slides over land already drawn.
+		_drawn_cells = need + need / 2
+		_drawn_origin = need_origin - need / 4
+		_drawn_sub = sub
+		_render(_drawn_origin, _drawn_cells, sub)
+	var origin := _drawn_origin
+	var cells := _drawn_cells
+	var offset := ((Vector2(origin) - _center) * scale + _view.size / 2.0).round()
 	_ground.texture = _texture
 	_ground.position = offset
 	_ground.size = Vector2(cells) * scale

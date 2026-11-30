@@ -78,7 +78,8 @@ func _targets() -> Array:
 	if pinned >= 0:
 		var pin: Dictionary = MapMenu.pins[pinned]
 		var spot := (Vector2(float(pin["tile"][0]), float(pin["tile"][1])) + Vector2(0.5, 0.5)) * TerrainTiles.TILE_SIZE
-		out.append([spot, MapMenu.PIN_STYLES[int(pin["style"])][1], str(pin["name"])])
+		var note := str(pin.get("note", ""))
+		out.append([spot, MapMenu.PIN_STYLES[int(pin["style"])][1], str(pin["name"]) + ("  (%s)" % note if note != "" else "")])
 	if MapMenu.last_death != null:
 		out.append([MapMenu.last_death, Color("ece4d2"), "Where you fell"])
 	var bounties: Node = world.get_node_or_null("Bounties")

@@ -53,7 +53,7 @@ const BASE_NODES := {
 		"mods": {"dodge_efficiency": {"percent": 0.3}, "stamina_cost_multiplier": {"percent": -0.3}}},
 	"swift_blade": {"name": "Swift Blade", "branch": "mobility", "ring": 6, "side": 0.0, "kind": "major", "max": 1, "icon": 3, "mods": {"attack_speed": {"percent": 0.08}, "move_speed": {"percent": 0.05}}},
 	"perfect_dodge": {"name": "Perfect Dodge", "branch": "mobility", "ring": 7, "side": 0.0, "kind": "keystone", "max": 1, "milestone": 30, "icon": 29, "mods": {},
-		"text": "Dodging through an attack grants +30% critical-hit chance for 5 seconds."},
+		"text": "Dodging through an attack grants +10% critical-hit chance for 5 seconds."},
 	# --- defense
 	"toughness": {"name": "Toughness", "branch": "defense", "ring": 1, "side": 0.0, "kind": "minor", "max": 3, "icon": 35, "mods": {"max_health": {"percent": 0.04}}},
 	"thick_hide": {"name": "Thick Hide", "branch": "defense", "ring": 2, "side": 0.0, "kind": "minor", "max": 3, "icon": 7, "mods": {"armor": {"flat": 4.0, "percent": 0.05}}},

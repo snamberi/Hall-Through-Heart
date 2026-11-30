@@ -47,6 +47,17 @@ const BASE_MAX_STAMINA := 100.0
 const BASE_MAX_MANA := 50.0
 const BASE_MOVE_SPEED := 200.0
 const BASE_CRITICAL_CHANCE := 0.05
+## No one crits more than half the time, whatever they stack.
+const CRIT_CAP := 0.5
+## From luck alone: one percent for every two points, up to a quarter.
+const LUCK_CRIT_PER_POINT := 0.005
+const LUCK_CRIT_MOST := 0.25
+## Stats whose summed percent bonus softens past +100%: it can climb to
+## +100% + SOFT_ROOM at most, half of that room used at SOFT_ROOM over.
+const SOFT_CAPPED: Array[String] = ["physical_damage", "magic_power", "max_health", "armor", "fire_damage", "frost_damage",
+	"poison_damage", "shadow_damage", "holy_damage", "lightning_damage"]
+const SOFT_FROM := 1.0
+const SOFT_ROOM := 1.5
 
 ## Weapon category whose mastery bonus applies to physical damage.
 var weapon_type := "swords"
@@ -124,7 +135,15 @@ func get_stat(id: String) -> float:
 			percent += source[id].get("percent", 0.0)
 	if id == "physical_damage":
 		percent += _mastery.damage_bonus(mastery_key)
-	return (_base(id) + flat) * (1.0 + percent)
+	# Past double, more of the same counts for less: gear, talents, class,
+	# buffs and bonds all pile into one sum, and it ran away with itself.
+	if id in SOFT_CAPPED and percent > SOFT_FROM:
+		var over := percent - SOFT_FROM
+		percent = SOFT_FROM + SOFT_ROOM * over / (over + SOFT_ROOM)
+	var value := (_base(id) + flat) * (1.0 + percent)
+	if id == "critical_chance":
+		return minf(value, CRIT_CAP)
+	return value
 
 
 ## What spending `amount` more points on an attribute would change.
@@ -183,7 +202,7 @@ func _points(id: String) -> int:
 	for source: Dictionary in _modifiers.values():
 		if source.has(id):
 			bonus += source[id].get("flat", 0.0)
-	return _attributes.points[id] + int(_preview.get(id, 0)) + roundi(bonus)
+	return mini(_attributes.points[id] + int(_preview.get(id, 0)) + roundi(bonus), Attributes.CAP)
 
 
 ## Share of a hit that armor removes. Higher-level attackers cut through more.
@@ -212,7 +231,7 @@ func _base(id: String) -> float:
 		"max_mana":
 			return BASE_MAX_MANA + 5.0 * _points("intelligence")
 		"critical_chance":
-			return BASE_CRITICAL_CHANCE + minf(0.015 * _points("luck"), 0.5)
+			return BASE_CRITICAL_CHANCE + minf(LUCK_CRIT_PER_POINT * _points("luck"), LUCK_CRIT_MOST)
 		"critical_damage":
 			return 2.0
 		"attack_speed":

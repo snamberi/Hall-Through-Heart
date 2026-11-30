@@ -9,6 +9,8 @@ extends CharacterBody2D
 const SharedWorld := preload("res://scripts/net/net_world.gd")
 
 signal died(xp_lost: int)
+## How full the player is (scripts/player/hunger.gd).
+var hunger: Hunger
 ## The rebirth animation has ended and the player can move again.
 signal rebirth_finished
 signal class_changed
@@ -93,6 +95,7 @@ var trades: Node
 ## True while choosing where to set something down; clicks place it
 ## instead of attacking.
 var placing := false
+var _take_down_note_left := 0.0
 ## The view pulls back a little in build mode (1 is normal).
 var view_zoom := 1.0
 ## True in deep water: slower still.
@@ -306,6 +309,7 @@ func _physics_process(delta: float) -> void:
 	_attack_cooldown_left = maxf(_attack_cooldown_left - delta, 0.0)
 	_dodge_cooldown_left = maxf(_dodge_cooldown_left - delta, 0.0)
 	_confirm_break_left = maxf(_confirm_break_left - delta, 0.0)
+	_take_down_note_left = maxf(_take_down_note_left - delta, 0.0)
 	_invulnerable_left = maxf(_invulnerable_left - delta, 0.0)
 	_state_time_left = maxf(_state_time_left - delta, 0.0)
 	_unbreakable_left = maxf(_unbreakable_left - delta, 0.0)
@@ -762,6 +766,12 @@ func use_item(item: Item) -> String:
 			# An Alchemist's potions last longer.
 			duration *= 1.0 + trades.bonus("potion")
 		buffs.add(buff_id, use["name"], duration, mods, item.icon(), course if course != "" else "potion")
+	# Food fills the stomach: a meal well, a handful of berries a little.
+	if hunger:
+		if str(use.get("buff", "")) == "food":
+			hunger.eat()
+		elif use.has("heal") and not item.id.contains("potion") and not item.id.contains("elixir"):
+			hunger.eat(0.2)
 	Events.codex_event.emit("meals" if int(item.definition().get("icon", 0)) == 48 else "potions", 1)
 	inventory.take(item.id, 1)
 	RingBurst.spawn(get_parent(), global_position + Vector2(0, -14), item.tint(), 50.0)
@@ -1049,7 +1059,7 @@ func take_damage(amount: float, source_position: Vector2, attacker_level: int = 
 		if state == State.DODGE:
 			_dodged()
 			if talents.has("perfect_dodge"):
-				buffs.add("perfect_dodge", "Perfect Dodge", 5.0, {"critical_chance": {"flat": 0.3}})
+				buffs.add("perfect_dodge", "Perfect Dodge", 5.0, {"critical_chance": {"flat": 0.1}})
 		return false
 	if element != "":
 		# Part of the blow is the attacker's element; resistance turns it away.
@@ -1265,7 +1275,7 @@ func evolve(path: int) -> String:
 	var data: Dictionary = EvolutionDB.paths(race())[path]
 	# From the second stage the path may change how the character looks.
 	if evolution_stage >= 2 and data.has("look"):
-		set_appearance(data["look"])
+		set_appearance({"evolved": (data["look"] as Dictionary).duplicate()})
 	Events.codex_event.emit("evolutions", 1)
 	SaveGame.request_save()
 	return ""
@@ -1473,6 +1483,12 @@ func load_data(data: Dictionary) -> void:
 	if saved_look is Dictionary:
 		appearance = Appearance.DEFAULT.duplicate()
 		appearance.merge(saved_look, true)
+	# Saves from before evolution looks were kept apart: the path's look
+	# is put back on, where the race's design can no longer hide it.
+	if evolution_path >= 0 and evolution_stage >= 2 and not appearance.has("evolved"):
+		var all_paths := EvolutionDB.paths(race())
+		if evolution_path < all_paths.size() and (all_paths[evolution_path] as Dictionary).has("look"):
+			appearance["evolved"] = (all_paths[evolution_path]["look"] as Dictionary).duplicate()
 	if is_node_ready():
 		apply_look()
 		stats.set_modifiers("race", Appearance.race_mods(appearance))
@@ -1542,6 +1558,7 @@ func _process_move(delta: float) -> void:
 			if problem != "":
 				DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -50), problem, UITheme.BAD, 13)
 	_update_hover()
+	_clear_stale_hud_hover()
 	if Input.is_action_just_pressed("dodge") and _dodge_cooldown_left == 0.0 and (not swimming or buffs.has("tidestride")):
 		_try_dodge()
 	elif abilities.try_use_pressed():
@@ -1964,18 +1981,47 @@ func _update_touch_hover() -> void:
 	hover_record = {}
 
 
+## The HUD says the mouse is over it only while a visible control really
+## is under the pointer: a bar hidden or moved under a resting mouse never
+## sends mouse_exited, and the stuck flag used to block every attack.
+func _clear_stale_hud_hover() -> void:
+	if not HudMenuButton.hovered or TouchControls.active:
+		return
+	var under := get_viewport().gui_get_hovered_control()
+	if under == null or not under.is_visible_in_tree():
+		HudMenuButton.hovered = false
+
+
+func _foe_within(distance: float) -> bool:
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := node as Enemy
+		if enemy and enemy.state != Enemy.State.DEAD and not enemy.is_wild() and not enemy._at_peace() \
+				and enemy.global_position.distance_to(global_position) < distance:
+			return true
+	return false
+
+
 ## Left click on something to work on: gather a node, or break down
 ## something of the player's own. Returns whether work began.
 func _try_work() -> bool:
-	if is_instance_valid(hover_node):
+	# In a fight a click is always a swing: a tree or rock behind the foe
+	# used to steal the click and start chopping while being hit.
+	if is_instance_valid(hover_node) and not _foe_within(160.0):
 		_start_gathering(hover_node)
 		return true
 	if not hover_record.is_empty():
 		var buildings: Buildings = get_parent().get_node("Buildings")
+		# With a foe close by a click is a swing, never packing up a build.
+		if _foe_within(160.0):
+			return false
 		var problem := buildings.take_down_problem(hover_record)
 		if problem != "":
-			DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -40), problem, UITheme.BAD, 12)
-			return true
+			# Say why once in a while, and swing anyway: a click that does
+			# nothing at all feels like a broken attack.
+			if _take_down_note_left <= 0.0:
+				DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -40), problem, UITheme.BAD, 12)
+				_take_down_note_left = 2.0
+			return false
 		# A house is not knocked down by one stray click.
 		if hover_record["kind"] == "house" and (_confirm_break_id != hover_record["id"] or _confirm_break_left <= 0.0):
 			_confirm_break_id = hover_record["id"]
@@ -2061,6 +2107,11 @@ func _process_gather(delta: float) -> void:
 	velocity = Vector2.ZERO
 	var moving := Input.get_vector("move_left", "move_right", "move_up", "move_down") != Vector2.ZERO
 	if moving or (break_record.is_empty() and not is_instance_valid(gather_target)):
+		_stop_gathering()
+		return
+	# A foe at arm's length, or a click while one is near, ends the work
+	# so the next click is a swing and not one more blow of the axe.
+	if _foe_within(70.0) or (Input.is_action_just_pressed("attack") and not is_instance_valid(_gather_meter) and _foe_within(160.0)):
 		_stop_gathering()
 		return
 	# On a rich node, striking on the beat of the timing bar.

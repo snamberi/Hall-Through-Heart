@@ -377,6 +377,13 @@ static func resolved(appearance: Dictionary) -> Dictionary:
 		var born: Dictionary = RACES[result["race"]]["look"]
 		for key: String in RACE_FIXED:
 			result[key] = born.get(key, DEFAULT[key])
+	# An evolution's look is laid over everything, the design included:
+	# the path changes what the race was born with.
+	var evolved: Variant = appearance.get("evolved", {})
+	if evolved is Dictionary:
+		for key: String in evolved:
+			if result.has(key):
+				result[key] = evolved[key]
 	for row in OPTIONS:
 		result[row[0]] = clampi(int(result[row[0]]), 0, list(row[2]).size() - 1)
 	return result

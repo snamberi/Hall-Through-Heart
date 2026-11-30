@@ -364,26 +364,28 @@ func test_the_pact_is_won_in_the_chapel_and_keeps_a_tenday_road(t: TestContext) 
 	await t.frames(2)
 	t.check(pact.awakened and not instances.is_inside(), "the Pact is accepted, and you are out")
 	t.equal(gates.chapel_cell, Vector2i.MAX, "the crimson gate is gone")
-	# The rite.
+	# Trials: offered, sworn by choice, kept or let lapse.
+	t.check(pact.offers.size() == ThePact.OFFERS and pact.sworn.is_empty(), "trials are offered, none sworn")
+	day_night.day += 3
+	pact._on_new_day(day_night.day)
+	t.check(not pact.penalty_due, "no trial sworn: the days pass with no penalty")
 	var points := player.attributes.unspent
-	for key: String in ThePact.RITE:
-		pact.rite[key] = pact.goal(key) - 1
-	pact._on_kill({})
-	t.check(not pact.rite_done, "not done until every part is")
-	pact.rite["blows"] = pact.goal("blows")
-	pact.rite["steps"] = float(pact.goal("steps"))
-	pact.rite["gathered"] = pact.goal("gathered")
-	pact._check_rite()
-	t.check(pact.rite_done and player.attributes.unspent == points + 3, "a finished rite gives three points")
-	# The road runs ten days: the next morning is no judgement yet...
-	pact.rite_done = false
-	day_night.day = pact.rite_day + 1
+	var slay := -1
+	for index in pact.offers.size():
+		if pact.offers[index]["kind"] != "gate":
+			slay = index
+	t.equal(pact.swear(slay), "", "swear to a trial")
+	t.check(pact.days_left() > 0, "its days begin")
+	pact.sworn["progress"] = float(pact.sworn["goal"]) - 1.0
+	pact._count(str(pact.sworn["kind"]), 1.0)
+	t.check(pact.sworn.is_empty() and player.attributes.unspent == points + 3, "a kept trial gives three points")
+	pact.swear(0)
+	pact.renounce()
+	t.check(pact.sworn.is_empty() and player.buffs.has("weak_heart") and not pact.penalty_due, "renouncing weakens the heart, no Pit")
+	pact.swear(0)
+	day_night.day = int(pact.sworn["until"])
 	pact._on_new_day(day_night.day)
-	t.check(not pact.penalty_due and pact.days_left() == ThePact.ROAD_DAYS - 1, "a day into the Tenday Road, nine are left")
-	# ...but an unfinished road at its end means the Pit.
-	day_night.day = pact.rite_day + ThePact.ROAD_DAYS
-	pact._on_new_day(day_night.day)
-	t.check(pact.penalty_due, "an unfinished road brings a penalty")
+	t.check(pact.penalty_due, "a sworn trial left unkept brings the Pit")
 	pact._penalty_wait = 0.0
 	pact._physics_process(0.1)
 	await t.frames(3)
@@ -472,6 +474,9 @@ func test_the_vigil_makes_a_shade_sovereign_who_raises_shadows(t: TestContext) -
 	t.check(pact.vigil_problem() != "", "the Vigil waits for level %d" % ThePact.VIGIL_LEVEL)
 	player.leveling.add_xp(4000000)
 	t.check(player.leveling.level >= ThePact.VIGIL_LEVEL, "grown enough")
+	player.class_id = "warrior"
+	t.check(pact.vigil_problem() != "", "only a Necromancer may hold the Vigil")
+	player.class_id = "necromancer"
 	t.equal(pact.begin_vigil(), "", "the Vigil begins")
 	await t.frames(3)
 	t.check(instances.is_inside() and instances.room.title == "The Vigil of Ashes", "in the grave-ring")

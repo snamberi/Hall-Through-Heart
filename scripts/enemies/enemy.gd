@@ -25,10 +25,10 @@ enum Rank { NORMAL, ELITE, CHAMPION, MINIBOSS, BOSS }
 ## "modifiers" is how many random modifiers the rank rolls.
 const RANK_DATA := {
 	Rank.NORMAL: {"id": "normal", "title": "", "health": 1.0, "damage": 1.0, "xp": 1.0, "size": 1.0, "tint": Color.WHITE, "modifiers": 0},
-	Rank.ELITE: {"id": "elite", "title": "Elite ", "health": 3.2, "damage": 1.4, "xp": 3.75, "size": 1.3, "tint": Color(1.0, 0.8, 0.55), "modifiers": 1},
-	Rank.CHAMPION: {"id": "champion", "title": "Champion ", "health": 6.0, "damage": 1.7, "xp": 9.0, "size": 1.5, "tint": Color(0.85, 0.65, 1.0), "modifiers": 2},
-	Rank.MINIBOSS: {"id": "miniboss", "title": "Ancient ", "health": 14.0, "damage": 2.0, "xp": 30.0, "size": 1.9, "tint": Color(1.0, 0.72, 0.6), "modifiers": 2},
-	Rank.BOSS: {"id": "boss", "title": "", "health": 70.0, "damage": 2.3, "xp": 120.0, "size": 1.0, "tint": Color.WHITE, "modifiers": 0},
+	Rank.ELITE: {"id": "elite", "title": "Elite ", "health": 3.2, "damage": 1.4, "xp": 3.0, "size": 1.3, "tint": Color(1.0, 0.8, 0.55), "modifiers": 1},
+	Rank.CHAMPION: {"id": "champion", "title": "Champion ", "health": 6.0, "damage": 1.7, "xp": 6.0, "size": 1.5, "tint": Color(0.85, 0.65, 1.0), "modifiers": 2},
+	Rank.MINIBOSS: {"id": "miniboss", "title": "Ancient ", "health": 14.0, "damage": 2.0, "xp": 5.0, "size": 1.9, "tint": Color(1.0, 0.72, 0.6), "modifiers": 2},
+	Rank.BOSS: {"id": "boss", "title": "", "health": 35.0, "damage": 2.3, "xp": 12.0, "size": 1.0, "tint": Color.WHITE, "modifiers": 0},
 }
 ## Random modifiers for Elites and Champions. Each changes how the enemy
 ## fights, not just its numbers, and each adds REWARD_PER_MODIFIER to its XP.
@@ -73,9 +73,15 @@ const SUMMON_LIMIT := 3
 const TOUGHNESS := 2.5
 ## Extra health and damage per level above 1, as a share of the base value.
 const HEALTH_PER_LEVEL := 0.25
+## Past level 40 foes grow a little tougher still, so the climb keeps
+## being felt as the player's bonuses pile up (x1.7 at 400).
+const LATE_HEALTH := 0.002
 const DAMAGE_PER_LEVEL := 0.12
 ## Experience grows with level to this power.
 const XP_LEVEL_EXPONENT := 1.25
+## A boss at your level is worth half a level; an ancient, a sixth or so.
+const BOSS_LEVEL_SHARE := 0.5
+const MINIBOSS_LEVEL_SHARE := 0.15
 const AGGRO_RADIUS := 290.0
 const LEASH_RADIUS := 560.0
 ## Seconds a monster takes, at the least, to heal from nothing to full.
@@ -183,6 +189,13 @@ var shield_max := 0.0
 var _molten_left := 0.0
 var _summon_left := SUMMON_SECONDS
 var _minions := 0
+## Adds this one has called that still live (pruned as they fall).
+var _adds: Array[Enemy] = []
+## Called to a summoner's side: never calls more of its own.
+var is_add := false
+## Which enemy is calling an add right now, so the spawner can hand the
+## new one back to it (see call_minion and EnemySpawner.spawn_at).
+static var summoning: Enemy = null
 var _weave := 0.0
 ## Swipes left in a combo; the pounce's start, end and progress; a charge
 ## that hit a wall.
@@ -264,7 +277,7 @@ func _ready() -> void:
 		size = BossDB.BOSSES[boss_id]["size"]
 	elif named_id != "":
 		size *= float(MinibossDB.NAMED[named_id]["size"])
-	health.max_health = _data["health"] * rank_data["health"] * (1.0 + HEALTH_PER_LEVEL * (level - 1)) * (0.35 if is_fragment else 1.0) * Difficulty.value("health") * (1.6 if giant else 1.0)
+	health.max_health = _data["health"] * rank_data["health"] * (1.0 + HEALTH_PER_LEVEL * (level - 1)) * (1.0 + LATE_HEALTH * maxi(level - 40, 0)) * (0.35 if is_fragment else 1.0) * Difficulty.value("health") * (1.6 if giant else 1.0)
 	if not _data.has("wild"):
 		health.max_health *= TOUGHNESS
 	health.current = health.max_health
@@ -310,10 +323,63 @@ func _ready() -> void:
 		SharedWorld.current.adopt(self)
 
 
+## How many of its adds may live at once: a boss keeps a small guard, not
+## an army.
+func minion_cap() -> int:
+	match rank:
+		Rank.BOSS:
+			return 6
+		Rank.CHAMPION:
+			return 4
+	return SUMMON_LIMIT
+
+
+func living_adds() -> int:
+	_adds = _adds.filter(func(add: Enemy) -> bool: return is_instance_valid(add) and add.state != State.DEAD)
+	return _adds.size()
+
+
+## Calls one add to its side, if it has room for another. Returns whether
+## it did.
+func call_minion() -> bool:
+	if is_add or living_adds() >= minion_cap():
+		return false
+	summoning = self
+	wants_minion.emit(self)
+	summoning = null
+	return true
+
+
+## Takes in an add the spawner made for it.
+func adopt_add(add: Enemy) -> void:
+	add.is_add = true
+	add.modifiers.erase("summoner")
+	add.extra_modifiers.erase("summoner")
+	_adds.append(add)
+
+
+## Experience scaled by how far the foe's level is from yours: worth
+## less and less once it is more than three levels below you (down to a
+## tenth), a little more when it is above you (at most half again).
+static func level_gap_factor(foe_level: int, player_level: int) -> float:
+	var gap := foe_level - player_level
+	if gap < -3:
+		return maxf(0.1, 1.0 - 0.12 * (-gap - 3))
+	return 1.0 + 0.05 * mini(gap, 10)
+
+
 ## Experience this enemy is worth at its level and rank.
 func xp_value() -> int:
 	var value: float = _data["xp"] * RANK_DATA[rank]["xp"] * pow(level, XP_LEVEL_EXPONENT) * (1.0 + REWARD_PER_MODIFIER * modifiers.size())
-	return maxi(roundi(value * (0.3 if is_fragment else 1.0) * Difficulty.value("xp") * (1.5 if DayNight.blood_moon else 1.0) * (1.5 if fleeing else 1.0)), 1)
+	# Bosses and ancients are worth a set share of a level at their own
+	# level, so they matter as much early as late, and never hand out
+	# several levels at once.
+	if rank == Rank.BOSS:
+		value = Leveling.xp_required(level) * BOSS_LEVEL_SHARE
+	elif rank == Rank.MINIBOSS:
+		value = Leveling.xp_required(level) * MINIBOSS_LEVEL_SHARE
+	value *= level_gap_factor(level, target.leveling.level if is_instance_valid(target) and target.leveling else level)
+	return maxi(roundi(value * (0.3 if is_fragment else 0.25 if is_add else 1.0) * Difficulty.value("xp") * (1.5 if DayNight.blood_moon else 1.0) * (1.5 if fleeing else 1.0)), 1)
 
 
 func has_trait(id: String) -> bool:
@@ -494,7 +560,12 @@ func _physics_process(delta: float) -> void:
 			if _state_time_left == 0.0:
 				state = State.CHASE
 
-	if absf(velocity.x) > 1.0:
+	# Archers and spitters keep their eyes, and their bows, on what they
+	# shoot at, even while stepping back from it.
+	var shooter: bool = _attack["kind"] in ["shoot", "spit"] and has_target and state in [State.CHASE, State.WINDUP, State.LUNGE, State.RECOVER]
+	if shooter and absf(to_target.x) > 2.0:
+		_visual.scale.x = absf(_visual.scale.x) * signf(to_target.x)
+	elif absf(velocity.x) > 1.0:
 		_visual.scale.x = absf(_visual.scale.x) * signf(velocity.x)
 	elif state == State.WINDUP and absf(_direction.x) > 0.1:
 		_visual.scale.x = absf(_visual.scale.x) * signf(_direction.x)
@@ -1233,9 +1304,9 @@ func _update_modifiers(delta: float) -> void:
 		_summon_left -= delta
 		if _summon_left <= 0.0 and _minions < SUMMON_LIMIT:
 			_summon_left = SUMMON_SECONDS
-			_minions += 1
-			RingBurst.spawn(get_parent(), global_position, MODIFIERS["summoner"]["color"], 60.0)
-			wants_minion.emit(self)
+			if call_minion():
+				_minions += 1
+				RingBurst.spawn(get_parent(), global_position, MODIFIERS["summoner"]["color"], 60.0)
 
 
 ## What some modifiers leave behind when the enemy dies.

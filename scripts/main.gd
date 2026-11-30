@@ -201,6 +201,21 @@ func _ready() -> void:
 	life.name = "AmbientLife"
 	add_child(life)
 	life.setup(_player, _world, _day_night)
+	# A full stomach and an empty one.
+	var hunger := Hunger.new()
+	hunger.name = "Hunger"
+	_player.add_child(hunger)
+	_player.hunger = hunger
+	hunger.setup(_player)
+	# Rest by a fire; a grave where you fell.
+	var fire_rest := FireRest.new()
+	fire_rest.name = "FireRest"
+	add_child(fire_rest)
+	fire_rest.setup(_player, _day_night)
+	var grave := DeathGrave.new()
+	grave.name = "DeathGrave"
+	add_child(grave)
+	grave.setup(_player)
 	var steps := Footsteps.new()
 	steps.name = "Footsteps"
 	_player.add_child(steps)
@@ -234,6 +249,7 @@ func _ready() -> void:
 		var cell := _world.generator.find_walkable_near(_world.world_to_cell(Vector2(left[0], left[1])))
 		var resume := Vector2(left[0], left[1]) if cell == _world.world_to_cell(Vector2(left[0], left[1])) else _world.cell_to_world(cell)
 		_player.global_position = resume
+		_player.reset_physics_interpolation()
 		_player.camera.reset_smoothing()
 		_world.load_around_now(resume)
 	if visiting and Net.world.get("spawn") is Vector2:
@@ -241,6 +257,7 @@ func _ready() -> void:
 		var near: Vector2 = Net.world["spawn"] + Vector2(48, 24)
 		var spot := _world.cell_to_world(_world.generator.find_walkable_near(_world.world_to_cell(near)))
 		_player.global_position = spot
+		_player.reset_physics_interpolation()
 		_player.camera.reset_smoothing()
 		_world.load_around_now(spot)
 	_world.target = _player
@@ -357,6 +374,7 @@ func _place_player_at_start() -> void:
 	if _instances.is_inside():
 		_instances.leave(spawn)
 	_player.global_position = spawn
+	_player.reset_physics_interpolation()
 	_player.camera.reset_smoothing()
 	_world.load_around_now(_player.global_position)
 

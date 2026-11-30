@@ -84,6 +84,7 @@ func travel(key: String) -> String:
 	_player.boating = false
 	_player.global_position = at
 	_world.load_around_now(at)
+	_player.reset_physics_interpolation()
 	_player.camera.reset_smoothing()
 	RingBurst.spawn(_player.get_parent(), at + Vector2(0, -14), Color(0.6, 0.9, 1.0), 80.0)
 	Events.announcement.emit(known[key]["name"].to_upper(), "")

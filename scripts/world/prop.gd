@@ -8,6 +8,7 @@ const FRAMES := 14
 const REACH := 70.0
 const DECOR: Texture2D = preload("res://assets/sprites/decor.png")
 const DECOR_FRAMES := 94
+const DECOR_LIT: Texture2D = preload("res://assets/sprites/decor_lit.png")
 enum Decor { FLOOR, RUBBLE, STATUE, BRAZIER, BANNER, BONES, CRATE, BARREL, WELL, FENCE, LANTERN, STALL, SIGNPOST,
 	RUG, SHELF, PLANT_POT, TABLE, CHAIR, CANDLES, CAGE, TENT, OBELISK, PALISADE, SPIKE_TRAP, BALLISTA, SOIL, SCARECROW,
 	TORCH, FIREPLACE, WAYSTONE, WAYSTONE_LIT, GRAVESTONE, RUINED_TOWER, CART,
@@ -37,6 +38,8 @@ var on_interact: Callable
 var reach := REACH
 ## Free text for whoever placed this (a structure key, a kind name).
 var tag := ""
+## The radius it blocks (0 for walk-through scenery).
+var solid_radius := 0.0
 
 var _sprite: Sprite2D
 ## Hits left before a crate or barrel breaks (0: it can't be broken).
@@ -59,6 +62,7 @@ static func create(art: Art, at: Vector2, solid: float = 0.0, prompt: String = "
 	prop._sprite.position.y = -22.0
 	prop._sprite.add_to_group("occluders")
 	prop.add_child(prop._sprite)
+	prop.solid_radius = solid
 	if solid > 0.0:
 		var body := StaticBody2D.new()
 		var shape := CollisionShape2D.new()
@@ -132,10 +136,40 @@ const NOT_FLAT: Array[int] = []
 const FLAT_DECOR: Array[int] = [Decor.FLOOR, Decor.RUBBLE, Decor.BONES, Decor.RUG, Decor.SOIL, Decor.SPIKE_TRAP, Decor.PELT_RUG]
 
 
+## Hangs on a wall (ivy, carvings, cobwebs, chains, wall torches): it
+## shares the wall's tile on purpose.
+func is_wall_dressing() -> bool:
+	return _sprite != null and _sprite.texture == DECOR and _sprite.frame in [Decor.IVY_WALL, Decor.WALL_CARVING, Decor.COBWEB, Decor.CHAINS, Decor.WALL_TORCH]
+
+
+## Lies flat on the ground (rugs, soil, rubble, bones, doors in the
+## ground): walked over, never stood behind.
+func is_flat() -> bool:
+	if get_meta("flat", false):
+		return true
+	if _sprite == null:
+		return false
+	if _sprite.texture == DECOR:
+		return _sprite.frame in FLAT_DECOR
+	if _sprite.texture == SHEET:
+		return _sprite.frame in FLAT_ART
+	return false
+
+
 func _ready() -> void:
 	if hits_left > 0 and broken.has(break_key()):
 		queue_free()
 		return
+	add_to_group("world_props")
+	# Lamps, torches, candles and hearths always burn, with or without a
+	# glow cast round them.
+	_light_flames()
+	# Flat things lie under everyone's feet: never sorted against people
+	# standing on them and never faded as if something stood behind them.
+	if is_flat():
+		z_index = mini(z_index, -5)
+		if _sprite:
+			_sprite.remove_from_group("occluders")
 	if z_index < 0 or _sprite == null:
 		return
 	var flat: Array[int] = FLAT_DECOR if _sprite.texture == DECOR else FLAT_ART if _sprite.texture == SHEET else NOT_FLAT
@@ -179,7 +213,9 @@ static var _decor_icons: Dictionary = {}
 static func decor_icon(index: int) -> Texture2D:
 	if not _decor_icons.has(index):
 		var atlas := AtlasTexture.new()
-		atlas.atlas = DECOR
+		# Fire props are drawn unlit (a live flame burns on them in the
+		# world); their icons come from the sheet with the fire painted in.
+		atlas.atlas = DECOR_LIT if DECOR_FLAMES.has(index) else DECOR
 		atlas.region = Rect2(index * 64 + 4, 4, 56, 56)
 		_decor_icons[index] = atlas
 	return _decor_icons[index]
@@ -269,19 +305,28 @@ static func roll_breakable(level: int, barrel: bool) -> Array:
 
 ## Where the flames sit on things that burn: [where the flame's base
 ## stands, size, smoke, flame sheet] for each one (candles have several).
+## Live flames, placed on the wicks, bowls and logs of the art (the art
+## itself is drawn unlit, so fire is never painted twice): [base of the
+## flame from the prop's foot, size, smoke, flame sheet]. A decor sprite's
+## pixel (x, y) in its 64 x 64 frame is (x - 32, y - 53) here.
 const ART_FLAMES := {Art.CAMPFIRE: [[Vector2(0, -5), 1.25, true, "campfire"]],
-	Art.ALTAR: [[Vector2(0, -25), 0.85, false, "torch"], [Vector2(-21, -9), 0.3, false, "candle"], [Vector2(21, -9), 0.3, false, "candle"]]}
+	Art.ALTAR: [[Vector2(0, -27), 0.6, false, "torch"]]}
 const DECOR_FLAMES := {
-	Decor.BRAZIER: [[Vector2(0, -15), 1.0, true, "brazier"]], Decor.LANTERN: [[Vector2(0, -35), 0.35, false, "candle"]],
-	Decor.CANDLES: [[Vector2(-8, -11), 0.3, false, "candle"], [Vector2(0, -17), 0.3, false, "candle"], [Vector2(8, -8), 0.3, false, "candle"]],
-	Decor.TORCH: [[Vector2(0, -40), 0.6, false, "torch"]], Decor.FIREPLACE: [[Vector2(0, 3), 1.2, true, "hearth"]],
+	Decor.BRAZIER: [[Vector2(0, -26), 1.0, true, "brazier"], [Vector2(-7, -26), 0.5, false, "torch"], [Vector2(7, -26), 0.5, false, "torch"]],
+	Decor.LANTERN: [[Vector2(0, -34), 0.35, false, "candle"]],
+	Decor.CANDLES: [[Vector2(-8, -12), 0.3, false, "candle"], [Vector2(-1, -18), 0.3, false, "candle"], [Vector2(6, -10), 0.3, false, "candle"], [Vector2(-4, -8), 0.3, false, "candle"]],
+	Decor.TORCH: [[Vector2(0, -34), 0.6, false, "torch"]],
+	Decor.WALL_TORCH: [[Vector2(0, -40), 0.6, false, "torch"]],
+	Decor.FIREPLACE: [[Vector2(0, 2), 1.2, true, "hearth"], [Vector2(-17, -41), 0.3, false, "candle"], [Vector2(19, -41), 0.3, false, "candle"]],
 }
 
 
-## Adds a warm glow around the prop, for torches, braziers, and lanterns,
-## and sets its fire burning.
-func add_light(strength: float = 0.9, reach: float = 1.6, tint := Color(1.0, 0.82, 0.55)) -> void:
-	var flames: Array = (DECOR_FLAMES if _sprite.texture == DECOR else ART_FLAMES).get(_sprite.frame, [])
+## Sets its fire burning, once.
+func _light_flames() -> void:
+	if _sprite == null or has_meta("flames_lit"):
+		return
+	set_meta("flames_lit", true)
+	var flames: Array = (DECOR_FLAMES if _sprite.texture == DECOR else ART_FLAMES if _sprite.texture == SHEET else {}).get(_sprite.frame, [])
 	for entry: Array in flames:
 		var flame := FlameFX.new()
 		flame.position = entry[0]
@@ -289,6 +334,12 @@ func add_light(strength: float = 0.9, reach: float = 1.6, tint := Color(1.0, 0.8
 		flame.smoke = entry[2]
 		flame.kind = entry[3]
 		add_child(flame)
+
+
+## Adds a warm glow around the prop, for torches, braziers, and lanterns,
+## and sets its fire burning.
+func add_light(strength: float = 0.9, reach: float = 1.6, tint := Color(1.0, 0.82, 0.55)) -> void:
+	_light_flames()
 	# Simple lighting (graphics settings): the flame, but no glow round it.
 	if GameSettings.lighting == 0:
 		return

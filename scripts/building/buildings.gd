@@ -314,6 +314,9 @@ func placement_problem(kind: String, at: Vector2) -> String:
 			for x in range(-reach, reach + 1):
 				if not world.generator.is_dry_land(world.world_to_cell(at) + Vector2i(x, y)):
 					return "Needs dry, open ground"
+	var taken := _tile_taken(kind, at, place)
+	if taken != "":
+		return taken
 	var gap := 90.0 if kind == "house" else 30.0 if _instances.is_inside() else 40.0
 	if not KINDS[kind].get("flat", false):
 		for group: String in ["props", "npcs", "resource_nodes", "crafting_tables"]:
@@ -322,6 +325,43 @@ func placement_problem(kind: String, at: Vector2) -> String:
 					return "Something is in the way"
 	if at.distance_to(_player.global_position) < 30.0 and KINDS[kind]["solid"] > 0.0:
 		return "You are standing there"
+	return ""
+
+
+## One thing to a tile: a second chest, fence or bed on a tile that holds
+## one already is refused, and so is anything standing on a wall. Flat
+## things (rugs, soil, spikes) only clash with other flat things, so a
+## chair may stand on a rug. Scenery the world placed counts too.
+func _tile_taken(kind: String, at: Vector2, place: String) -> String:
+	var flat: bool = KINDS[kind].get("flat", false)
+	var half := TerrainTiles.TILE_SIZE * 0.5
+	for record in records:
+		if record["where"] != place or record["kind"] in ["ground", "wall"]:
+			continue
+		var other_flat: bool = KINDS.get(record["kind"], {}).get("flat", false)
+		if other_flat != flat:
+			continue
+		var spot := Vector2(float(record["x"]), float(record["y"]))
+		if absf(spot.x - at.x) < half and absf(spot.y - at.y) < half:
+			return "Something is already here"
+	if place == "world":
+		var cell := _world().world_to_cell(at)
+		if not flat and not _cell_record("wall", cell).is_empty():
+			return "There is a wall here"
+		# A house holds its whole front.
+		if kind == "house":
+			for record in records:
+				if record["where"] == "world" and record["kind"] == "wall":
+					var wall := Vector2i(int(record["x"]), int(record["y"]))
+					if absi(wall.x - cell.x) <= 1 and wall.y - cell.y in [-2, -1, 0]:
+						return "A wall is in the way"
+		for node in get_tree().get_nodes_in_group("world_props"):
+			var prop := node as Prop
+			if prop == null or prop.is_flat() != flat or prop.is_wall_dressing():
+				continue
+			var there := prop.global_position
+			if absf(there.x - at.x) < half and absf(there.y - at.y) < half:
+				return "Something is already here"
 	return ""
 
 

@@ -51,6 +51,8 @@ func spawn_at(
 	enemy.is_fragment = fragment
 	enemy.extra_modifiers = forced_modifiers.duplicate()
 	enemy.configure(level, rank, enemy_id)
+	if Enemy.summoning != null and is_instance_valid(Enemy.summoning):
+		Enemy.summoning.adopt_add(enemy)
 	# It comes ready for what its faction has learned of the player.
 	var factions: Factions = get_tree().get_first_node_in_group("factions")
 	if factions:

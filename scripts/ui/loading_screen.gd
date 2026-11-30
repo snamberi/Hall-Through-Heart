@@ -29,7 +29,7 @@ const HEART: Array[String] = [
 const TIPS: Array[String] = [
 	"Trinkets grow by doing what they are about. Gold will not raise them.",
 	"Monsters give up a long chase. Strike them and they come back for more.",
-	"The Tenday Road asks less of you each day than the old rite did.",
+	"The Pact asks nothing you did not swear to: choose your trials.",
 	"At level 75 you may take up a second class.",
 	"An Orb of Awakening is found in one chest in a hundred.",
 	"Deep water slows you, but monsters swim no better than you do.",

@@ -188,8 +188,8 @@ const BASE_ABILITIES := {
 	},
 	"hunters_mark": {
 		"name": "Hunter's Mark", "class": "ranger", "level": 10, "icon": 40, "shape": "buff",
-		"stamina": 15.0, "cooldown": 20.0, "duration": 10.0, "mods": {"critical_chance": {"flat": 0.2}},
-		"color": Color(0.6, 1.0, 0.5), "text": "+20% critical-hit chance for 10 seconds.",
+		"stamina": 15.0, "cooldown": 20.0, "duration": 10.0, "mods": {"critical_chance": {"flat": 0.08}},
+		"color": Color(0.6, 1.0, 0.5), "text": "+8% critical-hit chance for 10 seconds.",
 	},
 	"shadow_step": {
 		"name": "Shadow Step", "class": "ranger", "level": 25, "icon": 29, "shape": "dash",
@@ -459,8 +459,8 @@ const BASE_ABILITIES := {
 	"shadow_dance": {
 		"name": "Shadow Dance", "class": "assassin", "level": 21, "shape": "veil",
 		"damage": 1.5, "stamina": 30.0, "cooldown": 40.0, "radius": 110.0, "duration": 8.0, "knockback": 200.0,
-		"mods": {"critical_chance": {"flat": 0.3}, "move_speed": {"percent": 0.3}}, "color": Color(0.55, 0.45, 0.8),
-		"text": "Melt into the dark, cutting all near you: foes lose you, and for 8 seconds +30% crit chance and speed.",
+		"mods": {"critical_chance": {"flat": 0.1}, "move_speed": {"percent": 0.3}}, "color": Color(0.55, 0.45, 0.8),
+		"text": "Melt into the dark, cutting all near you: foes lose you, and for 8 seconds +10% crit chance and +30% speed.",
 	},
 	"glacial_nova": {
 		"name": "Glacial Nova", "class": "mage", "level": 10, "shape": "spin", "magic": true,

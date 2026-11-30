@@ -736,6 +736,7 @@ func _cross(room: Room, to: Vector2i) -> void:
 	for child: ChildFollower in _followers:
 		if is_instance_valid(child) and not child.taken:
 			child.global_position = room.cell_position(to) + Vector2(randf_range(-30, 30), 24)
+	_player.reset_physics_interpolation()
 	_player.camera.reset_smoothing()
 
 

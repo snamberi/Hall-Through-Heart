@@ -21,11 +21,11 @@ const MAX_STACK := 128
 ## beats a fresh Common one.
 const RARITIES: Array[Dictionary] = [
 	{"id": "common", "name": "Common", "color": Color("c8c4b8"), "mods": 0, "power": 1.0, "affix": 1.0, "gift": 0.0, "weight": 600.0},
-	{"id": "uncommon", "name": "Uncommon", "color": Color("5fd068"), "mods": 1, "power": 1.3, "affix": 1.15, "gift": 0.0, "weight": 250.0},
-	{"id": "rare", "name": "Rare", "color": Color("4f9dff"), "mods": 2, "power": 1.7, "affix": 1.35, "gift": 0.0, "weight": 100.0},
-	{"id": "epic", "name": "Epic", "color": Color("b565f0"), "mods": 3, "power": 2.25, "affix": 1.6, "gift": 0.05, "weight": 40.0},
-	{"id": "legendary", "name": "Legendary", "color": Color("ff9a2e"), "mods": 4, "power": 3.0, "affix": 1.9, "gift": 0.1, "weight": 9.0},
-	{"id": "mythic", "name": "Mythic", "color": Color("ff4d6d"), "mods": 5, "power": 4.0, "affix": 2.3, "gift": 0.16, "weight": 1.0},
+	{"id": "uncommon", "name": "Uncommon", "color": Color("5fd068"), "mods": 1, "power": 1.2, "affix": 1.1, "gift": 0.0, "weight": 250.0},
+	{"id": "rare", "name": "Rare", "color": Color("4f9dff"), "mods": 2, "power": 1.45, "affix": 1.25, "gift": 0.0, "weight": 100.0},
+	{"id": "epic", "name": "Epic", "color": Color("b565f0"), "mods": 3, "power": 1.75, "affix": 1.4, "gift": 0.05, "weight": 40.0},
+	{"id": "legendary", "name": "Legendary", "color": Color("ff9a2e"), "mods": 4, "power": 2.15, "affix": 1.6, "gift": 0.1, "weight": 9.0},
+	{"id": "mythic", "name": "Mythic", "color": Color("ff4d6d"), "mods": 5, "power": 2.6, "affix": 1.85, "gift": 0.16, "weight": 1.0},
 ]
 ## Wearing several pieces of one rarity (or better) attunes them. The best
 ## tier with ATTUNE_PIECES pieces counts: rarity -> bonuses.
@@ -797,13 +797,13 @@ const ITEMS := {
 	"relic_stormheart": {"name": "Stormheart Coil", "icon": 111, "relic": "stormheart", "material_rarity": 3, "value": 600, "text": "A relic. Keep it in the relic bag and wear it from there."},
 	"relic_moonlit_bell": {"name": "Moonlit Bell", "icon": 112, "relic": "moonlit_bell", "material_rarity": 3, "value": 600, "text": "A relic. Keep it in the relic bag and wear it from there."},
 	"relic_grave_lantern": {"name": "Grave Lantern", "icon": 113, "relic": "grave_lantern", "material_rarity": 3, "value": 600, "text": "A relic. Keep it in the relic bag and wear it from there."},
-	"rope_belt": {"name": "Rope Belt", "icon": 114, "belt": {"bag": 5, "relics": 0}, "material_rarity": 0, "value": 15, "text": "A length of rope knotted round the waist. Wear it for 5 more bag slots."},
-	"leather_belt": {"name": "Leather Belt", "icon": 115, "belt": {"bag": 10, "relics": 1}, "material_rarity": 1, "value": 90, "text": "A good leather belt with a relic loop. Wear it for 10 more bag slots and room for a second relic."},
-	"reliquary_belt": {"name": "Reliquary Belt", "icon": 116, "belt": {"bag": 10, "relics": 2}, "material_rarity": 3, "value": 900, "text": "A belt of gold-set leather with two relic cases. Wear it for 10 more bag slots and three relics at once."},
-	"bindle": {"name": "Bindle", "icon": 93, "tint": Color("c8b48a"), "material_rarity": 0, "backpack": 6, "value": 12, "text": "A stick over the shoulder and a bundle of woven herb stalks tied to it. Wear it for 6 more bag slots. Anyone can make one by hand."},
-	"satchel": {"name": "Satchel", "icon": 93, "tint": Color("b08a5a"), "material_rarity": 1, "backpack": 10, "value": 60, "text": "A small leather pack. Wear it for 10 more bag slots."},
-	"backpack": {"name": "Backpack", "icon": 93, "tint": Color("8a6a48"), "material_rarity": 2, "backpack": 20, "value": 220, "text": "A sturdy framed pack. Wear it for 20 more bag slots."},
-	"explorers_pack": {"name": "Explorer's Pack", "icon": 93, "tint": Color("6a8ab0"), "material_rarity": 3, "backpack": 30, "value": 700, "text": "Pockets on its pockets. Wear it for 30 more bag slots."},
+	"rope_belt": {"name": "Rope Belt", "icon": 114, "belt": {"bag": 8, "relics": 0}, "material_rarity": 0, "value": 15, "text": "A length of rope knotted round the waist. Wear it for 8 more bag slots."},
+	"leather_belt": {"name": "Leather Belt", "icon": 115, "belt": {"bag": 15, "relics": 1}, "material_rarity": 1, "value": 90, "text": "A good leather belt with a relic loop. Wear it for 15 more bag slots and room for a second relic."},
+	"reliquary_belt": {"name": "Reliquary Belt", "icon": 116, "belt": {"bag": 20, "relics": 2}, "material_rarity": 3, "value": 900, "text": "A belt of gold-set leather with two relic cases. Wear it for 20 more bag slots and three relics at once."},
+	"bindle": {"name": "Bindle", "icon": 93, "tint": Color("c8b48a"), "material_rarity": 0, "backpack": 12, "value": 12, "text": "A stick over the shoulder and a bundle of woven herb stalks tied to it. Wear it for 12 more bag slots. Anyone can make one by hand."},
+	"satchel": {"name": "Satchel", "icon": 93, "tint": Color("b08a5a"), "material_rarity": 1, "backpack": 20, "value": 60, "text": "A small leather pack. Wear it for 20 more bag slots."},
+	"backpack": {"name": "Backpack", "icon": 93, "tint": Color("8a6a48"), "material_rarity": 2, "backpack": 35, "value": 220, "text": "A sturdy framed pack. Wear it for 35 more bag slots."},
+	"explorers_pack": {"name": "Explorer's Pack", "icon": 93, "tint": Color("6a8ab0"), "material_rarity": 3, "backpack": 50, "value": 700, "text": "Pockets on its pockets. Wear it for 50 more bag slots."},
 	"fishing_rod": {"name": "Fishing Rod", "icon": 51, "material_rarity": 0, "tool": {"kind": "rod", "tier": 1, "speed": 1.0}, "text": "For the patient."},
 }
 
@@ -851,7 +851,7 @@ const AFFIXES: Array[Dictionary] = [
 	{"stat": "physical_damage", "kind": "percent", "base": 0.04, "per_level": 0.0004, "slots": ["main_hand", "ring", "necklace"]},
 	{"stat": "max_health", "kind": "flat", "base": 8.0, "per_level": 2.0, "slots": ["off_hand", "helmet", "chest", "legs", "boots", "necklace"]},
 	{"stat": "armor", "kind": "flat", "base": 2.0, "per_level": 0.5, "slots": ["off_hand", "helmet", "chest", "legs", "boots"]},
-	{"stat": "critical_chance", "kind": "flat", "base": 0.02, "per_level": 0.0002, "slots": ["main_hand", "ring", "necklace", "helmet"]},
+	{"stat": "critical_chance", "kind": "flat", "base": 0.02, "per_level": 0.00005, "slots": ["main_hand", "ring", "necklace", "helmet"]},
 	{"stat": "critical_damage", "kind": "flat", "base": 0.08, "per_level": 0.001, "slots": ["main_hand", "ring", "necklace", "artifact"]},
 	{"stat": "attack_speed", "kind": "percent", "base": 0.03, "per_level": 0.0003, "slots": ["main_hand", "ring", "artifact"]},
 	{"stat": "move_speed", "kind": "flat", "base": 4.0, "per_level": 0.05, "slots": ["boots", "legs"]},

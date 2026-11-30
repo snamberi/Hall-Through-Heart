@@ -28,7 +28,7 @@ const SCREENS: Array[Dictionary] = [
 	{"id": "evolution", "title": "Evolution", "icon": 39, "text": "Your race's paths", "side": true, "group": "Character"},
 	{"id": "runes", "title": "Runes", "icon": 156, "text": "Bind runes into gear", "side": true, "group": "Character"},
 	{"id": "echoes", "title": "Echoes", "icon": 123, "text": "What you have devoured", "side": true, "group": "Character"},
-	{"id": "pact", "title": "The Pact", "icon": 41, "text": "Status, rite, shadows, gates", "side": true, "group": "Character"},
+	{"id": "pact", "title": "The Pact", "icon": 41, "text": "Trials, shadows, gates", "side": true, "group": "Character"},
 	{"id": "codex", "title": "Codex", "icon": 53, "text": "Bestiary and feats", "side": true, "group": "Collection"},
 	{"id": "pets", "title": "Pets", "icon": 95, "text": "Companions, mounts", "side": true, "group": "Collection"},
 	{"id": "town", "title": "Town", "icon": 56, "text": "Your monster citizens", "side": true, "group": "Collection"},
@@ -434,11 +434,34 @@ func badge_for(id: String) -> int:
 		"talents":
 			return _player.leveling.talent_points
 		"class":
-			return 1 if _player.class_id == "adventurer" and _player.leveling.level >= HeroClasses.CHOICE_LEVEL else 0
-		"abilities":
-			return _player.abilities.unspent_points() if _player.abilities.has_method("unspent_points") else 0
+			# A class to choose, points to spend in its tree, and the second
+			# path once it opens.
+			var waiting := maxi(_player.class_points_free(), 0)
+			if _player.class_id == "adventurer" and _player.leveling.level >= HeroClasses.CHOICE_LEVEL:
+				waiting += 1
+			if _player.class_id != "adventurer" and _player.second_class == "" and _player.leveling.level >= HeroClasses.SECOND_CLASS_LEVEL:
+				waiting += 1
+			return waiting
+		"evolution":
+			# The next stage is ready to be taken.
+			if _player.evolution_path >= 0:
+				return 1 if _player.evolution_blocked(_player.evolution_path) == "" else 0
+			for path in EvolutionDB.paths(_player.race()).size():
+				if _player.evolution_blocked(path) == "":
+					return 1
+			return 0
+		"pets":
+			var points := 0
+			if _player.pets:
+				for pet: Dictionary in _player.pets.pets:
+					points += maxi(_player.pets.points_left(pet), 0)
+			return points
 		"inventory":
 			return _player.inventory.fresh_count()
+		"pact":
+			# Gates standing open in the world, waiting to be cleared.
+			var gates: Node = _player.get_parent().get_node_or_null("Gates")
+			return (gates.get("gates") as Array).size() if gates else 0
 	return 0
 
 

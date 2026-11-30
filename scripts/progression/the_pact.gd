@@ -4,12 +4,12 @@ extends Node
 ## Drowned Chapel (a deadly place that opens near you once, at level 6).
 ## Accept it and it keeps your tally from then on, in windows of navy and
 ## bronze:
-##   - the Tenday Road (blows struck, ground walked, monsters slain, things
-##     gathered, over ten days): finish it for attribute points, gold, and
-##     now and then a gate key; leave it unfinished when the ten days are out
-##     and it takes you to the Pit of Atonement, to survive until it lets
-##     you go;
-##   - your status, and attribute points to spend (the P key);
+##   - Trials of the Pact: three tasks offered each morning. None of them
+##     runs until you swear to one; then you have its days to finish it.
+##     Keep it for attribute points, gold, now and then a gate key. Let its
+##     days run out and the Pact takes you to the Pit of Atonement, to
+##     survive until it lets you go; renounce it and your heart is weakened
+##     for a while. Nothing is asked of you that you did not choose;
 ##   - at level 30, a hidden quest: the Vigil of Ashes, a job change. Hold
 ##     the grave-ring through the waves of the dead and the Warden of Ashes,
 ##     and you become a Shade Sovereign, who raises the fallen as shadows.
@@ -19,16 +19,20 @@ const VIGIL_LEVEL := 30
 const PIT_SECONDS := 150.0
 const CHAPEL_TOLLS := 6
 const TOLL_EVERY := 13.0
-## The road's goals grow with you, for all ten days together:
-## [what, base, per level, cap]. Smaller than the old one day's rite.
-const RITE := {
-	"blows": ["Strike blows", 100, 1.5, 320],
-	"steps": ["Walk tiles of ground", 500, 3.0, 1200],
-	"kills": ["Slay monsters", 15, 0.2, 50],
-	"gathered": ["Gather materials", 12, 0.15, 40],
+## The trials the Pact may offer: [words (with the count), base, per
+## level, cap, days to keep it].
+const TRIALS := {
+	"slay": ["Slay %d monsters", 12, 0.15, 45, 2],
+	"hunt": ["Slay %d elites or stronger", 2, 0.03, 8, 2],
+	"wander": ["Walk %d tiles of ground", 400, 2.5, 1200, 2],
+	"gather": ["Gather %d materials", 12, 0.15, 40, 2],
+	"blows": ["Strike %d blows", 120, 1.2, 320, 1],
+	"gate": ["Clear %d gate", 1, 0.0, 1, 3],
 }
-## How many days the road runs before it is judged.
-const ROAD_DAYS := 10
+## How many trials are offered at a time.
+const OFFERS := 3
+## A renounced trial weakens the heart for this long.
+const WEAK_HEART_SECONDS := 900.0
 ## The Chapel's commandments, one called before each toll of the bell.
 const COMMANDMENTS := {
 	"kneel": ["KNEEL", "Do not move when the bell tolls."],
@@ -45,11 +49,15 @@ signal changed
 var awakened := false
 var refused := 0
 var job := ""
-var rite_day := 0
-var rite := {"blows": 0, "steps": 0.0, "kills": 0, "gathered": 0}
-var rite_done := false
+## Trials on offer: [{"kind", "goal"}]; refreshed each morning while
+## none is sworn.
+var offers: Array = []
+## The trial sworn to: {"kind", "goal", "progress", "until"} or {}.
+var sworn: Dictionary = {}
 var penalty_due := false
+## Trials kept and broken, for the record.
 var rites_finished := 0
+var trials_broken := 0
 var vigil_offered := false
 
 var _player: Player
@@ -93,98 +101,143 @@ func setup(player: Player, world: World, instances: Instances, spawner: EnemySpa
 	Events.level_up.connect(_on_level_up)
 	day_night.day_changed.connect(_on_new_day)
 	instances.left.connect(_on_left)
+	Events.codex_event.connect(_on_codex)
 	_apply_job()
-	if rite_day == 0:
-		rite_day = day_night.day
+	if offers.is_empty():
+		_roll_offers()
 
 
-# ------------------------------------------------------------------ the rite
+# ------------------------------------------------------------------ trials
 
-func goal(key: String) -> int:
-	var spec: Array = RITE[key]
-	return mini(int(spec[1] + spec[2] * _player.leveling.level), int(spec[3]))
-
-
-func progress(key: String) -> int:
-	return mini(int(rite[key]), goal(key))
+func goal_for(kind: String) -> int:
+	var spec: Array = TRIALS[kind]
+	return mini(int(spec[1] + spec[2] * (_player.leveling.level if _player else 1)), int(spec[3]))
 
 
-func _counts() -> bool:
-	return awakened and not rite_done and GameSettings.system_window
+## A trial's words, with its count: "Slay 14 monsters".
+static func describe(trial: Dictionary) -> String:
+	return str(TRIALS[trial["kind"]][0]) % int(trial["goal"])
+
+
+static func days_of(kind: String) -> int:
+	return int(TRIALS[kind][4])
+
+
+func _roll_offers() -> void:
+	offers.clear()
+	var kinds: Array = TRIALS.keys()
+	kinds.shuffle()
+	for kind: String in kinds:
+		if offers.size() >= OFFERS:
+			break
+		offers.append({"kind": kind, "goal": goal_for(kind)})
+	changed.emit()
+
+
+## Swears to an offered trial; its days start now. Returns "" or why not.
+func swear(index: int) -> String:
+	if not awakened:
+		return "The Pact is not yours."
+	if not sworn.is_empty():
+		return "You are already sworn to a trial."
+	if index < 0 or index >= offers.size():
+		return "No such trial."
+	var trial: Dictionary = offers[index]
+	sworn = {"kind": trial["kind"], "goal": int(trial["goal"]), "progress": 0.0, "until": _day_night.day + days_of(trial["kind"])}
+	offers.clear()
+	Voices.pact(get_tree(), "TRIAL SWORN", [describe(sworn), "Before the dawn of day %d." % int(sworn["until"])])
+	changed.emit()
+	SaveGame.request_save()
+	return ""
+
+
+## Gives up the sworn trial: no Pit, but the heart is weakened a while.
+func renounce() -> void:
+	if sworn.is_empty():
+		return
+	sworn = {}
+	trials_broken += 1
+	_player.buffs.add("weak_heart", "Weakened Heart", WEAK_HEART_SECONDS,
+		{"max_health": {"percent": -0.15}, "physical_damage": {"percent": -0.1}, "magic_power": {"percent": -0.1}})
+	Voices.pact(get_tree(), "TRIAL RENOUNCED", ["Your word is broken.", "Your heart is weakened for a while."])
+	_roll_offers()
+	SaveGame.request_save()
+
+
+## Days left on the sworn trial, counting today (0 with none).
+func days_left() -> int:
+	if sworn.is_empty() or _day_night == null:
+		return 0
+	return maxi(int(sworn["until"]) - _day_night.day, 0)
+
+
+func _count(kind: String, amount: float) -> void:
+	if not awakened or sworn.is_empty() or sworn["kind"] != kind:
+		return
+	sworn["progress"] = float(sworn["progress"]) + amount
+	if float(sworn["progress"]) >= int(sworn["goal"]):
+		_keep_trial()
+	else:
+		changed.emit()
 
 
 func _on_blow(_kind: String, _amount: float) -> void:
-	if _counts():
-		rite["blows"] = int(rite["blows"]) + 1
-		_check_rite()
+	_count("blows", 1.0)
 	if _scene == "chapel" and _tolling > 0.0:
 		_struck_in_toll = true
 
 
-func _on_kill(_info: Dictionary) -> void:
-	if _counts():
-		rite["kills"] = int(rite["kills"]) + 1
-		_check_rite()
+func _on_kill(info: Dictionary) -> void:
+	_count("slay", 1.0)
+	if str(info.get("rank", "normal")) != "normal":
+		_count("hunt", 1.0)
 
 
 func _on_gather(info: Dictionary) -> void:
-	if _counts():
-		rite["gathered"] = int(rite["gathered"]) + int(info.get("count", 1))
-		_check_rite()
+	_count("gather", float(info.get("count", 1)))
 
 
-func _check_rite() -> void:
-	for key: String in RITE:
-		if progress(key) < goal(key):
-			return
-	rite_done = true
+func _on_codex(event: String, amount: int) -> void:
+	if event == "gates":
+		_count("gate", float(amount))
+
+
+func _keep_trial() -> void:
+	sworn = {}
 	rites_finished += 1
 	_player.attributes.grant_points(3)
 	var gold := 40 + _player.leveling.level * 6
 	_player.inventory.add_gold(gold)
-	var lines: Array = ["The Tenday Road is complete.", "+3 attribute points  ·  +%d gold" % gold]
+	var lines: Array = ["The trial is kept.", "+3 attribute points  ·  +%d gold" % gold]
 	if randf() < 0.35:
 		var key_item := Gates.key_for_level(_player.leveling.level)
 		_player.inventory.add(Item.create(key_item))
 		lines.append("+1 %s" % ItemDB.ITEMS[key_item]["name"])
-	Voices.pact(get_tree(), "ROAD COMPLETE", lines)
+	Voices.pact(get_tree(), "TRIAL KEPT", lines)
 	Events.codex_event.emit("rites", 1)
-	changed.emit()
+	_roll_offers()
 	SaveGame.request_save()
 
 
-## How many days of the road are left, counting today.
-func days_left() -> int:
-	return maxi(rite_day + ROAD_DAYS - _day_night.day, 0) if _day_night else ROAD_DAYS
-
-
-## Each morning, once the ten days are out: an unfinished road means the
-## Pit; a fresh road begins.
+## Each morning: a sworn trial whose days are out sends you to the Pit; with
+## none sworn, fresh trials are offered.
 func _on_new_day(day: int) -> void:
-	if day < rite_day + ROAD_DAYS:
-		# One day left and the road unfinished: a warning in good time.
-		if day == rite_day + ROAD_DAYS - 1 and awakened and GameSettings.system_window and not rite_done:
-			Voices.pact(get_tree(), "LAST DAY OF THE ROAD", ["Finish the Tenday Road before tomorrow's dawn."] + _rite_lines())
-		changed.emit()
+	if not awakened:
 		return
-	if awakened and GameSettings.system_window and not rite_done:
-		penalty_due = true
-		_penalty_wait = 8.0
-		Voices.pact(get_tree(), "PENALTY", ["The Tenday Road was not finished.", "You will be taken to the Pit of Atonement."])
-	rite_day = day
-	rite = {"blows": 0, "steps": 0.0, "kills": 0, "gathered": 0}
-	rite_done = false
-	if awakened and GameSettings.system_window:
-		Voices.pact(get_tree(), "TENDAY ROAD", _rite_lines())
+	if not sworn.is_empty():
+		if day >= int(sworn["until"]):
+			sworn = {}
+			trials_broken += 1
+			penalty_due = true
+			_penalty_wait = 8.0
+			Voices.pact(get_tree(), "PENALTY", ["The sworn trial was not kept.", "You will be taken to the Pit of Atonement."])
+			_roll_offers()
+		elif day == int(sworn["until"]) - 1:
+			Voices.pact(get_tree(), "LAST DAY OF THE TRIAL", [describe(sworn), "%d / %d" % [int(sworn["progress"]), int(sworn["goal"])]])
+	else:
+		_roll_offers()
 	changed.emit()
 	SaveGame.request_save()
-
-
-func _rite_lines() -> Array:
-	var out: Array = []
-	for key: String in RITE:
-		out.append("%s  %d / %d" % [RITE[key][0], progress(key), goal(key)])
-	return out
 
 
 # ------------------------------------------------------------------ every frame
@@ -192,14 +245,11 @@ func _rite_lines() -> Array:
 func _physics_process(delta: float) -> void:
 	if _player == null:
 		return
-	# Ground walked counts toward the rite.
-	if _counts() and not _player.indoors and _last_position != Vector2.INF:
+	# Ground walked counts toward a sworn walking trial.
+	if not sworn.is_empty() and sworn["kind"] == "wander" and not _player.indoors and _last_position != Vector2.INF:
 		var moved := _player.global_position.distance_to(_last_position)
 		if moved < 200.0:
-			var before := int(rite["steps"])
-			rite["steps"] = float(rite["steps"]) + moved / TerrainTiles.TILE_SIZE
-			if before < goal("steps") and int(rite["steps"]) >= goal("steps"):
-				_check_rite()
+			_count("wander", moved / TerrainTiles.TILE_SIZE)
 	_last_position = _player.global_position
 	if penalty_due and _scene == "" and not _player.indoors and not _player.is_dead():
 		_penalty_wait -= delta
@@ -214,8 +264,13 @@ func _physics_process(delta: float) -> void:
 			_vigil_tick(delta)
 
 
+## Shadows are the Necromancer's art alone (first or second class).
+static func is_necromancer(player: Player) -> bool:
+	return player != null and (player.class_id == "necromancer" or player.second_class == "necromancer")
+
+
 func _on_level_up(level: int) -> void:
-	if awakened and job == "" and level >= VIGIL_LEVEL and not vigil_offered:
+	if awakened and job == "" and level >= VIGIL_LEVEL and not vigil_offered and is_necromancer(_player):
 		vigil_offered = true
 		Voices.pact(get_tree(), "HIDDEN QUEST", ["The Vigil of Ashes.", "Hold the grave-ring until the dead stop coming.", "(Begin it from the Pact window: P)"])
 		SaveGame.request_save()
@@ -393,11 +448,10 @@ func _touch_altar() -> void:
 
 func _accept() -> void:
 	awakened = true
-	rite_day = _day_night.day
-	rite_done = false
+	_roll_offers()
 	Events.codex_event.emit("awakened", 1)
 	Voices.heart(get_tree(), "The Pact is sealed.", "Press %s to open its window." % GameSettings.describe("open_system"))
-	Voices.pact(get_tree(), "WELCOME, BEARER", ["Your tally begins.", "TENDAY ROAD: " + ", ".join(_rite_lines())])
+	Voices.pact(get_tree(), "WELCOME, BEARER", ["Your tally begins.", "Trials wait in the Pact's window. Swear to one only when you choose."])
 	var gates: Gates = get_tree().get_first_node_in_group("gates")
 	if gates:
 		gates.chapel_done()
@@ -419,6 +473,8 @@ func vigil_problem() -> String:
 		return "The Pact is not yours."
 	if job != "":
 		return "You have already changed your job."
+	if not is_necromancer(_player):
+		return "Only a Necromancer may hold the Vigil: the dead answer no one else."
 	if _player.leveling.level < VIGIL_LEVEL:
 		return "The Vigil opens at level %d." % VIGIL_LEVEL
 	if _player.indoors:
@@ -521,23 +577,31 @@ func job_name() -> String:
 
 
 func save_data() -> Dictionary:
-	return {"awakened": awakened, "refused": refused, "job": job, "rite_day": rite_day, "rite": rite, "rite_done": rite_done,
-		"penalty_due": penalty_due, "rites_finished": rites_finished, "vigil_offered": vigil_offered}
+	return {"awakened": awakened, "refused": refused, "job": job, "offers": offers.duplicate(true), "sworn": sworn.duplicate(),
+		"penalty_due": penalty_due, "rites_finished": rites_finished, "trials_broken": trials_broken, "vigil_offered": vigil_offered}
 
 
 func load_data(data: Dictionary) -> void:
 	awakened = bool(data.get("awakened", false))
 	refused = int(data.get("refused", 0))
 	job = str(data.get("job", ""))
-	rite_day = int(data.get("rite_day", 0))
-	var saved: Variant = data.get("rite", {})
-	rite = {"blows": 0, "steps": 0.0, "kills": 0, "gathered": 0}
-	if saved is Dictionary:
-		for key: String in rite:
-			rite[key] = (saved as Dictionary).get(key, rite[key])
-	rite_done = bool(data.get("rite_done", false))
+	# The old Tenday Road is gone: nothing carries over from it but the
+	# count of roads finished.
+	offers = []
+	var saved_offers: Variant = data.get("offers", [])
+	if saved_offers is Array:
+		for offer: Variant in saved_offers:
+			if offer is Dictionary and TRIALS.has(str(offer.get("kind", ""))):
+				offers.append({"kind": str(offer["kind"]), "goal": int(offer.get("goal", 1))})
+	var saved_sworn: Variant = data.get("sworn", {})
+	sworn = {}
+	if saved_sworn is Dictionary and TRIALS.has(str(saved_sworn.get("kind", ""))):
+		sworn = {"kind": str(saved_sworn["kind"]), "goal": int(saved_sworn.get("goal", 1)), "progress": float(saved_sworn.get("progress", 0.0)), "until": int(saved_sworn.get("until", 0))}
 	penalty_due = bool(data.get("penalty_due", false))
 	rites_finished = int(data.get("rites_finished", 0))
+	trials_broken = int(data.get("trials_broken", 0))
+	if offers.is_empty() and _player != null:
+		_roll_offers()
 	vigil_offered = bool(data.get("vigil_offered", false))
 	_penalty_wait = 8.0
 	_apply_job()

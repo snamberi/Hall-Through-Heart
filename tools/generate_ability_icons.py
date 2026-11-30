@@ -642,7 +642,10 @@ def ICONS():
 # Order matters: scripts/combat/buffs.gd lists the same ids in EFFECT_ICONS.
 EFFECT_IDS = ["buff", "torchlight", "heart_racing", "heart_steady", "bloodthirst", "blessing", "henge",
               "perfect_dodge", "chill", "burn", "poison", "bleed", "well_fed", "debuff",
-              "tidestride", "bulwark", "fortune", "night_veil"]
+              "tidestride", "bulwark", "fortune", "night_veil",
+              "bond_hearth", "bond_full_table", "bond_pilgrim", "bond_kin", "bond_worthy_steel", "bond_torch_dark",
+              "bond_telling", "bond_friend", "bond_goblin_wisdom", "bond_kit_complete", "bond_heart_in_tune",
+              "bond_momentum", "bond_storm_sorcery"]
 
 THEMES.update({
     "e_warm": ("3a2410", "f0a040"), "e_red": ("3a1018", "e04050"), "e_green": ("12301a", "60c070"),
@@ -716,6 +719,134 @@ def EFFECTS():
         "night_veil": ("e_violet", lambda L: L.poly([(14, 4), (9, 6), (7, 11), (9, 16), (14, 19), (10, 19), (5, 16), (3, 11), (5, 6), (10, 3)], C("e8e4ff")),
                        None, lambda F: (sparkle(F, 16, 9, C("d0c8ff")), sparkle(F, 18, 16, C("d0c8ff")))),
     }
+
+
+# --- bonds: one picture each, drawn for what wakes the bond ------------------
+
+def bond_hearth(L):
+    """Hearth and Home: a cottage gable with a fire glowing in its door."""
+    L.poly([(4, 12), (12, 5), (20, 12)], C("a8443a"))
+    L.line([(4, 12), (12, 5), (20, 12)], C("d86a52"), 1)
+    L.rect((6, 12, 18, 19), C("d8c098"))
+    L.rect((9, 13, 15, 19), C("3a2216"))
+    flame(L, 12, 19, 0.55)
+    L.rect((16, 6, 17, 9), C("7a6a5a"))
+
+
+def bond_full_table(L):
+    """A Full Table: a steaming bowl, a cup and a little cake together."""
+    L.ellipse((3, 11, 13, 18), C("c8a060"))
+    L.rect((3, 13, 13, 14), C("8a6030"))
+    L.ellipse((4, 10, 12, 13), C("e8b070"))
+    L.rect((15, 10, 19, 18), C("a0b8d0"))
+    L.rect((19, 12, 20, 15), C("a0b8d0"))
+    L.rect((15, 10, 19, 11), C("e8f0f8"))
+    L.poly([(9, 21), (15, 21), (14, 18), (10, 18)], C("e8a0b0"))
+    L.put(12, 17, C("d03a3a"))
+
+
+def bond_pilgrim(L):
+    """Pilgrim's Grace: a walking staff with a shrine's star over it."""
+    L.line([(9, 21), (14, 7)], WOOD, 2)
+    L.line([(14, 7), (15, 5)], C("c8a060"), 1)
+    star(L, 16, 6, 4, HOLY, 4, 0.4)
+    L.rect((10, 15, 12, 16), C("b04a3a"))
+
+
+def bond_kin(L):
+    """Among Kin: two folk side by side, one a head taller."""
+    for (x, top, col) in ((8, 6, C("4a6aa8")), (16, 8, C("6a9a4a"))):
+        L.ellipse((x - 3, top, x + 2, top + 5), SKIN)
+        L.poly([(x - 4, 21), (x - 3, top + 7), (x + 2, top + 7), (x + 3, 21)], col)
+    L.rect((10, 14, 14, 15), SKIN)
+
+
+def bond_worthy_steel(L):
+    """Worthy Steel: a sword held upright, a gleam running up the blade."""
+    sword(L, 12, 20, 0, 18)
+
+
+def bond_torch_dark(L):
+    """Torch in the Dark: a torch under a crescent moon."""
+    L.poly([(18, 3), (14, 4), (13, 8), (15, 11), (19, 11), (16, 9), (15, 6)], C("e8e4ff"))
+    torch(L, 9, 13)
+
+
+def bond_telling(L):
+    """Keeper of the Telling: an open book with a rune shining from it."""
+    L.poly([(2, 10), (11, 8), (12, 20), (3, 21)], PARCHMENT)
+    L.poly([(13, 8), (22, 10), (21, 21), (12, 20)], PARCHMENT)
+    L.rect((11, 8, 13, 21), C("6a4a30"))
+    for y in (13, 16):
+        L.line([(4, y + 1), (9, y)], INK)
+        L.line([(15, y), (20, y + 1)], INK)
+    L.line([(12, 2), (12, 7)], C("8ff0ff"), 1)
+    L.line([(10, 4), (14, 4)], C("8ff0ff"), 1)
+
+
+def bond_friend(L):
+    """Friend of the Villages: a little house with a heart over its door."""
+    L.poly([(4, 12), (12, 6), (20, 12)], C("4a6aa8"))
+    L.rect((6, 12, 18, 20), C("e8d4a8"))
+    L.rect((10, 15, 14, 20), C("6a4428"))
+    heart(L, 12, 9, C("e03848"))
+
+
+def bond_goblin_wisdom(L):
+    """Goblin Wisdom: a goblin sage's head, long ears, one eye shrewdly lit."""
+    L.poly([(2, 9), (8, 10), (8, 13)], C("6aa04a"))
+    L.poly([(22, 9), (16, 10), (16, 13)], C("6aa04a"))
+    L.ellipse((7, 6, 17, 18), C("7ab858"))
+    L.rect((9, 10, 10, 11), C("1a1a14"))
+    L.rect((14, 10, 15, 11), C("f8e060"))
+    L.line([(10, 15), (14, 15)], C("3a5a2a"), 1)
+    L.poly([(8, 7), (12, 2), (16, 7)], C("5a3a7a"))
+
+
+def bond_kit_complete(L):
+    """Kit Complete: a breastplate with a charm hung at its throat."""
+    L.poly([(5, 6), (10, 5), (12, 7), (14, 5), (19, 6), (19, 13), (16, 19), (8, 19), (5, 13)], C("8890a8"))
+    L.line([(12, 8), (12, 18)], C("5a6078"), 1)
+    L.line([(6, 7), (10, 6)], C("d8e0f0"), 1)
+    L.ellipse((10, 9, 14, 13), C("60d0a0"))
+    L.put(11, 10, C("e8fff0"))
+
+
+def bond_heart_in_tune(L):
+    """Heart in Tune: a heart with a steady beat drawn level across it."""
+    heart(L, 12, 11, C("e03848"))
+
+
+def bond_momentum(L):
+    """Momentum: three chevrons running forward, each brighter."""
+    for k, col in enumerate((C("8a2a30"), C("c84048"), C("ff8a8a"))):
+        x = 4 + k * 5
+        L.poly([(x, 6), (x + 4, 6), (x + 9, 12), (x + 4, 18), (x, 18), (x + 5, 12)], col)
+
+
+def bond_storm_sorcery(L):
+    """Storm-fed Sorcery: a bolt out of a dark cloud."""
+    L.ellipse((3, 4, 13, 11), C("5a6478"))
+    L.ellipse((9, 2, 20, 10), C("6a7488"))
+    L.rect((5, 8, 18, 11), C("5a6478"))
+    L.poly([(13, 10), (9, 16), (12, 16), (10, 22), (17, 14), (13, 14), (15, 10)], C("f8f070"))
+
+
+BONDS = {
+    "bond_hearth": ("e_warm", bond_hearth, None, lambda F: F.line([(16, 4), (17, 2), (16, 0)], C("d0d0d0", 140))),
+    "bond_full_table": ("e_gold", bond_full_table, None, lambda F: [F.line([(x, 8), (x + 1, 5), (x, 3)], C("e0e0e0", 160)) for x in (6, 10)] and None),
+    "bond_pilgrim": ("e_cyan", bond_pilgrim, None, lambda F: sparkle(F, 6, 6, C("fff0a0"))),
+    "bond_kin": ("e_green", bond_kin, None, None),
+    "bond_worthy_steel": ("e_grey", bond_worthy_steel, None, lambda F: (sparkle(F, 15, 5, C("ffffff")), sparkle(F, 7, 10, C("ffffff")))),
+    "bond_torch_dark": ("e_violet", bond_torch_dark, lambda F: F.ellipse((3, 1, 15, 13), C("ffd070", 60)), lambda F: sparkle(F, 20, 15, C("d0c8ff"))),
+    "bond_telling": ("e_violet", bond_telling, None, lambda F: sparkle(F, 17, 4, C("dffcff"))),
+    "bond_friend": ("e_green", bond_friend, None, None),
+    "bond_goblin_wisdom": ("e_gold", bond_goblin_wisdom, None, lambda F: sparkle(F, 19, 4, C("fff0a0"))),
+    "bond_kit_complete": ("e_grey", bond_kit_complete, None, None),
+    "bond_heart_in_tune": ("e_green", bond_heart_in_tune, None, lambda F: F.line([(3, 17), (8, 17), (10, 14), (12, 20), (14, 17), (21, 17)], C("90f090"), 1)),
+    "bond_momentum": ("e_red", bond_momentum, None, None),
+    "bond_storm_sorcery": ("e_cyan", bond_storm_sorcery, None, lambda F: (sparkle(F, 5, 17, C("f8f070")), sparkle(F, 20, 18, C("8ff0ff")))),
+}
 
 
 # --- menu icons: no badge, just the thing, outlined --------------------------
@@ -937,6 +1068,7 @@ def main():
     sheet.save(os.path.join(ROOT, "assets", "icons", "abilities.png"))
     print("abilities", len(ids))
     effects = EFFECTS()
+    effects.update(BONDS)
     sheet = Image.new("RGBA", (len(EFFECT_IDS) * SIZE, SIZE), (0, 0, 0, 0))
     for index, effect in enumerate(EFFECT_IDS):
         theme, motif, under, over = effects[effect]
