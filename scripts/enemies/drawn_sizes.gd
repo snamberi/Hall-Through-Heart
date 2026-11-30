@@ -20,7 +20,7 @@ const DRAWN := {
 	"heartsworn_knight": 1.1200,
 	"husk": 1.0000,
 	"magma_slime": 1.0000,
-	"masked_noble": 0.9000,
+	"masked_noble": 1.0000,
 	"matron": 1.0000,
 	"rot_cultist": 1.0000,
 	"rot_hound": 1.0000,
