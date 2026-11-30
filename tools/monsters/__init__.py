@@ -12,7 +12,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import monster_kit as K  # noqa: E402
 
-NAMES = ["ghost", "giant_spider", "web_spider", "carrion_bat", "shore_crab", "marsh_toad", "magma_slime", "ember_wisp", "void_eye", "cinder_imp", "bone_archer", "rot_cultist", "dune_mummy", "rotten_corpse", "matron", "masked_noble", "ash_wraith", "dire_boar", "thorn_stalker", "void_stalker", "bog_lurker", "spore_shambler", "veinheart", "crimson_fiend"]
+NAMES = ["ghost", "giant_spider", "web_spider", "carrion_bat", "shore_crab", "marsh_toad", "magma_slime", "ember_wisp", "void_eye", "cinder_imp", "bone_archer", "rot_cultist", "dune_mummy", "rotten_corpse", "matron", "masked_noble", "ash_wraith", "dire_boar", "thorn_stalker", "void_stalker", "bog_lurker", "spore_shambler", "veinheart", "crimson_fiend", "storm_harpy"]
 
 
 def load(name):
