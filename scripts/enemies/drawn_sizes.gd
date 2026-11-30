@@ -29,7 +29,7 @@ const DRAWN := {
 	"spore_shambler": 1.1000,
 	"storm_harpy": 1.0000,
 	"thorn_stalker": 1.0000,
-	"treant": 1.1500,
+	"treant": 1.5000,
 	"veinheart": 1.0500,
 	"void_eye": 1.0000,
 	"void_stalker": 1.0500,
