@@ -33,6 +33,8 @@ var _ghost: Sprite2D
 var _problem := ""
 var _material: ShaderMaterial
 var _flip := false
+## The way a turnable piece faces (Prop.Facing), turned with R.
+var _facing := 0
 ## While the button is held over walls or ground, each new tile is laid.
 var _painting := false
 ## By touch: where the last tap aimed the blueprint (a second tap there
@@ -77,6 +79,7 @@ func begin(item: Item) -> void:
 	_ghost.scale = Vector2(2.0, 2.0) if _kind == "house" else Vector2.ONE
 	_ghost.visible = not _kind in ["floor", "ground", "wall"]
 	_ghost.flip_h = _flip
+	_show_facing()
 	_player.placing = true
 	_touch_at = Vector2.INF
 
@@ -117,6 +120,11 @@ func _draw() -> void:
 	var half := tile * (1.5 if _kind == "house" else 0.5)
 	var color := Color(0.45, 0.85, 1.0) if _problem == "" else UITheme.BAD
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 180.0)
+	if _turnable():
+		var font := UITheme.get_theme().default_font
+		var words := "R: turn  (%s)" % ["south", "east", "north", "west"][_facing]
+		draw_string_outline(font, at + Vector2(-34, 34), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, 3, Color(0, 0, 0, 0.85))
+		draw_string(font, at + Vector2(-34, 34), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.85, 0.95, 1.0))
 	# A faint grid of the tiles around the cursor.
 	for gx in range(-3, 4):
 		for gy in range(-3, 4):
@@ -196,6 +204,27 @@ func _unhandled_input(event: InputEvent) -> void:
 		_flip = not _flip
 		_ghost.flip_h = _flip
 		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_R and _turnable():
+		_facing = (_facing + 1) % 4
+		_show_facing()
+		get_viewport().set_input_as_handled()
+
+
+func _turnable() -> bool:
+	return Buildings.KINDS.get(_kind, {}).has("decor") and int(Buildings.KINDS[_kind]["decor"]) in Prop.TURNABLE
+
+
+## The ghost shows the view of the way it faces now.
+func _show_facing() -> void:
+	if not _turnable():
+		return
+	var probe := Prop.create_decor(int(Buildings.KINDS[_kind]["decor"]), Vector2.ZERO)
+	probe.set_facing(_facing)
+	_ghost.texture = probe.sprite().texture
+	_ghost.hframes = probe.sprite().hframes
+	_ghost.frame = probe.sprite().frame
+	_ghost.flip_h = probe.sprite().flip_h
+	probe.free()
 
 
 ## Places the item at a position if it is allowed there. Returns whether it
@@ -204,7 +233,7 @@ func confirm(at: Vector2) -> bool:
 	if _item == null or _buildings.placement_problem(_kind, at) != "":
 		return false
 	_player.inventory.take(_item_id, 1)
-	_buildings.place(_kind, at, _item_id, _flip)
+	_buildings.place(_kind, at, _item_id, _flip, _facing if _turnable() else 0)
 	Audio.play("hit", -8.0)
 	RingBurst.spawn(get_parent(), at, Color(0.5, 0.85, 1.0), 26.0)
 	var more: Item = null

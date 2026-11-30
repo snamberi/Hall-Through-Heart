@@ -367,7 +367,7 @@ func _tile_taken(kind: String, at: Vector2, place: String) -> String:
 
 ## Sets a building down. The caller has already checked placement_problem.
 ## `flip` mirrors it left to right.
-func place(kind: String, at: Vector2, item_id: String = "", flip: bool = false) -> void:
+func place(kind: String, at: Vector2, item_id: String = "", flip: bool = false, facing: int = 0) -> void:
 	if not kind in ["ground", "wall"]:
 		Events.codex_event.emit("built", 1)
 	var where := current_place()
@@ -377,6 +377,8 @@ func place(kind: String, at: Vector2, item_id: String = "", flip: bool = false) 
 		record["name"] = "Your Waygate" if count == 0 else "Your Waygate %d" % (count + 1)
 	if flip:
 		record["flip"] = true
+	if facing != 0:
+		record["facing"] = facing
 	if kind in ["ground", "wall"]:
 		_place_tile(kind, _world().world_to_cell(at), item_id)
 		return
@@ -564,6 +566,8 @@ func take_down(record: Dictionary) -> String:
 		_props[record["id"]].queue_free()
 	_props.erase(record["id"])
 	records.erase(record)
+	if record["kind"] in ["fence", "palisade"]:
+		rejoin_runs()
 	if record["kind"] == "trophy_stand":
 		apply_trophies()
 	if record["kind"] == "waygate":
@@ -845,12 +849,27 @@ func _spawn(record: Dictionary) -> void:
 		label_chest(record)
 	if record.get("flip", false) and prop.sprite():
 		prop.sprite().flip_h = true
+	# Turned when placed (R), and fences joined to their neighbours.
+	if record.has("facing"):
+		prop.set_facing(int(record["facing"]))
 	_props[record["id"]] = prop
 	if in_room:
 		_instances.room.add_prop(prop)
 		_room_props.append(prop)
 	else:
 		add_child(prop)
+	if record["kind"] in ["fence", "palisade"]:
+		rejoin_runs()
+
+
+## Joins the player's own fences and palisades into runs again (after one
+## is placed or taken down).
+func rejoin_runs() -> void:
+	var runs: Array = []
+	for record in records:
+		if record["kind"] in ["fence", "palisade"] and is_instance_valid(_props.get(record["id"])):
+			runs.append(_props[record["id"]])
+	Prop.join_runs(runs)
 
 
 ## A waygate joins the waystones as a stone already awake, named for the

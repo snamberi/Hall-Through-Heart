@@ -574,6 +574,7 @@ func _build(center: Vector2i) -> Array:
 			_build_project(project, plot, center, add)
 	PropSpacing.untangle(placed, {}, func(c: Vector2i) -> bool:
 		return _world.generator.is_dry_land(c) and not _world.generator.tile_type_at(c) in [T.PATH, T.TRACK])
+	Prop.join_runs(placed)
 	for node: Node in placed:
 		if node.get_parent() == null:
 			add_child(node)

@@ -9,6 +9,13 @@ const REACH := 70.0
 const DECOR: Texture2D = preload("res://assets/sprites/decor.png")
 const DECOR_FRAMES := 94
 const DECOR_LIT: Texture2D = preload("res://assets/sprites/decor_lit.png")
+## Other views of pieces that can be turned (tools/generate_turned.py).
+const TURNED: Texture2D = preload("res://assets/sprites/decor_turned.png")
+enum Turned { FENCE_NS, FENCE_POST, PALISADE_NS, PALISADE_POST, BENCH_N, BENCH_E, CHAIR_N, CHAIR_E }
+## Facings: the way a seat faces, or for a fence south/north = running
+## east-west, east/west = running north-south.
+enum Facing { SOUTH, EAST, NORTH, WEST }
+const TURNABLE: Array[int] = [Decor.FENCE, Decor.PALISADE, Decor.BENCH, Decor.CHAIR]
 enum Decor { FLOOR, RUBBLE, STATUE, BRAZIER, BANNER, BONES, CRATE, BARREL, WELL, FENCE, LANTERN, STALL, SIGNPOST,
 	RUG, SHELF, PLANT_POT, TABLE, CHAIR, CANDLES, CAGE, TENT, OBELISK, PALISADE, SPIKE_TRAP, BALLISTA, SOIL, SCARECROW,
 	TORCH, FIREPLACE, WAYSTONE, WAYSTONE_LIT, GRAVESTONE, RUINED_TOWER, CART,
@@ -142,6 +149,76 @@ func is_wall_dressing() -> bool:
 	return _sprite != null and _sprite.texture == DECOR and _sprite.frame in [Decor.IVY_WALL, Decor.WALL_CARVING, Decor.COBWEB, Decor.CHAINS, Decor.WALL_TORCH]
 
 
+## Turns a fence, palisade, bench or chair to face one of the four ways
+## (see Facing), showing the view drawn for it. `post` shows a fence's or
+## palisade's lone post (an end or a corner of a run).
+func set_facing(facing: int, post: bool = false) -> void:
+	if _sprite == null:
+		return
+	var art := base_decor()
+	if not art in TURNABLE:
+		return
+	set_meta("facing", facing)
+	var texture: Texture2D = DECOR
+	var frame := art
+	var mirrored := false
+	match art:
+		Decor.FENCE, Decor.PALISADE:
+			if post:
+				texture = TURNED
+				frame = Turned.FENCE_POST if art == Decor.FENCE else Turned.PALISADE_POST
+			elif facing in [Facing.EAST, Facing.WEST]:
+				texture = TURNED
+				frame = Turned.FENCE_NS if art == Decor.FENCE else Turned.PALISADE_NS
+		Decor.BENCH, Decor.CHAIR:
+			match facing:
+				Facing.NORTH:
+					texture = TURNED
+					frame = Turned.BENCH_N if art == Decor.BENCH else Turned.CHAIR_N
+				Facing.EAST, Facing.WEST:
+					texture = TURNED
+					frame = Turned.BENCH_E if art == Decor.BENCH else Turned.CHAIR_E
+					mirrored = facing == Facing.WEST
+	_sprite.texture = texture
+	_sprite.hframes = DECOR_FRAMES if texture == DECOR else Turned.size()
+	_sprite.frame = frame
+	_sprite.flip_h = mirrored
+
+
+## The decor this prop was made as, whatever view it shows now.
+func base_decor() -> int:
+	if has_meta("decor"):
+		return int(get_meta("decor"))
+	return _sprite.frame if _sprite != null and _sprite.texture == DECOR else -1
+
+
+## Joins fences and palisades among `props` into runs: each looks at its
+## neighbours of the same kind and runs east-west, north-south, or stands
+## as a post where the run turns a corner.
+static func join_runs(props: Array) -> void:
+	var cells := {}
+	for node: Variant in props:
+		var prop := node as Prop
+		if prop and prop.base_decor() in [Decor.FENCE, Decor.PALISADE]:
+			cells[Vector2i((prop.position / TILE_STEP).floor())] = prop
+	for cell: Vector2i in cells:
+		var prop: Prop = cells[cell]
+		var kind := prop.base_decor()
+		var same := func(step: Vector2i) -> bool:
+			return cells.has(cell + step) and (cells[cell + step] as Prop).base_decor() == kind
+		var across: bool = same.call(Vector2i.LEFT) or same.call(Vector2i.RIGHT)
+		var along: bool = same.call(Vector2i.UP) or same.call(Vector2i.DOWN)
+		if across and along:
+			prop.set_facing(Facing.SOUTH, true)
+		elif along:
+			prop.set_facing(Facing.EAST)
+		elif across:
+			prop.set_facing(Facing.SOUTH)
+
+
+const TILE_STEP := 44.0
+
+
 ## Lies flat on the ground (rugs, soil, rubble, bones, doors in the
 ## ground): walked over, never stood behind.
 func is_flat() -> bool:
@@ -226,6 +303,7 @@ static func create_decor(index: int, at: Vector2, solid: float = 0.0, prompt: St
 	prop._sprite.texture = DECOR
 	prop._sprite.hframes = DECOR_FRAMES
 	prop._sprite.frame = index
+	prop.set_meta("decor", index)
 	# Crates and barrels found in the world can be smashed open.
 	if index == Decor.CRATE or index == Decor.BARREL:
 		prop.hits_left = 1 if index == Decor.CRATE else 2

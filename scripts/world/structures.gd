@@ -284,6 +284,7 @@ func _on_chunk_built(chunk: Vector2i) -> void:
 		random.seed = site["seed"]
 		call("_build_" + site["kind"], site["cell"], site["key"], site["level"], random, placed)
 		PropSpacing.untangle(placed, {}, func(c: Vector2i) -> bool: return _world.generator.is_dry_land(c))
+		Prop.join_runs(placed)
 	for node: Node in placed:
 		if node.get_parent() == null:
 			add_child(node)

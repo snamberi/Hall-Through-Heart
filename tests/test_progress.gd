@@ -435,3 +435,23 @@ func test_evolution_paths_wake_their_powers(t: TestContext) -> void:
 			var entry := EvolutionPowers.of(race, index)
 			t.check(entry.has("mark") and entry.has("trait") and entry.has("sign"), "%s path %d has a mark, a trait and a signature" % [race, index])
 	t.close_game()
+
+
+func test_fences_join_and_seats_turn(t: TestContext) -> void:
+	var tile := TerrainTiles.TILE_SIZE
+	var props: Array = []
+	for k in 3:
+		props.append(Prop.create_decor(Prop.Decor.FENCE, Vector2(tile * 0.5, tile * (k + 0.5)), 8.0))
+	props.append(Prop.create_decor(Prop.Decor.FENCE, Vector2(tile * 1.5, tile * 2.5), 8.0))
+	Prop.join_runs(props)
+	t.check(props[0].sprite().texture == Prop.TURNED and props[0].sprite().frame == Prop.Turned.FENCE_NS, "a fence in a north-south run runs north-south")
+	t.check(props[2].sprite().frame == Prop.Turned.FENCE_POST, "where the run turns the corner, a post")
+	t.check(props[3].sprite().texture == Prop.DECOR, "the arm going east runs east-west")
+	var bench := Prop.create_decor(Prop.Decor.BENCH, Vector2.ZERO, 8.0)
+	bench.set_facing(Prop.Facing.WEST)
+	t.check(bench.sprite().frame == Prop.Turned.BENCH_E and bench.sprite().flip_h, "a bench turned west shows its side, turned round")
+	bench.set_facing(Prop.Facing.NORTH)
+	t.check(bench.sprite().frame == Prop.Turned.BENCH_N and not bench.sprite().flip_h, "and turned north, its back")
+	for prop: Prop in props:
+		prop.free()
+	bench.free()
