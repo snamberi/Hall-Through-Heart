@@ -293,6 +293,9 @@ func enter(gate: Dictionary) -> void:
 			at += Vector2i(0, signi(b.y - at.y)) if at.y != b.y else Vector2i(signi(b.x - at.x), 0)
 			for k in range(-1, 2):
 				floor_cells[at + Vector2i(k, 0)] = TerrainTiles.Type.PATH if not red else floor_type
+	# The chambers between the first and the master's each take a shape.
+	for index in range(1, count - 1):
+		RoomEvents.shape(floor_cells, rects[index], random, floor_type)
 	for cell: Vector2i in floor_cells.keys():
 		for dy in range(-1, 2):
 			for dx in range(-1, 2):
@@ -310,11 +313,20 @@ func enter(gate: Dictionary) -> void:
 	for index in range(1, count):
 		var rect := rects[index]
 		var last := index == count - 1
+		var chamber_enemies: Array = []
 		for i in random.randi_range(4, 6) + ORDER.find(rank):
-			var spot := room.cell_position(rect.position + Vector2i(random.randi_range(2, rect.size.x - 3), random.randi_range(2, rect.size.y - 3)))
+			var cell := rect.position + Vector2i(random.randi_range(2, rect.size.x - 3), random.randi_range(2, rect.size.y - 3))
+			for attempt in 10:
+				if room.is_floor(cell) and room.cells[cell] != TerrainTiles.Type.DEEP_WATER:
+					break
+				cell = rect.position + Vector2i(random.randi_range(2, rect.size.x - 3), random.randi_range(2, rect.size.y - 3))
+			var spot := room.cell_position(cell)
 			var enemy := _spawner.spawn_at(spot, level, Enemy.Rank.ELITE if random.randf() < 0.12 + 0.03 * ORDER.find(rank) else Enemy.Rank.NORMAL, kinds[random.randi_range(0, kinds.size() - 1)])
 			if enemy:
 				room.enemies.append(enemy)
+				chamber_enemies.append(enemy)
+		if not last:
+			RoomEvents.dress(_instances, room, rect, chamber_enemies, level, random, _spawner, _player)
 		for k in 2:
 			var brazier := Prop.create_decor(Prop.Decor.BRAZIER if not red else Prop.Decor.LANTERN, room.cell_position(rect.position + Vector2i(1 + k * (rect.size.x - 3), 1)), 10.0)
 			brazier.add_light(0.9, 1.6, (data["color"] as Color).lightened(0.3) if not red else Color(1.0, 0.4, 0.35))
