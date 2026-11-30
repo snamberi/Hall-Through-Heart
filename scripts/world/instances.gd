@@ -89,6 +89,7 @@ func enter(new_room: Room) -> void:
 	day_night.cave_dark = room.gloom
 	_player.global_position = room.cell_position(room.entry)
 	_player.velocity = Vector2.ZERO
+	_player.reset_physics_interpolation()
 	_player.camera.reset_smoothing()
 	Events.announcement.emit(room.title, "")
 	entered.emit(room)
@@ -111,6 +112,7 @@ func leave(at: Variant = null) -> void:
 	_player.velocity = Vector2.ZERO
 	_world.target = _player
 	_world.load_around_now(_player.global_position)
+	_player.reset_physics_interpolation()
 	_player.camera.reset_smoothing()
 	left.emit()
 	SaveGame.request_save()

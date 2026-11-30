@@ -59,7 +59,7 @@ func _draw() -> void:
 		var words := "%d:%02d" % [seconds / 60, seconds % 60] if seconds >= 60 else "%ds" % seconds
 		var low := seconds <= 15
 		if buff.get("lasting", false):
-			words = "bond"
+			words = str(buff.get("short", "bond"))
 			low = false
 		draw_string_outline(_font, Vector2(rect.position.x - 4.0, rect.end.y + 13.0), words, HORIZONTAL_ALIGNMENT_CENTER, CHIP + 8.0, 13, 3, Color(0, 0, 0, 0.8))
 		draw_string(_font, Vector2(rect.position.x - 4.0, rect.end.y + 13.0), words, HORIZONTAL_ALIGNMENT_CENTER, CHIP + 8.0, 13, UITheme.ON_WORLD_BAD if low else UITheme.ON_WORLD)

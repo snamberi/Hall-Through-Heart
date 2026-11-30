@@ -597,7 +597,14 @@ func refresh() -> void:
 		var item: Item = player.equipment.equipped.get(slot)
 		var button := _slot_buttons[slot]
 		_style_button(button, item)
-		if item == null:
+		var hand := ["combat", "weapon_1"].find(slot)
+		if item == null and hand >= 0 and player.hotbar.hand_icon(hand) != null:
+			# The combat style and the school of magic are not items, but
+			# they are what keys 1 and 2 take up: show them as they are.
+			button.icon = player.hotbar.hand_icon(hand)
+			_tint_icon(button, Color.WHITE)
+			button.tooltip_text = "%s  (key %d)" % [player.hotbar.hand_name(hand), hand + 1]
+		elif item == null:
 			# A faint outline of what belongs here.
 			button.icon = ItemDB.icon(SLOT_ICONS[slot])
 			_tint_icon(button, Color(1, 1, 1, 0.3))

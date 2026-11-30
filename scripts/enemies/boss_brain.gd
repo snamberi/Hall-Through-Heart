@@ -131,7 +131,7 @@ func _act(to_target: Vector2) -> void:
 			e.velocity = _aim * 760.0
 		"summon":
 			for i in 2 + phase:
-				e.wants_minion.emit(e)
+				e.call_minion()
 			RingBurst.spawn(e.get_parent(), e.global_position, data["color"], 120.0)
 			_finish(1.0)
 		"volley":

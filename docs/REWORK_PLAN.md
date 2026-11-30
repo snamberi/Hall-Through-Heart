@@ -13,7 +13,7 @@ outline pass and the lighting direction, so the style stays one style.
 
 ---
 
-## Phase 1: bugs and quick fixes (first, they hurt every session)
+## Phase 1: bugs and quick fixes (first, they hurt every session) — done
 
 | # | Problem | Cause found | Fix |
 |---|---|---|---|

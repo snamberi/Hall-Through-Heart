@@ -183,6 +183,13 @@ var shield_max := 0.0
 var _molten_left := 0.0
 var _summon_left := SUMMON_SECONDS
 var _minions := 0
+## Adds this one has called that still live (pruned as they fall).
+var _adds: Array[Enemy] = []
+## Called to a summoner's side: never calls more of its own.
+var is_add := false
+## Which enemy is calling an add right now, so the spawner can hand the
+## new one back to it (see call_minion and EnemySpawner.spawn_at).
+static var summoning: Enemy = null
 var _weave := 0.0
 ## Swipes left in a combo; the pounce's start, end and progress; a charge
 ## that hit a wall.
@@ -310,10 +317,45 @@ func _ready() -> void:
 		SharedWorld.current.adopt(self)
 
 
+## How many of its adds may live at once: a boss keeps a small guard, not
+## an army.
+func minion_cap() -> int:
+	match rank:
+		Rank.BOSS:
+			return 6
+		Rank.CHAMPION:
+			return 4
+	return SUMMON_LIMIT
+
+
+func living_adds() -> int:
+	_adds = _adds.filter(func(add: Enemy) -> bool: return is_instance_valid(add) and add.state != State.DEAD)
+	return _adds.size()
+
+
+## Calls one add to its side, if it has room for another. Returns whether
+## it did.
+func call_minion() -> bool:
+	if is_add or living_adds() >= minion_cap():
+		return false
+	summoning = self
+	wants_minion.emit(self)
+	summoning = null
+	return true
+
+
+## Takes in an add the spawner made for it.
+func adopt_add(add: Enemy) -> void:
+	add.is_add = true
+	add.modifiers.erase("summoner")
+	add.extra_modifiers.erase("summoner")
+	_adds.append(add)
+
+
 ## Experience this enemy is worth at its level and rank.
 func xp_value() -> int:
 	var value: float = _data["xp"] * RANK_DATA[rank]["xp"] * pow(level, XP_LEVEL_EXPONENT) * (1.0 + REWARD_PER_MODIFIER * modifiers.size())
-	return maxi(roundi(value * (0.3 if is_fragment else 1.0) * Difficulty.value("xp") * (1.5 if DayNight.blood_moon else 1.0) * (1.5 if fleeing else 1.0)), 1)
+	return maxi(roundi(value * (0.3 if is_fragment else 0.25 if is_add else 1.0) * Difficulty.value("xp") * (1.5 if DayNight.blood_moon else 1.0) * (1.5 if fleeing else 1.0)), 1)
 
 
 func has_trait(id: String) -> bool:
@@ -1233,9 +1275,9 @@ func _update_modifiers(delta: float) -> void:
 		_summon_left -= delta
 		if _summon_left <= 0.0 and _minions < SUMMON_LIMIT:
 			_summon_left = SUMMON_SECONDS
-			_minions += 1
-			RingBurst.spawn(get_parent(), global_position, MODIFIERS["summoner"]["color"], 60.0)
-			wants_minion.emit(self)
+			if call_minion():
+				_minions += 1
+				RingBurst.spawn(get_parent(), global_position, MODIFIERS["summoner"]["color"], 60.0)
 
 
 ## What some modifiers leave behind when the enemy dies.

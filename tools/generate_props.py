@@ -33,6 +33,18 @@ def flame(c, x, y, h=7, seed=0):
             c.put(x + dx + (r.choice((-1, 0, 0)) if k > h - 3 else 0), y - k, col)
 
 
+def wick(c, x, y, coal=False):
+    """Where a live flame will burn (the game draws the fire itself, in
+    FlameFX, so it is never painted twice): a charred wick, or for a fire
+    bowl a few glowing coals."""
+    if coal:
+        for dx in (-2, -1, 0, 1, 2):
+            c.put(x + dx, y, FLAME[3] if dx % 2 else FLAME[2])
+        c.put(x, y - 1, C("3a2418"))
+    else:
+        c.put(x, y, C("2a1a12"))
+
+
 def glow(c, x, y, radius, colour=(255, 200, 110), alpha=60):
     for yy in range(y - radius, y + radius + 1):
         for xx in range(x - radius, x + radius + 1):
@@ -60,7 +72,6 @@ def prop_lantern(c):
     # An iron lamp post: a stone foot, a fluted post, a crossarm, and a
     # glass lantern with a flame and its warm glow.
     c.shadow(32, 60, 10, 2, 90)
-    glow(c, 32, 18, 14)
     c.shade("poly", [(26, 60), (38, 60), (36, 54), (28, 54)], GREY)
     c.shade("rect", (30, 22, 34, 54), IRON)
     for y in range(26, 54, 6):
@@ -69,7 +80,7 @@ def prop_lantern(c):
     c.shade("poly", [(27, 10), (37, 10), (38, 21), (26, 21)], IRON)
     c.fill("rect", (28, 12, 36, 20), C("ffe29a"))
     c.fill("rect", (29, 13, 30, 19), C("fff6d8"))
-    flame(c, 32, 19, 6, 1)
+    wick(c, 32, 19)
     for x in (28, 32, 36):
         c.fill("line", (x, 11, x, 20), IRON[2], 1)
     c.shade("poly", [(25, 10), (39, 10), (32, 4)], IRON)
@@ -193,7 +204,6 @@ def prop_anvil(c):
 
 def prop_brazier(c):
     c.shadow(32, 60, 14, 2, 90)
-    glow(c, 32, 26, 16)
     for (x0, x1) in ((22, 26), (38, 42), (30, 34)):
         c.fill("line", (x0 + 2, 36, x0 - 2 if x0 < 30 else x1 + 2 if x0 > 30 else x0 + 2, 60), IRON[2], 2)
     c.shade("poly", [(18, 28), (46, 28), (42, 38), (22, 38)], IRON)
@@ -202,19 +212,18 @@ def prop_brazier(c):
     c.shade("ellipse", (19, 25, 45, 31), ramp("3a2a22", "2a1e18", "1a120e"))
     for x in range(22, 43, 3):
         c.put(x, 28, FLAME[2] if x % 2 else FLAME[1])
-    for k, x in enumerate((25, 32, 39)):
-        flame(c, x, 27, 11 if k == 1 else 8, k)
+    for x in (25, 32, 39):
+        wick(c, x, 27, coal=True)
 
 
 def prop_torch(c):
     c.shadow(32, 60, 6, 2, 90)
-    glow(c, 32, 16, 14)
     c.shade("rect", (30, 24, 34, 60), DARKWOOD)
     for y in range(28, 58, 5):
         c.put(31, y, DARKWOOD[0])
     c.shade("rect", (28, 20, 36, 26), ramp("a89070", "7a6448", "4a3a28"))
     c.fill("line", (28, 23, 36, 23), C("3a2818"), 1)
-    flame(c, 32, 19, 12, 3)
+    wick(c, 32, 19, coal=True)
 
 
 def prop_gravestone(c):
@@ -294,7 +303,6 @@ def prop_fireplace(c):
     # A stone hearth: blocks lit at their top-left, a dark opening with a
     # log fire and a pot, a mantel with candles.
     c.shadow(32, 61, 24, 2, 90)
-    glow(c, 32, 46, 16)
     box(c, 8, 24, 56, 60, 4, GREY, GREYTOP)
     r = random.Random(7)
     for row, y in enumerate(range(26, 60, 6)):
@@ -305,12 +313,12 @@ def prop_fireplace(c):
             c.put(x + 1, y + 1, GREYTOP[0])
     c.fill("poly", [(18, 60), (46, 60), (46, 40), (42, 36), (22, 36), (18, 40)], C("140e0c"))
     c.shade("rect", (20, 56, 44, 59), ramp("7a5a40", "5a4030", "3a2a20"))
-    for k, x in enumerate((25, 32, 39)):
-        flame(c, x, 55, 9 if k == 1 else 7, k + 4)
+    for x in (25, 32, 39):
+        wick(c, x, 55, coal=True)
     c.shade("rect", (6, 20, 58, 24), DARKWOOD)
     for x in (14, 50):
         c.fill("rect", (x, 13, x + 2, 19), C("f0ead8"))
-        flame(c, x + 1, 12, 3, x)
+        wick(c, x + 1, 12)
 
 
 def prop_fountain(c):
@@ -329,12 +337,11 @@ def prop_fountain(c):
 
 
 def prop_candles(c):
-    glow(c, 32, 40, 12)
     c.shade("ellipse", (18, 50, 46, 58), ramp("8a7a6a", "6a5a4a", "4a3a2a"))
     for (x, h) in ((24, 12), (31, 18), (38, 10), (28, 8)):
         c.shade("rect", (x - 1, 54 - h, x + 1, 54), ramp("f8f4e8", "e0d8c4", "b0a88e"))
         c.put(x - 1, 55 - h + 3, C("fffaf0"))
-        flame(c, x, 53 - h, 4, x)
+        wick(c, x, 53 - h)
     for (x, y) in ((22, 54), (34, 55), (40, 53)):
         c.put(x, y, C("e8e0cc"))
 
@@ -513,13 +520,12 @@ PROPS.update({
 # floor's first row they sit on the wall's face.
 
 def prop_wall_torch(c):
-    glow(c, 32, 18, 16, (255, 190, 100), 70)
     c.shade("rect", (29, 30, 35, 44), IRON)
     c.fill("line", (30, 31, 34, 31), C("c4c8d4"), 1)
     c.shade("poly", [(28, 22), (36, 22), (34, 30), (30, 30)], IRON)
     c.shade("rect", (31, 16, 33, 24), DARKWOOD)
     c.shade("rect", (30, 14, 34, 18), ramp("a89070", "7a6448", "4a3a28"))
-    flame(c, 32, 13, 10, 31)
+    wick(c, 32, 13, coal=True)
 
 
 def prop_cobweb(c):

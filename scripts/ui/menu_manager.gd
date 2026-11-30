@@ -434,9 +434,28 @@ func badge_for(id: String) -> int:
 		"talents":
 			return _player.leveling.talent_points
 		"class":
-			return 1 if _player.class_id == "adventurer" and _player.leveling.level >= HeroClasses.CHOICE_LEVEL else 0
-		"abilities":
-			return _player.abilities.unspent_points() if _player.abilities.has_method("unspent_points") else 0
+			# A class to choose, points to spend in its tree, and the second
+			# path once it opens.
+			var waiting := maxi(_player.class_points_free(), 0)
+			if _player.class_id == "adventurer" and _player.leveling.level >= HeroClasses.CHOICE_LEVEL:
+				waiting += 1
+			if _player.class_id != "adventurer" and _player.second_class == "" and _player.leveling.level >= HeroClasses.SECOND_CLASS_LEVEL:
+				waiting += 1
+			return waiting
+		"evolution":
+			# The next stage is ready to be taken.
+			if _player.evolution_path >= 0:
+				return 1 if _player.evolution_blocked(_player.evolution_path) == "" else 0
+			for path in EvolutionDB.paths(_player.race()).size():
+				if _player.evolution_blocked(path) == "":
+					return 1
+			return 0
+		"pets":
+			var points := 0
+			if _player.pets:
+				for pet: Dictionary in _player.pets.pets:
+					points += maxi(_player.pets.points_left(pet), 0)
+			return points
 		"inventory":
 			return _player.inventory.fresh_count()
 	return 0

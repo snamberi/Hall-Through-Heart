@@ -7,6 +7,9 @@ const RADIUS := 34
 ## Screen pixels per tile.
 const SCALE := 2.0
 const REFRESH_SECONDS := 0.3
+## Extra tiles drawn round the edge, so the map can slide smoothly under
+## the player between redraws instead of jumping a tile at a time.
+const MARGIN := 3
 ## How far (in minimap pixels from the middle) small things show in the
 ## darkest night.
 const NIGHT_REACH := 16.0
@@ -43,7 +46,10 @@ func _process(delta: float) -> void:
 		return
 	_refresh_left -= delta
 	var cell := _world.world_to_cell(_player.global_position)
-	if cell != _drawn_cell and _refresh_left <= 0.0:
+	var drift := (cell - _drawn_cell).abs() if _drawn_cell != Vector2i.MAX else Vector2i(999, 999)
+	# Redrawn when the margin is about to run out, or now and then to
+	# catch the land being uncovered.
+	if (cell != _drawn_cell and _refresh_left <= 0.0) or maxi(drift.x, drift.y) >= MARGIN:
 		_refresh_left = REFRESH_SECONDS
 		_drawn_cell = cell
 		_render(cell)
@@ -53,11 +59,12 @@ func _process(delta: float) -> void:
 
 func _render(center: Vector2i) -> void:
 	var generator := _world.generator
-	var side := RADIUS * 2 + 1
+	var reach := RADIUS + MARGIN
+	var side := reach * 2 + 1
 	var image := Image.create(side, side, false, Image.FORMAT_RGB8)
 	for y in side:
 		for x in side:
-			var tile := center + Vector2i(x - RADIUS, y - RADIUS)
+			var tile := center + Vector2i(x - reach, y - reach)
 			if _exploration and not _exploration.is_tile_seen(tile):
 				image.set_pixel(x, y, Color(0.07, 0.075, 0.09))
 				continue
@@ -73,8 +80,12 @@ func _draw() -> void:
 	# The map sits in a HUD plate of the style's material and metal.
 	draw_style_box(UITheme.hud_plate(), Rect2(Vector2(-2, -2), size + Vector2(4, 4)))
 	draw_rect(Rect2(Vector2(3, 3), size - Vector2(6, 6)), UITheme.METAL, false, 1.0)
-	if _texture:
-		draw_texture_rect(_texture, inner, false)
+	if _texture and _drawn_cell != Vector2i.MAX:
+		# The window of the drawn land centred on the player, moved by whole
+		# screen pixels as they walk, so the land glides with the markers.
+		var at := _player.global_position / TerrainTiles.TILE_SIZE - Vector2(_drawn_cell - Vector2i(RADIUS + MARGIN, RADIUS + MARGIN))
+		var corner := ((at - Vector2(RADIUS + 0.5, RADIUS + 0.5)) * SCALE).round() / SCALE
+		draw_texture_rect_region(_texture, inner, Rect2(corner, Vector2(RADIUS * 2 + 1, RADIUS * 2 + 1)))
 	var middle := size / 2.0
 	var origin := _player.global_position
 	# At night you see less: resources, loot and creatures show only close
