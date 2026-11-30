@@ -223,6 +223,7 @@ func _ready() -> void:
 			class_level = 1
 	apply_look()
 	GameSettings.changed.connect(_on_settings_changed)
+	_make_nameplate()
 	stats.setup(attributes, mastery)
 	stats.set_modifiers_quietly("race", Appearance.race_mods(appearance))
 	stats.set_modifiers_quietly("evolution", EvolutionDB.mods(race(), evolution_path, evolution_stage))
@@ -235,6 +236,7 @@ func _ready() -> void:
 	ego = Ego.new()
 	ego.name = "Ego"
 	add_child(ego)
+	ego.changed.connect(_refresh_nameplate)
 	relics = Relics.new()
 	relics.name = "Relics"
 	add_child(relics)
@@ -1429,7 +1431,53 @@ func wings_shown() -> bool:
 
 ## Redraws the player in their appearance, with the wings of flight when shown.
 ## Wings shown or hidden by the settings.
+## The name chosen at creation, over the player's head like a villager's
+## (Settings can hide it). Older worlds have none until one is given.
+var hero_name := ""
+var _nameplate: Label
+
+
+func _make_nameplate() -> void:
+	hero_name = str(SaveGame.get_section("meta").get("hero_name", ""))
+	_nameplate = Label.new()
+	_nameplate.name = "Nameplate"
+	_nameplate.add_theme_font_override("font", UITheme.bold())
+	_nameplate.add_theme_font_size_override("font_size", 15)
+	_nameplate.add_theme_color_override("font_color", Color("f4ead0"))
+	_nameplate.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.05))
+	_nameplate.add_theme_constant_override("outline_size", 4)
+	_nameplate.scale = Vector2.ONE / 2.0
+	_nameplate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# On the player, not the figure: the figure is mirrored to face left.
+	_nameplate.z_index = 6
+	add_child(_nameplate)
+	_refresh_nameplate()
+
+
+func set_hero_name(new_name: String) -> void:
+	hero_name = new_name.strip_edges().left(24)
+	SaveGame.set_meta_value("hero_name", hero_name)
+	_refresh_nameplate()
+
+
+## How high the name floats: over the ego crown when there is one.
+func _name_height() -> float:
+	if ego != null and ego.value >= float(Ego.TIERS[0][0]):
+		return 64.0 + ego.value * 0.18
+	return 60.0
+
+
+func _refresh_nameplate() -> void:
+	if _nameplate == null:
+		return
+	_nameplate.text = hero_name
+	_nameplate.visible = hero_name != "" and GameSettings.show_own_name
+	_nameplate.reset_size()
+	_nameplate.position = Vector2(roundf(-_nameplate.size.x / 4.0), -_name_height())
+
+
 func _on_settings_changed() -> void:
+	_refresh_nameplate()
 	if flight_unlocked:
 		apply_look()
 

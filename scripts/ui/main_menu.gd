@@ -24,6 +24,8 @@ var _pages: Dictionary[String, Control] = {}
 var _save_list: VBoxContainer
 var _name_field: LineEdit
 var _seed_field: LineEdit
+## The hero's own name, shown over them in the world.
+var _hero_field: LineEdit
 var _difficulty := "normal"
 var _appearance: Dictionary = Appearance.DEFAULT.duplicate()
 var _difficulty_buttons: Dictionary[String, Button] = {}
@@ -574,6 +576,13 @@ func _new_page() -> Control:
 	left.add_theme_constant_override("separation", 8)
 	left.custom_minimum_size = Vector2(560.0, 0.0)
 	world_panel.add_child(left)
+	left.add_child(UITheme.heading("Your name", 17))
+	_hero_field = LineEdit.new()
+	_hero_field.placeholder_text = HERO_NAMES.pick_random()
+	_hero_field.max_length = 24
+	_hero_field.custom_minimum_size = Vector2(560.0, 34.0)
+	_hero_field.text_changed.connect(func(_text: String) -> void: _update_summary())
+	left.add_child(_hero_field)
 	left.add_child(UITheme.heading("The world", 17))
 	left.add_child(UITheme.label("Name", 14, UITheme.DIM))
 	_name_field = LineEdit.new()
@@ -805,6 +814,7 @@ func _update_summary() -> void:
 	var world_name := _name_field.text.strip_edges() if _name_field.text.strip_edges() != "" else _name_field.placeholder_text
 	var seed_words := _seed_field.text.strip_edges() if _seed_field.text.strip_edges() != "" else "random"
 	var lines: PackedStringArray = []
+	lines.append("[color=#%s]Name[/color]  [color=#%s]%s[/color]" % [dim, gold, _hero_name()])
 	lines.append("[color=#%s]Race[/color]  [color=#%s]%s[/color]  [color=#%s](for life)[/color]" % [dim, gold, Appearance.RACES[worn["race"]]["name"], dim])
 	lines.append("[color=#%s]Class[/color]  [color=#%s]%s[/color]  [color=#%s](for life; its first ability is yours from the start)[/color]" % [dim, gold, HeroClasses.CLASSES[_class]["name"], dim])
 	lines.append("[color=#%s]Professions[/color]  [color=#%s]%s[/color]  [color=#%s](main)  ·  %s, %s (side)[/color]" % [dim, gold, TRADES.LIST[_trade_main]["name"], dim,
@@ -891,6 +901,18 @@ func create_for_server(page: String) -> void:
 	_show_step("look")
 
 
+## Names offered when none is typed.
+const HERO_NAMES: Array[String] = ["Ashwin", "Brenna", "Corvin", "Della", "Edric", "Fenna", "Garrick", "Hesper", "Ivo", "Jessa",
+	"Kael", "Lirien", "Maddoc", "Nessa", "Orin", "Perrin", "Quill", "Rowan", "Sable", "Tamsin", "Ulric", "Vesna", "Wren", "Yara"]
+
+
+func _hero_name() -> String:
+	if _hero_field == null:
+		return ""
+	var typed := _hero_field.text.strip_edges()
+	return typed if typed != "" else _hero_field.placeholder_text
+
+
 func _create() -> void:
 	var world_name := _name_field.text.strip_edges()
 	if world_name == "":
@@ -898,6 +920,7 @@ func _create() -> void:
 	if _for_server != "":
 		SaveGame.create_slot(world_name, _difficulty, 0, _appearance, _class, false)
 		SaveGame.set_meta_value("server_character", true)
+		SaveGame.set_meta_value("hero_name", _hero_name())
 		SaveGame.set_meta_value("trades", {"main": _trade_main, "sides": _trade_sides.duplicate()})
 		var back_to := _for_server
 		_for_server = ""
@@ -911,6 +934,7 @@ func _create() -> void:
 		world_seed = int(seed_text) if seed_text.is_valid_int() else hash(seed_text)
 	var id := SaveGame.create_slot(world_name, _difficulty, world_seed, _appearance, _class, _hardcore.button_pressed)
 	SaveGame.set_meta_value("trades", {"main": _trade_main, "sides": _trade_sides.duplicate()})
+	SaveGame.set_meta_value("hero_name", _hero_name())
 	_play(id)
 
 

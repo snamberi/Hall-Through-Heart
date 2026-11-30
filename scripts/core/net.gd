@@ -151,7 +151,11 @@ func colour_of(peer: int) -> Color:
 
 
 static func describe_character(meta: Dictionary, fallback_name: String) -> Dictionary:
-	var name := str(GameSettings.player_name).strip_edges()
+	# The character's own name first, then the name set for playing
+	# together, then whatever the caller offers.
+	var name := str(meta.get("hero_name", "")).strip_edges()
+	if name == "":
+		name = str(GameSettings.player_name).strip_edges()
 	if name == "":
 		name = fallback_name
 	return {"name": name.left(20), "look": meta.get("appearance", {}), "class": str(meta.get("class", meta.get("class_id", "warrior"))), "level": int(meta.get("level", 1))}

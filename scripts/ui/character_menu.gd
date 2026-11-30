@@ -36,6 +36,9 @@ var _note: Label
 var _plan: Dictionary = {}
 
 
+var _name_edit: LineEdit
+
+
 func _build() -> void:
 	content.add_theme_constant_override("separation", 10)
 	var head := HBoxContainer.new()
@@ -43,6 +46,19 @@ func _build() -> void:
 	content.add_child(head)
 	_title = UITheme.heading("", 26)
 	head.add_child(_title)
+	# Your name, shown over your head (worlds made before names had none).
+	_name_edit = LineEdit.new()
+	_name_edit.placeholder_text = "Your name"
+	_name_edit.max_length = 24
+	_name_edit.custom_minimum_size = Vector2(200.0, 32.0)
+	_name_edit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_name_edit.text_submitted.connect(func(text: String) -> void:
+		player.set_hero_name(text)
+		_name_edit.release_focus())
+	_name_edit.focus_exited.connect(func() -> void:
+		if _name_edit.text.strip_edges() != player.hero_name:
+			player.set_hero_name(_name_edit.text))
+	head.add_child(_name_edit)
 	_xp = UITheme.label("", 15, Color(0.6, 0.75, 1.0))
 	_xp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_xp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -241,6 +257,8 @@ func _apply_plan() -> void:
 
 func refresh() -> void:
 	var leveling := player.leveling
+	if not _name_edit.has_focus():
+		_name_edit.text = player.hero_name
 	var attributes := player.attributes
 	# A plan cannot outlast the points it was made with.
 	if _planned_total() > attributes.unspent:
