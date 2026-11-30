@@ -74,9 +74,16 @@ func begin(item: Item) -> void:
 	_kind = item.definition()["place"]
 	var kind: Dictionary = Buildings.KINDS[_kind]
 	_ghost.texture = (Prop.DECOR_LIT if Prop.DECOR_FLAMES.has(kind["decor"]) else Prop.DECOR) if kind.has("decor") else Prop.SHEET
+	_ghost.vframes = 1
 	_ghost.hframes = Prop.DECOR_FRAMES if kind.has("decor") else Prop.FRAMES
 	_ghost.frame = kind.get("decor", kind.get("art", 0))
-	_ghost.scale = Vector2(2.0, 2.0) if _kind == "house" else Vector2.ONE
+	_ghost.scale = Vector2.ONE
+	if _kind == "house":
+		# The very cottage that will stand there, at its own size.
+		_ghost.texture = Prop.HOUSES
+		_ghost.hframes = Prop.HOUSE_VARIANTS
+		_ghost.vframes = 4
+		_ghost.frame = Prop.People.HUMAN * Prop.HOUSE_VARIANTS + int(Buildings.HOUSE_ART[1])
 	_ghost.visible = not _kind in ["floor", "ground", "wall"]
 	_ghost.flip_h = _flip
 	_show_facing()
@@ -107,7 +114,7 @@ func _process(_delta: float) -> void:
 			confirm(at)
 			if _item == null:
 				return
-	_ghost.global_position = at + Vector2(0, -50.0 if _kind == "house" else -22.0)
+	_ghost.global_position = at + Vector2(0, -46.0 if _kind == "house" else -22.0)
 	_material.set_shader_parameter("tint", Color(0.4, 0.8, 1.0) if _problem == "" else Color(1.0, 0.35, 0.3))
 	queue_redraw()
 

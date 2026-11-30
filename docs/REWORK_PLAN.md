@@ -42,7 +42,7 @@ outline pass and the lighting direction, so the style stays one style.
 - **Inventory**: base 200 slots; packs 12 / 20 / 35 / 50; belts 8 / 15 / 20.
 - Also: archers and spitters face what they shoot at; The Pact menu shows a badge for open gates; the build palette and preview show lanterns, braziers, torches, candles and hearths lit.
 
-## Phase 3: systems reworks
+## Phase 3: systems reworks — done
 
 - **The Pact**: the Status tab is removed (it duplicates the Character menu). The Tenday Road is removed. In its place: **Trials of the Pact**, optional sworn tasks you pick when you want them (no clock running while you do other things); failing a trial you swore to costs a real price (a Pit of Atonement, a weakened heart for a day), so the punishment stays but only for what you chose. Gates and Shadows tabs stay.
 - **Shadows**: only Necromancers can become a Shade Sovereign and raise shadows; other classes keep the Pact without shadows. Shadow soldiers and summons optimised: shared target search, no per-frame redraws, cached animations, idle animation only when idle.
