@@ -43,8 +43,9 @@ static func dress(house: Prop, tile: int, style: String = "") -> void:
 		house.sprite().hframes = 1
 		house.sprite().vframes = 1
 		house.sprite().frame = 0
-		house.sprite().scale = Vector2(2.0, 2.0)
-		house.sprite().position.y = -50.0
+		# The igloo is drawn small; at three times it is as big as a house.
+		house.sprite().scale = Vector2(3.0, 3.0)
+		house.sprite().position.y = -64.0
 
 
 static var IGLOO: Texture2D = _draw_igloo()

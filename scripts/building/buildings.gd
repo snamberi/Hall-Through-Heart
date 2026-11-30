@@ -309,7 +309,7 @@ func placement_problem(kind: String, at: Vector2) -> String:
 		return "This goes inside a house"
 	else:
 		var world: World = get_parent().get_node("World")
-		var reach := 1 if kind == "house" else 0
+		var reach := 2 if kind == "house" else 0
 		for y in range(-reach, reach + 1):
 			for x in range(-reach, reach + 1):
 				if not world.generator.is_dry_land(world.world_to_cell(at) + Vector2i(x, y)):
@@ -317,12 +317,14 @@ func placement_problem(kind: String, at: Vector2) -> String:
 	var taken := _tile_taken(kind, at, place)
 	if taken != "":
 		return taken
-	var gap := 90.0 if kind == "house" else 30.0 if _instances.is_inside() else 40.0
+	var gap := 120.0 if kind == "house" else 30.0 if _instances.is_inside() else 40.0
 	if not KINDS[kind].get("flat", false):
 		for group: String in ["props", "npcs", "resource_nodes", "crafting_tables"]:
 			for node in get_tree().get_nodes_in_group(group):
 				if node.global_position.distance_to(at) < gap and not (node is Prop and node.get_meta("flat", false)):
 					return "Something is in the way"
+	if kind == "house" and Rect2(at + Vector2(-80, -40), Vector2(160, 62)).has_point(_player.global_position):
+		return "You are standing there"
 	if at.distance_to(_player.global_position) < 30.0 and KINDS[kind]["solid"] > 0.0:
 		return "You are standing there"
 	return ""
@@ -836,12 +838,15 @@ func _spawn(record: Dictionary) -> void:
 		art.vframes = 4
 		art.frame = Prop.People.HUMAN * Prop.HOUSE_VARIANTS + int(HOUSE_ART[tier])
 		art.scale = Vector2.ONE
-		art.position.y = -46.0
+		art.position.y = Prop.HOUSE_ART.SPRITE_Y
 		prop.set_meta("building", Prop.People.HUMAN)
+		var key := "%d,%d" % [Prop.People.HUMAN, int(HOUSE_ART[tier])]
+		prop.set_meta("door", float(Prop.HOUSE_ART.DOORS.get(key, 0.0)))
+		prop.set_walls(Prop.HOUSE_ART.FOOTPRINTS.get(key, Rect2(-50, -10, 100, 24)))
 		if not in_room:
 			var world: World = get_parent().get_node("World")
 			HouseStyles.dress(prop, world.tile_type_at_position(at), str(record.get("style", "")))
-		prop.reach = 110.0 + 20.0 * (int(record.get("tier", 1)) - 1)
+		prop.reach = maxf(prop.reach, 110.0 + 20.0 * (int(record.get("tier", 1)) - 1))
 	if record["kind"] == "table":
 		prop.add_to_group("crafting_tables")
 	if record["kind"] == "chest":
@@ -849,6 +854,11 @@ func _spawn(record: Dictionary) -> void:
 		label_chest(record)
 	if record.get("flip", false) and prop.sprite():
 		prop.sprite().flip_h = true
+		# A house turned round: its walls and door are mirrored too.
+		if prop.has_meta("footprint"):
+			var walls: Rect2 = prop.get_meta("footprint")
+			prop.set_walls(Rect2(-walls.end.x, walls.position.y, walls.size.x, walls.size.y))
+			prop.set_meta("door", -float(prop.get_meta("door", 0.0)))
 	# Turned when placed (R), and fences joined to their neighbours.
 	if record.has("facing"):
 		prop.set_facing(int(record["facing"]))

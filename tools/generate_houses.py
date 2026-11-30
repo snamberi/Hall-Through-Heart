@@ -1,23 +1,31 @@
 #!/usr/bin/env python3
-"""The peoples' buildings, drawn pixel by pixel at the size they stand in
-the world (128x128 frames, shown at scale 1, never stretched), each seen as
-it stands: its front square on, its east side going back up the screen (two
-pixels across for each one up), its roof from above, light from the left.
+"""The peoples' buildings, drawn pixel by pixel at the size they stand in the
+world: 256 x 256 frames shown at scale 1, never stretched, so a house's
+pixels are the same size as a person's and its door stands taller than you.
+
+Each building is seen as it stands: its front square on, its east side going
+back up the screen (two pixels across for each one up), its roof from above,
+the light from the upper left. Side walls and roof slopes are painted flat
+first and then laid onto their slant, so they carry the same detail as the
+fronts (stone courses, beams, windows, tiles, shingles).
 
 Three ways of building, fifteen houses each:
-  human  timber frames over plaster on a stone footing, tiled, slated or
-         thatched gables, chimneys, dormers, shutters, porches, flower boxes
-  elf    pale birch and living branches curving up into the roof, curved
-         roofs of leaf shingles, arched windows with a soft glow, vines,
-         lanterns; domes, spires, tiers and houses up on their own roots
-  dwarf  heavy blocks of dressed stone, iron-banded round-topped doors, deep
-         warm windows, low slate or turf roofs, forge chimneys with embers,
-         carved runes; some dug into the hillside
-and the goblins' camp: four patchwork tents and the leader's great tent, and
+  human  timber frames over plaster on a stone footing, the gable to you,
+         tiled, slated or thatched roofs, chimneys, shutters, flower boxes,
+         porches, signs, stair towers and woodsheds
+  elf    pale birch and living wood, roofs that sweep up to a finial in
+         rows of leaf shingles, their eaves curling up at the corners and
+         hung with lanterns; domes, spires, tiers, crescent roofs, and
+         houses raised up on their own roots
+  dwarf  dressed stone with heavy quoins, iron-banded doors under runes,
+         low hipped slate or turf roofs, forges, battlemented towers, and
+         halls dug into the hill
+and the goblins' camp: four patchwork tents and the leader's great tent; and
 a castle for the villages that have a king.
 
-Writes assets/sprites/houses.png (one row per people: 15 houses; a fourth row
-of tents) and assets/sprites/castle.png (one 256x224 frame).
+Writes assets/sprites/houses.png (rows: human, elf, dwarf, goblin tents),
+assets/sprites/castle.png and scripts/world/house_art.gd (where each
+house's chimney, door and walls are).
 
 Run from the repository root:  python3 tools/generate_houses.py
 """
@@ -32,896 +40,1365 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from generate_flora import Canvas, C, ramp  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "sprites")
-W = H = 128
-GROUND = 124
+W = H = 256
+GROUND = 248
+# The art's ground row stands this far below the prop's own position.
+FOOT = 14
 
-
-# Where smoke leaves each chimney, by (people, variant), in frame pixels.
+# Filled in as the houses are drawn, by (people, variant), in frame pixels.
 CHIMNEYS = {}
+DOORS = {}
+FOOTPRINTS = {}
+
+WOOD_DARK = C("3a2a1e")
+BEAM = C("4a3424")
+IRON = C("44484f")
 
 
 def shade(c, k):
-    return tuple(max(0, min(255, int(v * k))) for v in c[:3]) + (c[3],)
+    return tuple(max(0, min(255, int(v * k))) for v in c[:3]) + (255,)
 
-
-# ------------------------------------------------------------------ parts
-def footing(c, x0, x1, y0, y1, stone):
-    c.shade("rect", (x0, y0, x1, y1), stone, dither=False)
-    for y in range(y0 + 2, y1, 3):
-        off = 0 if (y // 3) % 2 else 3
-        for x in range(x0 + off, x1, 6):
-            c.put(x, y, shade(stone[2], 0.8))
-    c.fill("rect", (x0, y0, x1, y0), stone[0])
-
-
-def plaster_wall(c, x0, x1, y0, y1, plaster, beam):
-    c.shade("rect", (x0, y0, x1, y1), plaster, dither=False)
-    # Timber frame: posts, a rail and braces.
-    for x in (x0, x1 - 2, (x0 + x1) // 2 - 1):
-        c.fill("rect", (x, y0, x + 2, y1), beam)
-    c.fill("rect", (x0, y0, x1, y0 + 1), beam)
-    c.fill("rect", (x0, y1 - 1, x1, y1), beam)
-    mid = (y0 + y1) // 2
-    c.fill("line", (x0 + 2, y1 - 2, (x0 + x1) // 2 - 2, mid), beam, 2)
-    c.fill("line", (x1 - 3, y1 - 2, (x0 + x1) // 2 + 2, mid), beam, 2)
-
-
-def stone_wall(c, x0, x1, y0, y1, stone):
-    c.shade("rect", (x0, y0, x1, y1), stone, dither=False)
-    r = random.Random(x0 * 7 + y0)
-    y = y0
-    row = 0
-    while y < y1:
-        h = 4 if row % 2 else 5
-        x = x0 - (r.randrange(0, 4) if row % 2 else 0)
-        while x < x1:
-            w = r.randrange(6, 11)
-            c.fill("rect", (max(x, x0), y, min(x + w, x1), y), shade(stone[0], 1.05))
-            c.fill("rect", (min(x + w, x1), y, min(x + w, x1), min(y + h - 1, y1)), shade(stone[2], 0.72))
-            x += w + 1
-        c.fill("rect", (x0, y + h - 1, x1, y + h - 1), shade(stone[2], 0.72))
-        y += h
-        row += 1
-
-
-def plank_wall(c, x0, x1, y0, y1, wood):
-    c.shade("rect", (x0, y0, x1, y1), wood, dither=False)
-    for x in range(x0 + 3, x1, 4):
-        c.fill("rect", (x, y0, x, y1), shade(wood[2], 0.85))
-
-
-def window(c, x, y, w=8, h=9, frame=None, glow=C("f0c870"), arched=False, shutters=None, box=None):
-    frame = frame or C("3a2a1e")
-    if arched:
-        c.fill("ellipse", (x - 1, y - 2, x + w + 1, y + 4), frame)
-    c.fill("rect", (x - 1, y + (1 if arched else 0), x + w + 1, y + h + 1), frame)
-    if arched:
-        c.fill("ellipse", (x, y - 1, x + w, y + 5), glow)
-    c.fill("rect", (x, y + 2, x + w, y + h), glow)
-    c.fill("rect", (x + w // 2, y, x + w // 2, y + h), frame)
-    c.fill("rect", (x, y + h // 2 + 1, x + w, y + h // 2 + 1), frame)
-    c.put(x + 1, y + 3, shade(glow, 1.25))
-    if shutters:
-        c.shade("rect", (x - 4, y, x - 2, y + h + 1), shutters, dither=False)
-        c.shade("rect", (x + w + 2, y, x + w + 4, y + h + 1), shutters, dither=False)
-    if box:
-        c.shade("rect", (x - 2, y + h + 2, x + w + 2, y + h + 4), ramp("8a5e3a", "6a4428", "4a2e1c"), dither=False)
-        for k in range(x - 1, x + w + 2, 2):
-            c.put(k, y + h + 1, box[k % len(box)])
-
-
-def door(c, x, y1, w=10, h=16, wood=None, arched=True, iron=False, round_top=False):
-    wood = wood or ramp("8a5a34", "6a4226", "48301a")
-    top = y1 - h
-    if arched or round_top:
-        c.shade("ellipse", (x, top - 2, x + w, top + w // 2 + 2), wood, dither=False)
-    c.shade("rect", (x, top + 2, x + w, y1), wood, dither=False)
-    for k in range(x + 3, x + w, 3):
-        c.fill("rect", (k, top + 1, k, y1), shade(wood[2], 0.85))
-    if iron:
-        for yy in (top + 4, y1 - 4):
-            c.fill("rect", (x, yy, x + w, yy + 1), C("4a4e56"))
-            c.put(x + 1, yy, C("9aa0aa"))
-    c.put(x + w - 3, (top + y1) // 2 + 2, C("e8c060"))
-    c.fill("rect", (x - 1, y1, x + w + 1, y1 + 1), C("6a6670"))
-
-
-def gable_roof(c, x0, x1, base, peak, colours, kind="tile", overhang=4):
-    """A roof seen from the front and a little above: a gable end in front
-    and the roof's slope behind it, in rows of tiles, slates or thatch."""
-    mid = (x0 + x1) // 2
-    pts = [(x0 - overhang, base), (mid, peak), (x1 + overhang, base)]
-    c.shade("poly", pts + [(x1 + overhang, base + 2), (x0 - overhang, base + 2)], colours, dither=False)
-    r = random.Random(x0 + peak)
-    for y in range(peak + 3, base + 2, 3 if kind != "thatch" else 2):
-        span = (y - peak) / max(base - peak, 1)
-        a = int(mid - (mid - x0 + overhang) * span)
-        b = int(mid + (x1 + overhang - mid) * span)
-        if kind == "thatch":
-            for x in range(a + 1, b, 2):
-                c.put(x, y, colours[0] if r.random() < 0.4 else colours[2])
-        else:
-            c.fill("rect", (a + 1, y, b - 1, y), shade(colours[2], 0.85))
-            step = 5 if kind == "tile" else 4
-            for x in range(a + 2 + (y // 3) % 2 * 2, b - 1, step):
-                c.put(x, y - 1, shade(colours[2], 0.8))
-    # The ridge and the bargeboards.
-    c.fill("line", (x0 - overhang, base, mid, peak), shade(colours[2], 0.65), 1)
-    c.fill("line", (mid, peak, x1 + overhang, base), shade(colours[2], 0.65), 1)
-    c.fill("rect", (mid - 1, peak - 1, mid + 1, peak), shade(colours[0], 1.1))
-
-
-def curved_roof(c, x0, x1, base, peak, colours, tip=True):
-    """An elven roof: sweeping up to a point, its eaves curling out, laid in
-    leaf-shaped shingles."""
-    mid = (x0 + x1) // 2
-    pts = []
-    for k in range(21):
-        t = k / 20
-        x = x0 - 6 + (x1 - x0 + 12) * t
-        lift = 1 - abs(t - 0.5) * 2
-        y = base - (base - peak) * (lift ** 1.7) - (3 if t < 0.06 or t > 0.94 else 0)
-        pts.append((x, y))
-    pts += [(x1 + 6, base + 2), (x0 - 6, base + 2)]
-    c.shade("poly", pts, colours, dither=False)
-    scallops(c, x0 - 5, x1 + 6, peak + 4, base + 1, colours)
-    if tip:
-        c.fill("line", (mid, peak, mid, peak - 7), C("d8c890"), 1)
-        c.put(mid, peak - 8, C("fff0b0"))
-
-
-def scallops(c, x0, x1, y0, y1, colours):
-    """Rows of rounded leaf shingles over whatever is already drawn there."""
-    inside = set(c.filled)
-    for row, y in enumerate(range(y0, y1, 4)):
-        for x in range(x0 + (row % 2) * 2, x1, 4):
-            for (dx, dy, tone) in ((0, 0, 2), (3, 0, 2), (1, 1, 2), (2, 1, 2), (1, -2, 0)):
-                if (x + dx, y + dy) in inside:
-                    c.put(x + dx, y + dy, shade(colours[2], 0.85) if tone == 2 else colours[0])
-
-
-def flat_battlement(c, x0, x1, y, stone):
-    c.shade("rect", (x0 - 2, y - 3, x1 + 2, y + 1), stone, dither=False)
-    for x in range(x0 - 2, x1 + 1, 6):
-        c.shade("rect", (x, y - 7, x + 3, y - 3), stone, dither=False)
-
-
-def chimney(c, x, top, base, stone, smoke=True, ember=False):
-    c.shade("rect", (x, top, x + 6, base), stone, dither=False)
-    c.fill("rect", (x - 1, top - 1, x + 7, top + 1), shade(stone[2], 0.8))
-    if ember:
-        c.fill("rect", (x + 1, top + 2, x + 5, top + 3), C("ff8a30"))
-        c.put(x + 3, top + 2, C("ffe080"))
-
-
-def vines(c, x0, x1, y0, y1, seed):
-    r = random.Random(seed)
-    for _ in range(3):
-        x = r.randrange(x0, x1)
-        for y in range(y0, y0 + r.randrange((y1 - y0) // 2, y1 - y0)):
-            x += r.choice((-1, 0, 0, 1))
-            if x0 <= x <= x1:
-                c.put(x, y, C("4e8a3a") if y % 3 else C("7ab050"))
-
-
-def lantern(c, x, y, glow=C("ffd890")):
-    c.fill("line", (x, y - 4, x, y), C("3a3430"))
-    c.fill("rect", (x - 1, y, x + 1, y + 3), glow)
-    c.put(x, y + 1, C("ffffff"))
-
-
-# ------------------------------------------------------------------ humans
-HUMAN_ROOFS = {
-    "red": (ramp("d0705a", "a84e3c", "6e3024"), "tile"), "slate": (ramp("7a8496", "566074", "3a4252"), "slate"),
-    "thatch": (ramp("d8b870", "b08c48", "7a5e2c"), "thatch"), "blue": (ramp("6a88b8", "4a6494", "30426a"), "tile"),
-    "green": (ramp("7a9a5a", "56744a", "38502e"), "tile"), "brown": (ramp("a07a54", "7a5838", "4e3822"), "tile"),
-}
-HUMAN = [
-    dict(w=56, storeys=1, roof="red", plaster="e8dcc4", chimney=True, box=True),
-    dict(w=60, storeys=1, roof="thatch", plaster="e0d2b4", porch=True),
-    dict(w=64, storeys=2, roof="slate", plaster="ece4d4", chimney=True, dormer=True),
-    dict(w=52, storeys=1, roof="blue", plaster="dcd8c8", box=True, shutters="4a6494"),
-    dict(w=72, storeys=2, roof="red", plaster="e4d4b8", chimney=True, sign="inn", porch=True),
-    dict(w=58, storeys=1, roof="brown", plaster="d8c8a8", lean=True),
-    dict(w=66, storeys=2, roof="green", plaster="e8e0cc", shutters="56744a", box=True),
-    dict(w=54, storeys=1, roof="thatch", plaster="eadcc0", chimney=True, vines=True),
-    dict(w=76, storeys=2, roof="slate", plaster="dcd4c4", sign="smith", chimney=True, ember=True),
-    dict(w=60, storeys=1, roof="red", plaster="f0e6d2", tower=True),
-    dict(w=62, storeys=2, roof="blue", plaster="e0d8c8", dormer=True, porch=True),
-    dict(w=56, storeys=1, roof="brown", plaster="d4c4a4", shutters="8a4a3a", box=True, lean=True),
-    dict(w=70, storeys=2, roof="thatch", plaster="e6d8bc", chimney=True, sign="bakery"),
-    dict(w=50, storeys=1, roof="green", plaster="ece2d0", vines=True, box=True),
-    dict(w=68, storeys=2, roof="red", plaster="e2d6be", tower=True, chimney=True),
-]
-
-
-# ------------------------------------------------------------------ depth
-# Every building is drawn as it stands, seen from the front and a little
-# above and to the right: its front face square on, its east side going
-# back up the screen (two pixels across for each one up), and its roof from
-# above. These help with the side faces and the roofs.
 
 def back(dx):
     """How far up the screen a point `dx` along a side face has gone."""
     return (dx + 1) // 2
 
 
-def side(c, x, d, v0, v1, paint):
-    """A face going back up-right from column `x`, `d` columns deep. `paint`
-    gives the colour of the point `dx` along it and `v` down it (counted as
-    on the front face, before it recedes), or None to leave it."""
-    for dx in range(d):
-        for v in range(v0, v1 + 1):
-            colour = paint(dx, v)
-            if colour is not None:
-                c.put(x + dx, v - back(dx), colour)
+class Face(Canvas):
+    """A canvas that also remembers which pixels give off light (window
+    glass, embers), so that laying it onto a shaded side keeps them bright."""
+
+    def __init__(self, w, h):
+        super().__init__(w, h)
+        self.glow = set()
+
+    def lit(self, x, y, colour):
+        self.put(x, y, colour)
+        if 0 <= x < self.w and 0 <= y < self.h:
+            self.glow.add((int(x), int(y)))
 
 
-def side_window(dx, v, x, y, w, h, glow, frame, sill=None):
-    """The colour of a window on a side face, if (dx, v) falls on it."""
-    if not (x - 1 <= dx <= x + w and y - 1 <= v <= y + h + 1):
-        return None
-    if dx in (x - 1, x + w) or v in (y - 1, y + h + 1):
-        return sill if (sill and v == y + h + 1) else frame
-    if dx == x + w // 2 or v == y + h // 2:
-        return frame
-    # Seen at a slant: the far half of each pane darker.
-    return glow if dx < x + w // 2 else shade(glow, 0.82)
+def paste_side(c, x, top, face, k=0.78):
+    """Lays a flat face onto the east side going back from column `x`, its
+    top row at `top`: darker, and a little darker still further back."""
+    for (u, v) in face.filled:
+        colour = face.img.getpixel((u, v))
+        if colour[3] == 0:
+            continue
+        if (u, v) not in face.glow:
+            colour = shade(colour, k - 0.06 * u / max(face.w, 1))
+        c.put(x + u, top + v - back(u), colour)
+        if (u, v) in face.glow:
+            c.glow.add((x + u, top + v - back(u)))
 
 
-def box_top(c, x0, x1, y, d, colours):
-    """The flat top of a box seen from above: front edge x0..x1 at row y,
-    `d` deep."""
-    c.shade("poly", [(x0, y), (x0 + d, y - back(d)), (x1 + d, y - back(d)), (x1, y)], colours, dither=False)
+def plane(c, a, b, d, tex):
+    """A roof plane whose front edge runs from `a` to `b` and which goes `d`
+    back: every pixel on it is painted by tex(s, u, length), `s` pixels down
+    the slope from `a` and `u` back."""
+    ax, ay = a
+    bx, by = b
+    length = math.hypot(bx - ax, by - ay)
+    ex, ey = (bx - ax) / length, (by - ay) / length
+    den = ey + ex / 2
+    xs = [ax, bx, ax + d, bx + d]
+    ys = [ay, by, ay - d / 2, by - d / 2]
+    for y in range(int(min(ys)) - 1, int(max(ys)) + 2):
+        for x in range(int(min(xs)) - 1, int(max(xs)) + 2):
+            s = (y - ay + (x - ax) / 2) / den
+            u = x - ax - ex * s
+            if -0.5 <= s <= length + 0.5 and -0.5 <= u <= d + 0.5:
+                colour = tex(s, u, length)
+                if colour is not None:
+                    c.put(x, y, colour)
 
 
-def slope(c, front_a, front_b, d, colours, kind, seed, lit=True):
-    """One slope of a roof whose ridge runs back up-right: the slope's front
-    edge from `front_a` (at the ridge) to `front_b` (at the eave), swept `d`
-    deep. Laid in rows of tiles, slates or thatch running with the ridge."""
-    (ax, ay), (bx, by) = front_a, front_b
-    dy = back(d)
-    pts = [(ax, ay), (ax + d, ay - dy), (bx + d, by - dy), (bx, by)]
-    base = colours[0] if lit else colours[1]
-    dark = colours[1] if lit else colours[2]
-    c.fill("poly", pts, base)
+def _h(*k):
+    return random.Random(hash(k)).random()
+
+
+# ------------------------------------------------------------------ parts
+def blocks(c, x0, x1, y0, y1, stone, seed, rows=(8, 7), sizes=(12, 22), lip=True):
+    """Dressed stone in courses: each block its own tone, lit on its top and
+    left, mortar beneath and between."""
     r = random.Random(seed)
-    length = max(abs(by - ay), abs(bx - ax))
-    rows = 3 if kind != "thatch" else 2
-    for k in range(rows, length + 1, rows):
-        t = k / length
-        px, py = round(ax + (bx - ax) * t), round(ay + (by - ay) * t)
-        if kind == "thatch":
-            for j in range(0, d, 2):
-                if r.random() < 0.55:
-                    c.put(px + j, py - back(j), dark if r.random() < 0.6 else colours[0])
-                    c.put(px + j, py - back(j) + 1, dark)
-        else:
-            c.fill("line", (px, py, px + d, py - dy), shade(dark, 0.92), 1)
-            step = 5 if kind == "tile" else 4
-            for j in range((k // rows) % 2 * 2 + 1, d, step):
-                c.put(px + j, py - back(j) - 1, shade(dark, 0.8))
-    # Light along the lit edge of the eave, a dark line at the slope's foot.
-    c.fill("line", (bx, by, bx + d, by - dy), shade(colours[2], 0.8), 1)
-    return pts
+    y = y0
+    row = 0
+    while y <= y1:
+        h = rows[row % len(rows)]
+        bottom = min(y + h - 1, y1)
+        x = x0 - (r.randrange(3, sizes[0]) if row % 2 else 0)
+        while x <= x1:
+            bw = r.randrange(*sizes)
+            a, b = max(x, x0), min(x + bw - 1, x1)
+            if a <= b:
+                tone = r.choice([stone[0], stone[1], stone[1], shade(stone[1], 0.93), shade(stone[0], 0.96)])
+                c.fill("rect", (a, y, b, bottom), tone)
+                c.fill("rect", (a, y, b, y), shade(tone, 1.12))
+                c.fill("rect", (a, y, a, bottom), shade(tone, 1.05))
+                c.fill("rect", (a, bottom, b, bottom), shade(stone[2], 0.78))
+                if b + 1 <= x1:
+                    c.fill("rect", (b + 1, y, b + 1, bottom), shade(stone[2], 0.72))
+                for _ in range(max(1, (b - a) * (bottom - y) // 28)):
+                    c.put(r.randint(a, b), r.randint(y + 1, max(y + 1, bottom - 1)), shade(tone, r.choice((0.88, 1.08))))
+            x += bw + 1
+        y += h
+        row += 1
+    if lip:
+        c.fill("rect", (x0, y0, x1, y0), shade(stone[0], 1.15))
 
 
-def gable_house_roof(c, x0, x1, base, peak, d, colours, kind, seed, overhang=3):
-    """A roof whose gable end faces you and whose ridge runs back: the west
-    slope in the light, the east in shade, a ridge cap, and the bargeboards
-    along the front gable."""
-    mid = (x0 + x1) // 2
-    left = (x0 - overhang, base + 1)
-    right = (x1 + overhang, base + 1)
-    slope(c, (mid, peak), left, d, colours, kind, seed, lit=True)
-    slope(c, (mid, peak), right, d, colours, kind, seed + 1, lit=False)
-    # The ridge cap.
-    c.fill("line", (mid, peak - 1, mid + d, peak - 1 - back(d)), shade(colours[0], 1.12), 1)
-    c.fill("line", (mid, peak, mid + d, peak - back(d)), shade(colours[2], 0.75), 1)
+def planks(c, x0, x1, y0, y1, wood, seed, width=5):
+    """Upright boards: each lit on its left edge, a knot here and there."""
+    r = random.Random(seed)
+    for x in range(x0, x1 + 1, width):
+        tone = r.choice([wood[0], wood[1], wood[1], shade(wood[1], 0.94)])
+        b = min(x + width - 2, x1)
+        c.fill("rect", (x, y0, b, y1), tone)
+        c.fill("rect", (x, y0, x, y1), shade(tone, 1.1))
+        if b + 1 <= x1:
+            c.fill("rect", (b + 1, y0, b + 1, y1), shade(wood[2], 0.8))
+        for _ in range((y1 - y0) // 14):
+            ky = r.randint(y0 + 2, max(y0 + 2, y1 - 2))
+            c.put(x + 2, ky, shade(wood[2], 0.85))
 
 
-def gable_end(c, x0, x1, base, peak, plaster, beam, roof):
-    """The front gable under the roof: plaster in a timber frame, and the
-    bargeboards over its edges."""
-    mid = (x0 + x1) // 2
-    c.fill("poly", [(x0, base), (mid, peak + 3), (x1, base)], shade(plaster, 0.95))
-    c.fill("rect", (x0, base - 1, x1, base), beam)
-    c.fill("line", (mid, peak + 4, mid, base), beam, 2)
-    c.fill("line", (mid - 1, base - 2, (x0 + mid) // 2 + 2, (base + peak) // 2 + 3), beam, 1)
-    c.fill("line", (mid + 1, base - 2, (x1 + mid) // 2 - 2, (base + peak) // 2 + 3), beam, 1)
-    for k, (a, b) in enumerate((((x0 - 4, base + 2), (mid, peak)), ((mid, peak), (x1 + 4, base + 2)))):
-        c.fill("line", (a[0], a[1], b[0], b[1]), shade(roof[2], 0.6), 3)
-        c.fill("line", (a[0], a[1] - 1, b[0], b[1] - 1), shade(roof[0], 1.05) if k == 0 else roof[1], 1)
+def window(c, x, y, w=14, h=17, frame=None, glass=None, arched=False, shutters=None, box=None, curtains=None, sill=None, lintel=None):
+    """A window with its glass alight: frame, mullion and transom, a glint
+    on the glass, curtains drawn back, a sill and a lintel; open shutters
+    and a flower box if it has them."""
+    frame = frame or WOOD_DARK
+    glass = glass or (C("fbe6a0"), C("f0c870"), C("d49a50"))
+    r = w // 2
+    cx = x + (w - 1) / 2
+
+    def inside(xx, yy):
+        if not (x <= xx < x + w and y <= yy < y + h):
+            return False
+        if arched and yy < y + r:
+            return ((xx - cx) / (w / 2)) ** 2 + ((yy - (y + r)) / r) ** 2 <= 1.0
+        return True
+
+    if lintel is not None:
+        c.fill("rect", (x - 3, y - 4 if not arched else y - 2, x + w + 2, y - 3 if not arched else y - 1), lintel)
+    for yy in range(y - 3, y + h + 2):
+        for xx in range(x - 2, x + w + 2):
+            if inside(xx, yy):
+                continue
+            near = any(inside(xx + dx, yy + dy) for dx in (-2, -1, 0, 1, 2) for dy in (-2, -1, 0, 1, 2) if abs(dx) + abs(dy) <= 2)
+            if near:
+                c.put(xx, yy, frame if (xx + yy) % 7 else shade(frame, 1.2))
+    for yy in range(y, y + h):
+        for xx in range(x, x + w):
+            if not inside(xx, yy):
+                continue
+            t = (yy - y) / h
+            colour = glass[0] if t < 0.3 else glass[1] if t < 0.72 else glass[2]
+            if isinstance(c, Face):
+                c.lit(xx, yy, colour)
+            else:
+                c.put(xx, yy, colour)
+    # A glint across the glass.
+    for k in range(3):
+        if inside(x + 2 + k, y + h - 4 - k):
+            c.put(x + 2 + k, y + h - 4 - k, shade(glass[0], 1.12))
+    if curtains:
+        for yy in range(y + (r if arched else 0), y + h):
+            c.put(x, yy, curtains)
+            c.put(x + w - 1, yy, shade(curtains, 0.85))
+            if yy > y + h // 2:
+                c.put(x + 1, yy, curtains)
+                c.put(x + w - 2, yy, shade(curtains, 0.85))
+    c.fill("rect", (x + w // 2 - 1, y, x + w // 2 - 1, y + h - 1), frame)
+    c.fill("rect", (x, y + h // 2, x + w - 1, y + h // 2), frame)
+    if sill is not False:
+        s = sill or C("8a7a6a")
+        c.fill("rect", (x - 3, y + h + 1, x + w + 2, y + h + 2), s)
+        c.fill("rect", (x - 3, y + h + 1, x + w + 2, y + h + 1), shade(s, 1.2))
+    if shutters:
+        sw = w // 2 + 1
+        for sx in (x - 3 - sw, x + w + 2):
+            c.fill("rect", (sx, y - 1, sx + sw, y + h), shutters[1])
+            for k in range(sx, sx + sw + 1, 3):
+                c.fill("rect", (k, y - 1, k, y + h), shutters[0])
+            c.fill("line", (sx, y + h - 2, sx + sw, y + 2), shutters[2], 1)
+            c.fill("rect", (sx, y + 1, sx + sw, y + 2), shutters[2])
+            c.fill("rect", (sx, y + h - 3, sx + sw, y + h - 2), shutters[2])
+    if box:
+        c.fill("rect", (x - 3, y + h + 3, x + w + 2, y + h + 7), C("6a4428"))
+        c.fill("rect", (x - 3, y + h + 3, x + w + 2, y + h + 3), C("8a5e3a"))
+        c.fill("rect", (x - 3, y + h + 7, x + w + 2, y + h + 7), C("4a2e1c"))
+        rr = random.Random(x * 31 + y)
+        for k in range(x - 2, x + w + 2, 2):
+            c.put(k, y + h + 2, C("4e8a3a"))
+            if rr.random() < 0.7:
+                c.put(k + rr.choice((0, 1)), y + h + 1 - rr.choice((0, 1)), box[rr.randrange(len(box))])
+            if rr.random() < 0.4:
+                c.put(k, y + h, C("6aa848"))
 
 
-def box_chimney(c, x, y_foot, height, stone, ember=False):
-    """A chimney of two faces standing on a roof: its foot at row y_foot."""
-    top = y_foot - height
-    c.shade("rect", (x, top, x + 5, y_foot), stone, dither=False)
-    side(c, x + 6, 3, top, y_foot, lambda dx, v: shade(stone[2], 0.85))
-    for y in range(top + 3, y_foot, 4):
-        c.fill("rect", (x, y, x + 5, y), shade(stone[2], 0.8))
-    box_top(c, x - 1, x + 6, top, 3, [shade(stone[0], 1.05)] * 3)
-    c.fill("rect", (x + 1, top - 1, x + 6, top - 1), C("2a2420"))
+def door(c, x, y1, w=18, h=34, wood=None, round_top=True, iron=False, surround=None, step=None):
+    """A plank door in its frame: boards lit on their left, iron straps
+    and hinges, a ring for a handle, a step before it."""
+    wood = wood or ramp("8a5a34", "6a4226", "48301a")
+    top = y1 - h
+    r = w // 2
+    cx = x + (w - 1) / 2
+
+    def inside(xx, yy):
+        if not (x <= xx < x + w and top <= yy < y1):
+            return False
+        if round_top and yy < top + r:
+            return ((xx - cx) / (w / 2)) ** 2 + ((yy - (top + r)) / r) ** 2 <= 1.0
+        return True
+
+    frame = surround or C("5a3e28")
+    for yy in range(top - 3, y1):
+        for xx in range(x - 3, x + w + 3):
+            if inside(xx, yy):
+                continue
+            if any(inside(xx + dx, yy + dy) for dx in (-3, -2, -1, 0, 1, 2, 3) for dy in (-3, -2, -1, 0, 1, 2, 3) if abs(dx) + abs(dy) <= 3):
+                c.put(xx, yy, frame if (xx * 3 + yy) % 9 else shade(frame, 1.15))
+    rr = random.Random(x * 7 + y1)
+    for yy in range(top, y1):
+        for xx in range(x, x + w):
+            if not inside(xx, yy):
+                continue
+            edge = (xx - x) % 4
+            tone = wood[0] if edge == 0 else wood[2] if edge == 3 else wood[1]
+            if yy < top + 3:
+                tone = shade(tone, 0.8)
+            if edge in (1, 2) and rr.random() < 0.05:
+                tone = shade(wood[2], 0.9)
+            c.put(xx, yy, tone)
+    straps = (top + r + 3, y1 - 7) if round_top else (top + 5, y1 - 7)
+    for yy in straps:
+        for xx in range(x, x + w):
+            if inside(xx, yy):
+                c.put(xx, yy, IRON if iron else shade(wood[2], 0.7))
+                c.put(xx, yy + 1, shade(IRON, 0.8) if iron else shade(wood[2], 0.6))
+        if iron:
+            for xx in range(x + 2, x + w - 1, 4):
+                c.put(xx, yy, C("9aa0aa"))
+    hy = (top + y1) // 2 + 2
+    c.fill("ellipse", (x + w - 6, hy, x + w - 3, hy + 3), C("c8a040"))
+    c.fill("rect", (x + w - 5, hy + 1, x + w - 4, hy + 2), shade(wood[2], 0.6))
+    s = step or C("8a8690")
+    c.fill("rect", (x - 4, y1, x + w + 3, y1 + 2), s)
+    c.fill("rect", (x - 4, y1, x + w + 3, y1), shade(s, 1.2))
+    return x + w // 2
+
+
+def vines(c, x0, x1, y0, y1, seed, count=4):
+    r = random.Random(seed)
+    for _ in range(count):
+        x = r.randrange(x0, x1)
+        for y in range(y0, y0 + r.randrange((y1 - y0) // 2, y1 - y0)):
+            x += r.choice((-1, 0, 0, 0, 1))
+            if x0 <= x <= x1:
+                c.put(x, y, C("3e7a32") if y % 3 else C("5e9a44"))
+                if r.random() < 0.25:
+                    c.put(x + r.choice((-1, 1)), y, C("7ab050"))
+                if r.random() < 0.04:
+                    c.put(x + 1, y, C("f0e0f0"))
+
+
+def lantern(c, x, y, glow=C("ffd890"), chain=5):
+    c.fill("line", (x, y - chain, x, y - 1), C("3a3430"))
+    c.fill("rect", (x - 2, y, x + 2, y), C("3a3430"))
+    for yy in range(y + 1, y + 5):
+        for xx in (x - 1, x, x + 1):
+            if isinstance(c, Face):
+                c.lit(xx, yy, glow if xx != x + 1 else shade(glow, 0.85))
+            else:
+                c.put(xx, yy, glow)
+    c.put(x, y + 2, C("ffffff"))
+    c.fill("rect", (x - 2, y + 5, x + 2, y + 5), C("3a3430"))
+
+
+def box_chimney(c, x, foot, height, stone, ember=False, deep=6, width=11):
+    """A stone chimney standing on a roof, two faces and a cap. `foot` gives
+    the row its front face meets the roof, column by column."""
+    top = foot(x) - height
+    for xx in range(x, x + width):
+        for yy in range(top, foot(xx) + 1):
+            c.put(xx, yy, stone[0] if xx < x + 2 else stone[1])
+    for yy in range(top + 4, top + height + 6, 5):
+        off = 0 if (yy // 5) % 2 else 4
+        for xx in range(x, x + width):
+            if yy <= foot(xx):
+                c.put(xx, yy, shade(stone[2], 0.85))
+        for xx in range(x + off, x + width, 7):
+            for k in range(4):
+                if yy + 1 + k <= foot(xx):
+                    c.put(xx, yy + 1 + k, shade(stone[2], 0.9))
+    for u in range(deep):
+        xx = x + width + u
+        for yy in range(top - back(u), foot(x + width - 1) - back(u) - u // 3 + 1):
+            c.put(xx, yy, shade(stone[2], 0.95 - 0.02 * u))
+    # The cap and the dark mouth.
+    for u in range(deep + 1):
+        c.fill("rect", (x - 1 + u, top - 2 - back(u), x + width + u, top - back(u)), shade(stone[0], 1.08) if u == 0 else stone[1])
+    c.fill("rect", (x + 2, top - 4, x + width + 1, top - 3), C("1e1a18"))
     if ember:
-        c.put(x + 3, top - 1, C("ff8a30"))
-        c.put(x + 4, top - 1, C("ffd060"))
-    return (x + 4, top - 3)
+        c.put(x + 5, top - 4, C("ff8a30"))
+        c.put(x + 6, top - 4, C("ffd060"))
+        c.put(x + 8, top - 3, C("ff8a30"))
+    return (x + width // 2 + deep // 2, top - 6)
+
+
+# ------------------------------------------------------------------ roof skins
+def tiles_tex(colours, lit, seed, kind):
+    """Clay tiles, slates or thatch on a roof plane, in rows across it."""
+    base = colours[0] if lit else colours[1]
+    mid = colours[1] if lit else shade(colours[1], 0.88)
+    dark = colours[2] if lit else shade(colours[2], 0.86)
+
+    def tex(s, u, length):
+        if kind == "thatch":
+            layer = int(s // 7)
+            f = s - layer * 7
+            streak = _h(seed, int(u) // 2, layer)
+            colour = base if streak < 0.45 else mid if streak < 0.85 else dark
+            if f > 5.5:
+                colour = dark
+            elif f < 1:
+                colour = shade(base, 1.08)
+            if s > length - 2.5 and int(u) % 3 == 0:
+                return None
+            return colour
+        row_h = 5 if kind == "tile" else 4
+        joint = 8 if kind == "tile" else 6
+        row = int(s // row_h)
+        f = s - row * row_h
+        column = int((u + row * (joint // 2)) // joint)
+        g = (u + row * (joint // 2)) % joint
+        tint = 1.0 + (_h(seed, row, column) - 0.5) * 0.12
+        if f >= row_h - 1:
+            return shade(dark, 0.9)
+        if g < 1:
+            return shade(dark, 0.95)
+        colour = base if f < 1.5 else mid
+        if kind == "tile" and g > joint - 2.5:
+            colour = mid
+        return shade(colour, tint)
+    return tex
+
+
+# ------------------------------------------------------------------ humans
+HUMAN_ROOFS = {
+    "red": (ramp("d87a60", "b05440", "743426"), "tile"), "slate": (ramp("8a94a6", "626c80", "404858"), "slate"),
+    "thatch": (ramp("dcbc74", "b8944c", "7e602e"), "thatch"), "blue": (ramp("7894c4", "50689c", "34466e"), "tile"),
+    "green": (ramp("84a464", "5e7c4e", "3c5432"), "tile"), "brown": (ramp("aa8460", "80603e", "543c24"), "tile"),
+}
+HUMAN = [
+    dict(w=124, storeys=1, roof="red", plaster="eadfc8", chimney=True, box=True),
+    dict(w=132, storeys=1, roof="thatch", plaster="e2d4b6", porch=True),
+    dict(w=146, storeys=2, roof="slate", plaster="eee6d6", chimney=True, dormer=True),
+    dict(w=118, storeys=1, roof="blue", plaster="dedaca", box=True, shutters="50689c"),
+    dict(w=164, storeys=2, roof="red", plaster="e6d6ba", chimney=True, sign="inn", porch=True),
+    dict(w=128, storeys=1, roof="brown", plaster="dacaaa", lean=True),
+    dict(w=150, storeys=2, roof="green", plaster="eae2ce", shutters="5e7c4e", box=True),
+    dict(w=120, storeys=1, roof="thatch", plaster="ecdec2", chimney=True, vines=True),
+    dict(w=168, storeys=2, roof="slate", plaster="ded6c6", sign="smith", chimney=True, ember=True),
+    dict(w=134, storeys=1, roof="red", plaster="f2e8d4", tower=True),
+    dict(w=142, storeys=2, roof="blue", plaster="e2daca", dormer=True, porch=True),
+    dict(w=124, storeys=1, roof="brown", plaster="d6c6a6", shutters="8a4a3a", box=True, lean=True),
+    dict(w=156, storeys=2, roof="thatch", plaster="e8dabe", chimney=True, sign="bakery"),
+    dict(w=114, storeys=1, roof="green", plaster="eee4d2", vines=True, box=True),
+    dict(w=152, storeys=2, roof="red", plaster="e4d8c0", tower=True, chimney=True),
+]
+FLOWERS = [C("e88aa0"), C("f4d860"), C("c8a0f0"), C("f8f4ec"), C("f0a060")]
+
+
+def timber_face(face, w, h, plaster, beam, storeys, storey, footing_h, stone, seed, braces=True):
+    """A timber-framed wall laid out flat: plaster panels with a little
+    texture, posts, rails and braces, a stone footing."""
+    r = random.Random(seed)
+    face.fill("rect", (0, 0, w - 1, h - 1), plaster[1])
+    for _ in range(w * h // 14):
+        x, y = r.randrange(w), r.randrange(h)
+        face.put(x, y, plaster[0] if r.random() < 0.6 else plaster[2])
+    wall = h - footing_h
+    blocks(face, 0, w - 1, wall, h - 1, stone, seed, rows=(6, 5), sizes=(9, 17))
+    rails = [0, wall - 3]
+    if storeys == 2:
+        rails.append(wall - storey - 2)
+    for y in rails:
+        face.fill("rect", (0, y, w - 1, y + 2), beam)
+        face.fill("rect", (0, y, w - 1, y), shade(beam, 1.25))
+    posts = [0, w - 3]
+    span = w // max(1, round(w / 26))
+    posts += list(range(span, w - 8, span))
+    posts = sorted(posts)
+    for x in posts:
+        face.fill("rect", (x, 0, x + 2, wall - 1), beam)
+        face.fill("rect", (x, 0, x, wall - 1), shade(beam, 1.25))
+    if braces:
+        floors = [(3, wall - 3)] if storeys == 1 else [(3, wall - storey - 2), (wall - storey + 1, wall - 3)]
+        for (a, b) in floors:
+            for k in range(len(posts) - 1):
+                p0, p1 = posts[k], posts[k + 1]
+                if p1 - p0 < 12:
+                    continue
+                if (k + a) % 2:
+                    face.fill("line", (p0 + 3, b - 1, p1 - 1, a + 1), beam, 2)
+                else:
+                    face.fill("line", (p0 + 3, a + 1, p1 - 1, b - 1), beam, 2)
+    return posts
 
 
 def human_house(spec, seed):
-    """A timber-framed house with its gable to you: plaster panels between
-    dark beams over a stone footing, the east side going back with its own
-    windows, and the roof's two slopes running back from the gable."""
-    c = Canvas(W, H)
+    """A timber-framed house with its gable to you."""
+    c = Face(W, H)
     w = spec["w"]
-    d = max(18, round(w * 0.4))
+    d = round(w * 0.38)
     fw = w - d
-    x0 = 64 - w // 2
-    x1 = x0 + fw
+    x0 = 128 - w // 2
+    x1 = x0 + fw - 1
     mid = (x0 + x1) // 2
-    storey = 22
-    wall_top = GROUND - 6 - storey * spec["storeys"]
-    beam = C("4a3424")
+    storey = 44
+    footing_h = 10
+    wall_top = GROUND - footing_h - storey * spec["storeys"]
     lit = C(spec["plaster"])
-    plaster = [lit, shade(lit, 0.92), shade(lit, 0.8)]
-    side_plaster = shade(lit, 0.76)
-    stone = ramp("a8a2ac", "86808c", "5e5866")
+    plaster = [shade(lit, 1.03), lit, shade(lit, 0.9)]
+    stone = ramp("aca6b0", "8a8490", "5e5866")
     roof, kind = HUMAN_ROOFS[spec["roof"]]
-    glow = C("f0c870")
-    c.shadow(64 + 4, GROUND - back(d) // 2, w // 2 + 8, back(d) // 2 + 4)
+    shutters = ramp(spec["shutters"], spec["shutters"], spec["shutters"]) if spec.get("shutters") else None
+    if shutters:
+        shutters = [shade(shutters[0], 1.15), shutters[1], shade(shutters[2], 0.7)]
+    box = FLOWERS if spec.get("box") else None
+    curtains = random.Random(seed).choice([C("b04a48"), C("4a6a9a"), C("6a8a4a"), C("a07a3a")])
+    c.shadow(128 + d // 3, GROUND - back(d) // 2, w // 2 + 10, back(d) // 2 + 6, 70)
 
     if spec.get("tower"):
         # A round stair tower at the west corner, its cone roof lit on the left.
-        tx = x0 - 13
-        tw = 15
-        ttop = wall_top - 16
-        c.shade("rect", (tx, ttop, tx + tw, GROUND - 1), stone, light=(-1.0, 0.0), dither=False)
-        for y in range(ttop + 3, GROUND - 1, 5):
-            c.fill("rect", (tx, y, tx + tw, y), shade(stone[2], 0.8))
-        c.shade("ellipse", (tx - 1, GROUND - 4, tx + tw + 1, GROUND + 1), stone, dither=False)
-        c.shade("poly", [(tx - 3, ttop + 1), (tx + tw // 2, ttop - 22), (tx + tw + 3, ttop + 1)], roof, light=(-1.0, -0.2), dither=False)
-        c.shade("ellipse", (tx - 3, ttop - 1, tx + tw + 3, ttop + 3), roof, dither=False)
-        c.fill("line", (tx + tw // 2, ttop - 22, tx + tw // 2, ttop - 27), C("5a4a3a"))
-        window(c, tx + 5, ttop + 8, 5, 8, arched=True)
+        tw = 30
+        tx = x0 - tw + 6
+        ttop = wall_top - 30
+        for x in range(tx, tx + tw):
+            t = (x - tx) / (tw - 1)
+            k = 1.08 - 0.35 * t if t > 0.2 else 0.95 + 0.6 * t
+            for y in range(ttop, GROUND - 1 + int(3 * math.sin(math.pi * t))):
+                row = (y - ttop) // 7
+                joint = (x + row * 5) % 11 == 0 or (y - ttop) % 7 == 6
+                c.put(x, y, shade(stone[2] if joint else stone[1], k))
+        window(c, tx + tw // 2 - 4, ttop + 14, 8, 14, arched=True, sill=False)
+        window(c, tx + tw // 2 - 4, ttop + 48, 8, 14, arched=True, sill=False)
+        apex = (tx + tw // 2, ttop - 44)
+        for x in range(tx - 4, tx + tw + 4):
+            t = (x - (tx - 4)) / (tw + 7)
+            edge_y = ttop + 2 + int(3 * math.sin(math.pi * t))
+            top_y = apex[1] + abs(x - apex[0]) * 44 / (tw / 2 + 4)
+            for y in range(int(top_y), edge_y + 1):
+                band = int((y - apex[1]) // 5)
+                k = 1.1 - 0.4 * t
+                colour = roof[0] if t < 0.35 else roof[1] if t < 0.7 else roof[2]
+                if (y - apex[1]) % 5 == 4:
+                    colour = shade(roof[2], 0.85)
+                elif (x + band * 3) % 7 == 0:
+                    colour = shade(colour, 0.9)
+                c.put(x, y, shade(colour, min(k, 1.05)))
+        c.fill("line", (apex[0], apex[1], apex[0], apex[1] - 9), C("5a4a3a"))
+        c.fill("ellipse", (apex[0] - 2, apex[1] - 12, apex[0] + 2, apex[1] - 8), C("e8c060"))
 
     if spec.get("lean"):
-        # A woodshed against the east side, its roof sloping off it.
-        lx = x1 + d - 2
-        ly = GROUND - back(d - 2)
-        plank_wall(c, lx, lx + 13, ly - 16, ly, ramp("9a7048", "7a5434", "56381e"))
-        c.shade("poly", [(lx - 2, ly - 20), (lx + 16, ly - 13), (lx + 16, ly - 11), (lx - 2, ly - 17)], roof, dither=False)
-        for k in range(3):
-            c.shade("ellipse", (lx + 2 + k * 4, ly - 6, lx + 6 + k * 4, ly - 2), ramp("c8a070", "a07c50", "6e5434"), dither=False)
+        # A woodshed against the east side, stacked with logs under a slope.
+        lx = x1 + d - 4
+        ly = GROUND - back(d - 4)
+        lw = 26
+        planks(c, lx, lx + lw, ly - 30, ly, ramp("9a7048", "7a5434", "56381e"), seed)
+        c.fill("rect", (lx + 3, ly - 24, lx + lw - 3, ly - 2), C("2e2016"))
+        for row in range(3):
+            for k in range(4):
+                cx, cy = lx + 6 + k * 5 + (row % 2) * 2, ly - 6 - row * 6
+                c.fill("ellipse", (cx - 2, cy - 2, cx + 2, cy + 2), C("b8946a"))
+                c.put(cx, cy, C("8a6a44"))
+        plane(c, (lx - 3, ly - 38), (lx + lw + 4, ly - 30), 10, tiles_tex(roof, True, seed + 5, kind))
 
-    # The east side: footing, plaster between posts and rails, its windows.
-    windows = []
-    if d >= 20:
-        windows.append((d // 2 - 4, GROUND - 6 - 16))
-        if spec["storeys"] == 2:
-            windows.append((d // 2 - 4, GROUND - 6 - storey - 15))
+    # The east side, laid flat and then onto its slant.
+    sh = GROUND - wall_top
+    side = Face(d, sh)
+    timber_face(side, d, sh, plaster, BEAM, spec["storeys"], storey, footing_h, stone, seed + 1, braces=False)
+    for floor in range(spec["storeys"]):
+        wy = sh - footing_h - storey * (floor + 1) + 12
+        window(side, d // 2 - 8, wy, 14, 17, shutters=shutters if floor == 0 else None, box=box if floor == 0 else None, curtains=curtains, lintel=BEAM)
+    paste_side(c, x1 + 1, wall_top, side)
 
-    def east(dx, v):
-        if v >= GROUND - 6:
-            course = (v - (GROUND - 6)) % 3 == 2 or (dx + (v // 3) * 3) % 7 == 0
-            return shade(stone[1], 0.78) if course else shade(stone[2], 0.95)
-        for (wx, wy) in windows:
-            colour = side_window(dx, v, wx, wy, 8, 9, glow, C("3a2a1e"), C("6a4428") if spec.get("box") else None)
-            if colour is not None:
-                return colour
-        if dx >= d - 2 or v <= wall_top + 1 or v >= GROUND - 7:
-            return shade(beam, 0.85)
-        if spec["storeys"] == 2 and abs(v - (GROUND - 6 - storey)) <= 1:
-            return shade(beam, 0.85)
-        # A brace across each panel.
-        floor_v = GROUND - 6 - storey if spec["storeys"] == 2 and v < GROUND - 6 - storey else GROUND - 6
-        top_v = wall_top if floor_v == GROUND - 6 - storey or spec["storeys"] == 1 else GROUND - 6 - storey
-        if not windows and abs((v - top_v) - (dx * (floor_v - top_v)) // max(d, 1)) <= 0:
-            return shade(beam, 0.85)
-        return side_plaster if (dx + v) % 9 else shade(side_plaster, 0.95)
+    # The front: the framed wall over the footing.
+    front = Face(fw, sh)
+    timber_face(front, fw, sh, plaster, BEAM, spec["storeys"], storey, footing_h, stone, seed)
+    for (u, v) in front.filled:
+        c.put(x0 + u, wall_top + v, front.img.getpixel((u, v)))
 
-    side(c, x1, d, wall_top, GROUND - 1, east)
-
-    # The front: footing, the framed wall, the floor beam.
-    footing(c, x0, x1, GROUND - 6, GROUND - 1, stone)
-    plaster_wall(c, x0, x1, wall_top, GROUND - 6, plaster, beam)
-    if spec["storeys"] == 2:
-        c.fill("rect", (x0 - 1, GROUND - 6 - storey - 1, x1 + 1, GROUND - 6 - storey + 1), beam)
-        side(c, x1 + 1, d - 1, GROUND - 6 - storey - 1, GROUND - 6 - storey + 1, lambda dx, v: shade(beam, 0.85))
-
-    # The roof: two slopes running back from the gable end.
-    peak = wall_top - (fw // 2 + 3)
-    gable_house_roof(c, x0, x1, wall_top, peak, d, roof, kind, seed)
+    # The roof: two slopes from the ridge, a chimney on the east one, the
+    # gable end with its bargeboards in front.
+    pitch = fw // 2 + 12
+    peak = wall_top - pitch
+    over = 5
+    eave = wall_top + 5
+    left_eave = (x0 - over, eave)
+    right_eave = (x1 + over, eave)
+    plane(c, (mid, peak), left_eave, d + 4, tiles_tex(roof, True, seed, kind))
+    plane(c, (mid, peak), right_eave, d + 4, tiles_tex(roof, False, seed + 1, kind))
+    # The ridge: a row of capping, lit along its top.
+    for u in range(d + 5):
+        c.put(mid + u, peak - back(u) - 1, shade(roof[0], 1.15))
+        c.put(mid + u, peak - back(u), shade(roof[2], 0.7))
+        c.put(mid + u + 1, peak - back(u), shade(roof[1], 0.8))
     chimney_at = None
     if spec.get("chimney"):
-        cx = mid + d // 2 + 2
-        foot = peak - back(cx - mid) + 6
-        chimney_at = box_chimney(c, cx, foot, 12, stone, ember=spec.get("ember", False))
-    gable_end(c, x0, x1, wall_top, peak, lit, beam, roof)
+        uc = round(d * 0.5)
+        ax, ay = mid, peak
+        bx, by = right_eave
+        length = math.hypot(bx - ax, by - ay)
+        ex, ey = (bx - ax) / length, (by - ay) / length
+
+        def foot(x):
+            s = (x - ax - uc) / ex
+            return round(ay + ey * s - uc / 2)
+        chimney_at = box_chimney(c, mid + uc + 3, foot, 26, stone, ember=spec.get("ember", False))
+    # The gable end, plaster and timber.
+    tri = Face(W, H)
+    tri.fill("poly", [(x0, wall_top), (mid, peak + 4), (x1, wall_top)], plaster[1])
+    rr = random.Random(seed + 9)
+    for (x, y) in list(tri.filled):
+        if rr.random() < 0.07:
+            tri.put(x, y, plaster[2] if rr.random() < 0.5 else plaster[0])
+    for (x, y) in tri.filled:
+        c.put(x, y, tri.img.getpixel((x, y)))
+    c.fill("rect", (x0, wall_top - 2, x1, wall_top + 1), BEAM)
+    c.fill("rect", (x0, wall_top - 2, x1, wall_top - 2), shade(BEAM, 1.25))
+    c.fill("rect", (mid - 1, peak + 6, mid + 1, wall_top), BEAM)
+    q = (wall_top - peak) // 2
+    c.fill("line", (mid - 2, wall_top - 4, mid - q + 6, peak + q + 2), BEAM, 2)
+    c.fill("line", (mid + 2, wall_top - 4, mid + q - 6, peak + q + 2), BEAM, 2)
+    if spec.get("dormer") or spec["storeys"] == 2:
+        window(c, mid - 6, wall_top - 26, 12, 14, arched=bool(spec.get("dormer")), curtains=curtains, sill=C("6a5a4a"))
+    else:
+        c.fill("ellipse", (mid - 5, wall_top - 20, mid + 5, wall_top - 10), BEAM)
+        c.fill("ellipse", (mid - 3, wall_top - 18, mid + 3, wall_top - 12), C("f0c870"))
+        c.fill("rect", (mid, wall_top - 18, mid, wall_top - 12), BEAM)
+    # Bargeboards over the gable's edges, carved at the foot.
+    for (a, b) in (((x0 - over - 1, eave + 1), (mid, peak - 1)), ((mid, peak - 1), (x1 + over + 1, eave + 1))):
+        c.fill("line", (a[0], a[1] + 1, b[0], b[1] + 1), shade(roof[2], 0.55), 4)
+        c.fill("line", (a[0], a[1] - 1, b[0], b[1] - 1), C("6a4a30"), 2)
+        c.fill("line", (a[0], a[1] - 1, b[0], b[1] - 1), C("8a6440"), 1)
+    for x in (x0 - over - 2, x1 + over - 1):
+        c.fill("rect", (x, eave, x + 3, eave + 4), C("5a3e28"))
+    c.fill("rect", (mid - 1, peak - 6, mid + 1, peak - 1), C("6a4a30"))
+    c.put(mid, peak - 7, C("e8c060"))
     if chimney_at:
         CHIMNEYS[(0, seed)] = chimney_at
-    if spec.get("dormer") or spec["storeys"] == 2:
-        window(c, mid - 3, wall_top - 12, 6, 7, arched=spec.get("dormer", False))
-    else:
-        c.fill("ellipse", (mid - 2, wall_top - 9, mid + 2, wall_top - 5), C("3a2a1e"))
-        c.put(mid, wall_top - 7, glow)
 
-    # Door and windows on the front.
-    box = [C("e08aa0"), C("f0d060"), C("c0a0f0"), C("f4f0e8")] if spec.get("box") else None
-    shutters = ramp(spec["shutters"], spec["shutters"], spec["shutters"]) if spec.get("shutters") else None
-    if spec.get("sign"):
-        door_x = x0 + 5
-        window(c, x1 - 13, GROUND - 6 - 16, 8, 9, shutters=shutters, box=box)
-    elif fw >= 40:
-        door_x = mid - 5
-        for wx in (x0 + 4, x1 - 12):
-            window(c, wx, GROUND - 6 - 15, 7, 9, shutters=None, box=box)
+    # Door, windows and the rest on the front.
+    floor_y = GROUND - footing_h
+    if spec.get("sign") or fw < 84:
+        door_cx = door(c, x0 + 10, floor_y, 20, 36, round_top=spec["roof"] != "thatch", step=stone[1])
+        window(c, x1 - 26, floor_y - 30, 16, 18, shutters=shutters, box=box, curtains=curtains, lintel=BEAM)
     else:
-        door_x = x0 + 5
-        window(c, x1 - 13, GROUND - 6 - 16, 8, 9, shutters=shutters, box=box)
-    door(c, door_x, GROUND - 6, 10, 16, arched=spec["roof"] != "thatch")
+        door_cx = door(c, mid - 10, floor_y, 20, 36, round_top=spec["roof"] != "thatch", step=stone[1])
+        for wx in (x0 + 10, x1 - 24):
+            window(c, wx, floor_y - 30, 14, 18, box=box, curtains=curtains, lintel=BEAM)
     if spec["storeys"] == 2:
-        for wx in ((x0 + 5, x1 - 13) if fw >= 38 else (mid - 4,)):
-            window(c, wx, GROUND - 6 - storey - 15, 8, 9, box=box)
+        wy = floor_y - storey - 30
+        spots = (x0 + 12, x1 - 26) if fw >= 84 else (mid - 7,)
+        if fw >= 100:
+            spots = (x0 + 12, mid - 7, x1 - 26)
+        for wx in spots:
+            window(c, wx, wy, 14, 18, box=box if wx != mid - 7 else None, curtains=curtains, lintel=BEAM)
     if spec.get("porch"):
-        px0, px1 = door_x - 4, door_x + 14
-        c.shade("poly", [(px0 - 2, GROUND - 25), (px1 + 2, GROUND - 25), (px1, GROUND - 21), (px0, GROUND - 21)], roof, dither=False)
-        box_top(c, px0 - 2, px1 + 2, GROUND - 25, 3, [roof[0]] * 3)
-        for px in (px0, px1 - 1):
-            c.fill("rect", (px, GROUND - 21, px + 1, GROUND - 6), C("5a3e28"))
+        px0, px1 = door_cx - 18, door_cx + 18
+        py = floor_y - 46
+        for px in (px0 + 1, px1 - 3):
+            c.fill("rect", (px, py + 4, px + 2, floor_y), C("6a4a30"))
+            c.fill("rect", (px, py + 4, px, floor_y), C("8a6440"))
+        plane(c, (px0 - 3, py), (px1 + 3, py), 9, tiles_tex(roof, True, seed + 7, kind))
+        c.fill("rect", (px0 - 3, py + 1, px1 + 3, py + 4), shade(roof[2], 0.7))
+        c.fill("rect", (px0 - 3, py + 1, px1 + 3, py + 1), roof[1])
     if spec.get("sign"):
-        sx = x1 + 1
-        c.fill("line", (sx, GROUND - 29, sx + 9, GROUND - 34), C("3a2a1e"))
-        c.shade("rect", (sx + 3, GROUND - 31, sx + 12, GROUND - 23), ramp("c8a070", "a07c50", "6e5434"), dither=False)
-        mark = {"inn": C("e8c060"), "smith": C("9aa4b0"), "bakery": C("e8b070")}[spec["sign"]]
-        c.fill("ellipse", (sx + 5, GROUND - 29, sx + 9, GROUND - 25), mark)
+        sx = x1 + 3
+        sy = floor_y - 52
+        c.fill("rect", (sx, sy, sx + 18, sy + 1), C("2e2420"))
+        c.fill("line", (sx, sy + 8, sx + 8, sy + 1), C("2e2420"))
+        for k in (sx + 5, sx + 15):
+            c.fill("rect", (k, sy + 2, k, sy + 5), C("2e2420"))
+        c.fill("rect", (sx + 3, sy + 6, sx + 18, sy + 19), C("b89060"))
+        c.fill("rect", (sx + 3, sy + 6, sx + 18, sy + 6), C("d8b080"))
+        c.fill("rect", (sx + 3, sy + 19, sx + 18, sy + 19), C("6e5434"))
+        c.fill("rect", (sx + 18, sy + 6, sx + 18, sy + 19), C("6e5434"))
+        mark = spec["sign"]
+        if mark == "inn":
+            c.fill("rect", (sx + 7, sy + 9, sx + 13, sy + 15), C("e8c060"))
+            c.fill("rect", (sx + 14, sy + 10, sx + 15, sy + 13), C("e8c060"))
+            c.fill("rect", (sx + 7, sy + 9, sx + 13, sy + 10), C("fff8e0"))
+        elif mark == "smith":
+            c.fill("rect", (sx + 6, sy + 10, sx + 15, sy + 12), C("9aa4b0"))
+            c.fill("rect", (sx + 9, sy + 13, sx + 12, sy + 16), C("7a8490"))
+            c.fill("rect", (sx + 6, sy + 10, sx + 15, sy + 10), C("d0d8e0"))
+        else:
+            c.fill("ellipse", (sx + 6, sy + 9, sx + 15, sy + 16), C("e0a860"))
+            c.fill("line", (sx + 8, sy + 11, sx + 13, sy + 11), C("f8d8a0"))
     if spec.get("vines"):
-        vines(c, x0, x1, wall_top + 2, GROUND - 6, seed)
+        vines(c, x0 + 2, x1 - 2, wall_top + 4, floor_y, seed, 5)
     c.outline()
-    return c.img
+    DOORS[(0, seed)] = door_cx
+    FOOTPRINTS[(0, seed)] = (x0, x0 + w, d)
+    return c
 
 
 # ------------------------------------------------------------------ elves
-ELF_ROOFS = [ramp("8ac08a", "5e9a68", "3a6a48"), ramp("7ac0b8", "4e9a94", "2e6a6a"), ramp("c8d4dc", "9aa8b8", "6a7888"),
-             ramp("e0b060", "c08a3a", "8a5a24"), ramp("a8c870", "7a9e4a", "4e7030")]
+ELF_ROOFS = [
+    [C("a8d898"), C("7cbc7a"), C("5a9a62"), C("3e7450"), C("2a5440")],
+    [C("9ad8d0"), C("68bab4"), C("4a9894"), C("327472"), C("225656")],
+    [C("dce4ec"), C("b4c0d0"), C("8e9cb0"), C("6a7890"), C("4c5870")],
+    [C("f0c870"), C("d8a448"), C("b47e30"), C("8a5a22"), C("64401a")],
+    [C("c4dc84"), C("98bc5a"), C("74983e"), C("52722c"), C("3a5220")],
+]
 ELF = [dict(form=f, roof=r, w=w) for f, r, w in [
-    ("hall", 0, 60), ("dome", 1, 50), ("spire", 2, 44), ("tiers", 0, 58), ("roots", 4, 52),
-    ("hall", 3, 66), ("dome", 2, 46), ("spire", 1, 40), ("tiers", 4, 62), ("roots", 0, 48),
-    ("crescent", 1, 64), ("hall", 2, 56), ("spire", 3, 46), ("dome", 4, 54), ("crescent", 0, 60)]]
+    ("hall", 0, 136), ("dome", 1, 112), ("spire", 2, 100), ("tiers", 0, 132), ("roots", 4, 118),
+    ("hall", 3, 148), ("dome", 2, 104), ("spire", 1, 94), ("tiers", 4, 140), ("roots", 0, 110),
+    ("crescent", 1, 144), ("hall", 2, 128), ("spire", 3, 104), ("dome", 4, 120), ("crescent", 0, 136)]]
+BIRCH = ramp("f6f2e8", "e0dace", "b4ae9e")
+LIVING = ramp("b0926a", "86684a", "5a4430")
+ELF_GLASS = (C("e4fff8"), C("b8f0e8"), C("80c8c4"))
+ELF_LIGHT = C("c8fff0")
 
 
-def _curve(a, b, n=10, power=1.7, curl=3):
-    """Points along an elven eave from corner `a` up to the peak `b`: low and
-    flat by the corner, sweeping up steeply near the top, the corner itself
-    curled up a little."""
-    pts = []
-    for k in range(n + 1):
-        t = k / n
-        x = a[0] + (b[0] - a[0]) * t
-        y = a[1] + (b[1] - a[1]) * (t ** power)
-        if k == 0:
-            y -= curl
-        pts.append((round(x), round(y)))
-    return pts
-
-
-def leaf_shingles(c, pts, colours, lit=True):
-    """Rounded leaf shingles laid in rows over the pixels `pts`."""
-    inside = set(pts)
-    ys = [p[1] for p in pts]
-    xs = [p[0] for p in pts]
-    dark = shade(colours[2] if not lit else colours[1], 0.82)
-    light = colours[0] if lit else colours[1]
-    for row, y in enumerate(range(min(ys) + 3, max(ys) + 1, 4)):
-        for x in range(min(xs) + (row % 2) * 2, max(xs) + 1, 4):
-            for (dx, dy, tone) in ((0, 0, 2), (3, 0, 2), (1, 1, 2), (2, 1, 2), (1, -2, 0)):
-                if (x + dx, y + dy) in inside:
-                    c.put(x + dx, y + dy, dark if tone == 2 else light)
-
-
-def elf_roof(c, x0, x1, base, height, d, colours, apex_shift=0, curl=3, tip=True):
-    """A sweeping elven hip roof over a body x0..x1 wide and `d` deep: the
-    front face in the light, the east face in shade, the peak over the
-    middle of the body, its eaves curled up at the corners."""
-    fl = (x0 - 6, base)
-    fr = (x1 + 6, base)
-    br = (x1 + 6 + d, base - back(d))
-    apex = ((x0 + x1 + d) // 2 + apex_shift, base - back(d) // 2 - height)
-    left = _curve(fl, apex, curl=curl)
-    right = _curve(fr, apex, curl=curl)
-    far = _curve(br, apex, curl=curl)
-    east = c.shade("poly", right + far[::-1] + [(br[0], br[1] + 2), (fr[0], fr[1] + 2)],
-                   [colours[1], colours[2], shade(colours[2], 0.85)], dither=False)
-    leaf_shingles(c, east, colours, lit=False)
-    front = c.shade("poly", left + right[::-1] + [(fr[0], fr[1] + 2), (fl[0], fl[1] + 2)], colours, dither=False)
-    leaf_shingles(c, front, colours, lit=True)
-    # The hip where the two faces meet, and the curled eave tips.
-    c.fill("line", (fr[0], fr[1] - curl, apex[0], apex[1]), shade(colours[0], 1.12), 1)
-    for (x, y) in (fl, fr, br):
-        c.put(x, y - curl - 1, shade(colours[0], 1.15))
-    if tip:
-        c.fill("line", (apex[0], apex[1], apex[0], apex[1] - 7), C("d8c890"), 1)
-        c.put(apex[0], apex[1] - 8, C("fff0b0"))
-    return apex
-
-
-def elf_house(spec, seed):
-    """An elven house of pale birch and living wood: a sweeping roof of leaf
-    shingles over a body with arched, softly glowing windows; some up on
-    their own roots, some round under a dome, some tall under a spire."""
-    c = Canvas(W, H)
-    w = spec["w"]
-    form = spec["form"]
-    roof = ELF_ROOFS[spec["roof"]]
-    birch = ramp("f4f0e6", "dcd6c8", "aca698")
-    living = ramp("a88a62", "7e6444", "52402a")
-    glow = C("b8f0e8")
-    d = max(14, round(w * 0.34))
-    fw = w - d
-    x0 = 64 - w // 2
-    x1 = x0 + fw
-    mid = (x0 + x1) // 2
-    c.shadow(64 + 3, GROUND - back(d) // 2, w // 2 + 8, back(d) // 2 + 4)
-    base = GROUND
-    if form == "roots":
-        # Up on its own roots: a trunk below, roots splaying into the ground.
-        base = GROUND - 22
-        tx = (x0 + x1 + d) // 2 - 4
-        c.shade("rect", (tx, base - back(d) // 2, tx + 8, GROUND - 3), living, light=(-1.0, 0.0), dither=False)
-        for dx, dy in ((-16, 0), (-8, 1), (8, 0), (15, -3), (4, -6)):
-            c.shade("line", (tx + 4, base + 6, tx + 4 + dx, GROUND - 2 + dy), living, width=3, dither=False)
-        c.fill("line", (tx - 6, base + 2, tx - 6, GROUND - 4), C("8a6a44"), 1)
-        for k in range(4):
-            c.fill("rect", (tx - 7, base + 4 + k * 4, tx - 5, base + 4 + k * 4), C("6a5034"))
-    if form == "dome":
-        # A round house: walls curving away, a dome of shingles over them.
-        cx = 64 + 2
-        rx = w // 2 - 2
-        wall_top = base - 22
-        c.shade("ellipse", (cx - rx, base - 8, cx + rx, base + 1), [birch[1], birch[2], shade(birch[2], 0.8)], dither=False)
-        c.shade("rect", (cx - rx, wall_top, cx + rx, base - 4), birch, light=(-1.0, 0.0))
-        for x in range(cx - rx + 3, cx + rx, 4):
-            c.fill("line", (x, wall_top + 2, x, base - 3 - (abs(x - cx) * 4) // max(rx, 1)), shade(birch[2], 0.85))
-        dome = c.shade("ellipse", (cx - rx - 3, wall_top - rx + 2, cx + rx + 3, wall_top + 8), roof, light=(-0.7, -0.7), dither=False)
-        leaf_shingles(c, dome, roof)
-        for dx in (-rx // 2, 0, rx // 2):
-            c.fill("line", (cx + dx // 3, wall_top - rx + 3, cx + dx, wall_top + 7), shade(roof[2], 0.7))
-        c.fill("line", (cx, wall_top - rx + 2, cx, wall_top - rx - 5), C("d8c890"))
-        door(c, cx - 8, base - 1, 10, 17, wood=living, round_top=True)
-        for wx in (cx - rx + 4, cx + 6):
-            window(c, wx, base - 19, 6, 9, frame=living[2], glow=glow if wx < cx else shade(glow, 0.85), arched=True)
-        vines(c, cx - rx + 2, cx + rx - 2, wall_top + 2, base - 4, seed)
-        lantern(c, cx - rx - 3, base - 22, C("c8fff0"))
-        c.outline()
-        return c.img
-
-    tall = form == "spire"
-    wall_top = base - (26 if not tall else 38)
-    # The east side, then the front, of birch boards.
-    windows = [(d // 2 - 3, base - 20)]
-    if tall:
-        windows.append((d // 2 - 3, wall_top + 6))
-
-    def east(dx, v):
-        for (wx, wy) in windows:
-            if wx - 1 <= dx <= wx + 6 and wy - 3 <= v <= wy + 10:
-                ry = v - (wy + 1)
-                arch = ry >= 0 or (dx - (wx + 2.5)) ** 2 / 12.0 + (ry ** 2) / 9.0 <= 1.0
-                if arch:
-                    edge = dx in (wx - 1, wx + 6) or v == wy + 10 or (ry < 0 and (dx - (wx + 2.5)) ** 2 / 8.0 + (ry ** 2) / 5.0 > 1.0)
-                    return living[2] if edge else (glow if dx < wx + 3 else shade(glow, 0.85))
-        if dx >= d - 3:
-            return living[1] if dx < d - 1 else living[2]
-        return shade(birch[2], 0.92) if dx % 4 == 3 else shade(birch[1], 0.86)
-
-    side(c, x1, d, wall_top, base - 1, east)
-    plank_wall(c, x0 + 2, x1, wall_top, base - 1, birch)
-    # Living posts curving up the corners into the eaves.
-    for x, lean in ((x0 + 1, -1), (x1 - 2, 1)):
-        c.shade("line", (x, base, x, wall_top - 2), living, width=3, dither=False)
-        c.fill("line", (x, wall_top - 2, x + lean * 5, wall_top - 7), living[1], 2)
-    if form == "tiers":
-        elf_roof(c, x0 + 2, x1 - 2, wall_top + 2, 8, d, roof, tip=False)
-        elf_roof(c, x0 + 10, x1 - 10, wall_top - 10, 12, d - 4, roof)
-    elif form == "crescent":
-        apex = elf_roof(c, x0, x1, wall_top + 2, 16, d, roof, apex_shift=-fw // 4, curl=6, tip=False)
-        lantern(c, x1 + 8, wall_top - 2, C("c8fff0"))
+def leaf(colours, s, col, seed, lit):
+    """The colour of the roof at `s` pixels above the eave and `col` along
+    it: rounded leaf scales in staggered rows, each lit on its upper left,
+    darker along its rim, with its own tint; the gaps between in shadow,
+    and now and then a tiny flower growing on the roof."""
+    row = int(s // 5)
+    f = s - row * 5                    # 0 at a scale's rounded foot
+    off = 3.5 if row % 2 else 0.0
+    g = (col + off) % 7
+    index = int((col + off) // 7)
+    dx = g - 3.0
+    t = _h(seed, row, index)
+    base = 1 if lit else 2
+    if t < 0.15:
+        base += 1
+    elif t > 0.85:
+        base -= 1
+    base = max(0, min(base, 3))
+    # The rounded foot of the scale; above it the scale is full width and
+    # tucks under the row above.
+    if f < 3:
+        inside = dx * dx / 12.25 + (3 - f) ** 2 / 9.0 <= 1.0
+        rim = dx * dx / 12.25 + (3 - f) ** 2 / 9.0 > 0.55
     else:
-        elf_roof(c, x0, x1, wall_top + 2, 34 if tall else 20, d, roof)
-    # Arched windows with a soft glow, a round door of living wood.
-    door(c, mid - 5, base - 1, 10, 17, wood=living, round_top=True)
-    if fw >= 36:
-        for wx in (x0 + 6, x1 - 12):
-            window(c, wx, base - 20, 6, 10, frame=living[2], glow=glow, arched=True)
-    else:
-        window(c, x0 + 5, base - 20, 5, 10, frame=living[2], glow=glow, arched=True)
-    if tall:
-        window(c, mid - 3, wall_top + 5, 6, 8, frame=living[2], glow=glow, arched=True)
-    vines(c, x0 + 2, x1 - 2, wall_top, base - 2, seed)
-    lantern(c, x0 - 2, base - 22, C("c8fff0"))
-    if form == "roots":
-        # A little stair up to the door.
-        for k in range(3):
-            c.fill("rect", (mid - 6 - k * 3, base + 2 + k * 6, mid + 2 - k * 3, base + 3 + k * 6), living[1])
-    c.outline()
-    return c.img
+        inside = abs(dx) <= 3.4
+        rim = abs(dx) > 2.6
+    if not inside:
+        return colours[4] if not lit else colours[3]
+    if lit and 0.97 < t and abs(dx) < 0.6 and 2 < f < 3:
+        return C("f4e8f0") if index % 2 else C("f8e070")
+    if rim:
+        return colours[min(base + 1, 4)]
+    if dx < 0 and 1.5 < f < 4:
+        return colours[max(base - 1, 0)]
+    return colours[base]
 
 
-# ------------------------------------------------------------------ dwarves
-DWARF_STONES = [ramp("a8a4a0", "84807c", "5c5854"), ramp("b8a088", "94806a", "6a5a48"), ramp("b8846a", "94644e", "6a4434"),
-                ramp("9a9aa8", "767684", "50505c")]
-DWARF = [dict(form=f, stone=s, w=w) for f, s, w in [
-    ("hall", 0, 70), ("hill", 1, 64), ("forge", 2, 66), ("tower", 3, 44), ("hall", 1, 60),
-    ("turf", 0, 62), ("hill", 2, 58), ("forge", 0, 72), ("tower", 1, 48), ("turf", 3, 66),
-    ("hall", 2, 74), ("hill", 3, 60), ("forge", 1, 62), ("turf", 2, 56), ("tower", 0, 50)]]
+def elf_roof(c, x0, x1, base, height, d, colours, seed, ridge=0.3, sag=4, lift=0, curl=8, finial=True, hang=True):
+    """A sweeping elven roof over a body x0..x1 wide and `d` deep. Its
+    ridge runs across and sags gently between ends that lift (one end may
+    lift far higher, curling up like a leaf); the hips sweep down to wide,
+    deep eaves whose corners turn up into hooks of living wood hung with
+    lanterns. Laid in rows of leaf scales that follow the eaves: the front
+    face in the light, the east in shade, a sliver of the west lit bright.
+    Gilded trim along the hips, and a finial with a glowing seed."""
+    over = 12
+    fl = (x0 - over, base)
+    fr = (x1 + over, base)
+    br = (x1 + over + d, base - back(d))
+    bl = (x0 - over + d, base - back(d))
+    top = base - back(d) // 2 - height
+    centre = (x0 + x1 + d) / 2
+    half = (fr[0] - fl[0]) * ridge / 2
+    r1 = (centre - half, top - lift)
+    r2 = (centre + half, top)
+    span = fr[0] - fl[0]
 
+    def front_eave(x):
+        t = (x - fl[0]) / span
+        return base - curl * abs(2 * t - 1) ** 4
 
-def hip_roof(c, x0, x1, base, height, d, colours, kind="slate", seed=0):
-    """A low hipped roof over a box x0..x1 wide and `d` deep, its ridge
-    running across: the long front slope, the east hip in shade, a sliver of
-    the west hip in the light. Slates in rows, or turf with tufts of grass."""
-    fl, fr = (x0 - 3, base), (x1 + 3, base)
-    br, bl = (x1 + 3 + d, base - back(d)), (x0 - 3 + d, base - back(d))
-    inset = max(d // 2, 6)
-    ridge_y = base - back(d) // 2 - height
-    r1 = (x0 - 3 + d // 2 + inset, ridge_y)
-    r2 = (x1 + 3 + d // 2 - inset, ridge_y)
-    west = c.shade("poly", [fl, r1, bl], [colours[0]] * 3, dither=False)
-    east = c.shade("poly", [fr, r2, br], [colours[2]] * 3, dither=False)
-    front = c.shade("poly", [fl, r1, r2, fr], [colours[1]] * 3, dither=False)
-    r = random.Random(seed)
-    if kind == "turf":
-        for pts, tone in ((front, colours[0]), (east, colours[1]), (west, colours[0])):
-            for (x, y) in pts:
-                if r.random() < 0.12:
-                    c.put(x, y, tone if r.random() < 0.6 else shade(colours[2], 0.8))
-        for x in range(r1[0], r2[0] + 1, 2):
-            c.put(x, ridge_y - 1, C("a8cc6a"))
-            if r.random() < 0.4:
-                c.put(x, ridge_y - 2, C("c8e080"))
-        for x in range(fl[0] + 1, fr[0], 3):
-            c.put(x, base + 1 + (x % 2), C("7aa04e"))
-    else:
-        for y in range(ridge_y + 3, base + 1, 3):
-            t = (y - ridge_y) / max(base - ridge_y, 1)
-            a = round(r1[0] + (fl[0] - r1[0]) * t)
-            b = round(r2[0] + (fr[0] - r2[0]) * t)
-            c.fill("line", (a + 1, y, b - 1, y), shade(colours[2], 0.85), 1)
-            for x in range(a + 2 + (y // 3) % 2 * 2, b - 1, 4):
-                c.put(x, y - 1, shade(colours[2], 0.9))
-        for k in range(3, 30, 3):
-            t = k / 30
-            px = round(fr[0] + (r2[0] - fr[0]) * t)
-            py = round(fr[1] + (r2[1] - fr[1]) * t)
-            dx = round(d * (1 - t) * 0.9)
-            if dx > 1:
-                c.fill("line", (px, py, px + dx, py - back(dx)), shade(colours[2], 0.75), 1)
-        c.fill("line", (fl[0], fl[1], fr[0], fr[1]), shade(colours[2], 0.7), 1)
-    # The ridge and the hips.
-    c.fill("line", (r1[0], ridge_y, r2[0], ridge_y), shade(colours[0], 1.15), 1)
-    c.fill("line", (fr[0], fr[1], r2[0], r2[1]), shade(colours[0], 1.05), 1)
-    c.fill("line", (fl[0], fl[1], r1[0], r1[1]), shade(colours[0], 1.1), 1)
+    def east_eave(x):
+        t = (x - fr[0]) / max(br[0] - fr[0], 1)
+        return fr[1] - (x - fr[0]) / 2 - curl * (t ** 4 + (1 - t) ** 4) * 0.9
+
+    def west_eave(x):
+        t = (x - fl[0]) / max(bl[0] - fl[0], 1)
+        return fl[1] - (x - fl[0]) / 2 - curl * (t ** 4 + (1 - t) ** 4) * 0.9
+
+    def hip(a, b, n=70):
+        # From an eave corner up to a ridge end: low and flat at first,
+        # sweeping up steeply at the last.
+        pts = []
+        for k in range(n + 1):
+            t = k / n
+            x = a[0] + (b[0] - a[0]) * t
+            y = a[1] - curl + (b[1] - a[1] + curl) * (t ** 1.9)
+            pts.append((x, y))
+        return pts
+
+    def ridge_line(n=40):
+        pts = []
+        for k in range(n + 1):
+            t = k / n
+            x = r1[0] + (r2[0] - r1[0]) * t
+            y = r1[1] + (r2[1] - r1[1]) * t + sag * math.sin(math.pi * t)
+            pts.append((x, y))
+        return pts
+
+    h_fl, h_fr, h_br, h_bl = hip(fl, r1), hip(fr, r2), hip(br, r2), hip(bl, r1)
+    rl = ridge_line()
+    faces = (
+        ("west", h_fl + h_bl[::-1], west_eave, fl[0], 1.12),
+        ("east", h_fr + h_br[::-1] + [(br[0], br[1] + 1), (fr[0], fr[1] + 1)], east_eave, fr[0], 0.0),
+        ("front", h_fl + rl + h_fr[::-1] + [(fr[0], base + 1), (fl[0], base + 1)], front_eave, fl[0], 1.0),
+    )
+    for name, poly, eave, origin, _ in faces:
+        mask = Face(W, H)
+        mask.fill("poly", poly, (1, 1, 1, 255))
+        lit = name != "east"
+        for (x, y) in mask.filled:
+            e = eave(x)
+            if y > e + 0.5:
+                continue
+            colour = leaf(colours, e - y, x - origin, seed + (0 if name == "front" else 7 if name == "east" else 13), lit)
+            if name == "west":
+                colour = shade(colour, 1.08)
+            c.put(x, y, colour)
+        if name == "west":
+            continue
+        # The eave: a beam of living wood under the scales, studded with gold.
+        x_from, x_to = (fl[0], fr[0]) if name == "front" else (fr[0], br[0])
+        for x in range(round(x_from), round(x_to) + 1):
+            e = round(eave(x))
+            for k, tone in ((1, LIVING[0] if lit else LIVING[1]), (2, LIVING[1] if lit else LIVING[2]), (3, LIVING[1] if lit else LIVING[2]), (4, LIVING[2])):
+                c.put(x, e + k, tone)
+            c.put(x, e + 5, shade(LIVING[2], 0.7))
+            if x % 8 == 0:
+                c.put(x, e + 2, C("e8c060"))
+                c.put(x, e + 3, C("b89040"))
+    # Gilded trim along the hips and the ridge.
+    for pts, tone in ((h_fl, C("f0dc90")), (h_fr, C("e8d080")), (rl, C("f4e4a0")), (h_br, C("b8a060"))):
+        for (x, y) in pts[2:]:
+            c.put(round(x), round(y), tone)
+            c.put(round(x), round(y) + 1, shade(tone, 0.7))
+    # The corners turn up into hooks that curl back on themselves.
+    hook = ((0, 0), (1, -1), (2, -2), (3, -4), (3, -6), (2, -7), (1, -8), (0, -8), (-1, -7), (-1, -6), (0, -5))
+    for (x, y), way in ((fl, -1), (fr, 1), (br, 1)):
+        ty = round(y - curl + 2)
+        for k, (dx, dy) in enumerate(hook):
+            c.put(x + way * dx, ty + dy, LIVING[0] if k < 6 else LIVING[1])
+            c.put(x + way * dx + way, ty + dy, LIVING[1] if k < 6 else LIVING[2])
+        c.put(x + way * 1, ty - 6, C("e8c060"))
+        if hang:
+            lantern(c, x, ty + 6, ELF_LIGHT, chain=5)
+    # Ends of a lifted ridge curl over too.
+    if lift:
+        for k, (dx, dy) in enumerate(hook):
+            c.put(round(r1[0]) - dx, round(r1[1]) + dy, LIVING[0] if k < 6 else LIVING[1])
+    if finial:
+        ax, ay = round((r1[0] + r2[0]) / 2) if not lift else round(r2[0]), round(min(r1[1], r2[1]) if not lift else r2[1])
+        if not lift:
+            ay = round(r1[1] + sag)
+        c.fill("rect", (ax, ay - 18, ax + 1, ay), C("d8c890"))
+        for dy, w in ((-6, 3), (-11, 2)):
+            c.fill("rect", (ax - w, ay + dy, ax + 1 + w, ay + dy), C("c8b070"))
+        c.fill("ellipse", (ax - 3, ay - 26, ax + 4, ay - 19), C("80e8d8"))
+        c.fill("ellipse", (ax - 1, ay - 25, ax + 1, ay - 23), C("e8fff8"))
+        for way in (-1, 1):
+            for k in range(7):
+                c.put(ax + (1 if way > 0 else 0) + way * (1 + k), ay - 3 - (k * k) // 8, C("98d088") if k < 5 else C("5a9a62"))
     return r1, r2
 
 
-def stone_side(stone, d, v_top, courses=None):
-    """The paint for a stone side face: courses of dressed blocks, quoins at
-    the far corner, all a shade darker than the front."""
-    r = random.Random(d * 31 + v_top)
-    joints = {}
+def elf_house(spec, seed):
+    """An elven house of pale birch and living wood."""
+    c = Face(W, H)
+    w = spec["w"]
+    form = spec["form"]
+    roof = ELF_ROOFS[spec["roof"]]
+    d = round(w * 0.34)
+    fw = w - d
+    x0 = 128 - w // 2
+    x1 = x0 + fw - 1
+    mid = (x0 + x1) // 2
+    c.shadow(128 + d // 3, GROUND - back(d) // 2, w // 2 + 10, back(d) // 2 + 6, 70)
+    base = GROUND
+    if form == "roots":
+        # Up on its own roots: a twisting trunk, roots splaying into the
+        # ground, a little stair of boards up to the door.
+        base = GROUND - 42
+        tx = (x0 + x1 + d) // 2 - 9
+        for x in range(tx, tx + 18):
+            for y in range(base - back(d) // 2, GROUND - 2):
+                twist = (x - tx + (y // 5)) % 9
+                c.put(x, y, LIVING[0] if twist < 3 else LIVING[1] if twist < 7 else LIVING[2])
+        for dx, dy, wid in ((-34, 0, 4), (-20, 2, 4), (20, 1, 4), (32, -4, 3), (8, -8, 3), (-8, -6, 3)):
+            c.fill("line", (tx + 9, base + 14, tx + 9 + dx, GROUND - 2 + dy), LIVING[1], wid)
+            c.fill("line", (tx + 9, base + 14, tx + 9 + dx, GROUND - 3 + dy), LIVING[0], 1)
+        for k in range(6):
+            sx, sy = mid - 20 - k * 4, base + 4 + k * 7
+            c.fill("rect", (sx, sy, sx + 14, sy + 2), LIVING[1])
+            c.fill("rect", (sx, sy, sx + 14, sy), LIVING[0])
+        c.fill("line", (mid - 20, base + 2, mid - 42, GROUND - 2), LIVING[2], 2)
+    if form == "dome":
+        door_cx = _elf_dome(c, w, roof, seed, base)
+        c.outline()
+        DOORS[(1, seed)] = door_cx
+        FOOTPRINTS[(1, seed)] = (128 - w // 2 + 6, 128 + w // 2 - 6, 24)
+        return c
 
-    def paint(dx, v):
-        row = (v - v_top) // 5
-        if row not in joints:
-            joints[row] = r.randrange(0, 5)
-        if dx >= d - 3:
-            return shade(stone[1], 0.86) if (v // 6) % 2 else shade(stone[2], 0.95)
-        if (v - v_top) % 5 == 4:
-            return shade(stone[2], 0.62)
-        if (dx + joints[row]) % 7 == 0:
-            return shade(stone[2], 0.66)
-        return shade(stone[1], 0.82) if (dx + v) % 11 else shade(stone[1], 0.76)
-    return paint
+    tall = form == "spire"
+    wall_top = base - (48 if not tall else 76)
+    wall_h = base - wall_top
+    # The east side, birch boards with an arched window and its corner post.
+    side = Face(d, wall_h)
+    planks(side, 0, d - 1, 0, wall_h - 1, BIRCH, seed + 1, width=6)
+    window(side, d // 2 - 7, wall_h - 38, 13, 24, frame=LIVING[2], glass=ELF_GLASS, arched=True, sill=LIVING[1])
+    if tall:
+        window(side, d // 2 - 6, 10, 11, 20, frame=LIVING[2], glass=ELF_GLASS, arched=True, sill=LIVING[1])
+    for x in (d - 4, d - 3, d - 2, d - 1):
+        side.fill("rect", (x, 0, x, wall_h - 1), LIVING[0] if x == d - 4 else LIVING[1] if x < d - 1 else LIVING[2])
+    paste_side(c, x1 + 1, wall_top, side)
+    # The front.
+    planks(c, x0, x1, wall_top, base - 1, BIRCH, seed, width=6)
+    c.fill("rect", (x0, base - 4, x1, base - 1), LIVING[2])
+    c.fill("rect", (x0, base - 4, x1, base - 4), LIVING[1])
+    # Living posts twisting up the corners and branching into the eaves.
+    for x, lean in ((x0, -1), (x1 - 3, 1)):
+        for y in range(wall_top - 4, base):
+            k = (y // 4) % 3
+            c.fill("rect", (x, y, x + 3, y), LIVING[1])
+            c.put(x + k, y, LIVING[0])
+            c.put(x + 3, y, LIVING[2])
+        c.fill("line", (x + 1, wall_top + 2, x + 1 + lean * 9, wall_top - 8), LIVING[1], 2)
+        c.fill("line", (x + 1 + lean * 9, wall_top - 8, x + 1 + lean * 12, wall_top - 7), LIVING[0], 1)
+    if form == "tiers":
+        elf_roof(c, x0, x1, wall_top + 3, 22, d, roof, seed, ridge=0.45, sag=2, curl=7, finial=False)
+        # The upper tier on a short drum of birch.
+        ux0, ux1 = x0 + 22, x1 - 22
+        drum_top = wall_top - 34
+        side2 = Face(d - 10, 24)
+        planks(side2, 0, d - 11, 0, 23, BIRCH, seed + 4, width=6)
+        paste_side(c, ux1 + 1, drum_top + back(5) + 4, side2)
+        planks(c, ux0, ux1, drum_top + 4, drum_top + 27, BIRCH, seed + 3, width=6)
+        for wx in range(ux0 + 6, ux1 - 8, 14):
+            window(c, wx, drum_top + 9, 7, 12, frame=LIVING[2], glass=ELF_GLASS, arched=True, sill=False)
+        elf_roof(c, ux0, ux1, drum_top + 6, 40, d - 10, roof, seed + 2, ridge=0.15, curl=7, hang=False)
+    elif form == "crescent":
+        elf_roof(c, x0, x1, wall_top + 3, 40, d, roof, seed, ridge=0.55, sag=10, lift=34, curl=12)
+    else:
+        elf_roof(c, x0, x1, wall_top + 3, 96 if tall else 54, d, roof, seed, ridge=0.0 if tall else 0.32, sag=0 if tall else 5, curl=12 if tall else 10)
+    # A round door of living wood under an arch of leaves, arched windows.
+    door_cx = door(c, mid - 10, base - 3, 20, 36, wood=ramp("a07a50", "7a5a3a", "54402a"), round_top=True, surround=LIVING[1], step=LIVING[0])
+    for k in range(14):
+        a = math.pi * k / 13
+        c.put(round(door_cx + math.cos(a) * 14), round(base - 3 - 26 - math.sin(a) * 14) + 6, C("6aa850") if k % 2 else C("98d078"))
+    if fw >= 84:
+        for wx in (x0 + 10, x1 - 22):
+            window(c, wx, base - 34, 13, 24, frame=LIVING[2], glass=ELF_GLASS, arched=True, sill=LIVING[1])
+    else:
+        window(c, x0 + 8, base - 34, 11, 22, frame=LIVING[2], glass=ELF_GLASS, arched=True, sill=LIVING[1])
+    if tall:
+        window(c, mid - 7, wall_top + 8, 13, 22, frame=LIVING[2], glass=ELF_GLASS, arched=True, sill=LIVING[1])
+    vines(c, x0 + 3, x1 - 3, wall_top + 2, base - 4, seed, 5)
+    c.outline()
+    DOORS[(1, seed)] = door_cx
+    FOOTPRINTS[(1, seed)] = (x0, x0 + w, d) if form != "roots" else (mid - 24, mid + d + 12, d)
+    return c
+
+
+def _elf_dome(c, w, roof, seed, base):
+    """A round house: birch walls curving away, a dome of leaf shingles in
+    rings, ribs of living wood rising to a finial."""
+    cx = 128
+    rx = w // 2 - 6
+    ry = rx // 3
+    wall_top = base - 40
+    # Walls: a drum, lit on the left, boards curving round.
+    for x in range(cx - rx, cx + rx + 1):
+        t = (x - cx) / rx
+        bottom = base - ry + round(ry * math.sqrt(max(0.0, 1 - t * t)))
+        light = 1.06 - 0.32 * (t + 1) / 2
+        board = int((math.asin(max(-1.0, min(1.0, t))) + 2) * 14) % 2
+        tone = BIRCH[1] if board else BIRCH[0]
+        for y in range(wall_top - ry, bottom + 1):
+            c.put(x, y, shade(tone, light) if abs(t) < 0.97 else shade(BIRCH[2], light))
+        for k in range(3):
+            c.put(x, bottom - k, shade(LIVING[2 if k < 2 else 1], light))
+    # The dome: rings of leaves, wider at the foot.
+    top = wall_top - ry - rx + 4
+    for y in range(top, wall_top + 3):
+        v = (y - top) / (wall_top + 2 - top)
+        half = (rx + 6) * math.sin(math.acos(max(-1.0, 1 - v)))
+        for x in range(round(cx - half), round(cx + half) + 1):
+            t = (x - cx) / max(half, 1)
+            lit = t < 0.25
+            s = (wall_top + 2 - y) * 1.0 + (1 - math.sqrt(max(0.0, 1 - t * t))) * 8
+            colour = leaf(roof, s, (x - cx) * (1.4 - v * 0.6) + 200, seed, lit)
+            if t > 0.65:
+                colour = shade(colour, 0.9)
+            c.put(x, y, colour)
+    # Ribs of living wood up the dome.
+    for k in (-0.62, -0.2, 0.2, 0.62):
+        for y in range(top + 2, wall_top + 2):
+            v = (y - top) / (wall_top + 2 - top)
+            half = (rx + 6) * math.sin(math.acos(max(-1.0, 1 - v)))
+            c.put(round(cx + k * half), y, LIVING[1] if k < 0 else LIVING[2])
+    for x in range(cx - rx - 6, cx + rx + 7):
+        c.put(x, wall_top + 3, LIVING[1])
+        c.put(x, wall_top + 4, LIVING[2])
+    c.fill("rect", (cx, top - 16, cx + 1, top), C("d8c890"))
+    c.fill("ellipse", (cx - 3, top - 24, cx + 4, top - 17), C("80e8d8"))
+    c.fill("ellipse", (cx - 1, top - 23, cx + 1, top - 21), C("e8fff8"))
+    door_cx = door(c, cx - 14, base - 3, 20, 34, wood=ramp("a07a50", "7a5a3a", "54402a"), round_top=True, surround=LIVING[1], step=LIVING[0])
+    for wx in (cx - rx + 8, cx + 14):
+        window(c, wx, base - 34, 12, 22, frame=LIVING[2], glass=ELF_GLASS, arched=True, sill=LIVING[1])
+    vines(c, cx - rx + 4, cx + rx - 4, wall_top - ry + 2, base - 6, seed, 5)
+    lantern(c, cx - rx - 4, wall_top + 10, ELF_LIGHT)
+    lantern(c, cx + rx + 4, wall_top + 10, ELF_LIGHT)
+    return door_cx
+
+
+# ------------------------------------------------------------------ dwarves
+DWARF_STONES = [ramp("b0aca8", "8a8682", "5e5a56"), ramp("c0a890", "9c8670", "6e5c4a"), ramp("c08c70", "9a6a52", "6c4636"),
+                ramp("a2a2b0", "7c7c8a", "52525e")]
+DWARF = [dict(form=f, stone=s, w=w) for f, s, w in [
+    ("hall", 0, 156), ("hill", 1, 140), ("forge", 2, 150), ("tower", 3, 96), ("hall", 1, 136),
+    ("turf", 0, 140), ("hill", 2, 128), ("forge", 0, 160), ("tower", 1, 104), ("turf", 3, 146),
+    ("hall", 2, 164), ("hill", 3, 132), ("forge", 1, 140), ("turf", 2, 126), ("tower", 0, 108)]]
+SLATE = ramp("767a88", "565a68", "3a3e4a")
+TURF = ramp("94ba62", "6e9448", "4a7032")
+WARM = (C("ffd890"), C("ffb860"), C("e08838"))
+
+
+def quoins(c, x, y0, y1, stone, wide=7):
+    for y in range(y0, y1, 9):
+        w = wide if (y // 9) % 2 else wide - 3
+        c.fill("rect", (x, y, x + w, min(y + 7, y1)), stone[0])
+        c.fill("rect", (x, y, x + w, y), shade(stone[0], 1.12))
+        c.fill("rect", (x, min(y + 7, y1), x + w, min(y + 7, y1)), shade(stone[2], 0.75))
+
+
+def hip_roof(c, x0, x1, base, height, d, colours, kind, seed):
+    """A low hipped roof, its ridge running across: the front slope, the
+    east hip in shade, a sliver of the west hip in the light."""
+    over = 5
+    fl, fr = (x0 - over, base), (x1 + over, base)
+    br, bl = (x1 + over + d, base - back(d)), (x0 - over + d, base - back(d))
+    inset = max(d // 2 + 4, 10)
+    ridge_y = base - back(d) // 2 - height
+    r1 = (x0 - over + d // 2 + inset, ridge_y)
+    r2 = (x1 + over + d // 2 - inset, ridge_y)
+    r = random.Random(seed)
+    for pts, name in (([fl, r1, bl], "west"), ([fr, r2, br], "east"), ([fl, r1, r2, fr], "front")):
+        mask = Face(W, H)
+        mask.fill("poly", pts, (1, 1, 1, 255))
+        lit = {"west": 1.08, "front": 1.0, "east": 0.78}[name]
+        for (x, y) in mask.filled:
+            if name == "east":
+                s = (fr[1] - (x - fr[0]) / 2) - y
+            else:
+                s = base - y
+            if kind == "turf":
+                n = _h(seed, x // 2, int(s) // 2)
+                colour = colours[0] if n < 0.35 else colours[1] if n < 0.8 else colours[2]
+                if n > 0.97:
+                    colour = C("f0e070") if (x + y) % 2 else C("f4f0f0")
+            else:
+                row = int(s // 5)
+                g = (x + row * 4) % 9
+                colour = colours[1] if (s % 5) > 1.2 else colours[0]
+                if (s % 5) < 0.8:
+                    colour = shade(colours[2], 0.85)
+                if g == 0:
+                    colour = shade(colours[2], 0.9)
+                colour = shade(colour, 1 + (_h(seed, row, (x + row * 4) // 9) - 0.5) * 0.12)
+            c.put(x, y, shade(colour, lit))
+    if kind == "turf":
+        # Earth and roots showing under the turf along the eaves, tufts on top.
+        for x in range(fl[0], fr[0] + 1):
+            c.put(x, base + 1, C("6a4a30"))
+            c.put(x, base + 2, C("4a3420"))
+            if x % 5 == 0:
+                c.put(x, base + 3, C("4a3420"))
+        for x in range(fr[0], br[0] + 1):
+            y = fr[1] - (x - fr[0]) // 2
+            c.put(x, y + 1, C("5a3e28"))
+            c.put(x, y + 2, C("3e2c1c"))
+        for x in range(r1[0] - 4, r2[0] + 5, 2):
+            c.put(x, ridge_y - 1, C("b4d878"))
+            if r.random() < 0.5:
+                c.put(x, ridge_y - 2, C("c8e890"))
+            if r.random() < 0.12:
+                c.put(x + 1, ridge_y - 3, C("f0e070"))
+    else:
+        c.fill("line", (fl[0], fl[1] + 1, fr[0], fr[1] + 1), shade(colours[2], 0.6), 2)
+        c.fill("line", (fr[0], fr[1] + 1, br[0], br[1] + 1), shade(colours[2], 0.5), 2)
+        c.fill("line", (r1[0], ridge_y, r2[0], ridge_y), shade(colours[0], 1.2), 1)
+        c.fill("line", (r1[0], ridge_y + 1, r2[0], ridge_y + 1), shade(colours[2], 0.8), 1)
+        c.fill("line", (fr[0], fr[1], r2[0], r2[1]), shade(colours[0], 1.1), 1)
+        c.fill("line", (fl[0], fl[1], r1[0], r1[1]), shade(colours[0], 1.15), 1)
+    return r1, r2
 
 
 def dwarf_house(spec, seed):
-    """A dwarven house of dressed stone: deep warm windows, an iron-banded
-    door under carved runes, low slate or turf roofs over thick walls, forges
-    with ember-lit chimneys, square towers and halls dug into the hill."""
-    c = Canvas(W, H)
+    """A dwarven house of dressed stone."""
+    c = Face(W, H)
     w = spec["w"]
     stone = DWARF_STONES[spec["stone"]]
     form = spec["form"]
-    iron = C("4a4e56")
-    warm = C("ffb860")
     if form == "hill":
-        # Dug into the hillside: a grassy mound lit from the left, a stone
-        # face cut into it with a deep doorway.
-        x0, x1 = 64 - w // 2, 64 + w // 2
-        c.shadow(66, GROUND - 2, w // 2 + 10, 6)
-        grass = ramp("7aa04e", "5a8040", "3c5c30")
-        mound = c.shade("ellipse", (x0 - 10, GROUND - 52, x1 + 14, GROUND + 14), grass, light=(-0.8, -0.6))
-        r = random.Random(seed)
-        for (x, y) in mound:
-            if y < GROUND - 1 and r.random() < 0.06:
-                c.put(x, y, C("8ab858") if x < 64 else C("4a7038"))
-        for y in range(GROUND - 1, GROUND + 15):
-            for x in range(0, W):
-                if (x, y) in c.filled:
-                    c.img.putpixel((x, y), (0, 0, 0, 0))
-                    c.filled.discard((x, y))
-        # The cut stone face, a little set into the slope.
-        side(c, 64 + 18, 5, GROUND - 30, GROUND - 1, stone_side(stone, 5, GROUND - 30))
-        stone_wall(c, 64 - 18, 64 + 18, GROUND - 28, GROUND - 1, stone)
-        c.shade("ellipse", (64 - 20, GROUND - 36, 64 + 20, GROUND - 20), stone, dither=False)
-        for k in range(7):
-            c.put(64 - 6 + k * 2, GROUND - 31, C("e8c060") if k % 2 else shade(stone[2], 0.7))
-        door(c, 64 - 7, GROUND - 1, 14, 18, iron=True, round_top=True)
-        window(c, 64 - 16, GROUND - 18, 5, 6, frame=iron, glow=warm)
-        window(c, 64 + 11, GROUND - 18, 5, 6, frame=iron, glow=warm)
-        CHIMNEYS[(2, seed)] = box_chimney(c, x1 - 4, GROUND - 40, 12, stone)
+        _dwarf_hill(c, spec, seed, stone)
         c.outline()
-        return c.img
-
-    d = max(16, round(w * 0.36)) if form != "tower" else 18
+        return c
+    d = round(w * 0.36) if form != "tower" else 36
     fw = w - d
-    x0 = 64 - w // 2
-    x1 = x0 + fw
+    x0 = 128 - w // 2
+    x1 = x0 + fw - 1
     mid = (x0 + x1) // 2
-    height = 34 if form != "tower" else 60
+    height = 62 if form != "tower" else 124
     top = GROUND - height
-    c.shadow(64 + 4, GROUND - back(d) // 2, w // 2 + 8, back(d) // 2 + 4)
-    # The east wall, then the front, heavy blocks with corner quoins.
-    east = stone_side(stone, d, top)
-    windows = [] if d < 16 else [(d // 2 - 3, GROUND - 24)]
+    c.shadow(128 + d // 3, GROUND - back(d) // 2, w // 2 + 10, back(d) // 2 + 6, 70)
+    # The east wall, laid flat with its windows, then onto its slant.
+    side = Face(d, height)
+    blocks(side, 0, d - 1, 0, height - 1, stone, seed + 1)
+    quoins(side, d - 7, 0, height - 1, stone)
+    window(side, d // 2 - 8, height - 40, 12, 14, frame=IRON, glass=WARM, sill=stone[0], lintel=shade(stone[2], 0.8))
     if form == "tower":
-        windows.append((d // 2 - 3, top + 10))
-
-    def east_wall(dx, v):
-        for (wx, wy) in windows:
-            colour = side_window(dx, v, wx, wy, 6, 7, warm, iron)
-            if colour is not None:
-                return colour
-        return east(dx, v)
-
-    side(c, x1, d, top, GROUND - 1, east_wall)
-    stone_wall(c, x0, x1, top, GROUND - 1, stone)
-    for x in (x0, x1 - 4):
-        for y in range(top, GROUND, 6):
-            c.shade("rect", (x, y, x + 4, y + 4), [stone[0], stone[0], stone[1]], dither=False)
+        window(side, d // 2 - 8, 26, 12, 14, frame=IRON, glass=WARM, sill=stone[0], lintel=shade(stone[2], 0.8))
+    paste_side(c, x1 + 1, top, side)
+    blocks(c, x0, x1, top, GROUND - 1, stone, seed)
+    quoins(c, x0, top, GROUND - 1, stone)
+    quoins(c, x1 - 6, top, GROUND - 1, stone)
+    # A plinth of bigger blocks along the foot.
+    c.fill("rect", (x0 - 1, GROUND - 7, x1 + 1, GROUND - 1), shade(stone[1], 0.9))
+    c.fill("rect", (x0 - 1, GROUND - 7, x1 + 1, GROUND - 7), shade(stone[0], 1.1))
     chimney_at = None
     if form == "tower":
-        # A flat roof walked behind battlements on the front and east.
-        box_top(c, x0, x1, top, d, [shade(stone[1], 0.9)] * 3)
-        for k in range(2, d, 4):
-            c.fill("line", (x0 + k, top - back(k), x1 + k, top - back(k)), shade(stone[2], 0.8), 1)
-        for x in range(x0 - 1, x1, 6):
-            c.shade("rect", (x, top - 6, x + 3, top), stone, dither=False)
-        for k in range(3, d, 5):
-            yy = top - back(k)
-            c.shade("rect", (x1 + k - 1, yy - 6, x1 + k + 1, yy), [stone[1], stone[2], stone[2]], dither=False)
-        c.fill("rect", (x0 - 1, top, x1 + 1, top + 1), shade(stone[2], 0.7))
-        # A banner pole on the roof.
+        # A flat roof walked behind battlements on the front and east, a
+        # hatch, and a banner pole.
+        for u in range(d):
+            for x in range(x0, x1 + 1):
+                y = top - back(u)
+                plank = (u // 4) % 2
+                c.put(x + u, y, shade(C("8a6a4a") if plank else C("7a5c40"), 1.0 - u * 0.004))
+        c.fill("rect", (x0 + 16, top - 14, x0 + 28, top - 9), C("4a3424"))
+        for x in range(x0 - 2, x1 + 2, 9):
+            c.fill("rect", (x, top - 10, x + 5, top), stone[0])
+            c.fill("rect", (x + 5, top - 10, x + 5, top), stone[1])
+            c.fill("rect", (x, top - 10, x + 5, top - 10), shade(stone[0], 1.12))
+        c.fill("rect", (x0 - 2, top - 2, x1 + 2, top + 2), stone[1])
+        c.fill("rect", (x0 - 2, top - 2, x1 + 2, top - 2), shade(stone[0], 1.12))
+        for u in range(0, d, 8):
+            yy = top - back(u)
+            c.fill("rect", (x1 + u, yy - 10, x1 + u + 3, yy), shade(stone[1], 0.85))
+            c.fill("rect", (x1 + u + 4, yy - 12, x1 + u + 4, yy - 1), shade(stone[2], 0.8))
         px = x0 + fw // 2 + d // 2
         py = top - back(d) // 2
-        c.fill("line", (px, py, px, py - 18), C("5a4a3a"))
-        c.fill("poly", [(px + 1, py - 18), (px + 9, py - 15), (px + 1, py - 12)], C("c04a3a"))
+        c.fill("rect", (px, py - 34, px + 1, py), C("5a4a3a"))
+        c.fill("poly", [(px + 2, py - 34), (px + 20, py - 30), (px + 2, py - 22)], C("b8443a"))
+        c.fill("line", (px + 2, py - 33, px + 14, py - 30), C("d86a5a"))
+        c.put(px + 7, py - 29, C("e8c060"))
     elif form == "turf":
-        hip_roof(c, x0, x1, top + 2, 12, d, ramp("8ab05a", "668a44", "466a30"), kind="turf", seed=seed)
+        hip_roof(c, x0, x1, top + 3, 20, d, TURF, "turf", seed)
     else:
-        r1, r2 = hip_roof(c, x0, x1, top + 2, 12, d, ramp("6a6e7a", "4e525e", "343842"), seed=seed)
+        r1, r2 = hip_roof(c, x0, x1, top + 3, 20, d, SLATE, "slate", seed)
         if form == "forge":
-            chimney_at = box_chimney(c, r2[0] - 6, r2[1] + 6, 20, stone, ember=True)
+            ridge = r2[1]
+            chimney_at = box_chimney(c, r2[0] - 16, lambda x: ridge + 14, 40, stone, ember=True, deep=8, width=14)
     if chimney_at:
         CHIMNEYS[(2, seed)] = chimney_at
+    floor_y = GROUND - 7
     if form == "forge":
-        # The forge mouth glowing on the front.
-        c.fill("rect", (x0 + 5, GROUND - 14, x0 + 15, GROUND - 6), C("2a1a14"))
-        c.fill("rect", (x0 + 6, GROUND - 10, x0 + 14, GROUND - 7), C("ff8a30"))
-        c.put(x0 + 9, GROUND - 9, C("ffe080"))
-        c.fill("rect", (x0 + 4, GROUND - 16, x0 + 16, GROUND - 15), shade(stone[2], 0.6))
-    door_x = mid - 7 if form != "forge" else x1 - 18
-    door(c, door_x, GROUND - 1, 14, 19, wood=ramp("7a5434", "5a3c24", "3a2616"), iron=True, round_top=True)
-    if form != "forge" and fw >= 40:
-        for wx in (x0 + 6, x1 - 12):
-            window(c, wx, GROUND - 24, 6, 7, frame=iron, glow=warm)
+        # The forge mouth glowing on the front, an anvil before it.
+        fx = x0 + 12
+        c.fill("rect", (fx - 3, floor_y - 30, fx + 24, floor_y - 27), shade(stone[2], 0.6))
+        c.fill("ellipse", (fx, floor_y - 26, fx + 21, floor_y - 6), C("2a1a14"))
+        c.fill("rect", (fx, floor_y - 16, fx + 21, floor_y), C("2a1a14"))
+        for y in range(floor_y - 14, floor_y):
+            for x in range(fx + 3, fx + 19):
+                t = (y - (floor_y - 14)) / 14
+                c.lit(x, y, C("ffd060") if t > 0.7 and (x + y) % 3 else C("ff8a30") if t > 0.35 else C("c04a20"))
+        c.fill("rect", (fx + 4, floor_y + 1, fx + 18, floor_y + 4), C("4a4e56"))
+        c.fill("rect", (fx + 8, floor_y - 3, fx + 14, floor_y), C("5a5e66"))
+        c.fill("rect", (fx + 2, floor_y - 6, fx + 20, floor_y - 3), C("6a6e76"))
+        c.fill("rect", (fx + 2, floor_y - 6, fx + 20, floor_y - 6), C("a8b0b8"))
+    door_x = mid - 12 if form != "forge" else x1 - 34
+    door_cx = door(c, door_x, floor_y, 24, 38, wood=ramp("7a5434", "5a3c24", "3a2616"), iron=True, round_top=True, surround=shade(stone[2], 0.9), step=stone[0])
+    if form != "forge" and fw >= 86:
+        for wx in (x0 + 12, x1 - 26):
+            window(c, wx, floor_y - 34, 13, 15, frame=IRON, glass=WARM, sill=stone[0], lintel=shade(stone[2], 0.8))
     if form == "tower":
-        window(c, mid - 3, top + 10, 6, 7, frame=iron, glow=warm)
-        window(c, mid - 3, top + 26, 6, 7, frame=iron, glow=warm)
-    # Carved runes over the door, a shield banner beside it.
-    for k in range(5):
-        c.put(door_x + 3 + k * 2, GROUND - 24, C("e8c060") if k % 2 else shade(stone[2], 0.7))
-    bx = x1 + 3
-    by = GROUND - 30 - 2
-    c.shade("poly", [(bx, by), (bx + 6, by - 3), (bx + 6, by + 5), (bx + 3, by + 9), (bx, by + 8)], ramp("c04a3a", "9a3428", "6a2018"), dither=False)
-    c.put(bx + 3, by + 3, C("e8c060"))
+        window(c, mid - 6, top + 24, 12, 15, frame=IRON, glass=WARM, sill=stone[0], lintel=shade(stone[2], 0.8))
+        window(c, mid - 6, top + 56, 12, 15, frame=IRON, glass=WARM, sill=stone[0], lintel=shade(stone[2], 0.8))
+    # Carved runes over the door and a shield on the corner.
+    for k in range(7):
+        rx = door_cx - 12 + k * 4
+        c.fill("rect", (rx, floor_y - 48, rx + 1, floor_y - 45), C("e8c060") if k % 2 else shade(stone[2], 0.6))
+    bx, by = x1 + 5, floor_y - 54
+    c.fill("poly", [(bx, by), (bx + 10, by - 5), (bx + 10, by + 8), (bx + 5, by + 15), (bx, by + 13)], C("9a3428"))
+    c.fill("poly", [(bx, by), (bx + 5, by - 2), (bx + 5, by + 14), (bx, by + 13)], C("c04a3a"))
+    c.fill("rect", (bx + 3, by + 3, bx + 6, by + 6), C("e8c060"))
     c.outline()
-    return c.img
+    DOORS[(2, seed)] = door_cx
+    FOOTPRINTS[(2, seed)] = (x0, x0 + w, d)
+    return c
+
+
+def _dwarf_hill(c, spec, seed, stone):
+    """A hall dug into the hillside: a grassy mound lit from the left, a
+    carved stone face with a deep doorway and runes, a chimney poking out
+    of the turf."""
+    w = spec["w"]
+    x0, x1 = 128 - w // 2, 128 + w // 2
+    c.shadow(132, GROUND - 4, w // 2 + 14, 9, 70)
+    r = random.Random(seed)
+    top = GROUND - 92
+    for y in range(top, GROUND):
+        v = (y - top) / (GROUND - top)
+        half = (w // 2 + 10) * math.sqrt(max(0.0, 1 - (1 - v) ** 2))
+        cx = 132
+        for x in range(round(cx - half), round(cx + half) + 1):
+            t = (x - cx) / max(half, 1)
+            light = (-t * 0.7 - (1 - v) * 0.8)
+            colour = TURF[0] if light > 0.15 else TURF[1] if light > -0.45 else TURF[2]
+            n = r.random()
+            if n < 0.08:
+                colour = shade(colour, 1.1)
+            elif n < 0.14:
+                colour = shade(colour, 0.88)
+            elif n < 0.145:
+                colour = C("f0e070")
+            c.put(x, y, colour)
+    # The stone face cut into it, its east cheek going back.
+    fx0, fx1 = 128 - 30, 128 + 30
+    ftop = GROUND - 56
+    side = Face(10, 56)
+    blocks(side, 0, 9, 0, 55, stone, seed + 1)
+    paste_side(c, fx1 + 1, ftop, side, 0.7)
+    blocks(c, fx0, fx1, ftop, GROUND - 1, stone, seed)
+    for x in range(fx0 - 4, fx1 + 5):
+        t = (x - (fx0 - 4)) / (fx1 - fx0 + 8)
+        y = ftop - round(16 * math.sin(math.pi * t))
+        for k in range(6):
+            c.put(x, y + k, shade(stone[0] if k < 2 else stone[1], 1.0 - 0.15 * t))
+    for k in range(9):
+        c.fill("rect", (128 - 17 + k * 4, ftop - 6, 128 - 16 + k * 4, ftop - 3), C("e8c060") if k % 2 else shade(stone[2], 0.6))
+    door_cx = door(c, 128 - 13, GROUND - 3, 26, 40, wood=ramp("7a5434", "5a3c24", "3a2616"), iron=True, round_top=True, surround=shade(stone[2], 0.9), step=stone[0])
+    for wx in (fx0 + 4, fx1 - 15):
+        window(c, wx, GROUND - 36, 11, 13, frame=IRON, glass=WARM, sill=stone[0])
+    CHIMNEYS[(2, seed)] = box_chimney(c, x1 - 30, lambda x: top + 26, 24, stone, deep=6, width=11)
+    DOORS[(2, seed)] = door_cx
+    FOOTPRINTS[(2, seed)] = (x0 + 6, x1 - 6, 30)
 
 
 # ------------------------------------------------------------------ goblins
-def goblin_tent(kind, seed):
-    c = Canvas(W, H)
+HIDES = [ramp("c0a070", "9a7c52", "6e5636"), ramp("948460", "726446", "4e4432"), ramp("aa6a50", "86503c", "5a3426")]
+POLE = ramp("9a7a50", "76583a", "523c26")
+
+
+def hide(c, pts, colours, seed, light=(-0.8, -0.3)):
+    """A stretch of hide: shaded, mottled."""
+    mask = Face(W, H)
+    mask.fill("poly", pts, (1, 1, 1, 255))
+    if not mask.filled:
+        return
+    xs = [p[0] for p in mask.filled]
+    ys = [p[1] for p in mask.filled]
+    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    rx, ry = max((max(xs) - min(xs)) / 2, 1), max((max(ys) - min(ys)) / 2, 1)
     r = random.Random(seed)
-    hides = [ramp("b89a6a", "947850", "6a5434"), ramp("8a7a5a", "6a5c42", "4a4030"), ramp("a0624a", "7e4836", "543024")]
-    pole = ramp("8a6a44", "6a4e30", "4a3420")
-    c.shadow(64, GROUND, 34 if kind != "leader" else 54, 5)
+    for (x, y) in mask.filled:
+        t = (x - cx) / rx * light[0] + (y - cy) / ry * light[1]
+        colour = colours[0] if t > 0.3 else colours[2] if t < -0.4 else colours[1]
+        if _h(seed, x // 6, y // 5) < 0.12:
+            colour = shade(colour, 0.9)
+        if r.random() < 0.03:
+            colour = shade(colour, 1.1)
+        c.put(x, y, colour)
+
+
+def stitch(c, a, b, colour=C("3a2a1a")):
+    n = int(max(abs(b[0] - a[0]), abs(b[1] - a[1])))
+    for k in range(0, n, 3):
+        t = k / max(n, 1)
+        x = round(a[0] + (b[0] - a[0]) * t)
+        y = round(a[1] + (b[1] - a[1]) * t)
+        c.put(x, y, colour)
+        c.put(x + 1, y, colour)
+
+
+def skull(c, x, y):
+    c.fill("ellipse", (x - 4, y - 4, x + 4, y + 3), C("e8e0cc"))
+    c.fill("rect", (x - 2, y + 3, x + 2, y + 5), C("d0c8b4"))
+    c.fill("rect", (x - 3, y - 1, x - 2, y), C("1a1410"))
+    c.fill("rect", (x + 2, y - 1, x + 3, y), C("1a1410"))
+    c.put(x, y + 2, C("3a3028"))
+    c.put(x - 2, y - 3, C("fff8e8"))
+
+
+def goblin_tent(kind, seed):
+    c = Face(W, H)
+    g = GROUND
     if kind == "cone":
-        c.shade("poly", [(36, GROUND), (64, GROUND - 56), (92, GROUND)], hides[0], dither=False)
-        for (px, py) in ((48, GROUND - 22), (70, GROUND - 34), (78, GROUND - 12)):
-            c.shade("rect", (px, py, px + 9, py + 7), hides[r.randrange(3)], dither=False)
-            c.fill("rect", (px, py, px + 9, py), C("3a2a1a"))
-        for dx in (-4, 0, 4):
-            c.fill("line", (64, GROUND - 56, 64 + dx * 2, GROUND - 66), pole[1], 1)
-        c.fill("poly", [(58, GROUND), (64, GROUND - 22), (70, GROUND)], C("1e1610"))
+        c.shadow(130, g - 2, 52, 9, 70)
+        apex = (128, g - 112)
+        hide(c, [(76, g), apex, (180, g)], HIDES[0], seed)
+        for (px, py, pw, ph, h) in ((96, g - 44, 18, 14, 1), (138, g - 66, 16, 12, 2), (150, g - 24, 20, 14, 1), (112, g - 86, 12, 10, 2)):
+            hide(c, [(px, py), (px + pw, py + 2), (px + pw - 1, py + ph), (px + 1, py + ph - 1)], HIDES[h], seed + px)
+            for (a, b) in (((px, py), (px + pw, py + 2)), ((px + pw, py + 2), (px + pw - 1, py + ph)), ((px + 1, py + ph - 1), (px + pw - 1, py + ph)), ((px, py), (px + 1, py + ph - 1))):
+                stitch(c, a, b)
+        for k in (-1, 1):
+            stitch(c, apex, (128 + k * 26, g), C("4a3420"))
+        for dx in (-10, -3, 5, 12):
+            c.fill("line", (128, g - 106, 128 + dx, g - 132), POLE[1], 2)
+            c.fill("line", (128, g - 106, 128 + dx, g - 132), POLE[0], 1)
+        # The door flap pinned open.
+        c.fill("poly", [(112, g), (128, g - 44), (144, g)], C("1e1610"))
+        hide(c, [(128, g - 44), (144, g), (152, g - 4), (134, g - 40)], HIDES[1], seed + 3)
+        skull(c, 128, g - 58)
+        foot = (78, 178, 18)
     elif kind == "ridge":
-        c.shade("poly", [(30, GROUND), (44, GROUND - 38), (84, GROUND - 38), (98, GROUND)], hides[1], dither=False)
-        c.shade("poly", [(30, GROUND), (44, GROUND - 38), (58, GROUND)], hides[0], dither=False)
-        c.fill("poly", [(38, GROUND), (44, GROUND - 22), (50, GROUND)], C("1e1610"))
-        for x in range(46, 84, 6):
-            c.fill("line", (x, GROUND - 37, x + 3, GROUND - 2), C("3a2a1a"))
+        # A ridge tent seen as it stands: its front gable and the long side
+        # sloping away up the screen.
+        c.shadow(134, g - 12, 60, 14, 70)
+        d = 40
+        fl, fr, apex = (72, g), (132, g), (102, g - 70)
+        hide(c, [fr, apex, (apex[0] + d, apex[1] - d // 2), (fr[0] + d, fr[1] - d // 2)], HIDES[1], seed, light=(0.6, -0.8))
+        for k in range(1, 5):
+            t = k / 5
+            a = (round(apex[0] + (fr[0] - apex[0]) * t), round(apex[1] + (fr[1] - apex[1]) * t))
+            stitch(c, a, (a[0] + d, a[1] - d // 2))
+        hide(c, [fl, apex, fr], HIDES[0], seed + 1)
+        c.fill("poly", [(90, g), (102, g - 40), (114, g)], C("1e1610"))
+        c.fill("line", (apex[0], apex[1], apex[0] + d, apex[1] - d // 2), POLE[0], 2)
+        for (x, y) in (apex, (apex[0] + d, apex[1] - d // 2)):
+            c.fill("line", (x - 6, y - 8, x + 6, y + 6), POLE[1], 2)
+            c.fill("line", (x + 6, y - 8, x - 6, y + 6), POLE[1], 2)
+        for x in (fl[0] - 6, fr[0] + d + 8):
+            c.fill("line", (x, g - 2, x + (6 if x < 100 else -6), g - 22), C("8a7a5a"))
+        foot = (72, 172, d)
     elif kind == "lean":
-        c.shade("poly", [(32, GROUND), (40, GROUND - 40), (96, GROUND - 28), (96, GROUND)], hides[2], dither=False)
-        c.fill("line", (40, GROUND - 40, 40, GROUND), pole[1], 2)
-        c.fill("line", (96, GROUND - 28, 96, GROUND), pole[1], 2)
-        c.shade("ellipse", (54, GROUND - 14, 74, GROUND), ramp("6a6a6a", "4a4a4a", "2e2e2e"), dither=False)
-        c.fill("rect", (60, GROUND - 10, 68, GROUND - 4), C("ff8a30"))
+        c.shadow(130, g - 4, 58, 10, 70)
+        hide(c, [(70, g), (82, g - 74), (186, g - 52), (186, g)], HIDES[2], seed)
+        for x in range(90, 182, 14):
+            stitch(c, (x, g - 70 + (x - 82) // 5), (x + 2, g - 2))
+        for (x, top) in ((82, g - 74), (186, g - 52)):
+            c.fill("rect", (x - 1, top, x + 2, g), POLE[1])
+            c.fill("rect", (x - 1, top, x - 1, g), POLE[0])
+        c.fill("ellipse", (104, g - 24, 148, g + 2), C("4a4a4a"))
+        for x in range(110, 144, 5):
+            c.fill("ellipse", (x, g - 12, x + 6, g - 6), C("5a5a5a"))
+        for y in range(g - 20, g - 6):
+            for x in range(116, 136):
+                if (x - 126) ** 2 / 100 + (y - (g - 8)) ** 2 / 120 <= 1:
+                    c.lit(x, y, C("ffd060") if y > g - 12 and x % 3 else C("ff8a30"))
+        skull(c, 82, g - 82)
+        foot = (70, 186, 16)
     elif kind == "yurt":
-        c.shade("poly", [(28, GROUND), (30, GROUND - 22), (44, GROUND - 40), (64, GROUND - 46), (84, GROUND - 40), (98, GROUND - 22), (100, GROUND)], hides[0], dither=False)
-        for x in range(34, 96, 8):
-            c.fill("line", (x, GROUND - 40, x + 2, GROUND - 4), C("5a4030"))
-        c.fill("rect", (58, GROUND - 22, 70, GROUND - 4), C("1e1610"))
+        c.shadow(130, g - 4, 64, 11, 70)
+        x0, x1 = 66, 190
+        for x in range(x0, x1 + 1):
+            t = (x - x0) / (x1 - x0)
+            light = 1.08 - 0.36 * t
+            bottom = g - 6 + round(6 * math.sin(math.pi * t))
+            for y in range(g - 46, bottom + 1):
+                lattice = ((x + y) % 10 == 0) or ((x - y) % 10 == 0)
+                colour = HIDES[0][1] if not lattice else HIDES[0][2]
+                if y < g - 40:
+                    colour = HIDES[1][2]
+                c.put(x, y, shade(colour, light))
+        for y in range(g - 92, g - 44):
+            v = (y - (g - 92)) / 48
+            half = 12 + (x1 - x0) / 2 * v ** 0.8 + 4
+            for x in range(round(128 - half), round(128 + half) + 1):
+                t = (x - (128 - half)) / (2 * half)
+                k = 1.1 - 0.4 * t
+                panel = int((x - 128) / max(half, 1) * 5 + 5)
+                colour = HIDES[2][1] if panel % 2 else HIDES[2][0]
+                if (y - (g - 92)) % 9 == 8:
+                    colour = HIDES[2][2]
+                c.put(x, y, shade(colour, k))
+        c.fill("ellipse", (116, g - 98, 140, g - 88), POLE[1])
+        c.fill("ellipse", (120, g - 96, 136, g - 90), C("2e2016"))
+        for x in (80, 104, 152, 176):
+            c.fill("line", (x, g - 46, x + (128 - x) // 3, g - 84), POLE[2], 1)
+        c.fill("rect", (116, g - 38, 140, g - 6), C("1e1610"))
+        hide(c, [(116, g - 40), (140, g - 40), (140, g - 30), (116, g - 26)], HIDES[1], seed)
+        for x in (110, 146):
+            c.fill("rect", (x, g - 42, x + 3, g - 4), POLE[1])
+        foot = (68, 188, 18)
     else:
-        # The leader's tent: tall, striped, hung with skulls and a banner.
-        c.shade("poly", [(8, GROUND), (32, GROUND - 52), (64, GROUND - 92), (96, GROUND - 52), (120, GROUND)], hides[2], dither=False)
-        for k in range(4):
-            c.fill("poly", [(14 + k * 28, GROUND), (64, GROUND - 92), (26 + k * 28, GROUND)], shade(C("6a3a2a"), 1.0))
-        c.fill("poly", [(52, GROUND), (64, GROUND - 34), (76, GROUND)], C("1e1610"))
-        c.fill("line", (64, GROUND - 92, 64, GROUND - 112), pole[1], 2)
-        c.fill("poly", [(65, GROUND - 112), (82, GROUND - 106), (65, GROUND - 100)], C("4a8a3a"))
-        for (sx, sy) in ((30, GROUND - 40), (98, GROUND - 40)):
-            c.fill("ellipse", (sx - 3, sy - 3, sx + 3, sy + 3), C("e8e0cc"))
-            c.put(sx - 1, sy, C("1a1410"))
-            c.put(sx + 1, sy, C("1a1410"))
-        for x in (6, 120):
-            c.fill("line", (x, GROUND, x, GROUND - 30), pole[1], 2)
-            c.fill("ellipse", (x - 3, GROUND - 34, x + 3, GROUND - 28), C("e8e0cc"))
+        # The leader's great tent: tall, striped, hung with skulls and
+        # banners, its own fire glowing in the doorway.
+        c.shadow(128, g - 4, 110, 13, 75)
+        apex = (128, g - 180)
+        hide(c, [(18, g), (68, g - 100), apex, (188, g - 100), (238, g)], HIDES[2], seed)
+        for k in range(5):
+            a = 28 + k * 44
+            c.fill("poly", [(a, g), apex, (a + 16, g)], shade(C("6a3a2a"), 1.0 - 0.06 * k))
+            stitch(c, apex, (a + 8, g), C("3a2016"))
+        for (sx, sy) in ((60, g - 78), (196, g - 78), (128, g - 112)):
+            skull(c, sx, sy)
+        c.fill("poly", [(100, g), (128, g - 70), (156, g)], C("1e1610"))
+        for y in range(g - 26, g):
+            for x in range(116, 141):
+                if (x - 128) ** 2 / 140 + (y - g) ** 2 / 400 <= 1:
+                    c.lit(x, y, C("ffb050") if (x + y) % 3 else C("ff7a30"))
+        c.fill("rect", (127, g - 222, 129, g - 176), POLE[1])
+        c.fill("poly", [(130, g - 222), (166, g - 212), (130, g - 200)], C("4a8a3a"))
+        c.fill("line", (130, g - 218, 156, g - 212), C("6aaa52"))
+        skull(c, 140, g - 211)
+        for x in (10, 244):
+            c.fill("rect", (x - 1, g - 64, x + 1, g), POLE[1])
+            skull(c, x, g - 68)
+            c.fill("poly", [(x + (2 if x < 100 else -2), g - 60), (x + (18 if x < 100 else -18), g - 56), (x + (2 if x < 100 else -2), g - 40)], C("b8443a"))
+        foot = (24, 232, 24)
     c.outline()
-    return c.img
+    FOOTPRINTS[(3, seed)] = foot
+    DOORS[(3, seed)] = 128
+    return c
 
 
 # ------------------------------------------------------------------ castle
 def castle():
     cw, ch = 256, 224
-    c = Canvas(cw, ch)
+    c = Face(cw, ch)
     ground = ch - 4
     stone = ramp("b4b0bc", "8e8a98", "64606e")
     roof = ramp("6a7ab8", "4a5a94", "303c6a")
     c.shadow(128, ground, 120, 6)
-    # The keep behind.
-    stone_wall(c, 84, 172, 40, ground - 40, stone)
-    flat_battlement(c, 84, 172, 40, stone)
+    blocks(c, 84, 172, 40, ground - 40, stone, 1, rows=(5, 4), sizes=(6, 11))
+    for x in range(82, 174, 6):
+        c.fill("rect", (x, 33, x + 3, 40), stone[0])
     for wx in (98, 122, 146):
-        window(c, wx, 60, 8, 12, frame=C("3a3640"), arched=True)
-    # Curtain wall and gatehouse in front.
-    stone_wall(c, 30, 226, ground - 70, ground - 1, stone)
-    flat_battlement(c, 30, 226, ground - 70, stone)
-    c.shade("ellipse", (106, ground - 52, 150, ground - 20), ramp("3a3640", "2a2630", "1a1820"), dither=False)
+        window(c, wx, 60, 8, 12, frame=C("3a3640"), arched=True, sill=False)
+    blocks(c, 30, 226, ground - 70, ground - 1, stone, 2, rows=(5, 4), sizes=(6, 11))
+    for x in range(28, 228, 6):
+        c.fill("rect", (x, ground - 77, x + 3, ground - 70), stone[0])
+    c.fill("ellipse", (106, ground - 52, 150, ground - 20), C("2a2630"))
     c.fill("rect", (106, ground - 36, 150, ground - 1), C("1a1820"))
     for x in range(108, 150, 5):
         c.fill("rect", (x, ground - 48, x + 1, ground - 10), C("5a5660"))
     for y in range(ground - 44, ground - 10, 6):
         c.fill("rect", (108, y, 148, y), C("5a5660"))
-    # Two round towers with conical roofs and banners.
     for tx in (14, 210):
-        stone_wall(c, tx, tx + 32, ground - 100, ground - 1, stone)
+        blocks(c, tx, tx + 32, ground - 100, ground - 1, stone, tx, rows=(5, 4), sizes=(6, 11))
         c.shade("poly", [(tx - 4, ground - 100), (tx + 16, ground - 146), (tx + 36, ground - 100)], roof, dither=False)
         for y in range(ground - 140, ground - 100, 4):
             c.fill("rect", (tx + 16 - (y - (ground - 146)) // 2, y, tx + 16 + (y - (ground - 146)) // 2, y), shade(roof[2], 0.85))
         c.fill("line", (tx + 16, ground - 146, tx + 16, ground - 160), C("5a4a3a"), 1)
         c.fill("poly", [(tx + 17, ground - 160), (tx + 30, ground - 156), (tx + 17, ground - 151)], C("c03a3a"))
-        window(c, tx + 12, ground - 80, 8, 12, frame=C("3a3640"), arched=True)
-    # Banners on the curtain wall.
+        window(c, tx + 12, ground - 80, 8, 12, frame=C("3a3640"), arched=True, sill=False)
     for bx in (60, 186):
         c.shade("rect", (bx, ground - 64, bx + 10, ground - 38), ramp("d04a4a", "a8343a", "70202a"), dither=False)
         c.fill("ellipse", (bx + 2, ground - 58, bx + 8, ground - 52), C("e8c060"))
@@ -936,13 +1413,33 @@ def main():
             [goblin_tent(k, i) for i, k in enumerate(["cone", "ridge", "lean", "yurt", "leader"])]]
     sheet = Image.new("RGBA", (W * 15, H * len(rows)), (0, 0, 0, 0))
     for r, row in enumerate(rows):
-        for k, img in enumerate(row):
-            sheet.paste(img, (k * W, r * H))
+        for k, canvas in enumerate(row):
+            sheet.paste(canvas.img, (k * W, r * H))
     sheet.save(os.path.join(ROOT, "houses.png"))
     castle().save(os.path.join(ROOT, "castle.png"))
-    lines = ["extends RefCounted", "## Written by tools/generate_houses.py: where smoke rises from each house's", "## chimney, by \"people,variant\", in pixels from the frame's centre.", "", "const CHIMNEYS := {"]
+    rise = GROUND - FOOT - H // 2
+    lines = [
+        "extends RefCounted",
+        "## Written by tools/generate_houses.py. For each house, by \"people,variant\",",
+        "## in pixels from the house's own position (the middle of its front, on",
+        "## the ground): where smoke leaves its chimney, where its door is, and the",
+        "## ground its walls stand on.",
+        "",
+        "## How far the art is raised so that it stands on its position.",
+        "const SPRITE_Y := %d.0" % -rise,
+        "",
+        "## Relative to the middle of the art.",
+        "const CHIMNEYS := {",
+    ]
     for (people, variant), (x, y) in sorted(CHIMNEYS.items()):
         lines.append('\t"%d,%d": Vector2(%d, %d),' % (people, variant, x - W // 2, y - H // 2))
+    lines += ["}", "", "## The door's middle, across from the house's position.", "const DOORS := {"]
+    for (people, variant), x in sorted(DOORS.items()):
+        lines.append('\t"%d,%d": %d.0,' % (people, variant, x - W // 2))
+    lines += ["}", "", "## The ground the walls stand on: Rect2(left, top, width, depth).", "const FOOTPRINTS := {"]
+    for (people, variant), (a, b, d) in sorted(FOOTPRINTS.items()):
+        depth = (d + 1) // 2
+        lines.append('\t"%d,%d": Rect2(%d, %d, %d, %d),' % (people, variant, a - W // 2, FOOT - depth - 2, b - a, depth + 2))
     lines.append("}")
     with open(os.path.join(ROOT, "..", "..", "scripts", "world", "house_art.gd"), "w") as f:
         f.write("\n".join(lines) + "\n")

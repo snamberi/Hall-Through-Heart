@@ -114,7 +114,7 @@ func _process(_delta: float) -> void:
 			confirm(at)
 			if _item == null:
 				return
-	_ghost.global_position = at + Vector2(0, -46.0 if _kind == "house" else -22.0)
+	_ghost.global_position = at + Vector2(0, Prop.HOUSE_ART.SPRITE_Y if _kind == "house" else -22.0)
 	_material.set_shader_parameter("tint", Color(0.4, 0.8, 1.0) if _problem == "" else Color(1.0, 0.35, 0.3))
 	queue_redraw()
 
@@ -124,7 +124,7 @@ func _draw() -> void:
 		return
 	var at := to_local(_target())
 	var tile := float(TerrainTiles.TILE_SIZE)
-	var half := tile * (1.5 if _kind == "house" else 0.5)
+	var half := tile * (2.0 if _kind == "house" else 0.5)
 	var color := Color(0.45, 0.85, 1.0) if _problem == "" else UITheme.BAD
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 180.0)
 	if _turnable():

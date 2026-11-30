@@ -83,26 +83,58 @@ static func create(art: Art, at: Vector2, solid: float = 0.0, prompt: String = "
 	return prop
 
 
-## The peoples' buildings (tools/generate_houses.py): 128 x 128 frames drawn
+## The peoples' buildings (tools/generate_houses.py): 256 x 256 frames drawn
 ## at the size they stand, one row each for human, elf and dwarf houses
 ## (15 apiece) and a fourth for goblin tents; and the castle, 256 x 224.
+## Where each one's door, chimney and walls are is in house_art.gd.
 const HOUSES: Texture2D = preload("res://assets/sprites/houses.png")
 const CASTLE: Texture2D = preload("res://assets/sprites/castle.png")
 enum People { HUMAN, ELF, DWARF, GOBLIN }
 const HOUSE_VARIANTS := 15
+const HOUSE_ART := preload("res://scripts/world/house_art.gd")
 
 
 ## A building of one of the peoples, standing with its base on `at`.
 static func create_building(people: int, variant: int, at: Vector2, solid: float = 34.0, prompt: String = "", action: Callable = Callable()) -> Prop:
-	var prop := create(Art.HOUSE, at, solid, prompt, action)
+	var prop := create(Art.HOUSE, at, 0.0, prompt, action)
 	prop._sprite.texture = HOUSES
 	prop._sprite.hframes = HOUSE_VARIANTS
 	prop._sprite.vframes = 4
 	prop._sprite.frame = people * HOUSE_VARIANTS + posmod(variant, HOUSE_VARIANTS)
-	# The art stands on row 124 of its frame.
-	prop._sprite.position.y = -60.0 + 14.0
+	prop._sprite.position.y = HOUSE_ART.SPRITE_Y
 	prop.set_meta("building", people)
+	var key := "%d,%d" % [people, posmod(variant, HOUSE_VARIANTS)]
+	prop.set_meta("door", float(HOUSE_ART.DOORS.get(key, 0.0)))
+	if solid > 0.0:
+		prop.set_walls(HOUSE_ART.FOOTPRINTS.get(key, Rect2(-50, -10, 100, 24)))
 	return prop
+
+
+## Gives a building solid walls over the ground it stands on (a rectangle
+## relative to its position), and the reach to use its door from anywhere
+## along its front.
+func set_walls(footprint: Rect2) -> void:
+	for child in get_children():
+		if child is StaticBody2D:
+			remove_child(child)
+			child.queue_free()
+	var body := StaticBody2D.new()
+	var shape := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = footprint.size
+	shape.shape = box
+	shape.position = footprint.get_center()
+	body.add_child(shape)
+	add_child(body)
+	solid_radius = maxf(footprint.size.x, footprint.size.y) * 0.5
+	set_meta("footprint", footprint)
+	reach = maxf(reach, footprint.size.x * 0.5 + 34.0)
+
+
+## Where a building's door is (just before its step), beside its own
+## position; its parent is set at the origin of the world.
+func door_spot() -> Vector2:
+	return position + Vector2(float(get_meta("door", 0.0)), 24.0)
 
 
 ## The castle of a village with a king: its gate on `at`.

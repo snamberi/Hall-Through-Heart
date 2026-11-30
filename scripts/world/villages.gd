@@ -430,7 +430,7 @@ func _build(center: Vector2i) -> Array:
 					SaveGame.request_save()
 				, "", people)
 			)
-			doors.append(_at(center + spot, Vector2(0, 10)))
+			doors.append(house.door_spot())
 			if people == "human":
 				HouseStyles.dress(house, tile)
 			else:
@@ -442,9 +442,10 @@ func _build(center: Vector2i) -> Array:
 				var smoke := ChimneySmoke.new()
 				smoke.position = house.sprite().position + (chimney as Vector2)
 				house.add_child(smoke)
-			for k in range(-1, 2):
-				used[center + spot + Vector2i(k, 0)] = true
-				used[center + spot + Vector2i(k, 1)] = true
+			# The walls, the roof rising behind them, and the step.
+			for k in range(-2, 3):
+				for row in range(-3, 1):
+					used[center + spot + Vector2i(k, row)] = true
 			# A yard: a fence along its front with a gap at the door, a
 			# garden or flowers to one side, barrels and crates to the other,
 			# and a lamp at the gate.
