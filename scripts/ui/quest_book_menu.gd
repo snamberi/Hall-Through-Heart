@@ -13,7 +13,8 @@ const ZOOM_MAX := 1.6
 ## Chapters laid out to the right and left of the Main Story, in order.
 const RIGHT: Array[String] = ["combat", "magic", "classes", "equipment", "raids", "legends", "side"]
 const LEFT: Array[String] = ["crafting", "mining", "farming", "fishing", "hunting", "exploration", "dead"]
-const PURPLE := Color(0.62, 0.42, 0.98)
+## The colour of the chapter being read (each category has its own).
+var PURPLE := Color("e0b860")
 const LOCKED := Color(0.32, 0.31, 0.38)
 
 static var _layout: Dictionary = {}
@@ -44,8 +45,11 @@ var _list: VBoxContainer
 var _crumb: Label
 var _quest_search: LineEdit
 var _view_buttons: Dictionary = {}
+var _tabs: HFlowContainer
+var _tab_buttons: Dictionary = {}
+var _map_tools: Array[Control] = []
 ## "map" shows the chapters as trees; "list" shows everything open now.
-var _view := "map"
+var _view := "pages"
 
 var _chapter := "main"
 var _selected := ""
@@ -67,7 +71,7 @@ func _build() -> void:
 	var title := UITheme.heading("QUEST BOOK", 21)
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top_bar.add_child(title)
-	for view: Array in [["map", "Map"], ["list", "Open now"]]:
+	for view: Array in [["pages", "Chapters"], ["list", "Open now"], ["map", "Tree"]]:
 		var view_button := UITheme.button(view[1], func() -> void: _set_view(view[0]), 94.0)
 		view_button.toggle_mode = true
 		view_button.custom_minimum_size = Vector2(94, 32)
@@ -79,15 +83,34 @@ func _build() -> void:
 	for chapter in QuestBookDB.CHAPTERS:
 		_chapter_pick.add_icon_item(QuestBookDB.icon_texture(chapter["icon"]), chapter["name"])
 	_chapter_pick.item_selected.connect(func(index: int) -> void:
-		_view = "map"
-		_focus_chapter(QuestBookDB.CHAPTERS[index]["id"])
+		_open_page(QuestBookDB.CHAPTERS[index]["id"])
 	)
 	top_bar.add_child(_chapter_pick)
 	_quest_search = UITheme.search_box("Search quests...", 220.0, func() -> void:
-		_view = "list" if _quest_search.text.strip_edges() != "" else "map"
+		_view = "list" if _quest_search.text.strip_edges() != "" else "pages"
 		refresh()
 	)
 	top_bar.add_child(_quest_search)
+	# One tab for each part of the book, in its own colour.
+	_tabs = HFlowContainer.new()
+	_tabs.add_theme_constant_override("h_separation", 4)
+	_tabs.add_theme_constant_override("v_separation", 4)
+	content.add_child(_tabs)
+	for chapter in QuestBookDB.CHAPTERS:
+		var id: String = chapter["id"]
+		var tab := Button.new()
+		tab.toggle_mode = true
+		tab.icon = QuestBookDB.icon_texture(chapter["icon"])
+		tab.expand_icon = false
+		tab.add_theme_constant_override("icon_max_width", 20)
+		tab.text = chapter["name"]
+		tab.custom_minimum_size = Vector2(0, 30)
+		UITheme.font_size(tab, 13)
+		tab.add_theme_color_override("font_pressed_color", chapter["color"])
+		tab.add_theme_color_override("font_hover_pressed_color", chapter["color"])
+		tab.pressed.connect(func() -> void: _open_page(id))
+		_tabs.add_child(tab)
+		_tab_buttons[id] = tab
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	content.add_child(row)
@@ -213,6 +236,9 @@ func _build() -> void:
 	bar.add_child(_zoom_label)
 	bar.add_child(_small_button("+", "Zoom in", func() -> void: _set_zoom(_zoom * 1.25, _canvas.size / 2.0)))
 	bar.add_child(UITheme.label("   Drag to move, scroll to zoom, click a quest to read it", 14, UITheme.DIM))
+	# The zoom and focus tools only mean anything on the tree.
+	for child in bar.get_children():
+		_map_tools.append(child)
 	var fill := Control.new()
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(fill)
@@ -287,7 +313,9 @@ func refresh() -> void:
 		(_view_buttons[view] as Button).set_pressed_no_signal(view == _view)
 	if _canvas:
 		_canvas.visible = _view == "map"
-		_list_scroll.visible = _view == "list"
+		_list_scroll.visible = _view != "map"
+		for tool in _map_tools:
+			tool.visible = _view == "map"
 	if _book == null:
 		_book = player.get_parent().get_node("QuestBook")
 		_book.changed.connect(refresh_if_open)
@@ -302,6 +330,7 @@ func refresh() -> void:
 		_chapter_pick.set_item_text(index, "%s   %d/%d" % [chapter["name"], _book.count_done(id), _book.count_all(id)])
 		if id == _chapter:
 			_chapter_pick.select(index)
+	PURPLE = QuestBookDB.chapter_color(_chapter)
 	var done := _book.count_done()
 	var total := _book.count_all()
 	_progress_label.text = "Progress: %d%%     %d / %d" % [roundi(100.0 * done / maxf(total, 1)), done, total]
@@ -314,11 +343,143 @@ func refresh() -> void:
 	_crumb.text = "%s  /  %s" % [QuestBookDB.chapter_name(_chapter), chosen["title"]] if not chosen.is_empty() else QuestBookDB.chapter_name(_chapter)
 	_show_details()
 	_canvas.queue_redraw()
-	if _view == "list":
-		if _quest_search.text.strip_edges() != "":
-			_fill_search()
-		else:
-			_fill_list()
+	for id: String in _tab_buttons:
+		var tab: Button = _tab_buttons[id]
+		tab.set_pressed_no_signal(_view == "pages" and id == _chapter)
+		tab.text = "%s  %d/%d" % [QuestBookDB.chapter_name(id), _book.count_done(id), _book.count_all(id)]
+	if _quest_search.text.strip_edges() != "":
+		_fill_search()
+	elif _view == "list":
+		_fill_list()
+	elif _view == "pages":
+		_fill_page()
+
+
+# --- a page of the book: one category
+
+func _open_page(chapter: String) -> void:
+	_chapter = chapter
+	_view = "pages"
+	_quest_search.text = ""
+	var open := _first_open_in(chapter)
+	_selected = open if open != "" else _selected
+	refresh()
+
+
+func _fill_page() -> void:
+	for child in _list.get_children():
+		child.queue_free()
+	var done := _book.count_done(_chapter)
+	var total := _book.count_all(_chapter)
+	_list.add_child(_section("%s   ·   %d / %d" % [QuestBookDB.chapter_name(_chapter), done, total], "Quests complete themselves the moment their goals are met."))
+	if _chapter == "main":
+		_fill_story()
+		return
+	var open: Array[Dictionary] = []
+	var locked: Array[Dictionary] = []
+	var finished: Array[Dictionary] = []
+	for quest in QuestBookDB.all():
+		if quest["chapter"] != _chapter:
+			continue
+		match _book.state(quest["id"]):
+			"open":
+				open.append(quest)
+			"done":
+				finished.append(quest)
+			_:
+				locked.append(quest)
+	_list.add_child(_section("Open now  (%d)" % open.size(), ""))
+	if open.is_empty():
+		_list.add_child(UITheme.label("   Nothing open here yet: finish what comes before.", 13, UITheme.DIM))
+	for quest in open:
+		_list.add_child(_quest_row(quest))
+	if not locked.is_empty():
+		_list.add_child(_section("Still to come  (%d)" % locked.size(), "These open as the quests before them are done."))
+		for quest in locked.slice(0, 6):
+			_list.add_child(_small_row(quest, "locked"))
+		if locked.size() > 6:
+			_list.add_child(UITheme.label("   ...and %d more further on." % (locked.size() - 6), 13, UITheme.DIM))
+	if not finished.is_empty():
+		_list.add_child(_section("Completed  (%d)" % finished.size(), ""))
+		for quest in finished:
+			_list.add_child(_small_row(quest, "done"))
+
+
+## The Main Story, chapter by chapter: each opens once the one before it is
+## finished; those not yet reached stay sealed.
+func _fill_story() -> void:
+	var reached := true
+	for index in QuestBookDB.STORY.size():
+		var part: Array = QuestBookDB.STORY[index]
+		var ids: Array = part[1]
+		var finished := 0
+		for id: String in ids:
+			if _book.state(id) == "done":
+				finished += 1
+		var number: String = QuestBookDB.ROMAN[index]
+		if not reached:
+			var sealed := _row_panel(false)
+			var line := HBoxContainer.new()
+			line.add_theme_constant_override("separation", 10)
+			sealed.add_child(line)
+			var lock := TextureRect.new()
+			lock.texture = UITheme.lock_texture()
+			lock.custom_minimum_size = Vector2(20, 20)
+			lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			line.add_child(lock)
+			line.add_child(UITheme.strong("Chapter %s   ·   sealed" % number, 15, UITheme.DIM))
+			line.add_child(UITheme.label("Finish Chapter %s to open it." % QuestBookDB.ROMAN[index - 1], 13, UITheme.DIM))
+			_list.add_child(sealed)
+			continue
+		var complete := finished == ids.size()
+		if complete and index < QuestBookDB.STORY.size() - 1:
+			# A finished chapter folds to one line.
+			var folded := _row_panel(false)
+			folded.add_child(UITheme.strong("✔  Chapter %s:  %s   ·   all %d done" % [number, part[0], ids.size()], 15, UITheme.GOOD))
+			_list.add_child(folded)
+			continue
+		_list.add_child(_section("Chapter %s:  %s   %s" % [number, part[0], "· complete" if complete else "%d / %d" % [finished, ids.size()]], ""))
+		for id: String in ids:
+			var quest := QuestBookDB.find(id)
+			match _book.state(id):
+				"open":
+					_list.add_child(_quest_row(quest))
+				"done":
+					_list.add_child(_small_row(quest, "done"))
+				_:
+					_list.add_child(_small_row(quest, "locked"))
+		reached = complete
+
+
+## A quest on one line: done (ticked) or still to come (locked).
+func _small_row(quest: Dictionary, state: String) -> PanelContainer:
+	var id: String = quest["id"]
+	var panel := _row_panel(id == _selected)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_selected = id
+			refresh()
+	)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 10)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(line)
+	var icon := TextureRect.new()
+	icon.texture = _texture(quest["icon"])
+	icon.modulate = QuestBookDB.icon_tint(quest["icon"]) * (Color.WHITE if state == "done" else Color(0.5, 0.5, 0.55))
+	icon.custom_minimum_size = Vector2(24, 24)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	line.add_child(icon)
+	var title := UITheme.strong(("✔  " if state == "done" else "") + str(quest["title"]), 14, UITheme.GOOD if state == "done" else UITheme.DIM)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(title)
+	if state == "locked":
+		line.add_child(UITheme.label("after " + ", ".join(quest["requires"].map(func(r: String) -> String: return str(QuestBookDB.find(r).get("title", r)))), 12, UITheme.DIM))
+	return panel
 
 
 # --- what a search finds
@@ -334,7 +495,7 @@ func _fill_search() -> void:
 	# Open first, then done, then locked.
 	var order := {"open": 0, "done": 1, "locked": 2}
 	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return order[_book.state(a["id"])] < order[_book.state(b["id"])])
-	_list.add_child(_section("Search: %d found" % found.size(), "Click a quest to find it on the map."))
+	_list.add_child(_section("Search: %d found" % found.size(), "Click a quest to read it on its page."))
 	for quest in found.slice(0, 40):
 		var id: String = quest["id"]
 		var state := _book.state(id)
@@ -345,8 +506,7 @@ func _fill_search() -> void:
 				_selected = id
 				_chapter = quest["chapter"]
 				_quest_search.text = ""
-				_view = "map"
-				_focus_quest(id)
+				_view = "pages"
 				refresh()
 		)
 		var line := HBoxContainer.new()
@@ -364,7 +524,7 @@ func _fill_search() -> void:
 		var title := UITheme.strong(quest["title"], 15, UITheme.TEXT if state != "locked" else UITheme.DIM)
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(title)
-		line.add_child(UITheme.label(QuestBookDB.chapter_name(quest["chapter"]), 14, PURPLE.lightened(0.25)))
+		line.add_child(UITheme.label(QuestBookDB.chapter_name(quest["chapter"]), 14, QuestBookDB.chapter_color(quest["chapter"])))
 		line.add_child(UITheme.badge("Available" if state == "open" else ("Completed" if state == "done" else "Locked"), "gold" if state == "open" else ("good" if state == "done" else "plain")))
 		_list.add_child(panel)
 	if found.size() > 40:
@@ -424,7 +584,8 @@ func _section(title: String, note: String) -> VBoxContainer:
 	box.add_theme_constant_override("separation", 0)
 	var heading := _purple_heading(title)
 	box.add_child(heading)
-	box.add_child(UITheme.label(note, 13, UITheme.DIM))
+	if note != "":
+		box.add_child(UITheme.label(note, 13, UITheme.DIM))
 	return box
 
 
@@ -476,7 +637,7 @@ func _quest_row(quest: Dictionary) -> PanelContainer:
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	middle.add_child(top)
 	top.add_child(UITheme.heading(quest["title"], 15))
-	top.add_child(UITheme.label("   " + QuestBookDB.chapter_name(quest["chapter"]), 12, PURPLE.lightened(0.25)))
+	top.add_child(UITheme.label("   " + QuestBookDB.chapter_name(quest["chapter"]), 12, QuestBookDB.chapter_color(quest["chapter"])))
 	for objective: Dictionary in quest["objectives"]:
 		middle.add_child(_progress_line(_book.describe(objective), _book.progress(objective), _book.goal(objective)))
 	var rewards := HFlowContainer.new()
