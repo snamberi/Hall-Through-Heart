@@ -14,7 +14,7 @@ const DRAWN := {
 	"dire_boar": 1.1000,
 	"dune_mummy": 1.0500,
 	"ember_wisp": 0.9000,
-	"frost_troll": 1.3000,
+	"frost_troll": 1.4500,
 	"frost_wolf": 1.0000,
 	"ghost": 1.0000,
 	"heartsworn_knight": 1.1200,
