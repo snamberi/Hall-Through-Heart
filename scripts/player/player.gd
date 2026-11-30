@@ -14,6 +14,10 @@ var hunger: Hunger
 ## The rebirth animation has ended and the player can move again.
 signal rebirth_finished
 signal class_changed
+## A blow landed on a foe (for evolution powers and the like).
+signal struck(enemy: Enemy, damage: float)
+## An attack slipped by dodging.
+signal dodged_attack
 
 enum State { MOVE, ATTACK, DODGE, DEAD, REVIVING, ABILITY, GATHER }
 
@@ -259,6 +263,14 @@ func _ready() -> void:
 	var aura := EgoAura.new()
 	aura.setup(self)
 	add_child(aura)
+	# An evolution path's powers, and its mark on you.
+	var powers := PathPowers.new()
+	powers.name = "PathPowers"
+	add_child(powers)
+	powers.setup(self)
+	var mark := PathMark.new()
+	mark.setup(self)
+	add_child(mark)
 	_mount = Mount.new()
 	_mount.name = "Mount"
 	add_child(_mount)
@@ -638,6 +650,7 @@ func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2) -> void:
 	var dealt := enemy.take_damage(damage, knockback, critical, type)
 	if dealt <= 0.0:
 		return
+	struck.emit(enemy, dealt)
 	# Elemental damage rides on top of the blow, against the monster's
 	# weaknesses and resistances.
 	for element in Elements.LIST:
@@ -1787,6 +1800,7 @@ var _dodge_flash := 0.0
 
 func _dodged() -> void:
 	_dodge_flash = 0.18
+	dodged_attack.emit()
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - _dodged_shown_at < 1.0:
 		return

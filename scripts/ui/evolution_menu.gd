@@ -181,6 +181,17 @@ func _show(race: String, index: int, path: Dictionary) -> void:
 		child.queue_free()
 	for stage in range(1, 5):
 		_stages.add_child(_stage_row(race, index, stage, path, closed))
+	# What the path makes of you besides numbers.
+	var powers := EvolutionPowers.of(race, index)
+	if not powers.is_empty():
+		var reached := player.evolution_stage if chosen else 0
+		for entry: Array in [["trait", 2, "Stage 2 trait (stronger at 3)"], ["sign", 4, "Stage 4 signature"]]:
+			var power: Dictionary = powers[entry[0]]
+			var have: bool = reached >= int(entry[1])
+			_stages.add_child(UITheme.strong("%s:  %s" % [entry[2], power["name"]], 15, UITheme.GOOD if have else (UITheme.DIM if closed else UITheme.HEADING)))
+			_stages.add_child(UITheme.paragraph(power["text"], 380.0, 13, UITheme.TEXT if have else UITheme.DIM))
+		var parts: Array = powers["mark"][0]
+		_stages.add_child(UITheme.label("Its mark: %s, growing with each stage." % ", ".join(parts), 13, powers["mark"][1]))
 
 	var next_stage := player.evolution_stage + 1 if chosen else 1
 	var done := chosen and player.evolution_stage >= 4
