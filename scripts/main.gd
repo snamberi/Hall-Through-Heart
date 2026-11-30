@@ -201,6 +201,21 @@ func _ready() -> void:
 	life.name = "AmbientLife"
 	add_child(life)
 	life.setup(_player, _world, _day_night)
+	# A full stomach and an empty one.
+	var hunger := Hunger.new()
+	hunger.name = "Hunger"
+	_player.add_child(hunger)
+	_player.hunger = hunger
+	hunger.setup(_player)
+	# Rest by a fire; a grave where you fell.
+	var fire_rest := FireRest.new()
+	fire_rest.name = "FireRest"
+	add_child(fire_rest)
+	fire_rest.setup(_player, _day_night)
+	var grave := DeathGrave.new()
+	grave.name = "DeathGrave"
+	add_child(grave)
+	grave.setup(_player)
 	var steps := Footsteps.new()
 	steps.name = "Footsteps"
 	_player.add_child(steps)

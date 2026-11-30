@@ -43,7 +43,7 @@ const SIDE := 290.0
 static var hidden_groups: Dictionary = {}
 ## The player's waypoint in world pixels, or null: shown here and on the minimap.
 static var waypoint: Variant = null
-## The player's own pins: [{"tile": [x, y], "name", "style", "tracked"}].
+## The player's own pins: [{"tile": [x, y], "name", "style", "tracked", "note"}].
 static var pins: Array = []
 ## Where the player last fell (world pixels), or null once they have been back.
 static var last_death: Variant = null
@@ -79,6 +79,9 @@ var _pick_text: Label
 var _pick_distance: Label
 var _waypoint_button: Button
 var _pin_name: LineEdit
+## A pin's note ("iron here", "troll den"): shown when it is picked and by
+## its arrow at the screen's edge.
+var _pin_note: LineEdit
 var _pin_button: Button
 var _track_button: Button
 var _travel_button: Button
@@ -244,6 +247,19 @@ func _build() -> void:
 	_pin_name.custom_minimum_size = Vector2(SIDE - 24.0, 30)
 	UITheme.font_size(_pin_name, 15)
 	box.add_child(_pin_name)
+	_pin_note = LineEdit.new()
+	_pin_note.placeholder_text = "A note (iron here, troll den...)"
+	_pin_note.max_length = 60
+	_pin_note.custom_minimum_size = Vector2(SIDE - 24.0, 30)
+	UITheme.font_size(_pin_note, 14)
+	# Writing in it changes the picked pin's note at once.
+	_pin_note.text_changed.connect(func(text: String) -> void:
+		var at := pin_at(_picked.get("tile", Vector2i(1 << 30, 0))) if not _picked.is_empty() else -1
+		if at >= 0:
+			pins[at]["note"] = text.strip_edges()
+			SaveGame.request_save()
+	)
+	box.add_child(_pin_note)
 	var styles := HBoxContainer.new()
 	styles.add_theme_constant_override("separation", 4)
 	box.add_child(styles)
@@ -354,6 +370,10 @@ func _show_picked() -> void:
 		_style_buttons[index].set_pressed_no_signal(index == (int(pins[pinned]["style"]) if pinned >= 0 else _pin_style))
 	if pinned >= 0 and not _pin_name.has_focus():
 		_pin_name.text = str(pins[pinned]["name"])
+	if not _pin_note.has_focus():
+		_pin_note.text = str(pins[pinned].get("note", "")) if pinned >= 0 else ""
+	if pinned >= 0 and str(pins[pinned].get("note", "")) != "":
+		_pick_text.text += "\nNote: " + str(pins[pinned]["note"])
 	var stone := _waystone_key(tile)
 	_travel_button.visible = stone != "" and not player.indoors
 	if stone != "":
@@ -395,7 +415,7 @@ func _toggle_pin() -> void:
 		var name := _pin_name.text.strip_edges()
 		if name == "":
 			name = str(_picked.get("name", "Pin"))
-		pins.append({"tile": [tile.x, tile.y], "name": name, "style": _pin_style, "tracked": false})
+		pins.append({"tile": [tile.x, tile.y], "name": name, "style": _pin_style, "tracked": false, "note": _pin_note.text.strip_edges()})
 		_pin_name.text = ""
 	SaveGame.request_save()
 	_dirty = true

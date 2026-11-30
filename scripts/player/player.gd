@@ -9,6 +9,8 @@ extends CharacterBody2D
 const SharedWorld := preload("res://scripts/net/net_world.gd")
 
 signal died(xp_lost: int)
+## How full the player is (scripts/player/hunger.gd).
+var hunger: Hunger
 ## The rebirth animation has ended and the player can move again.
 signal rebirth_finished
 signal class_changed
@@ -762,6 +764,12 @@ func use_item(item: Item) -> String:
 			# An Alchemist's potions last longer.
 			duration *= 1.0 + trades.bonus("potion")
 		buffs.add(buff_id, use["name"], duration, mods, item.icon(), course if course != "" else "potion")
+	# Food fills the stomach: a meal well, a handful of berries a little.
+	if hunger:
+		if str(use.get("buff", "")) == "food":
+			hunger.eat()
+		elif use.has("heal") and not item.id.contains("potion") and not item.id.contains("elixir"):
+			hunger.eat(0.2)
 	Events.codex_event.emit("meals" if int(item.definition().get("icon", 0)) == 48 else "potions", 1)
 	inventory.take(item.id, 1)
 	RingBurst.spawn(get_parent(), global_position + Vector2(0, -14), item.tint(), 50.0)

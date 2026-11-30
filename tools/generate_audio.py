@@ -153,6 +153,24 @@ def transform():
     return out
 
 
+def rumble():
+    """A hungry stomach: a low growl that wobbles and bubbles off."""
+    import random
+    r = random.Random(7)
+    n = int(0.95 * RATE)
+    out = []
+    lp = 0.0
+    for i in range(n):
+        t = i / RATE
+        f = 62 + 18 * math.sin(2 * math.pi * 3.1 * t) + 10 * math.sin(2 * math.pi * 7.3 * t)
+        tone = math.sin(2 * math.pi * f * t) + 0.4 * math.sin(2 * math.pi * f * 2.03 * t)
+        lp += (r.uniform(-1, 1) - lp) * 0.04
+        env = min(t / 0.08, 1.0) * math.exp(-max(t - 0.35, 0) * 4.0)
+        bubble = 0.5 + 0.5 * math.sin(2 * math.pi * 11 * t)
+        out.append(0.5 * env * (0.75 * tone + 0.6 * lp) * (0.6 + 0.4 * bubble))
+    return out
+
+
 def heartbeat():
     """Lub-dub: two soft, low thumps."""
     n = int(0.42 * RATE)
@@ -380,7 +398,7 @@ SFX = (("ui_hover", lambda: ui_hover()), ("ui_click", lambda: ui_click()), ("cho
        ("step_water", lambda: step("water")), ("step_sand", lambda: step("sand")), ("amb_wind", lambda: amb_wind()), ("amb_rain", lambda: amb_rain()),
        ("amb_night", lambda: amb_night()), ("amb_cave", lambda: amb_cave()), ("amb_fire", lambda: amb_fire()), ("bird", lambda: bird()), ("drip", lambda: drip()),
        ("thunder", lambda: thunder()), ("amb_day", lambda: amb_day()), ("buzz", lambda: buzz()), ("flutter", lambda: flutter()), ("crow", lambda: crow()),
-       ("owl", lambda: owl()))
+       ("owl", lambda: owl()), ("rumble", lambda: rumble()))
 
 
 if __name__ == "__main__":
