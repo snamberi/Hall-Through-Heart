@@ -1581,10 +1581,19 @@ def castle():
 
 
 def main():
-    rows = [[human_house(s, i) for i, s in enumerate(HUMAN)],
-            [elf_house(s, i) for i, s in enumerate(ELF)],
-            [dwarf_house(s, i) for i, s in enumerate(DWARF)],
+    # The houses of the three peoples in three-quarter top-down view
+    # (tools/houses_topdown.py); goblin tents as before.
+    import houses_topdown as td
+    rows = [[td.human_house(s, i) for i, s in enumerate(HUMAN)],
+            [td.elf_house(s, i) for i, s in enumerate(ELF)],
+            [td.dwarf_house(s, i) for i, s in enumerate(DWARF)],
             [goblin_tent(k, i) for i, k in enumerate(["cone", "ridge", "lean", "yurt", "leader"])]]
+    # houses_topdown records into the module copy of these tables; when this
+    # file runs as a script that copy is not the one written out below.
+    import generate_houses as _module
+    if _module is not sys.modules[__name__]:
+        for mine, theirs in ((CHIMNEYS, _module.CHIMNEYS), (DOORS, _module.DOORS), (FOOTPRINTS, _module.FOOTPRINTS)):
+            mine.update(theirs)
     sheet = Image.new("RGBA", (W * 15, H * len(rows)), (0, 0, 0, 0))
     for r, row in enumerate(rows):
         for k, canvas in enumerate(row):
