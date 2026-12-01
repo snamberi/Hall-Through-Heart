@@ -174,11 +174,11 @@ func _build() -> void:
 	_view.mouse_filter = Control.MOUSE_FILTER_STOP
 	_view.gui_input.connect(_on_view_input)
 	_view.draw.connect(_draw_view)
-	# The land itself, blended smoothly between cells (its own filter, so
-	# the markers drawn over it stay crisp); drawn behind the view's marks.
+	# The land itself, in crisp pixels like the rest of the game; drawn
+	# behind the view's marks.
 	_ground = TextureRect.new()
 	_ground.show_behind_parent = true
-	_ground.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_ground.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_ground.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_ground.stretch_mode = TextureRect.STRETCH_SCALE
 	_ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -638,7 +638,9 @@ func _draw_view() -> void:
 	var scale := _scale()
 	var need := Vector2i((_view.size / scale).ceil()) + Vector2i(2, 2)
 	var need_origin := Vector2i((_center - Vector2(need) / 2.0).floor())
-	var sub := clampi(int(scale / 3.0), 1, 4)
+	# As fine as one sample a tile, never more than two screen pixels each
+	# way to a sample at the closer zooms.
+	var sub := clampi(ceili(scale / 2.0), 1, Exploration.CELL)
 	var drawn := Rect2i(_drawn_origin, _drawn_cells)
 	if _dirty or sub != _drawn_sub or not drawn.encloses(Rect2i(need_origin, need)):
 		_dirty = false
@@ -709,11 +711,16 @@ func _draw_view() -> void:
 ## in, each read from its own tiles, so shores and borders run in curves
 ## rather than in squares; land a little lit where it rises.
 func _render(origin: Vector2i, cells: Vector2i, sub: int = 1) -> void:
-	_image = Image.create(cells.x * sub, cells.y * sub, false, Image.FORMAT_RGBA8)
+	var wide := cells.x * sub
+	var tall := cells.y * sub
+	_image = Image.create(wide, tall, false, Image.FORMAT_RGBA8)
 	var generator := _world.generator
 	var step := float(Exploration.CELL) / sub
-	for y in cells.y * sub:
-		for x in cells.x * sub:
+	# What each sample is: 0 unseen, 1 land, 2 water; for the coast lines.
+	var kinds := PackedByteArray()
+	kinds.resize(wide * tall)
+	for y in tall:
+		for x in wide:
 			var map_cell := origin + Vector2i(x / sub, y / sub)
 			if not _exploration.is_seen(map_cell):
 				# Unexplored: dark, with a faint texture so it reads as fog.
@@ -722,14 +729,35 @@ func _render(origin: Vector2i, cells: Vector2i, sub: int = 1) -> void:
 				continue
 			var tile := map_cell * Exploration.CELL + Vector2i(int((x % sub + 0.5) * step), int((y % sub + 0.5) * step))
 			var color: Variant = _colors.get(tile)
+			var type := generator.tile_type_at(tile)
 			if color == null:
-				var type := generator.tile_type_at(tile)
 				color = TerrainTiles.COLORS[type].lightened(0.12)
 				if generator.height_at(tile) > 0 and not type in TerrainTiles.HIGH:
 					color = (color as Color).lightened(0.08)
 				_colors[tile] = color
+			kinds[y * wide + x] = 2 if TerrainTiles.is_water(type) else 1
 			_image.set_pixel(x, y, color)
-	if _texture == null or _texture.get_size() != Vector2(cells):
+	# Coasts and river banks drawn as a line: the water's edge darkened, the
+	# land's edge lit, so shores read sharply at every zoom.
+	for y in tall:
+		for x in wide:
+			var here := kinds[y * wide + x]
+			if here == 0:
+				continue
+			var edge := false
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var nx := x + d.x
+				var ny := y + d.y
+				if nx < 0 or ny < 0 or nx >= wide or ny >= tall:
+					continue
+				var there := kinds[ny * wide + nx]
+				if there != 0 and there != here:
+					edge = true
+					break
+			if edge:
+				var c := _image.get_pixel(x, y)
+				_image.set_pixel(x, y, c.darkened(0.35) if here == 2 else c.lightened(0.18))
+	if _texture == null or _texture.get_size() != Vector2(wide, tall):
 		_texture = ImageTexture.create_from_image(_image)
 	else:
 		_texture.update(_image)
