@@ -3209,6 +3209,23 @@ MAP_ICONS += [
     ("building", [("wall_w", "rect", (3, 9, 18, 19)), ("wood", "rect", (3, 9, 18, 10)), ("wood", "rect", (3, 14, 18, 14)), ("wood", "rect", (10, 9, 11, 19)),
                   ("grass_m", "poly", [(1, 9), (10.5, 2), (20, 9)]), ("coin", "rect", (5, 11, 7, 12))]),
 ]
+# More structure kinds: an old battlefield (crossed swords over a skull),
+# a hunter's lodge (antlers over a hide tent), a witch's hut (a cauldron
+# with green brew), an old mine (a pick over a shaft) and a landmark (a
+# gold star on a stone).
+MAP_ICONS += [
+    ("battlefield", [("stone_m", "poly", [(3, 3), (5, 3), (18, 16), (16, 18)]), ("stone_m", "poly", [(16, 3), (18, 3), (5, 18), (3, 16)]),
+                     ("wood", "rect", (2, 15, 5, 18)), ("wood", "rect", (16, 15, 19, 18)), ("skull", "ellipse", (7, 11, 14, 18)),
+                     ("night", "rect", (8, 14, 9, 15)), ("night", "rect", (12, 14, 13, 15))]),
+    ("hunters_lodge", [("hide_m", "poly", [(2, 19), (10.5, 7), (19, 19)]), ("night", "poly", [(8, 19), (10.5, 13), (13, 19)]),
+                       ("skull", "poly", [(6, 7), (4, 1), (6, 3), (7, 0), (9, 6)]), ("skull", "poly", [(15, 7), (17, 1), (15, 3), (14, 0), (12, 6)])]),
+    ("witch_hut", [("night", "ellipse", (3, 9, 18, 20)), ("goblin_m", "ellipse", (5, 8, 16, 12)), ("shell", "rect", (8, 4, 9, 5)),
+                   ("shell", "rect", (12, 2, 13, 3)), ("wood", "rect", (2, 19, 19, 20))]),
+    ("old_mine", [("stone_m", "poly", [(1, 20), (3, 8), (10.5, 4), (18, 8), (20, 20)]), ("night", "poly", [(6, 20), (7, 12), (14, 12), (15, 20)]),
+                  ("wood", "rect", (6, 11, 15, 12)), ("wood", "rect", (6, 12, 7, 20)), ("wood", "rect", (14, 12, 15, 20)),
+                  ("stone_m", "rect", (9, 1, 12, 2)), ("wood", "rect", (10, 2, 11, 6))]),
+    ("landmark", [("stone_m", "rect", (4, 15, 17, 20)), ("coin", "poly", [(10.5, 1), (13, 8), (20, 8), (14.5, 12), (17, 19), (10.5, 15), (4, 19), (6.5, 12), (1, 8), (8, 8)])]),
+]
 ICON_PALETTE.update({"goblin_m": ["9ad06a", "6aa040", "3e6a26"]})
 ICON_PALETTE.update({"god_m": ["e4dccb", "b4aa96", "7a7262"]})
 ICON_PALETTE.update({"porcelain_m": ["fbf8f0", "e2dcd0", "a8a090"], "slate_m": ["7a8090", "5a6070", "3e4452"]})

@@ -22,6 +22,8 @@ const ICONS := {
 	"promise_stone": [Color("f0e0b0"), "Promise Stone"],
 	"gate": [Color("b07af0"), "Gate"], "goblin": [Color("8ad06a"), "Goblin camp"], "hermit": [Color("c8b080"), "Hermit's hut"],
 	"castle": [Color("c8c4d0"), "Castle"], "quest": [Color("ffd060"), "Errand"], "building": [Color("8fd66a"), "Your building"],
+	"battlefield": [Color("c8c4b8"), "Old battlefield"], "hunters_lodge": [Color("c89a6a"), "Hunter's lodge"], "witch_hut": [Color("8ad06a"), "Witch's hut"],
+	"old_mine": [Color("b4b0bd"), "Old mine"], "landmark": [Color("f0c040"), "Landmark"],
 }
 
 ## A marker kind's name, for any kind (unknown ones are named from their id).
@@ -34,9 +36,9 @@ const GROUPS := [
 	["places", "Settlements", ["village", "castle", "temple", "home", "building", "farmstead", "hermit"]],
 	["travel", "Travel", ["waystone", "portal", "checkpoint"]],
 	["quests", "Quests", ["quest", "bounty"]],
-	["danger", "Danger", ["lair", "boss", "gate", "goblin", "dungeon", "graveyard"]],
+	["danger", "Danger", ["lair", "boss", "gate", "goblin", "dungeon", "graveyard", "battlefield"]],
 	["treasure", "Treasure and trade", ["treasure", "shipwreck", "merchant", "altar"]],
-	["sights", "Ruins and sights", ["ruin", "shrine", "cave", "camp", "obelisk", "watchtower", "henge", "library", "dojo", "sky_shrine", "orphanage", "bunker", "promise_stone"]],
+	["sights", "Ruins and sights", ["ruin", "shrine", "cave", "camp", "obelisk", "watchtower", "henge", "library", "dojo", "sky_shrine", "orphanage", "bunker", "promise_stone", "hunters_lodge", "witch_hut", "old_mine", "landmark"]],
 	["life", "Creatures and people", ["monster", "animal", "npc", "pet"]],
 ]
 ## The smallest the map's view gets; it grows to fill the window.
