@@ -617,8 +617,13 @@ func _section(title: String, note: String) -> VBoxContainer:
 func _row_panel(selected: bool) -> PanelContainer:
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.179, 0.136, 0.100) if selected else Color(0.117, 0.089, 0.065)
-	style.border_color = PURPLE if selected else Color(0.3, 0.26, 0.4)
+	if UITheme.light_pages():
+		# Light pages: rows of pale stone, the chosen one warmer.
+		style.bg_color = Color("c4b896") if selected else Color("aaa29b")
+		style.border_color = Color("7a4a10") if selected else Color("6a5e54")
+	else:
+		style.bg_color = Color(0.179, 0.136, 0.100) if selected else Color(0.117, 0.089, 0.065)
+		style.border_color = PURPLE if selected else Color(0.3, 0.26, 0.4)
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(4)
 	style.content_margin_left = 8

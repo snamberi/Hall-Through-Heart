@@ -19,6 +19,7 @@ extends RefCounted
 ## the inks set on it: text, quiet text, headings, gold (what is chosen),
 ## rules, good, bad, info.
 const STYLES := {
+	"heartwood": {"metal": "b88a3e", "tones": ["2a1c12", "4a3a2c", "6a5640"], "name": "Heartwood", "ink": ["1c1610", "4a4036", "4a2a10", "7a4a10", "6a5640", "2a6a24", "a02424", "1e4a8a"]},
 	"parchment": {"metal": "a8784a", "tones": ["2a1e12", "4a3826", "6a5034"], "name": "Parchment Book", "ink": ["3a2818", "6a5638", "5a2a10", "8a4a10", "a88a5a", "2e7a2a", "b02a2a", "1e5a9a"]},
 	"forge": {"metal": "d06020", "tones": ["111113", "2a2a2e", "45454e"], "name": "Forged Iron", "ink": ["e8e4dc", "8e8a84", "ffb060", "ff9a40", "45454e", "8fd66a", "ff5a5a", "6fb6ff"]},
 	"dwarven": {"metal": "a87a30", "tones": ["1e1e22", "34343a", "50505a"], "name": "Dwarven Hall", "ink": ["eceae4", "9c9a94", "f0c070", "e0b050", "50505a", "8fd66a", "e0555a", "6fb6ff"]},
@@ -26,7 +27,7 @@ const STYLES := {
 	"walnut": {"metal": "c8902e", "tones": ["120d09", "33281e", "403020"], "name": "Walnut & Gold (legacy)", "ink": ["e6dfcf", "9a8c74", "e8c878", "f2c14e", "5a4630", "8fd66a", "e0555a", "6fb6ff"]},
 	"navy": {"metal": "8a6234", "tones": ["0a0c14", "2a2c36", "39415a"], "name": "Midnight Navy (legacy)", "ink": ["e6dfcf", "8f8a80", "e8c878", "f2c14e", "39415a", "8fd66a", "e0555a", "6fb6ff"]},
 }
-const DEFAULT_STYLE := "parchment"
+const DEFAULT_STYLE := "heartwood"
 ## The style in use (GameSettings.ui_style).
 static var style := DEFAULT_STYLE
 ## Whether a style's inks have been put in use yet.
@@ -98,7 +99,7 @@ static func art(file: String) -> Texture2D:
 
 ## Whether the style's pages are light (so text on them is dark).
 static func light_pages() -> bool:
-	return style == "parchment"
+	return style in ["parchment", "heartwood"]
 ## Text sizes: what is read, what is secondary, and the smallest allowed.
 const BODY := 16
 const SMALL := 14
@@ -613,17 +614,19 @@ static func _build() -> Theme:
 	theme.set_icon("grabber_disabled", "HSlider", art("grabber"))
 
 	# Text boxes.
-	var field := _flat(Color("140f0a"), Color("6a5034"), 1, 5)
+	# Light pages get light boxes, so the dark ink reads in them.
+	var field_back := Color("d4ccc4") if style == "heartwood" else Color("f2e8cc") if light_pages() else Color("140f0a")
+	var field := _flat(field_back, Color("6a5034"), 1, 5)
 	field.content_margin_left = 9
 	field.content_margin_right = 9
-	var field_focus := _flat(Color("18120c"), GOLD, 2, 4)
+	var field_focus := _flat(field_back.lightened(0.08) if light_pages() else Color("18120c"), GOLD, 2, 4)
 	field_focus.content_margin_left = 8
 	field_focus.content_margin_right = 8
 	theme.set_stylebox("normal", "LineEdit", field)
 	theme.set_stylebox("focus", "LineEdit", field_focus)
 	theme.set_stylebox("read_only", "LineEdit", field)
 	theme.set_color("font_color", "LineEdit", TEXT)
-	theme.set_color("font_placeholder_color", "LineEdit", Color("8a7c66"))
+	theme.set_color("font_placeholder_color", "LineEdit", Color("6a5e50") if light_pages() else Color("8a7c66"))
 	theme.set_color("caret_color", "LineEdit", GOLD)
 
 	# Slim scroll bars that do not shout.

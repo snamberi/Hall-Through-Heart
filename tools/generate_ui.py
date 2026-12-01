@@ -190,6 +190,14 @@ def surface(img, x0, y0, x1, y1, seed):
                 c = pal["light"] if n > 1.2 else pal["dark"] if n < -1.2 else pal["mid"]
                 if v < 0.03:
                     c = pal["grain"]
+            elif SURFACE_KIND == "slab":
+                # Smooth dressed stone: a soft mottle and sparse specks, no joints.
+                n = math.sin(x * 0.57) + math.sin(y * 0.57 + 2.1)
+                c = pal["light"] if n > 1.5 else pal["dark"] if n < -1.5 else pal["mid"]
+                if v < 0.035:
+                    c = pal["grain"]
+                elif v > 0.985:
+                    c = pal["knot"]
             elif SURFACE_KIND == "glass":
                 # Frosted glass: faint diagonal streaks and the odd glint.
                 band = (x + y) % 11
@@ -225,14 +233,53 @@ def panel():
     img = Image.new("RGBA", (w, h))
     surface(img, 0, 0, w, h, 1)
     frame(img, t, FRAME, C("0a0604"))
-    for k in range(t + 6, w - t - 6, 6):
+    for k in (range(t + 6, w - t - 6, 6) if THEME_NAME != "heartwood" else []):
         rivet(img, k, 3, TRIM)
         rivet(img, k, h - 4, TRIM)
         rivet(img, 3, k, TRIM)
         rivet(img, w - 4, k, TRIM)
     gold_trim(img, t)
-    corner_piece(img, t, TRIM, C(T["gem"]))
+    if THEME_NAME == "heartwood":
+        heartwood_corners(img, t)
+    else:
+        corner_piece(img, t, TRIM, C(T["gem"]))
     save(img, "panel")
+
+
+LEAF = {"out": C("10200c"), "dark": C("24461c"), "mid": C("3a6a2a"), "light": C("5a9a3c"), "hi": C("8ac85a")}
+RIBBON = {"out": C("200608"), "dark": C("5a1418"), "mid": C("8a2026"), "light": C("b83a3a")}
+
+
+def heartwood_corners(img, t):
+    """Heartwood's corners (inside the nine-slice margin): a gold-capped
+    knot of wood, a red ribbon tail hanging from it and a sprig of three
+    leaves curling over the frame."""
+    w, h = img.size
+    for flip_x, flip_y in ((False, False), (True, False), (False, True), (True, True)):
+        def put(x, y, c):
+            px = w - 1 - x if flip_x else x
+            py = h - 1 - y if flip_y else y
+            if 0 <= px < w and 0 <= py < h:
+                img.putpixel((px, py), c)
+        # The gold cap on the corner.
+        for y in range(5):
+            for x in range(5):
+                edge = x in (0, 4) or y in (0, 4)
+                put(x + 1, y + 1, TRIM["out"] if edge else TRIM["light"] if x + y < 4 else TRIM["mid"])
+        put(2, 2, TRIM["hi"])
+        # The ribbon: two short tails down the side (top corners only).
+        if not flip_y:
+            for k in range(4):
+                put(2, 6 + k, RIBBON["mid"] if k < 3 else RIBBON["dark"])
+                put(3, 6 + k, RIBBON["light"] if k < 2 else RIBBON["mid"])
+                put(4, 6 + k, RIBBON["out"])
+            put(2, 10, RIBBON["dark"])
+            put(4, 10, RIBBON["dark"])
+        # Three leaves along the top (or bottom) edge.
+        for lx, ly in ((6, 0), (8, 2), (5, 3)):
+            for (dx, dy, c) in ((0, 0, "out"), (1, 0, "mid"), (2, 0, "out"), (0, 1, "mid"), (1, 1, "light"), (2, 1, "dark"), (1, 2, "out"), (1, -1, "out")):
+                put(lx + dx, ly + dy + 1, LEAF[c])
+            put(lx + 1, ly + 1, LEAF["hi"])
 
 
 def inset():

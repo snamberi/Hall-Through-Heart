@@ -42,3 +42,23 @@ func test_dev_console_commands(t: TestContext) -> void:
 	t.check(console.options_for("locate", 0).has("dungeon"), "places complete with Tab")
 	t.check(not console.run("nonsense"), "an unknown command is refused")
 	t.check(console.run("help"), "help lists the commands")
+
+
+func test_menu_hub_opens_screens(t: TestContext) -> void:
+	var main := await t.game()
+	var menus: Node = main.get_node("Menus")
+	menus.open_wheel()
+	await main.get_tree().process_frame
+	var hub: MenuHub = menus._hub
+	t.check(hub.visible, "the menu key opens the hub")
+	var player: Player = main.get_node("Player")
+	player.attributes.grant_points(1)
+	hub.refresh()
+	var before: int = player.attributes.points["vitality"]
+	(hub._rows["vitality"]["plus"] as Button).pressed.emit()
+	t.check(player.attributes.points["vitality"] == before + 1, "+ spends a point")
+	hub._press("inventory")
+	t.check(menus.open_id() == "inventory", "a side button opens its screen")
+	menus.open_wheel()
+	hub._press("exit")
+	t.check(not menus.is_open(), "the door closes the menu")

@@ -240,7 +240,8 @@ func test_professions_main_and_side(t: TestContext) -> void:
 
 
 func test_interface_styles(t: TestContext) -> void:
-	t.equal(UITheme.STYLES.size(), 6, "six interface styles to choose from")
+	t.equal(UITheme.STYLES.size(), 7, "seven interface styles to choose from")
+	t.equal(UITheme.DEFAULT_STYLE, "heartwood", "Heartwood is the default look")
 	var before := UITheme.style
 	for id: String in UITheme.STYLES:
 		UITheme.use_style(id)
@@ -248,6 +249,8 @@ func test_interface_styles(t: TestContext) -> void:
 		t.check(ResourceLoader.exists("res://assets/ui/themes/%s/panel.png" % id), "%s's frame is drawn" % id)
 	UITheme.use_style("parchment")
 	t.check(UITheme.TEXT.get_luminance() < 0.4, "parchment pages take dark ink")
+	UITheme.use_style("heartwood")
+	t.check(UITheme.TEXT.get_luminance() < 0.4 and UITheme.light_pages(), "heartwood's stone pages take dark ink")
 	UITheme.use_style("forge")
 	t.check(UITheme.TEXT.get_luminance() > 0.6, "dark styles take light ink")
 	t.check(UITheme.ON_WORLD.get_luminance() > 0.6, "text over the world stays light in every style")

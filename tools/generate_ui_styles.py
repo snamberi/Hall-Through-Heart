@@ -9,7 +9,7 @@ import os
 import subprocess
 import sys
 
-STYLES = ["parchment", "forge", "dwarven", "ashen", "walnut", "navy"]
+STYLES = ["heartwood", "parchment", "forge", "dwarven", "ashen", "walnut", "navy"]
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "assets", "ui", "themes")
 

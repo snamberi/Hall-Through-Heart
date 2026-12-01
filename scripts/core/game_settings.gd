@@ -32,6 +32,7 @@ const DEFAULTS := {
 	"reduce_flashes": false,
 	"sprint_mode": "toggle",
 	"controls_version": 0,
+	"style_version": 0,
 	"graphics_preset": "high",
 	"world_detail": 2,
 	"particles": 1.0,
@@ -160,6 +161,9 @@ var reduce_flashes := false
 ## The sprint key: "toggle" (press to switch) or "hold" (sprint while held).
 var sprint_mode := "toggle"
 var controls_version := 0
+## Bumped when the default interface style changes, to move saves onto it once.
+const STYLE_VERSION := 1
+var style_version := 0
 var graphics_preset := "high"
 ## 0 Minimal, 1 Medium, 2 High, 3 Maximum: small things on the ground.
 var world_detail := 2
@@ -265,8 +269,10 @@ func _ready() -> void:
 			if saved is Dictionary:
 				bindings = saved
 	ui_scale = clampf(ui_scale, 0.7, 1.3)
-	if not UITheme.STYLES.has(ui_style):
+	if not UITheme.STYLES.has(ui_style) or style_version < STYLE_VERSION:
+		# A new default look: everyone moves onto it once (Settings can change it back).
 		ui_style = UITheme.DEFAULT_STYLE
+		style_version = STYLE_VERSION
 	text_scale = clampf(text_scale, 0.9, 1.25)
 	shake_strength = clampf(shake_strength, 0.0, 1.5)
 	damage_number_size = clampf(damage_number_size, 0.7, 1.6)
