@@ -66,7 +66,7 @@ Order chosen so the most seen things improve first.
 4. **Props and decor (94)** — done (top-down like the houses; banners animated): each redrawn with depth and a clear purpose; flags and banners get frame-by-frame cloth animation (no shearing).
 5. **Trees** — done (lobed crowns in the top-down light, like the houses): each grand species drawn by its own routine with its 4 sway frames drawn anew (no shearing); the smaller trees share the same lobed crowns.
 6. **Effects** — done (frame animations drawn per effect in tools/generate_fx.py): hand glows per school and style, the dark and dread auras, burn/poison/bleed/chill particles with ground crusts and drawn badges, portal swirls, gates per rank and the ego crown and ring. Spell bursts already draw shapes (flames, shards, sigils) in scripts/effects/ability_fx.gd.
-7. **Terrain meeting water** and other tiles: shore transitions drawn per terrain pair.
+7. **Terrain meeting water** — done (tools/generate_shores.py): every land has its own shore, drawn per set of sides the land lies on (one drawing per set, so corners never overlap) and per lone corner: a bank face in the land's own stuff where land lies north of the water (earth under grass, wet sand, peat, ice under a snow lip, stone, piles), a rim to the sides, a wet band to the south, a wet line and a shallow shelf; the moving foam meets it. Still to do: the straight seam where shallow water meets deep.
 
 ## Phase 5: world variety
 

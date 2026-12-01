@@ -157,6 +157,24 @@ func _chunk_distance(a: Vector2i, b: Vector2i) -> int:
 	return maxi(absi(a.x - b.x), absi(a.y - b.y))
 
 
+## A chunk's shore layers, made the first time a chunk has a shore: 0 holds
+## the pieces for whole sides, 1-4 the lone corners (NE, SE, SW, NW), each
+## its own layer since a narrow channel can have several in one tile, and
+## 5-7 the sides of a second, third or fourth kind of land.
+func _shore_layer(chunk_layer: TileMapLayer, index: int) -> TileMapLayer:
+	var name_wanted := "Shore%d" % index
+	var found := chunk_layer.get_node_or_null(name_wanted) as TileMapLayer
+	if found:
+		return found
+	var shore := TileMapLayer.new()
+	shore.name = name_wanted
+	shore.tile_set = _tile_set
+	shore.collision_enabled = false
+	shore.use_parent_material = true
+	chunk_layer.add_child(shore)
+	return shore
+
+
 ## Redraws the ground of the chunks holding these cells (and their edges)
 ## after the player has changed it, without disturbing what stands there.
 func refresh_cells(cells: Array) -> void:
@@ -227,9 +245,31 @@ func _build_chunk(chunk: Vector2i, announce: bool = true) -> void:
 			layer.set_cell(here, TerrainTiles.TERRAIN_SOURCE, TerrainTiles.atlas_coords(type, generator.variant_at(origin + here)))
 			var rank := TerrainTiles.priority(type)
 			var spills: Array[bool] = [false, false, false, false]
+			# Water meeting land: the shore drawn for that land, one piece
+			# for all the sides the land lies on (shores.png).
+			# Where different lands lie on different sides, each land gets its
+			# own piece (on its own layer), lowest first.
+			var water := TerrainTiles.is_water(type)
+			var shore_variant := 0
+			if water:
+				shore_variant = posmod(generator.variant_at(origin + here), 2)
+				var masks := {}
+				for side in 4:
+					var beside: Vector2i = SIDES[side]
+					var other := types[(y + 1 + beside.y) * span + x + 1 + beside.x]
+					if not TerrainTiles.is_water(other):
+						masks[other] = int(masks.get(other, 0)) | (1 << side)
+						spills[side] = true
+				var lands: Array = masks.keys()
+				lands.sort_custom(func(a: int, b: int) -> bool: return TerrainTiles.priority(a) < TerrainTiles.priority(b))
+				for k in lands.size():
+					var land: int = lands[k]
+					_shore_layer(layer, 0 if k == 0 else 4 + k).set_cell(here, TerrainTiles.SHORE_SOURCE, Vector2i(shore_variant * TerrainTiles.SHORE_COLUMNS + int(masks[land]) - 1, land))
 			for side in 4:
 				var beside: Vector2i = SIDES[side]
 				var other := types[(y + 1 + beside.y) * span + x + 1 + beside.x]
+				if water and not TerrainTiles.is_water(other):
+					continue
 				if TerrainTiles.priority(other) > rank:
 					spills[side] = true
 					fringes[side].set_cell(here, TerrainTiles.FRINGE_SOURCE, Vector2i(0, other), TURNS[side])
@@ -239,7 +279,9 @@ func _build_chunk(chunk: Vector2i, announce: bool = true) -> void:
 					continue
 				var diagonal: Vector2i = SIDES[side] + SIDES[(side + 1) % 4]
 				var other := types[(y + 1 + diagonal.y) * span + x + 1 + diagonal.x]
-				if TerrainTiles.priority(other) > rank:
+				if water and not TerrainTiles.is_water(other):
+					_shore_layer(layer, 1 + side).set_cell(here, TerrainTiles.SHORE_SOURCE, Vector2i(shore_variant * TerrainTiles.SHORE_COLUMNS + TerrainTiles.SHORE_CORNER + side, other))
+				elif TerrainTiles.priority(other) > rank:
 					fringes[side].set_cell(here, TerrainTiles.FRINGE_SOURCE, Vector2i(1, other), TURNS[side])
 	# Cliffs: the faces, edges and shadows where high ground drops away.
 	var heights: PackedInt32Array = []
