@@ -398,8 +398,282 @@ def tent(c):
         c.fill("rect", (b[0] - 1, b[1] - 3, b[0], b[1]), DARK[1])
 
 
+# ================================================================ batch 2
+
+def cage(c):
+    # An iron cage on a stone base: its domed top of bars seen from above,
+    # a ring to hang it by, the bars in front, a heap of bones inside.
+    c.shadow(32, 61, 16, 3, 80)
+    top(c, 16, 48, 52, 55, GREY_TOP)
+    slab(c, 16, 48, 56, 60, GREY)
+    c.fill("ellipse", (20, 44, 44, 54), C("2a2630"))
+    c.fill("ellipse", (24, 46, 36, 52), C("e8e0c8"))
+    c.fill("rect", (27, 44, 33, 47), C("e8e0c8"))
+    for x in range(18, 47, 4):
+        c.fill("line", (x, 18 + abs(x - 32) // 3, x, 54), IRON[1] if x < 32 else IRON[2])
+    c.shade("ellipse", (17, 12, 47, 26), IRON)
+    c.fill("ellipse", (21, 15, 43, 23), C("2a2630"))
+    for x in range(22, 44, 5):
+        c.fill("line", (x, 15, 32, 19), IRON[1])
+    c.fill("rect", (17, 34, 47, 35), IRON[0])
+    c.fill("ellipse", (29, 6, 35, 12), IRON[0])
+
+
+def obelisk(c):
+    # A carved obelisk: its pointed top seen a little from above, runes cut
+    # down its face, a square foot.
+    c.shadow(32, 61, 12, 3, 80)
+    stone = ramp("a8a2b8", "7a748e", "4e4862")
+    top(c, 20, 44, 54, 56, stone)
+    slab(c, 20, 44, 57, 60, stone)
+    c.fill("poly", [(24, 54), (40, 54), (38, 12), (26, 12)], stone[1])
+    c.fill("poly", [(24, 54), (27, 54), (28, 12), (26, 12)], stone[0])
+    c.fill("poly", [(26, 12), (38, 12), (32, 3)], stone[0])
+    c.fill("poly", [(32, 3), (38, 12), (33, 12)], stone[2])
+    for y in range(18, 50, 7):
+        c.fill("rect", (30, y, 34, y + 3), C("8ad0ff"))
+        c.put(31, y + 1, C("e0f4ff"))
+
+
+def spike_trap(c):
+    # A spike trap seen from above: a square iron plate with holes, spikes
+    # standing up from it in rows.
+    c.shadow(32, 58, 22, 3, 60)
+    top(c, 10, 54, 36, 56, IRON)
+    slab(c, 10, 54, 57, 59, IRON)
+    for row, y in enumerate((42, 50)):
+        for x in range(16 + row * 4, 52, 8):
+            c.fill("poly", [(x - 2, y + 2), (x, y - 10), (x + 2, y + 2)], ramp("e0e6ee", "aab4c2", "6a7480")[0 if x < 32 else 1])
+            c.put(x, y - 10, C("ffffff"))
+
+
+def ballista(c):
+    # A ballista on its stand: the great bow across it seen from above, the
+    # stock running back, a bolt laid ready, the frame's front legs.
+    c.shadow(32, 61, 24, 3, 70)
+    for (a, b) in (((22, 42), (14, 60)), ((42, 42), (50, 60))):
+        c.fill("line", (a[0], a[1], b[0], b[1]), DARK[1], 3)
+    top(c, 26, 38, 12, 46, PLANK_TOP)
+    c.fill("line", (4, 26, 32, 20), DARK[1], 3)
+    c.fill("line", (32, 20, 60, 26), DARK[2], 3)
+    c.fill("line", (5, 27, 32, 36), C("e8e0d0"))
+    c.fill("line", (32, 36, 59, 27), C("e8e0d0"))
+    c.fill("rect", (31, 6, 33, 40), ramp("e0d0a8", "c0aa80", "8a7650")[0])
+    c.fill("poly", [(29, 7), (32, 1), (35, 7)], ramp("e0e6ee", "aab4c2", "6a7480")[1])
+    slab(c, 24, 40, 42, 48, WOOD)
+
+
+def scarecrow(c):
+    # A scarecrow: a straw hat seen from above, a sack face with stitched
+    # eyes, a patched coat on a cross of poles, straw at the cuffs.
+    c.shadow(32, 61, 10, 2, 80)
+    c.fill("rect", (31, 24, 33, 60), WOOD[1])
+    c.fill("rect", (8, 26, 56, 28), WOOD[1])
+    c.fill("rect", (8, 26, 56, 26), WOOD[0])
+    c.shade("poly", [(20, 26), (44, 26), (42, 48), (22, 48)], ramp("7a8a5a", "5a6a40", "3e4a2c"))
+    c.fill("rect", (25, 32, 30, 37), C("a85a3a"))
+    c.fill("rect", (35, 40, 40, 44), C("4a6aa0"))
+    for (x, y) in ((6, 26), (6, 28), (5, 27), (57, 26), (57, 28), (58, 27)):
+        c.put(x, y, C("e8c870"))
+    c.shade("ellipse", (24, 12, 40, 28), ramp("e8d8b0", "d0bc8c", "9a8660"))
+    for (x, y) in ((28, 19), (36, 19)):
+        c.fill("line", (x - 1, y - 1, x + 1, y + 1), C("3a2a20"))
+        c.fill("line", (x - 1, y + 1, x + 1, y - 1), C("3a2a20"))
+    c.fill("line", (28, 24, 36, 24), C("3a2a20"))
+    c.shade("ellipse", (14, 6, 50, 16), ramp("f0d880", "d8b858", "a88a38"))
+    c.shade("ellipse", (23, 2, 41, 12), ramp("f0d880", "d8b858", "a88a38"))
+    c.fill("rect", (23, 10, 41, 11), C("a83a3a"))
+
+
+def torch(c):
+    # A standing torch: a wrapped head burning, its top seen from above as a
+    # bowl of pitch, the pole driven into the ground.
+    c.shadow(32, 61, 5, 2, 80)
+    c.fill("rect", (31, 22, 33, 60), WOOD[1])
+    c.fill("rect", (31, 22, 31, 60), WOOD[0])
+    c.fill("rect", (28, 18, 36, 26), C("8a6a40"))
+    for y in (20, 23):
+        c.fill("rect", (28, y, 36, y), C("5a4028"))
+    c.fill("ellipse", (28, 15, 36, 20), C("3a2418"))
+    flame(c, 32, 17, 12, 4)
+
+
+def fireplace(c):
+    # An outdoor stone hearth: its mantel shelf seen from above, a pot on
+    # it, the arched firebox with logs burning, stone blocks round it.
+    c.shadow(32, 61, 24, 3, 80)
+    top(c, 6, 58, 12, 18, GREY_TOP)
+    c.fill("rect", (24, 9, 30, 15), C("4a4e58"))
+    c.fill("ellipse", (36, 10, 44, 16), C("c06a3a"))
+    for y in range(19, 61):
+        for x in range(8, 57):
+            row = (y - 19) // 6
+            joint = (y - 19) % 6 == 5 or (x + row * 5) % 11 == 0
+            c.put(x, y, shade(GREY[2] if joint else GREY[1], 1.08 - 0.3 * (x - 8) / 48))
+    c.fill("rect", (18, 36, 46, 60), C("1e1614"))
+    c.fill("ellipse", (18, 28, 46, 44), C("1e1614"))
+    c.fill("rect", (20, 54, 44, 58), WOOD[1])
+    c.fill("line", (22, 52, 42, 57), WOOD[2], 2)
+    flame(c, 28, 54, 10, 5)
+    flame(c, 36, 54, 13, 6)
+    c.fill("rect", (6, 18, 58, 19), GREY[2])
+
+
+def furnace(c):
+    # A smelting furnace: a squat stone stack whose top you see into with a
+    # glow inside, the arched mouth bright with fire, a bellows beside it.
+    c.shadow(32, 61, 22, 3, 80)
+    for y in range(18, 61):
+        w = 20 - (y - 18) // 6 if y < 30 else 22
+        for x in range(32 - w, 32 + w + 1):
+            row = (y - 18) // 6
+            joint = (y - 18) % 6 == 5 or (x + row * 5) % 10 == 0
+            c.put(x, y, shade(GREY[2] if joint else GREY[1], 1.08 - 0.3 * (x - 10) / 44))
+    c.shade("ellipse", (14, 10, 50, 24), GREY_TOP)
+    c.fill("ellipse", (20, 13, 44, 21), C("3a1a10"))
+    c.fill("ellipse", (25, 15, 39, 19), C("ff8a30"))
+    c.fill("rect", (22, 42, 42, 60), C("2a1610"))
+    c.fill("ellipse", (22, 36, 42, 48), C("2a1610"))
+    r = random.Random(8)
+    for _ in range(60):
+        c.put(r.randint(24, 40), r.randint(46, 59), r.choice([C("ff8a30"), C("ffb040"), C("ffd070"), C("e05a20")]))
+    c.fill("poly", [(52, 48), (62, 44), (62, 56), (52, 54)], C("8a5a3a"))
+    c.fill("line", (52, 51, 46, 51), WOOD[2], 2)
+
+
+def trophy_stand(c):
+    # A trophy stand: a wooden post on a square base whose top you see, a
+    # horned skull mounted on top.
+    c.shadow(32, 61, 14, 3, 80)
+    top(c, 20, 44, 52, 55, PLANK_TOP)
+    slab(c, 20, 44, 56, 60, WOOD)
+    c.fill("rect", (30, 26, 34, 52), WOOD[1])
+    c.fill("rect", (30, 26, 30, 52), WOOD[0])
+    bone = ramp("f4ecd8", "d8ccb0", "a8987a")
+    c.fill("poly", [(26, 16), (12, 4), (14, 2), (28, 12)], bone[0])
+    c.fill("poly", [(38, 16), (52, 4), (50, 2), (36, 12)], bone[1])
+    c.shade("ellipse", (24, 10, 40, 28), bone)
+    for x in (28, 35):
+        c.fill("ellipse", (x - 1, 16, x + 2, 19), C("2a2020"))
+    c.fill("rect", (30, 23, 34, 24), C("4a3a2a"))
+
+
+def weapon_rack(c):
+    # A weapon rack: its top rail seen from above, a sword, a spear and an
+    # axe standing in it, the base with slots.
+    c.shadow(32, 61, 22, 3, 80)
+    top(c, 8, 56, 48, 52, PLANK_TOP)
+    slab(c, 8, 56, 53, 59, WOOD)
+    for x in (10, 53):
+        c.fill("rect", (x, 18, x + 2, 52), WOOD[1])
+    steel = ramp("e8eef4", "b4bcc8", "7a8492")
+    c.fill("rect", (17, 8, 19, 46), steel[0])
+    c.fill("rect", (20, 8, 20, 46), steel[2])
+    c.fill("rect", (14, 46, 23, 47), GOLD[1])
+    c.fill("rect", (17, 48, 20, 52), DARK[1])
+    c.fill("rect", (31, 4, 32, 52), WOOD[1])
+    c.fill("poly", [(29, 7), (31.5, 0), (34, 7)], steel[1])
+    c.fill("rect", (43, 8, 44, 52), WOOD[1])
+    c.fill("poly", [(44, 10), (52, 7), (53, 18), (44, 16)], steel[1])
+    c.fill("line", (45, 10, 52, 8), steel[0])
+    top(c, 8, 56, 16, 20, PLANK_TOP)
+
+
+def flower_bed(c):
+    # A raised flower bed: its edging of stones seen from above, dark soil,
+    # rows of flowers in many colours.
+    c.shadow(32, 60, 26, 3, 60)
+    top(c, 4, 60, 34, 54, ramp("8a6a4a", "5a3e28", "3a2818"))
+    for x in range(4, 61, 6):
+        c.fill("rect", (x, 32, x + 5, 35), GREY[0])
+        c.fill("rect", (x, 54, x + 5, 59), GREY[1])
+    r = random.Random(4)
+    cols = ["e04848", "f0d050", "c070f0", "f8f4ec", "f08a3a", "e88aa0"]
+    for row, y in enumerate((40, 47)):
+        for x in range(9 + row * 3, 58, 7):
+            c.fill("line", (x, y, x, y + 4), C("4a8a3a"))
+            col = C(r.choice(cols))
+            c.fill("ellipse", (x - 2, y - 3, x + 2, y + 1), col)
+            c.put(x, y - 1, C("f8e070"))
+
+
+def fountain(c):
+    # A stone fountain: the round basin's rim seen from above, blue water
+    # inside rippling, a pedestal with a bowl spilling water.
+    c.shadow(32, 61, 28, 3, 70)
+    for x in range(4, 61):
+        t = (x - 4) / 56
+        for y in range(46, 60):
+            c.put(x, y, shade(GREY[1] if (x // 7 + (y - 46) // 5) % 2 else GREY[2], 1.1 - 0.35 * t))
+    c.shade("ellipse", (3, 34, 61, 54), GREY_TOP)
+    c.fill("ellipse", (8, 37, 56, 51), C("3a6aa8"))
+    c.fill("ellipse", (14, 39, 50, 49), C("5a8ac8"))
+    for (x, y) in ((18, 44), (40, 42), (28, 47)):
+        c.fill("line", (x, y, x + 4, y), C("a8d0f0"))
+    c.fill("rect", (28, 20, 36, 44), GREY[1])
+    c.fill("rect", (28, 20, 29, 44), GREY[0])
+    c.shade("ellipse", (20, 14, 44, 24), GREY_TOP)
+    c.fill("ellipse", (24, 16, 40, 22), C("5a8ac8"))
+    for x in (21, 43):
+        c.fill("line", (x, 22, x + (-2 if x < 32 else 2), 38), C("a8d0f0"))
+    c.fill("line", (32, 16, 32, 6), C("c8e4f8"))
+    c.put(31, 5, C("ffffff"))
+
+
+def stone_planter(c):
+    # A square stone planter: its rim seen from above, a clipped round
+    # shrub filling it.
+    c.shadow(32, 61, 22, 3, 70)
+    top(c, 10, 54, 36, 42, GREY_TOP)
+    slab(c, 10, 54, 43, 60, GREY)
+    c.fill("rect", (14, 38, 50, 42), C("3a2618"))
+    c.shade("ellipse", (12, 10, 52, 44), MOSS)
+    r = random.Random(7)
+    for _ in range(70):
+        x, y = r.randint(16, 48), r.randint(13, 41)
+        c.put(x, y, r.choice([MOSS[0], MOSS[2], C("9ac870")]))
+
+
+def stall(c):
+    # A small festival stall: a striped awning seen from above on two
+    # posts, a counter with goods, bunting.
+    c.shadow(32, 61, 26, 3, 70)
+    top(c, 8, 56, 40, 46, PLANK_TOP)
+    slab(c, 8, 56, 47, 60, WOOD, seams=6)
+    for k in range(6):
+        x = 12 + k * 7
+        c.fill("ellipse", (x - 2, 40, x + 2, 44), C("c83a3a") if k % 2 else C("e0b040"))
+    for x in (8, 54):
+        c.fill("rect", (x, 20, x + 2, 60), WOOD[1])
+    for y in range(4, 22):
+        for x in range(4, 61):
+            colour = C("c84a4a") if (x // 7) % 2 == 0 else C("f0e6d0")
+            c.put(x, y, shade(colour, 1.08 - 0.18 * (y - 4) / 18))
+    for x in range(4, 61):
+        colour = C("c84a4a") if (x // 7) % 2 == 0 else C("f0e6d0")
+        d = 4 if abs((x % 7) - 3) < 2 else 2
+        c.fill("rect", (x, 22, x, 22 + d), shade(colour, 0.82))
+
+
+def rubble(c):
+    # Fallen masonry: squared blocks lying in a heap, their tops seen from
+    # above lit, one cracked, grit and moss between.
+    c.shadow(32, 60, 24, 3, 70)
+    r = random.Random(3)
+    for (x, y, w, h, d) in ((10, 48, 16, 9, 5), (28, 50, 18, 8, 5), (44, 46, 12, 10, 4), (18, 38, 14, 9, 5), (34, 36, 12, 9, 4)):
+        top(c, x, x + w, y - d, y - 1, GREY_TOP)
+        slab(c, x, x + w, y, y + h, GREY)
+    c.fill("line", (36, 51, 40, 57), GREY[2])
+    for _ in range(14):
+        c.put(r.randint(8, 58), r.randint(52, 60), r.choice([GREY[1], GREY[2], MOSS[1]]))
+
+
 PROPS = {
     "crate": crate, "barrel": barrel, "well": well, "table": table, "shelf": shelf, "cupboard": cupboard,
     "hay_bale": hay_bale, "cart": cart, "anvil": anvil, "brazier": brazier, "signpost": signpost,
     "plant_pot": plant_pot, "statue": statue, "lantern": lantern, "tent": tent,
+    "cage": cage, "obelisk": obelisk, "spike_trap": spike_trap, "ballista": ballista, "scarecrow": scarecrow,
+    "torch": torch, "fireplace": fireplace, "furnace": furnace, "trophy_stand": trophy_stand,
+    "weapon_rack": weapon_rack, "flower_bed": flower_bed, "fountain": fountain, "stone_planter": stone_planter,
+    "stall": stall, "rubble": rubble,
 }
