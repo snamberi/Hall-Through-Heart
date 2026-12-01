@@ -137,30 +137,29 @@ func door_spot() -> Vector2:
 	return position + Vector2(float(get_meta("door", 0.0)), 24.0)
 
 
-## The castle of a village with a king: its gate on `at`.
+## The castle of a village with a king: its gate on `at`. The art
+## (tools/generate_houses.py, castle()) is 512 x 384 with the gate's middle
+## at column 256 and the ground on row 376.
 static func create_castle(at: Vector2) -> Prop:
 	var prop := create(Art.HOUSE, at, 0.0)
 	prop._sprite.texture = CASTLE
 	prop._sprite.hframes = 1
 	prop._sprite.frame = 0
-	prop._sprite.position.y = -108.0 + 10.0
+	prop._sprite.position = Vector2(0.0, 10.0 - (376.0 - 192.0))
 	prop.set_meta("building", -1)
-	# Solid walls either side of the gate, which can be walked into.
+	# Solid walls either side of the gate (the gate itself can be walked
+	# into), the east wall going back, and the courtyard and keep behind.
 	var body := StaticBody2D.new()
-	for side: float in [-1.0, 1.0]:
+	for part: Array in [[Vector2(-94.0, 2.0), Vector2(144.0, 16.0)], [Vector2(94.0, 2.0), Vector2(144.0, 16.0)],
+			[Vector2(182.0, -11.0), Vector2(84.0, 42.0)], [Vector2(42.0, -24.0), Vector2(364.0, 36.0)]]:
 		var shape := CollisionShape2D.new()
 		var box := RectangleShape2D.new()
-		box.size = Vector2(96.0, 40.0)
+		box.size = part[1]
 		shape.shape = box
-		shape.position = Vector2(side * 70.0, -10.0)
+		shape.position = part[0]
 		body.add_child(shape)
-	var keep := CollisionShape2D.new()
-	var keep_box := RectangleShape2D.new()
-	keep_box.size = Vector2(240.0, 30.0)
-	keep.shape = keep_box
-	keep.position = Vector2(0, -46.0)
-	body.add_child(keep)
 	prop.add_child(body)
+	prop.reach = maxf(prop.reach, 260.0)
 	return prop
 
 
