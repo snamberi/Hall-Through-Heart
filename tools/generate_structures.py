@@ -267,47 +267,167 @@ def smithy():
 # ================================================================= pavilion
 
 def pavilion():
-    """A merchant's round pavilion seen from above: a cone of blue and gold
-    stripes running in to the centre pole, a short wall of cloth below, the
-    front flaps tied back on rugs and cushions, a pennant on the pole."""
+    """The travelling pavilion, a big top: a tall cone of red and cream
+    gores rising to a striped cupola and a gold finial with a long pennant,
+    a scalloped valance of blue and gold round its rim, a drum of striped
+    cloth below, the front flaps tied back on a lit doorway with a painted
+    board over it, bunting strung from side poles, guy ropes pegged out,
+    and a ring of sawdust trodden in front."""
     c = Face(W, H)
-    cx, base, r = CX, GROUND - 2, 72
-    blue, gold = C("3a5aa8"), C("e8c060")
-    ground_shadow(c, cx - r, cx + r)
-    wall_top = base - 40
+    cx, base, r = CX, GROUND - 4, 74
+    red, cream = ramp("e05a5a", "c0343c", "862028"), ramp("fff6e4", "eadcc0", "b8a888")
+    blue, gold = ramp("6a8ad8", "3a5aa8", "26386e"), ramp("fff0a0", "e8c060", "a8802c")
+    rope = C("8a7454")
+    ground_shadow(c, cx - r - 10, cx + r + 10)
+    # Sawdust trodden in front of the door.
+    for y in range(base - 4, base + 6):
+        for x in range(cx - 40, cx + 41):
+            d = ((x - cx) / 40) ** 2 + ((y - base - 1) / 5) ** 2
+            if d <= 1 and (x * 7 + y * 3) % 5:
+                c.put(x, y, shade(C("c8a870"), 1.0 - 0.15 * d))
+    wall_top = base - 50
+
+    def sag(x, rad, k=0.24):
+        return int(round(math.sqrt(max(0.0, 1 - ((x - cx) / (rad + 0.5)) ** 2)) * rad * k))
+
+    def gore(u, n=14):
+        """Which stripe a point is on, from where it lies across the round
+        (-1 left edge .. 1 right edge), so stripes narrow toward the sides."""
+        a = math.asin(max(-1.0, min(1.0, u)))
+        return int((a + math.pi / 2) / (math.pi / n))
+
+    def light(u):
+        return 1.1 - 0.32 * (u + 1) / 2
+
+    # The drum: upright stripes going round, lit on the left.
     for x in range(cx - r, cx + r + 1):
-        t = (x - (cx - r)) / (2 * r)
-        k = 1.05 - 0.3 * t
-        colour = blue if ((x - cx) // 10) % 2 == 0 else gold
-        for y in range(wall_top, base):
-            c.put(x, y, shade(colour, k))
-    # The roof seen from above: an oval whose stripes run in to the pole.
-    pole = (cx, wall_top - 58)
-    ry = 56
-    for y in range(wall_top - 2 * ry + 20, wall_top + 6):
-        for x in range(cx - r - 6, cx + r + 7):
-            dx, dy = (x - cx) / (r + 6.5), (y - (wall_top - ry + 26)) / ry
-            if dx * dx + dy * dy > 1:
-                continue
-            a = math.atan2(y - pole[1], x - pole[0])
-            band = int((a + math.pi) / (math.pi / 10))
-            colour = blue if band % 2 == 0 else gold
-            lit = -(math.cos(a) * 0.6 + math.sin(a) * 0.3)
-            colour = shade(colour, 1.0 + 0.18 * lit)
-            if dx * dx + dy * dy > 0.86:
-                colour = shade(colour, 0.85)
-            c.put(x, y, colour)
-    c.fill("ellipse", (pole[0] - 4, pole[1] - 3, pole[0] + 4, pole[1] + 3), C("e8c060"))
-    c.fill("rect", (pole[0], pole[1] - 30, pole[0] + 1, pole[1]), WOOD[2])
-    c.fill("poly", [(pole[0] + 2, pole[1] - 30), (pole[0] + 22, pole[1] - 25), (pole[0] + 2, pole[1] - 20)], C("c84a4a"))
-    # The doorway with its flaps tied back.
-    c.fill("poly", [(cx - 22, base), (cx - 10, wall_top - 4), (cx + 10, wall_top - 4), (cx + 22, base)], C("3a2820"))
-    c.fill("rect", (cx - 16, base - 8, cx + 16, base - 1), C("a83a3a"))
-    c.fill("ellipse", (cx - 12, base - 18, cx - 2, base - 9), C("6a3a8a"))
-    c.fill("ellipse", (cx + 2, base - 18, cx + 13, base - 8), C("2a7a6a"))
-    for s in (-1, 1):
-        c.fill("poly", [(cx + s * 10, wall_top - 4), (cx + s * 24, base), (cx + s * 32, base), (cx + s * 20, wall_top + 8)], shade(blue, 1.05 if s < 0 else 0.8))
-    lantern(c, cx + 30, wall_top + 2, chain=4)
+        u = (x - cx) / r
+        k = light(u)
+        band = gore(u, 18)
+        for y in range(wall_top, base + sag(x, r)):
+            col = red[1] if band % 2 == 0 else cream[1]
+            if y > base + sag(x, r) - 3:
+                col = shade(col, 0.8)
+            c.put(x, y, shade(col, k))
+    door_w, door_h = 20, 28
+    # The doorway: an arched mouth, warm light deep inside, a striped rug.
+    arch = 11
+    top = base - door_h
+    for y in range(top, base + 1):
+        if y < top + arch:
+            dy = top + arch - y
+            half = math.sqrt(max(0.0, arch * arch - dy * dy))
+        else:
+            half = arch
+        for x in range(int(round(cx - half)), int(round(cx + half)) + 1):
+            glow = 1 - abs(x - cx) / (arch + 1)
+            depth = (y - top) / door_h
+            c.put(x, y, shade(C("2a1a14"), 0.9 + 1.3 * glow * depth))
+    for x in range(cx - 10, cx + 11):
+        for y in range(base - 3, base + 1):
+            c.put(x, y, C("a83a3a") if (x // 3) % 2 else C("e8c060"))
+    # The flaps folded back to either side, tied with gold cord: a striped
+    # triangle of cloth each, its folded edge trimmed in gold.
+    for side in (-1, 1):
+        tie = (cx + side * (arch + 13), top + 14)
+        tri = [(cx + side * arch, top + 2), tie, (cx + side * (arch + 1), base)]
+        c.fill("poly", tri, shade(cream[1], 0.95 if side < 0 else 0.8))
+        c.fill("line", (cx + side * arch, top + 2, tie[0], tie[1]), gold[1])
+        c.fill("line", (tie[0], tie[1], cx + side * (arch + 1), base), shade(gold[1], 0.85))
+        c.fill("rect", (tie[0] - 1, tie[1] - 1, tie[0] + 1, tie[1] + 1), gold[0])
+        c.put(tie[0], tie[1] + 2, gold[2]); c.put(tie[0], tie[1] + 3, gold[1])
+    # The roof: a cone from the rim up to the cupola.
+    rx, ry = r + 8, int((r + 8) * 0.26)
+    # The rim's front lip just overhangs the drum's top.
+    cy = wall_top - ry + 4
+    apex = cy - 96
+    for y in range(apex, cy + ry + 1):
+        if y <= cy:
+            half = rx * (y - apex) / (cy - apex)
+        else:
+            half = rx * math.sqrt(max(0.0, 1 - ((y - cy) / ry) ** 2))
+        for x in range(int(cx - half), int(cx + half) + 1):
+            u = (x - cx) / max(half, 0.5)
+            band = gore(u, 14)
+            col = red[1] if band % 2 == 0 else cream[1]
+            # A seam between gores, and the cloth pulled taut: lighter in
+            # the middle of each gore.
+            a = math.asin(max(-1.0, min(1.0, u)))
+            within = ((a + math.pi / 2) / (math.pi / 14)) % 1.0
+            if within < 0.08:
+                col = shade(col, 0.82)
+            elif 0.35 < within < 0.65:
+                col = shade(col, 1.05)
+            up = (cy - y) / (cy - apex) if y <= cy else 0
+            c.put(x, y, shade(col, light(u) * (1.0 - 0.06 * up)))
+    # The valance: scallops of blue and gold hanging under the rim, gold
+    # piping along it.
+    for x in range(cx - rx, cx + rx + 1):
+        u = (x - cx) / rx
+        rim = cy + int(round(ry * math.sqrt(max(0.0, 1 - u * u))))
+        k = light(u)
+        c.put(x, rim, shade(gold[0], k))
+        c.put(x, rim + 1, shade(gold[1], k))
+        slot = (x - (cx - rx)) // 9
+        dx = ((x - (cx - rx)) % 9 - 4) / 4.5
+        drop = int(round(6 * math.sqrt(max(0.0, 1 - dx * dx))))
+        col = blue[1] if slot % 2 == 0 else gold[1]
+        for y in range(rim + 2, rim + 2 + drop):
+            c.put(x, y, shade(col, k * (0.9 if y == rim + 1 + drop else 1.0)))
+    # The cupola: a little striped drum and cone at the top, a gold finial.
+    for x in range(cx - 7, cx + 8):
+        u = (x - cx) / 7
+        for y in range(apex - 8, apex + 2):
+            c.put(x, y, shade(red[1] if gore(u, 6) % 2 == 0 else cream[1], light(u)))
+    for y in range(apex - 18, apex - 7):
+        half = 9 * (y - (apex - 18)) / 11
+        for x in range(int(cx - half), int(cx + half) + 1):
+            c.put(x, y, shade(blue[1], light((x - cx) / max(half, 0.5))))
+    for x in range(cx - 9, cx + 10):
+        c.put(x, apex - 7, gold[1])
+    c.fill("ellipse", (cx - 2, apex - 23, cx + 2, apex - 19), gold[1])
+    c.put(cx - 1, apex - 22, gold[0])
+    c.fill("rect", (cx, apex - 44, cx, apex - 23), C("5a4a3a"))
+    # The long pennant, forked, red with a gold band.
+    pts = [(cx + 1, apex - 44), (cx + 18, apex - 42), (cx + 32, apex - 38), (cx + 24, apex - 36), (cx + 33, apex - 33), (cx + 16, apex - 34), (cx + 1, apex - 36)]
+    c.fill("poly", pts, red[1])
+    c.fill("line", (cx + 2, apex - 43, cx + 20, apex - 41), red[0])
+    c.fill("line", (cx + 6, apex - 40, cx + 18, apex - 38), gold[1])
+    # Side poles with bunting strung up to the cupola, guy ropes pegged out.
+    for side in (-1, 1):
+        px = cx + side * (rx + 14)
+        ptop = base - 70
+        c.fill("rect", (px - 1, ptop, px, base + 2), WOOD[1])
+        c.fill("rect", (px - 1, ptop, px - 1, base + 2), WOOD[0])
+        c.fill("ellipse", (px - 2, ptop - 3, px + 1, ptop), gold[1])
+        # The string sags between the pole and the cupola.
+        x_a, y_a, x_b, y_b = px, ptop + 1, cx + side * 6, apex - 2
+        steps = abs(x_b - x_a)
+        for k in range(steps + 1):
+            t = k / steps
+            x = round(x_a + (x_b - x_a) * t)
+            y = round(y_a + (y_b - y_a) * t + 14 * math.sin(math.pi * t))
+            c.put(x, y, rope)
+            if k % 7 == 3 and 0.08 < t < 0.92:
+                colours = (red[1], blue[1], gold[1], C("4a9a5a"))
+                flag = colours[(k // 7) % 4]
+                for d in range(4):
+                    for e in range(-(3 - d) // 2, (3 - d) // 2 + 1):
+                        c.put(x + e, y + 1 + d, shade(flag, 1.0 if side < 0 else 0.85))
+        # A guy rope from the rim to a peg in the ground.
+        gx0, gy0 = cx + side * (rx - 4), cy + 6
+        gx1, gy1 = cx + side * (rx + 26), base + 4
+        c.fill("line", (gx0, gy0, gx1, gy1), rope)
+        c.fill("rect", (gx1 - 1, gy1 - 1, gx1 + 1, gy1 + 1), WOOD[2])
+    # The painted board over the door, and lanterns either side.
+    bx0, bx1, by = cx - 16, cx + 16, base - door_h - 11
+    c.fill("rect", (bx0, by, bx1, by + 9), C("3a5aa8"))
+    c.fill("rect", (bx0, by, bx1, by), gold[0])
+    c.fill("rect", (bx0, by + 9, bx1, by + 9), gold[2])
+    for k, sx in enumerate(range(bx0 + 5, bx1 - 2, 8)):
+        c.put(sx, by + 4, gold[0]); c.put(sx - 1, by + 5, gold[1]); c.put(sx + 1, by + 5, gold[1]); c.put(sx, by + 6, gold[1])
+    lantern(c, cx - door_w - 14, wall_top + 14, chain=2)
+    lantern(c, cx + door_w + 14, wall_top + 14, chain=2)
     c.outline()
     rec("pavilion", cx - r, cx + r, 70, cx)
     return c

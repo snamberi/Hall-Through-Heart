@@ -2511,7 +2511,9 @@ def _fringe_family(row):
         return "powder"
     if style in ("rock", "mountain", "peak") or name in ("cave_floor", "path"):
         return "stone"
-    if style in ("mud", "bog", "tar", "water"):
+    if style == "water":
+        return "water"
+    if style in ("mud", "bog", "tar"):
         return "wet"
     if style == "void":
         return "void"
@@ -2569,6 +2571,17 @@ def _edge_pixel(family, s, t, x, y, tile, colours, pebbles, blades, row=0):
                 return (0, 0, 0, 80)
         if s < 1.0:
             return (0, 0, 0, 60)
+        return None
+    if family == "water":
+        # Shallows shelving off into the deep: their colour in a long
+        # ordered dither broken into clumps, so the deep shows through more
+        # and more; never the shallows' ripples, which would sit still.
+        reach = 12.0
+        if s < reach:
+            keep = (1.0 - s / reach) ** 1.25
+            clump = _hash2(x // 2 + 31, y // 2 + 17) / 65535.0
+            if (BAYER[y % 4][x % 4] / 16.0) * 0.6 + clump * 0.4 < keep:
+                return base if s > 2.0 or (x + y) % 5 else light
         return None
     if family == "wet":
         if s < 1.0:
@@ -2628,7 +2641,10 @@ def draw_fringes():
 
         def paint(px, py, s, t):
             if s < 0.0:
-                sheet.putpixel((px, row * N + py), tile.getpixel((px % N, py % N)))
+                # Water's own body is its flat colour (its ripples animate
+                # in the tile itself and would sit still here).
+                inside = colours[0] if family == "water" else tile.getpixel((px % N, py % N))
+                sheet.putpixel((px, row * N + py), inside)
                 return
             colour = _edge_pixel(family, s, t, px, py, tile, colours, pebbles, blades, row)
             if colour is not None:

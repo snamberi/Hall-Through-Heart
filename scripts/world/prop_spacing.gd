@@ -31,7 +31,10 @@ static func untangle(placed: Array, taken: Dictionary = {}, free_land: Callable 
 		var reach := _reach(prop)
 		# Buildings stand where they were planned: villagers' doors and
 		# saved homes are tied to them.
-		if _fits(cell, reach, taken) or prop.is_house():
+		# Nothing stands in the water: a prop planned onto it is moved to
+		# dry ground close by like any other clash, or left out.
+		var dry := not free_land.is_valid() or bool(free_land.call(cell))
+		if (_fits(cell, reach, taken) and dry) or prop.is_house():
 			_claim(cell, reach, taken)
 			continue
 		var moved := false

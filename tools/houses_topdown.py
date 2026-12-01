@@ -61,10 +61,15 @@ def skin(kind, colours, seed):
         row = int(vv // th)
         du, dv = u % tw, vv % th
         r = _r(seed, side, col, row).random()
-        base = tones[1] if r < 0.55 else tones[0] if r < 0.8 else tones[2]
-        if r > 0.965:
-            base = shade(C("9a9a8a"), 1.0 if side < 0 else 0.8)
-        elif r > 0.94:
+        # Mostly one tone, the odd tile a touch lighter or darker, a soft
+        # fall of light down the slope; a stained tile only now and then.
+        base = tones[1]
+        if r < 0.16:
+            base = shade(tones[1], 1.07)
+        elif r > 0.88:
+            base = shade(tones[1], 0.93)
+        base = shade(base, 1.04 - 0.08 * min(1.0, v / max(run, 1)))
+        if r > 0.992:
             base = shade(C("8a9a5a"), 1.0 if side < 0 else 0.8)
         if dv < 1:
             return shade(tones[2], 0.7)

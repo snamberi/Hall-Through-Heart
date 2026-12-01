@@ -1399,12 +1399,53 @@ def wall_walk(c, x0, x1, top, depth, stone):
             c.put(x, y, shade(stone[1] if not joint else stone[2], 1.06 - 0.003 * u))
 
 
+def machicolations(c, x0, x1, y, stone, step=6):
+    """A row of stone brackets under a parapet, dark drop-holes between."""
+    for x in range(x0, x1 + 1):
+        k = (x - x0) % step
+        if k in (0, 1):
+            c.put(x, y, C("1c1a22"))
+            c.put(x, y + 1, C("1c1a22"))
+            c.put(x, y + 2, shade(stone[2], 0.8))
+        else:
+            c.put(x, y, shade(stone[0], 1.05))
+            c.put(x, y + 1, stone[1])
+            c.put(x, y + 2, stone[2] if k == step - 1 else stone[1])
+            if k == 2:
+                c.put(x, y + 3, stone[2])
+    for x in range(x0 - 1, x1 + 2):
+        c.put(x, y - 1, shade(stone[2], 0.85))
+
+
+def plinth(c, x0, x1, base, h, stone, seed=0):
+    """A sloping foot of darker, bigger stones along the bottom of a wall."""
+    for x in range(x0, x1 + 1):
+        for y in range(base - h, base):
+            joint = (y - (base - h)) % 5 == 4 or (x * 2 + ((y - base) // 5) * 7 + seed) % 15 == 0
+            c.put(x, y, shade(stone[2] if joint else stone[1], 0.82))
+        c.put(x, base - h - 1, shade(stone[0], 1.0))
+
+
+def ivy(c, x, y, h, seed):
+    """Ivy climbing a wall from its foot: a stem and clusters of leaves."""
+    r = random.Random(seed)
+    leaves = [C("3e6a34"), C("54883e"), C("2a4a26")]
+    sx = x
+    for k in range(h):
+        sx += r.choice((-1, 0, 0, 1))
+        yy = y - k
+        if r.random() < 0.7:
+            for _ in range(2):
+                c.put(sx + r.randint(-3, 3), yy + r.randint(-1, 1), leaves[r.randrange(3)])
+        c.put(sx, yy, C("4a3a24"))
+
+
 def arrow_slit(c, x, y, h=10):
     c.fill("rect", (x, y, x + 1, y + h), C("1a1820"))
     c.fill("rect", (x - 1, y + h // 2 - 1, x + 2, y + h // 2), C("1a1820"))
 
 
-def round_tower(c, cx, base, r, height, stone, roof, seed, flag=True, cone=None):
+def round_tower(c, cx, base, r, height, stone, roof, seed, flag=True, cone=None, grand=False):
     """A round tower: coursed stone shaded as a cylinder, a crown of
     merlons, a cone roof of slates lit on the left, a pennant on top."""
     top = base - height
@@ -1427,6 +1468,21 @@ def round_tower(c, cx, base, r, height, stone, roof, seed, flag=True, cone=None)
         if (x - cx) % 8 in (0, 1, 2, 3) and abs(x - cx) < r + 2:
             for y in range(top - 10, top - 4):
                 c.put(x, y, shade(stone[0] if (x - cx) % 8 == 0 else stone[1], k))
+    if grand:
+        # Brackets under the crown, and a sloping foot of bigger stones.
+        for x in range(cx - r, cx + r + 1):
+            t = (x - (cx - r)) / (2 * r)
+            k = 1.0 - 0.35 * t
+            sag = int(round(math.sqrt(max(0.0, 1 - ((x - cx) / (r + 0.5)) ** 2)) * r * 0.25))
+            y = top + 2 + sag
+            if (x - cx) % 6 in (0, 1):
+                c.put(x, y, C("1c1a22")); c.put(x, y + 1, C("1c1a22"))
+            else:
+                c.put(x, y, shade(stone[0], k)); c.put(x, y + 1, shade(stone[1], k)); c.put(x, y + 2, shade(stone[2], k))
+            for yy in range(base - 12 + sag, base + sag):
+                joint = (yy - base) % 5 == 0 or (x * 2 + yy // 5 * 7) % 13 == 0
+                c.put(x, yy, shade(stone[2] if joint else stone[1], k * 0.82))
+            c.put(x, base - 13 + sag, shade(stone[0], k))
     for wy in (top + 24, top + 62):
         if wy < base - 20:
             window(c, cx - 4, wy, 8, 14, frame=C("3a3640"), arched=True, sill=False)
@@ -1488,8 +1544,8 @@ def castle():
     wall_walk(c, x0, x1, back - wall_h, 10, stone)
     merlons(c, x0, x1 + 1, back - wall_h, stone)
     # The far corner towers.
-    round_tower(c, x0, back, 24, 120, stone, roof, 7)
-    round_tower(c, x1, back, 24, 120, stone, roof, 9)
+    round_tower(c, x0, back, 24, 120, stone, roof, 7, grand=True)
+    round_tower(c, x1, back, 24, 120, stone, roof, 9, grand=True)
     # The side walls running back: their walks seen from above.
     for sx in (x0 - 7, x1 - 7):
         for y in range(back - wall_h, G - wall_h):
@@ -1500,6 +1556,27 @@ def castle():
             if (y // 9) % 2 == 0:
                 c.put(sx + 1, y, shade(stone[0], 1.15))
                 c.put(sx + 13, y, stone[1])
+    # Life in the courtyard: a well on the left, barrels and crates
+    # stacked on the right.
+    yard = G - wall_h - 6
+    wood = ramp("a87a4e", "7e5634", "56381e")
+    wx, wy = 170, yard - 10
+    c.fill("ellipse", (wx - 9, wy - 4, wx + 9, wy + 4), stone[1])
+    c.fill("ellipse", (wx - 6, wy - 2, wx + 6, wy + 2), C("1c2430"))
+    c.fill("rect", (wx - 9, wy, wx + 9, wy + 8), stone[1])
+    c.fill("rect", (wx - 9, wy + 7, wx + 9, wy + 8), stone[2])
+    c.fill("rect", (wx - 8, wy - 16, wx - 7, wy), wood[1])
+    c.fill("rect", (wx + 7, wy - 16, wx + 8, wy), wood[2])
+    c.fill("poly", [(wx - 11, wy - 15), (wx, wy - 22), (wx + 11, wy - 15)], C("8a4a3a"))
+    for bx, by in ((330, yard - 2), (339, yard - 2), (334, yard - 11)):
+        c.fill("ellipse", (bx - 4, by - 9, bx + 4, by), wood[1])
+        c.fill("rect", (bx - 4, by - 6, bx + 4, by - 6), C("44484f"))
+        c.fill("rect", (bx - 4, by - 3, bx + 4, by - 3), C("44484f"))
+        c.put(bx - 2, by - 8, wood[0])
+    for cx_, cy_ in ((356, yard - 2), (364, yard - 2), (360, yard - 10)):
+        c.fill("rect", (cx_ - 4, cy_ - 8, cx_ + 4, cy_), wood[1])
+        c.fill("rect", (cx_ - 4, cy_ - 8, cx_ + 4, cy_ - 8), wood[0])
+        c.fill("line", (cx_ - 4, cy_ - 7, cx_ + 4, cy_ - 1), wood[2])
     # The keep: a tall hall in the courtyard, its slate roof from above.
     kx0, kx1 = 196, 316
     kbase = G - 90
@@ -1514,8 +1591,18 @@ def castle():
     td.gable(c, kroof, kx0, kx1, ktop, td.stone_skin(stone, 62, sparse=False))
     td.bargeboards(c, kroof, ramp("8a8494", "66606e", "44404c"), 5)
     c.fill("rect", (kx0 - 2, ktop - 2, kx1 + 2, ktop + 2), stone[0])
-    c.shade("rect", (247, ktop - 26, 265, ktop - 4), BANNER, dither=False)
-    c.fill("poly", [(250, ktop - 20), (253, ktop - 24), (256, ktop - 20), (259, ktop - 24), (262, ktop - 20), (262, ktop - 14), (250, ktop - 14)], C("e8c060"))
+    # A round rose window in the gable, lit from within.
+    rcx, rcy = 256, ktop - 15
+    c.fill("ellipse", (rcx - 9, rcy - 9, rcx + 9, rcy + 9), stone[0])
+    c.fill("ellipse", (rcx - 7, rcy - 7, rcx + 7, rcy + 7), C("3a3640"))
+    c.fill("ellipse", (rcx - 6, rcy - 6, rcx + 6, rcy + 6), C("e8b860"))
+    for k in range(8):
+        a = k * math.pi / 4
+        c.fill("line", (rcx, rcy, rcx + round(math.cos(a) * 6), rcy + round(math.sin(a) * 6)), C("3a3640"))
+    c.fill("ellipse", (rcx - 2, rcy - 2, rcx + 2, rcy + 2), C("c84a4a"))
+    # Turrets at the keep's front corners, slender with tall cones.
+    for tx, sd in ((kx0, 13), (kx1, 17)):
+        round_tower(c, tx, kbase, 11, kh + 22, stone, roof, sd, flag=False, cone=44)
     fx, fy = 256, int(kroof.top) - 6
     c.fill("line", (fx, fy, fx, fy - 30), C("5a4a3a"))
     c.fill("poly", [(fx + 1, fy - 30), (fx + 26, fy - 25), (fx + 1, fy - 18)], BANNER[1])
@@ -1523,8 +1610,12 @@ def castle():
     wall_walk(c, x0, x1, G - wall_h, 10, stone)
     td.wall(c, x0, x1, G - wall_h, G - 1, td.stone_skin(stone, 42, sparse=False))
     merlons(c, x0, x1 + 1, G - wall_h, stone)
+    machicolations(c, x0, x1, G - wall_h + 1, stone)
+    plinth(c, x0, x1, G, 10, stone, 3)
     for x in (148, 178, 334, 364):
         arrow_slit(c, x, G - 50, 12)
+    ivy(c, 150, G - 2, 40, 5)
+    ivy(c, 352, G - 2, 30, 9)
     r = random.Random(4)
     for x in range(x0, x1, 3):
         if r.random() < 0.35:
@@ -1537,6 +1628,8 @@ def castle():
     wall_walk(c, gx0, gx1, gtop, 14, stone)
     td.wall(c, gx0, gx1, gtop, G - 1, td.stone_skin(stone, 44, sparse=False))
     merlons(c, gx0, gx1 + 1, gtop, stone)
+    machicolations(c, gx0, gx1, gtop + 1, stone)
+    plinth(c, gx0, gx1, G, 12, stone, 7)
     ax0, ax1 = 236, 276
     arch_top = G - 62
     for x in range(ax0 - 5, ax1 + 6):
@@ -1571,8 +1664,8 @@ def castle():
         c.lit(tx, G - 45, C("ffb040"))
         c.lit(tx + 2, G - 45, C("ff8a30"))
     # The front corner towers, standing proud.
-    round_tower(c, x0, G + 4, 28, 140, stone, roof, 3)
-    round_tower(c, x1, G + 4, 28, 140, stone, roof, 5)
+    round_tower(c, x0, G + 4, 28, 140, stone, roof, 3, grand=True)
+    round_tower(c, x1, G + 4, 28, 140, stone, roof, 5, grand=True)
     c.outline()
     return c.img
 

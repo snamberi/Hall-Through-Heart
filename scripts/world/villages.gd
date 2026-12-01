@@ -142,7 +142,7 @@ func _place_road_signs(chunk: Vector2i) -> void:
 		while along < length - WorldGenerator.VILLAGE_RADIUS - 20.0:
 			var t := along / length
 			var spot := _beside_road(road, t)
-			if bounds.has_point(spot) and not _world.generator.on_road(spot) and _world.generator.is_walkable(spot) \
+			if bounds.has_point(spot) and not _world.generator.on_road(spot) and _world.generator.is_dry_land(spot) \
 					and (structures == null or not structures.is_reserved(spot) or along < 10.0):
 				var sign := Signpost.create(_at(spot), spot, get_parent().get_node_or_null("Structures"))
 				add_child(sign)
@@ -262,6 +262,20 @@ func _beside_road(road: Array, t: float) -> Vector2i:
 	return Vector2i(point.round())
 
 
+const NO_CELL := Vector2i(2147483647, 2147483647)
+
+
+## The nearest dry tile within `reach` of a cell (the cell itself if dry),
+## or NO_CELL when there is only water and rock about.
+func _dry_near(cell: Vector2i, reach: int = 3) -> Vector2i:
+	for radius in reach + 1:
+		for y in range(-radius, radius + 1):
+			for x in range(-radius, radius + 1):
+				if maxi(absi(x), absi(y)) == radius and _world.generator.is_dry_land(cell + Vector2i(x, y)):
+					return cell + Vector2i(x, y)
+	return NO_CELL
+
+
 func _at(cell: Vector2i, offset: Vector2 = Vector2.ZERO) -> Vector2:
 	return _world.cell_to_world(cell) + offset
 
@@ -351,7 +365,10 @@ func _build(center: Vector2i) -> Array:
 	# Lanterns along the roads.
 	for distance in [4, 9, 13]:
 		for side: Vector2i in [Vector2i(2, distance), Vector2i(-2, -distance), Vector2i(distance, -2), Vector2i(-distance, 2)]:
-			var lantern := Prop.create_decor(Prop.Decor.LANTERN, _at(center + side), 5.0)
+			var lamp_at := _dry_near(center + side, 1)
+			if lamp_at == NO_CELL:
+				continue
+			var lantern := Prop.create_decor(Prop.Decor.LANTERN, _at(lamp_at), 5.0)
 			lantern.add_light(0.9, 1.5)
 			add.call(lantern)
 	# Signposts where the roads leave the village, pointing to what is near.
@@ -365,11 +382,15 @@ func _build(center: Vector2i) -> Array:
 		elif (road[1] as Vector2).distance_to(Vector2(center)) < 1.0:
 			t = 1.0 - (WorldGenerator.VILLAGE_RADIUS + 3.0) / length
 		if t > 0.0:
-			var spot := _beside_road(road, t)
-			add.call(Signpost.create(_at(spot), spot, site_book))
-			exits += 1
+			# Beside the road, on dry ground (never out in a stream).
+			var spot := _dry_near(_beside_road(road, t))
+			if spot != NO_CELL:
+				add.call(Signpost.create(_at(spot), spot, site_book))
+				exits += 1
 	if exits == 0:
-		add.call(Signpost.create(_at(center + Vector2i(3, 15)), center + Vector2i(3, 15), site_book))
+		var spot := _dry_near(center + Vector2i(3, 15))
+		if spot != NO_CELL:
+			add.call(Signpost.create(_at(spot), spot, site_book))
 	add.call(Prop.create_decor(Prop.Decor.BANNER, _at(center + Vector2i(2, -6)), 5.0))
 	# The race post: a gold banner where the village's mount race starts.
 	var post_at := _at(center + Vector2i(-6, -7))

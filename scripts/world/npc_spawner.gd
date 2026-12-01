@@ -24,8 +24,11 @@ func camp_cell(region: Vector2i) -> Variant:
 	var random := RandomNumberGenerator.new()
 	random.seed = hash(Vector3i(region.x, region.y, _world.generator.world_seed + 77))
 	var cell := region * REGION + Vector2i(random.randi_range(16, REGION - 16), random.randi_range(16, REGION - 16))
+	# Only every other region has a camp at all.
+	if random.randf() < 0.5:
+		return null
 	for offset: Vector2i in [Vector2i.ZERO, Vector2i(4, 0), Vector2i(2, 0)]:
-		if not _world.generator.is_walkable(cell + offset):
+		if not _world.generator.is_dry_land(cell + offset):
 			return null
 	return cell
 

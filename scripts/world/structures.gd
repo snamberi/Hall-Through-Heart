@@ -168,8 +168,9 @@ func site_for(chunk: Vector2i) -> Dictionary:
 ## Structures stand at most one to a block of this many chunks a side...
 const SPREAD := 2
 ## ...and the roll for what stands there is scaled by this (under 1 makes
-## a place likelier where one may stand at all).
-const SITE_ROLL := 0.42
+## a place likelier where one may stand at all). The chances add up to about
+## 0.43, so at 0.84 about half the blocks that may hold a place hold one.
+const SITE_ROLL := 0.84
 
 
 func _candidate_of(block: Vector2i) -> Vector2i:

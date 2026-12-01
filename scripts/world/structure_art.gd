@@ -28,7 +28,7 @@ const DOORS := {
 const FOOTPRINTS := {
 	"stall": Rect2(-78, -23, 156, 37),
 	"smithy": Rect2(-64, -30, 150, 44),
-	"pavilion": Rect2(-72, -37, 144, 51),
+	"pavilion": Rect2(-74, -37, 148, 51),
 	"watchtower": Rect2(-42, -29, 84, 43),
 	"mausoleum": Rect2(-68, -51, 135, 65),
 	"crypt": Rect2(-48, -23, 130, 37),
