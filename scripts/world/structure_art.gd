@@ -15,23 +15,23 @@ const FRAMES := {
 	"barn": 7,
 }
 const DOORS := {
-	"stall": -4.0,
+	"stall": 0.0,
 	"smithy": 36.0,
 	"pavilion": 0.0,
-	"watchtower": -8.0,
-	"mausoleum": -4.0,
+	"watchtower": 0.0,
+	"mausoleum": 0.0,
 	"crypt": 0.0,
 	"shrine": 0.0,
-	"barn": -28.0,
+	"barn": 0.0,
 }
 ## Rect2(left, top, width, depth).
 const FOOTPRINTS := {
-	"stall": Rect2(-78, -10, 166, 24),
-	"smithy": Rect2(-64, -16, 184, 30),
-	"pavilion": Rect2(-70, -8, 140, 22),
-	"watchtower": Rect2(-48, -8, 80, 22),
-	"mausoleum": Rect2(-66, -23, 145, 37),
-	"crypt": Rect2(-48, 0, 130, 14),
-	"shrine": Rect2(-56, -16, 130, 30),
-	"barn": Rect2(-100, -28, 162, 42),
+	"stall": Rect2(-78, -23, 156, 37),
+	"smithy": Rect2(-64, -30, 150, 44),
+	"pavilion": Rect2(-72, -37, 144, 51),
+	"watchtower": Rect2(-42, -29, 84, 43),
+	"mausoleum": Rect2(-68, -51, 135, 65),
+	"crypt": Rect2(-48, -23, 130, 37),
+	"shrine": Rect2(-64, -37, 127, 51),
+	"barn": Rect2(-94, -64, 163, 78),
 }

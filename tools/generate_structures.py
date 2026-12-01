@@ -135,272 +135,277 @@ def record(kind, left, right, d, door_x=None):
     DOORS[kind] = door_x if door_x is not None else 128
 
 
+# The structures are drawn in the same three-quarter top-down view as the
+# houses (tools/houses_topdown.py): square to you, roofs and tops seen from
+# above running back up the screen, fronts below.
+import houses_topdown as td
+from houses_topdown import CX, Roof, skin, draw_roof, bargeboards, gable, wall, stone_skin, plank_skin, timber_frame, foundation
+from houses_topdown import quoins, chimney, ground_shadow, BLUE_GLASS, TIMBER
+
+
+def rec(kind, x0, x1, run, door_x):
+    FOOTPRINTS[kind] = (x0, x1, int(run * 1.4))
+    DOORS[kind] = door_x
+
+
+def top_slab(c, x0, x1, y_front, depth, stone, seed, joints=14):
+    """The flat top of a block seen from above: from its front edge back
+    `depth` pixels up the screen, lit, with joints between its slabs."""
+    for y in range(y_front - depth, y_front):
+        for x in range(x0, x1 + 1):
+            colour = stone[0]
+            if (x - x0) % joints == 0 or (y - y_front) % 12 == 0:
+                colour = stone[1]
+            if y == y_front - depth:
+                colour = shade(stone[0], 1.1)
+            c.put(x, y, colour)
+    c.fill("rect", (x0, y_front - 1, x1, y_front), stone[2])
+
+
 # ===================================================================== stall
 
 def stall():
-    """A market stall: a plank counter on four posts under a red and cream
-    striped awning that slopes back, crates and a barrel beside it, the
-    counter laid with apples, loaves and folded cloth, a painted sign."""
+    """A market stall seen from above: a red and cream striped awning on
+    four posts, the counter in front laid with apples, loaves and cloth,
+    crates and a barrel beside it, a painted sign hanging from a post."""
     c = Face(W, H)
-    x0, x1, d = 76, 172, 44
-    c.shadow(132, GROUND - 10, 64, 14, 60)
-    top = GROUND - 92
-    # The back posts and the stall's dark inside, seen under the awning.
-    for x in (x0 + d - 2, x1 + d - 2):
-        post(c, x, top - back(d) + 4, GROUND - back(d))
-    c.fill("poly", [(x0 + 2, GROUND - 34), (x1, GROUND - 34), (x1 + d - 4, GROUND - 34 - back(d)), (x0 + d, GROUND - 34 - back(d))], C("3a2a22"))
-    # The counter's side going back, then its front of planks.
-    side = Face(d, 34)
-    planks(side, 0, d - 1, 0, 33, WOOD, 3, width=6)
-    paste_side(c, x1 + 1, GROUND - 34, side)
-    planks(c, x0, x1, GROUND - 34, GROUND - 1, WOOD, 4, width=6)
-    c.fill("rect", (x0 - 2, GROUND - 37, x1 + 2, GROUND - 34), WOOD[0])
-    c.fill("poly", [(x0 - 2, GROUND - 37), (x1 + 2, GROUND - 37), (x1 + 2 + 8, GROUND - 41), (x0 + 6, GROUND - 41)], shade(WOOD[0], 1.08))
-    # The goods: a heap of apples, loaves, bolts of cloth, a jar.
-    r = random.Random(5)
-    for k in range(9):
-        ax, ay = x0 + 10 + (k % 4) * 5 + (k // 4) * 2, GROUND - 42 - (k // 4) * 3
+    x0, x1 = 80, 176
+    ground_shadow(c, x0 - 10, x1 + 10)
+    # The counter: its top seen from above with the goods, its front of planks.
+    top_slab(c, x0, x1, GROUND - 30, 16, ramp("c8a070", "a07a50", "6a4c30"), 2, joints=8)
+    wall(c, x0, x1, GROUND - 30, GROUND - 1, plank_skin(WOOD, 4))
+    for k in range(10):
+        ax, ay = x0 + 8 + (k % 5) * 5, GROUND - 40 + (k // 5) * 5
         c.fill("ellipse", (ax - 2, ay - 2, ax + 2, ay + 2), C("c83a3a") if k % 3 else C("e0b040"))
         c.put(ax - 1, ay - 1, C("ff9a8a"))
     for k in range(3):
-        lx = x0 + 40 + k * 10
-        c.fill("ellipse", (lx - 4, GROUND - 46, lx + 4, GROUND - 39), C("c88a40"))
-        c.fill("line", (lx - 2, GROUND - 44, lx + 1, GROUND - 42), C("f0c880"))
+        lx = x0 + 42 + k * 10
+        c.fill("ellipse", (lx - 4, GROUND - 42, lx + 4, GROUND - 34), C("c88a40"))
+        c.fill("line", (lx - 2, GROUND - 40, lx + 1, GROUND - 38), C("f0c880"))
     for k, col in enumerate(("4a6ab0", "6a8a4a", "b8a060")):
-        bx = x0 + 72 + k * 7
-        c.shade("rect", (bx, GROUND - 48 + k * 2, bx + 6, GROUND - 38), ramp(col, col, col), dither=False)
-        c.fill("rect", (bx, GROUND - 48 + k * 2, bx + 6, GROUND - 48 + k * 2), shade(C(col), 1.3))
-    # The front posts and the awning.
-    for x in (x0, x1 - 2):
-        post(c, x, top, GROUND - 1)
-    plane(c, (x0 - 10, top + 2), (x1 + 10, top + 2), d + 6, stripes_tex(C("c84a4a"), C("f0e6d0"), True))
-    # Its front valance, scalloped, over the posts.
+        bx = x0 + 74 + k * 7
+        c.fill("rect", (bx, GROUND - 44, bx + 6, GROUND - 33), C(col))
+        c.fill("rect", (bx, GROUND - 44, bx + 6, GROUND - 44), shade(C(col), 1.3))
+    # The front posts and the awning above, seen from over it.
+    for x in (x0 - 4, x1 + 1):
+        post(c, x, GROUND - 92, GROUND - 1)
+    ay0, ay1 = GROUND - 170, GROUND - 92
+    for y in range(ay0, ay1 + 1):
+        for x in range(x0 - 10, x1 + 11):
+            stripe = ((x - x0 + 10) // 9) % 2 == 0
+            colour = C("c84a4a") if stripe else C("f0e6d0")
+            t = (y - ay0) / (ay1 - ay0)
+            colour = shade(colour, 1.06 - 0.16 * t)
+            if (x - x0 + 10) % 9 == 0:
+                colour = shade(colour, 0.88)
+            c.put(x, y, colour)
     for x in range(x0 - 10, x1 + 11):
-        colour = C("c84a4a") if ((x - x0 + 10) // 6) % 2 == 0 else C("f0e6d0")
-        depth = 7 if abs(((x - x0 + 10) % 6) - 3) < 2 else 5
-        c.fill("rect", (x, top + 2, x, top + 2 + depth), shade(colour, 0.92))
-    # The hanging sign: a painted apple.
-    sx = x1 + 12
-    c.fill("rect", (sx, top + 10, sx + 12, top + 11), DARK_WOOD[1])
-    c.fill("rect", (sx + 1, top + 12, sx + 11, top + 24), C("d8b880"))
-    c.fill("ellipse", (sx + 3, top + 14, sx + 9, top + 21), C("c83a3a"))
-    crate(c, x0 - 26, GROUND - 14)
-    crate(c, x0 - 22, GROUND - 28, 12, 11)
-    barrel(c, x1 + d - 2, GROUND - back(d) - 18)
+        colour = C("c84a4a") if ((x - x0 + 10) // 9) % 2 == 0 else C("f0e6d0")
+        depth = 7 if abs(((x - x0 + 10) % 9) - 4) < 3 else 4
+        c.fill("rect", (x, ay1 + 1, x, ay1 + depth), shade(colour, 0.82))
+    c.fill("rect", (x0 - 10, ay0, x1 + 10, ay0 + 1), shade(C("c84a4a"), 1.15))
+    sx = x1 + 10
+    c.fill("rect", (sx - 6, GROUND - 82, sx + 12, GROUND - 81), DARK_WOOD[1])
+    c.fill("rect", (sx, GROUND - 78, sx + 12, GROUND - 64), C("d8b880"))
+    c.fill("ellipse", (sx + 3, GROUND - 76, sx + 9, GROUND - 68), C("c83a3a"))
+    crate(c, x0 - 30, GROUND - 14)
+    crate(c, x0 - 26, GROUND - 28, 12, 11)
+    barrel(c, x1 + 14, GROUND - 20)
     c.outline()
-    record("stall", x0 - 26, x1 + d, d, (x0 + x1) // 2)
+    rec("stall", x0 - 30, x1 + 30, 50, (x0 + x1) // 2)
     return c
 
 
 # ==================================================================== smithy
 
 def smithy():
-    """A smithy: a stone forge with a glowing hearth and its chimney at the
-    back, a lean-to roof of slates on timber posts, an anvil, a quenching
-    tub, a rack of tools, and a grindstone."""
+    """A smithy: a slate roof on posts seen from above, its back wall of
+    stone, the forge under it glowing, a stout chimney through the roof,
+    an anvil out front, a quenching tub and a rack of tools."""
     c = Face(W, H)
-    x0, x1, d = 64, 192, 56
-    c.shadow(140, GROUND - 14, 80, 18, 60)
-    roof_front = GROUND - 84
-    roof, kind = HUMAN_ROOFS["slate"]
-    # The back wall of stone, seen through the open front.
-    bw0, bw1 = x0 + d // 2, x1 + d // 2
-    by = GROUND - back(d)
-    blocks(c, bw0, bw1, roof_front - back(d) - 14, by, STONE, 2, rows=(7, 6), sizes=(10, 18))
-    # The forge: a stone hearth against the back wall, coals glowing, its
-    # hood and chimney rising through the roof.
-    fx0, fx1 = x0 + 20, x0 + 72
-    fy = GROUND - 12
-    blocks(c, fx0, fx1, fy - 26, fy, DARK_STONE, 3, rows=(6, 5), sizes=(8, 13))
-    c.fill("rect", (fx0 + 4, fy - 30, fx1 - 4, fy - 26), C("2a1a14"))
+    x0, x1 = 64, 192
+    ground_shadow(c, x0, x1)
+    roof_colours, kind = ramp("9aa2b4", "727c90", "4e5668"), "slate"
+    # Under the roof: the dark inside, the forge's mouth glowing.
+    c.fill("rect", (x0 + 4, GROUND - 60, x1 - 4, GROUND - 1), C("2a2026"))
+    fx0, fx1 = x0 + 16, x0 + 70
+    wall(c, fx0, fx1, GROUND - 40, GROUND - 6, stone_skin(DARK_STONE, 3, sparse=False))
     r = random.Random(7)
-    for x in range(fx0 + 5, fx1 - 4):
-        for y in range(fy - 31, fy - 26):
+    for x in range(fx0 + 6, fx1 - 5):
+        for y in range(GROUND - 30, GROUND - 22):
             c.lit(x, y, r.choice([C("ff8a30"), C("ffb040"), C("e05a20"), C("ffd070")]))
-    blocks(c, fx0 + 8, fx1 - 8, fy - 78, fy - 34, DARK_STONE, 4, rows=(6, 5), sizes=(8, 13))
-    c.fill("poly", [(fx0 + 2, fy - 34), (fx1 - 2, fy - 34), (fx1 - 8, fy - 44), (fx0 + 8, fy - 44)], DARK_STONE[1])
-    blocks(c, fx0 + 16, fx1 - 16, fy - 150, fy - 78, DARK_STONE, 5, rows=(6, 5), sizes=(8, 13))
-    for k, y in enumerate((fy - 156, fy - 166, fy - 178)):
-        c.fill("ellipse", (fx0 + 20 + k * 3, y, fx0 + 32 + k * 4, y + 7), C("b4b0b8"))
-    # The open front: two posts, the lean-to roof sloping down to you.
-    for x in (x0, x1 - 3):
-        post(c, x, roof_front, GROUND - 1, DARK_WOOD, 4)
-    for x in (x0 + d - 2, x1 + d - 4):
-        post(c, x, roof_front - back(d) - 10, GROUND - back(d), DARK_WOOD, 4)
-    plane(c, (x0 - 8, roof_front), (x1 + 8, roof_front), d + 8, tiles_tex(roof, True, 9, kind))
-    c.fill("rect", (x0 - 8, roof_front + 1, x1 + 8, roof_front + 4), DARK_WOOD[1])
-    # The chimney again over the roof, so it stands through it.
-    blocks(c, fx0 + 16, fx1 - 16, fy - 150, roof_front - 20, DARK_STONE, 5, rows=(6, 5), sizes=(8, 13))
-    # The anvil on its stump, the tub, the tool rack.
+    # The roof: one slope tilted toward you, seen from above.
+    roof = Roof(GROUND - 70, x1 - CX + 10, 0.0, 96)
+    for y in range(int(roof.top), int(roof.apex) + 1):
+        for x in range(x0 - 10, x1 + 11):
+            v = y - roof.top
+            colour = skin(kind, roof_colours, 4)(-1 if x < CX else 1, abs(x - CX) + 200, v, roof.run)
+            c.put(x, y, colour if x < x1 - 10 else shade(colour, 0.9))
+    c.fill("rect", (x0 - 10, int(roof.apex) + 1, x1 + 10, int(roof.apex) + 4), DARK_WOOD[1])
+    c.fill("rect", (x0 - 10, int(roof.top) - 2, x1 + 10, int(roof.top)), shade(roof_colours[0], 1.05))
+    for x in (x0, x1 - 4):
+        post(c, x, int(roof.apex) + 4, GROUND - 1, DARK_WOOD, 5)
+    chimney(c, fx0 + 18, int(roof.top) + 60, 64, DARK_STONE, ember=True, w=20)
+    # The anvil, tub and tools in the open before it.
     ax = x0 + 92
     c.fill("rect", (ax, GROUND - 14, ax + 14, GROUND - 1), WOOD[1])
-    c.fill("poly", [(ax - 8, GROUND - 24), (ax + 18, GROUND - 24), (ax + 22, GROUND - 21), (ax + 16, GROUND - 18), (ax - 2, GROUND - 18)], C("4a4e5a"))
-    c.fill("rect", (ax + 2, GROUND - 18, ax + 12, GROUND - 14), C("3a3e48"))
-    c.fill("line", (ax - 6, GROUND - 24, ax + 16, GROUND - 24), C("b8c0cc"))
-    barrel(c, x1 - 34, GROUND - 16, 16, 15)
-    c.fill("ellipse", (x1 - 33, GROUND - 19, x1 - 19, GROUND - 15), C("5a8ac8"))
-    rx = x1 + 10
-    c.fill("rect", (rx, GROUND - 60 - 8, rx + 30, GROUND - 57 - 8), DARK_WOOD[1])
+    c.fill("poly", [(ax - 8, GROUND - 26), (ax + 18, GROUND - 26), (ax + 22, GROUND - 22), (ax + 16, GROUND - 18), (ax - 2, GROUND - 18)], C("4a4e5a"))
+    c.fill("rect", (ax - 6, GROUND - 26, ax + 16, GROUND - 25), C("b8c0cc"))
+    barrel(c, x1 + 4, GROUND - 16, 16, 15)
+    c.fill("ellipse", (x1 + 5, GROUND - 20, x1 + 19, GROUND - 15), C("5a8ac8"))
+    rx = x1 - 40
+    c.fill("rect", (rx, GROUND - 56, rx + 30, GROUND - 54), DARK_WOOD[1])
     for k in range(4):
         tx = rx + 3 + k * 7
-        c.fill("rect", (tx, GROUND - 64, tx, GROUND - 40), WOOD[2])
-        c.fill("rect", (tx - 2, GROUND - 42 + (k % 2) * 2, tx + 2, GROUND - 38), C("8a8e98"))
+        c.fill("rect", (tx, GROUND - 54, tx, GROUND - 32), WOOD[2])
+        c.fill("rect", (tx - 2, GROUND - 34 + (k % 2) * 2, tx + 2, GROUND - 30), C("8a8e98"))
     c.outline()
-    record("smithy", x0, x1 + d, d, x0 + 100)
+    rec("smithy", x0, x1 + 22, 60, x0 + 100)
     return c
 
 
 # ================================================================= pavilion
 
 def pavilion():
-    """A travelling merchant's pavilion: a round tent of blue and gold
-    stripes on a tall centre pole, its front flaps tied back to show rugs,
-    cushions and goods inside, a pennant on top, guy ropes to pegs."""
+    """A merchant's round pavilion seen from above: a cone of blue and gold
+    stripes running in to the centre pole, a short wall of cloth below, the
+    front flaps tied back on rugs and cushions, a pennant on the pole."""
     c = Face(W, H)
-    cx, base, r = 128, GROUND - 8, 70
-    c.shadow(cx + 8, GROUND - 8, r + 10, 18, 60)
-    top = base - 70
-    apex = (cx, base - 136)
+    cx, base, r = CX, GROUND - 2, 72
     blue, gold = C("3a5aa8"), C("e8c060")
-    # The wall: a short drum of cloth, shaded round, in stripes.
+    ground_shadow(c, cx - r, cx + r)
+    wall_top = base - 40
     for x in range(cx - r, cx + r + 1):
         t = (x - (cx - r)) / (2 * r)
-        k = 0.9 + 0.3 * math.sin(math.pi * min(t * 1.5, 1.0)) - 0.35 * max(0.0, t - 0.6)
-        sag = int(round(math.sqrt(max(0.0, 1 - ((x - cx) / (r + 0.5)) ** 2)) * r * 0.22))
+        k = 1.05 - 0.3 * t
         colour = blue if ((x - cx) // 10) % 2 == 0 else gold
-        for y in range(top + sag, base + sag):
+        for y in range(wall_top, base):
             c.put(x, y, shade(colour, k))
-    # The cone roof, stripes running to the apex.
-    for x in range(cx - r - 6, cx + r + 7):
-        t = (x - (cx - r - 6)) / (2 * r + 12)
-        edge = top + int(round(math.sqrt(max(0.0, 1 - ((x - cx) / (r + 6.5)) ** 2)) * (r + 6) * 0.22))
-        ytop = apex[1] + abs(x - cx) * (top - apex[1]) / (r + 6)
-        for y in range(int(ytop), edge + 3):
-            a = math.atan2(y - apex[1], x - cx) if y != apex[1] else 0
-            band = int((x - cx) / max(1.0, (y - apex[1]) * 0.18 + 1)) // 4
+    # The roof seen from above: an oval whose stripes run in to the pole.
+    pole = (cx, wall_top - 58)
+    ry = 56
+    for y in range(wall_top - 2 * ry + 20, wall_top + 6):
+        for x in range(cx - r - 6, cx + r + 7):
+            dx, dy = (x - cx) / (r + 6.5), (y - (wall_top - ry + 26)) / ry
+            if dx * dx + dy * dy > 1:
+                continue
+            a = math.atan2(y - pole[1], x - pole[0])
+            band = int((a + math.pi) / (math.pi / 10))
             colour = blue if band % 2 == 0 else gold
-            k = 1.08 - 0.42 * t
-            if y > edge:
+            lit = -(math.cos(a) * 0.6 + math.sin(a) * 0.3)
+            colour = shade(colour, 1.0 + 0.18 * lit)
+            if dx * dx + dy * dy > 0.86:
                 colour = shade(colour, 0.85)
-            c.put(x, y, shade(colour, k))
-    # The doorway: flaps tied back, the inside warm and dim.
-    dx0, dx1 = cx - 24, cx + 24
-    dy = base - 2
-    c.fill("poly", [(dx0, dy + 14), (cx - 6, top - 2), (cx + 6, top - 2), (dx1, dy + 14)], C("3a2820"))
-    c.fill("rect", (dx0 + 4, dy + 4, dx1 - 4, dy + 14), C("a83a3a"))
-    for k in range(4):
-        c.fill("line", (dx0 + 8 + k * 9, dy + 6, dx0 + 8 + k * 9, dy + 13), C("e8c060"))
-    c.fill("ellipse", (cx - 16, dy - 6, cx - 4, dy + 4), C("6a3a8a"))
-    c.fill("ellipse", (cx + 2, dy - 8, cx + 16, dy + 4), C("2a7a6a"))
-    c.fill("rect", (cx - 1, apex[1] + 10, cx + 1, dy + 4), WOOD[2])
-    lantern(c, cx + 12, top + 14, chain=4)
+            c.put(x, y, colour)
+    c.fill("ellipse", (pole[0] - 4, pole[1] - 3, pole[0] + 4, pole[1] + 3), C("e8c060"))
+    c.fill("rect", (pole[0], pole[1] - 30, pole[0] + 1, pole[1]), WOOD[2])
+    c.fill("poly", [(pole[0] + 2, pole[1] - 30), (pole[0] + 22, pole[1] - 25), (pole[0] + 2, pole[1] - 20)], C("c84a4a"))
+    # The doorway with its flaps tied back.
+    c.fill("poly", [(cx - 22, base), (cx - 10, wall_top - 4), (cx + 10, wall_top - 4), (cx + 22, base)], C("3a2820"))
+    c.fill("rect", (cx - 16, base - 8, cx + 16, base - 1), C("a83a3a"))
+    c.fill("ellipse", (cx - 12, base - 18, cx - 2, base - 9), C("6a3a8a"))
+    c.fill("ellipse", (cx + 2, base - 18, cx + 13, base - 8), C("2a7a6a"))
     for s in (-1, 1):
-        c.fill("poly", [(cx + s * 6, top - 2), (cx + s * 26, dy + 14), (cx + s * 34, dy + 14), (cx + s * 16, top + 30)], shade(blue, 1.05 if s < 0 else 0.8))
-        c.fill("line", (cx + s * 18, top + 38, cx + s * 30, top + 40), gold)
-    # Guy ropes and pegs, the pole and its pennant.
-    for (a, b) in (((cx - r + 4, top + 10), (cx - r - 20, base + 10)), ((cx + r - 4, top + 10), (cx + r + 20, base + 10))):
-        c.fill("line", (a[0], a[1], b[0], b[1]), C("d8c8a0"))
-        c.fill("rect", (b[0] - 1, b[1] - 3, b[0] + 1, b[1]), WOOD[2])
-    c.fill("line", (apex[0], apex[1], apex[0], apex[1] - 18), WOOD[2])
-    c.fill("poly", [(apex[0] + 1, apex[1] - 18), (apex[0] + 20, apex[1] - 14), (apex[0] + 1, apex[1] - 9)], C("c84a4a"))
+        c.fill("poly", [(cx + s * 10, wall_top - 4), (cx + s * 24, base), (cx + s * 32, base), (cx + s * 20, wall_top + 8)], shade(blue, 1.05 if s < 0 else 0.8))
+    lantern(c, cx + 30, wall_top + 2, chain=4)
     c.outline()
-    record("pavilion", cx - r, cx + r, 40, cx)
+    rec("pavilion", cx - r, cx + r, 70, cx)
     return c
 
 
 # =============================================================== watchtower
 
 def watchtower():
-    """A ruined watchtower: a round tower of old stone, its top broken off
-    in a jagged line, a burnt beam sticking out, ivy up one side, a ladder
-    to the old doorway, fallen blocks round its foot."""
+    """A ruined round watchtower seen from above: its wall a ring of stone
+    whose broken top you look into, dark inside with a fallen beam, the
+    front of the tower below with its old doorway and a ladder, ivy, and
+    fallen blocks round its foot."""
     c = Face(W, H)
-    cx, base, r = 120, GROUND - 2, 40
-    height = 170
-    c.shadow(cx + 12, GROUND - 6, r + 26, 16, 70)
-    round_tower(c, cx, base, r, height, STONE, ramp("7a8cc8", "52649e", "34406e"), 21, flag=False, cone=0)
-    # Break the top: cut away a jagged line, leaving the inside dark.
-    top = base - height - 12
-    jag = random.Random(3)
-    line = []
-    for x in range(cx - r - 4, cx + r + 5):
+    cx, base, r = CX, GROUND - 2, 42
+    height = 120
+    ground_shadow(c, cx - r - 20, cx + r + 20)
+    top = base - height
+    ry = r // 2
+    # The front of the cylinder.
+    for x in range(cx - r, cx + r + 1):
         t = (x - (cx - r)) / (2 * r)
-        h = int(30 * max(0.0, 1 - abs(t - 0.3) * 1.6) + jag.randint(0, 9) + (14 if t > 0.75 else 0))
-        line.append((x, top + 40 - h))
-    for (x, cut) in line:
-        for y in range(top - 60, cut):
-            c.img.putpixel((x, y), (0, 0, 0, 0))
-            c.filled.discard((x, y))
-        for y in range(cut, cut + 3):
-            if (x, y) in c.filled:
-                c.put(x, y, shade(STONE[0], 1.12))
-    # The hollow inside showing over the far wall.
-    for (x, cut) in line:
-        if cx - r + 6 < x < cx + r - 6:
-            for y in range(cut + 3, cut + 10):
-                if (x, y) in c.filled:
-                    c.put(x, y, C("2a2630"))
-    # A charred beam jutting from the break.
-    c.fill("line", (cx + 8, top + 38, cx + 44, top + 22), C("2a2018"), 4)
-    c.fill("line", (cx + 8, top + 36, cx + 44, top + 20), C("4a3424"), 1)
-    # The old doorway above the ground, its ladder.
-    dyy = base - 52
+        k = 0.88 + 0.3 * math.sin(math.pi * min(t * 1.6, 1.0)) - 0.4 * max(0.0, t - 0.55)
+        sag = int(round(math.sqrt(max(0.0, 1 - ((x - cx) / (r + 0.5)) ** 2)) * ry))
+        brk = int(18 * max(0.0, 1 - abs(t - 0.75) * 4))
+        for y in range(top + sag + brk, base + sag):
+            row = (y - top) // 7
+            joint = (x * 3 + row * 11) % 13 == 0 or (y - top) % 7 == 6
+            c.put(x, y, shade(STONE[2] if joint else STONE[1], k))
+    # The top seen from above: the wall's thickness as a lit ring, the dark
+    # hollow within, the break dropping the ring on the east.
+    for y in range(top - ry - 1, top + ry + 2):
+        for x in range(cx - r, cx + r + 1):
+            d = ((x - cx) / (r + 0.5)) ** 2 + ((y - top) / (ry + 0.5)) ** 2
+            if d > 1:
+                continue
+            t = (x - (cx - r)) / (2 * r)
+            drop = int(18 * max(0.0, 1 - abs(t - 0.75) * 4)) if y > top else 0
+            inner = ((x - cx) / (r - 7.5)) ** 2 + ((y - top) / (ry - 4.5)) ** 2
+            if inner < 1:
+                c.put(x, y + (0 if y <= top else 0), C("1e1a22") if y > top - ry + 6 else C("2e2a34"))
+            elif drop == 0:
+                c.put(x, y, shade(STONE[0], 1.1) if y < top else STONE[0])
+    c.fill("line", (cx - 26, top - 4, cx + 20, top + 8), C("3a2a1e"), 3)
+    for x in range(cx - r + 4, cx - r + 30, 6):
+        c.put(x, top - ry + 2, C("6a8a44"))
+    # The old doorway, the ladder, ivy and fallen stones.
+    dyy = base - 30
     c.fill("rect", (cx - 9, dyy - 22, cx + 9, dyy), C("1c1a22"))
     c.fill("ellipse", (cx - 9, dyy - 30, cx + 9, dyy - 14), C("1c1a22"))
     for s in (-1, 1):
-        c.fill("line", (cx + s * 8, dyy + 2, cx + s * 12 + 4, base + 4), WOOD[1], 2)
-    for k in range(6):
-        y = dyy + 6 + k * 8
-        c.fill("line", (cx - 8 + k // 2, y, cx + 10 + k // 2, y), WOOD[0])
-    vines(c, cx - r + 2, cx - r + 18, top + 50, base, 5, 4)
-    rubble(c, cx - r - 12, base + 2, 2)
-    rubble(c, cx + r + 14, base, 6, 6)
+        c.fill("line", (cx + s * 8, dyy + 2, cx + s * 11 + 3, base + 14), WOOD[1], 2)
+    for kk in range(5):
+        y = dyy + 6 + kk * 7
+        c.fill("line", (cx - 8 + kk // 2, y, cx + 10 + kk // 2, y), WOOD[0])
+    vines(c, cx - r + 2, cx - r + 18, top + 10, base, 5, 4)
+    rubble(c, cx - r - 14, base + 4, 2)
+    rubble(c, cx + r + 16, base + 2, 6, 6)
     c.outline()
-    record("watchtower", cx - r, cx + r, 2 * r // 2, cx)
+    rec("watchtower", cx - r, cx + r, 2 * r * 0.7, cx)
     return c
 
 
 # ================================================================ mausoleum
 
 def mausoleum():
-    """A graveyard's mausoleum: a small stone tomb with a pediment carried
-    on two pillars over its porch, an iron door, steps, a skull carved in
-    the gable, urns either side, moss creeping up the stone."""
+    """A graveyard's mausoleum: a stone tomb with a gabled roof of stone
+    slabs seen from above, a pediment with a carved skull, two pillars
+    by an iron-barred door, steps, urns, moss creeping up its foot."""
     c = Face(W, H)
-    x0, x1, d = 76, 172, 70
-    wall_top = GROUND - 92
-    c.shadow(132 + d // 3, GROUND - back(d) // 2, 70, back(d) // 2 + 8, 70)
     stone = ramp("a8a4ac", "86828c", "5c5866")
-    side = Face(d, GROUND - wall_top)
-    blocks(side, 0, d - 1, 0, GROUND - wall_top - 1, stone, 2, rows=(8, 7), sizes=(12, 20))
-    paste_side(c, x1 + 1, wall_top, side)
-    blocks(c, x0, x1, wall_top, GROUND - 1, stone, 3, rows=(8, 7), sizes=(12, 20))
-    # The roof: a low stone gable, slabs, an end in stone with a skull.
-    roof = ramp("9a96a0", "76727e", "54505c")
-    mid, peak = gable_roof(c, x0 - 4, x1 + 4, wall_top, d, roof, "slate", 5, pitch=30, end=stone)
-    c.fill("ellipse", (mid - 6, wall_top - 18, mid + 6, wall_top - 7), stone[0])
-    c.fill("rect", (mid - 3, wall_top - 7, mid + 3, wall_top - 4), stone[0])
-    for ex in (mid - 3, mid + 2):
-        c.fill("rect", (ex, wall_top - 14, ex + 1, wall_top - 12), C("2a2630"))
-    c.fill("rect", (x0 - 6, wall_top - 2, x1 + 6, wall_top + 2), stone[0])
-    # The porch: pillars and the iron door between them, steps.
-    for px in (x0 + 10, x1 - 18):
-        c.fill("rect", (px, wall_top + 3, px + 8, GROUND - 6), stone[0])
-        c.fill("rect", (px, wall_top + 3, px + 1, GROUND - 6), shade(stone[0], 1.1))
-        c.fill("rect", (px + 7, wall_top + 3, px + 8, GROUND - 6), stone[2])
-        c.fill("rect", (px - 2, wall_top + 3, px + 10, wall_top + 6), stone[1])
-        c.fill("rect", (px - 2, GROUND - 9, px + 10, GROUND - 6), stone[1])
-    dcx = (x0 + x1) // 2
-    c.fill("rect", (dcx - 16, GROUND - 60, dcx + 16, GROUND - 6), C("2a2c34"))
-    c.fill("ellipse", (dcx - 16, GROUND - 72, dcx + 16, GROUND - 48), C("2a2c34"))
-    for x in range(dcx - 13, dcx + 14, 5):
-        c.fill("rect", (x, GROUND - 66, x + 1, GROUND - 6), C("4a4e58"))
-    for y in range(GROUND - 54, GROUND - 6, 12):
-        c.fill("rect", (dcx - 14, y, dcx + 14, y + 1), C("4a4e58"))
-    c.fill("ellipse", (dcx + 7, GROUND - 34, dcx + 11, GROUND - 30), C("8a7a4a"))
-    for k in range(2):
-        c.fill("rect", (x0 - 2 - k * 3, GROUND - 6 + k * 3, x1 + 2 + k * 3, GROUND - 3 + k * 3), shade(stone[1], 1.05 - 0.08 * k))
-    for ux in (x0 - 14, x1 + 6):
+    ww = 104
+    x0, x1 = CX - ww // 2, CX + ww // 2 - 1
+    beam_y = GROUND - 62
+    ground_shadow(c, x0, x1)
+    face = stone_skin(stone, 3, sparse=False)
+    wall(c, x0, x1, beam_y, GROUND - 1, face)
+    roof = Roof(beam_y - (ww // 2) * 0.6, ww // 2 + 8, 0.6, 90)
+    draw_roof(c, roof, skin("slate", ramp("9a96a0", "76727e", "54505c"), 5), [stone[0], stone[1], stone[2]], ramp("8a8692", "6a6672", "4a4652"))
+    gable(c, roof, x0, x1, beam_y, face)
+    bargeboards(c, roof, stone, 5)
+    gy = int(roof.apex) + 22
+    c.fill("ellipse", (CX - 6, gy - 6, CX + 6, gy + 5), stone[0])
+    c.fill("rect", (CX - 3, gy + 5, CX + 3, gy + 8), stone[0])
+    for ex in (CX - 3, CX + 2):
+        c.fill("rect", (ex, gy - 2, ex + 1, gy), C("2a2630"))
+    c.fill("rect", (x0 - 4, beam_y - 2, x1 + 4, beam_y + 2), stone[0])
+    for px in (x0 + 8, x1 - 16):
+        c.fill("rect", (px, beam_y + 3, px + 8, GROUND - 6), stone[0])
+        c.fill("rect", (px, beam_y + 3, px + 1, GROUND - 6), shade(stone[0], 1.1))
+        c.fill("rect", (px + 7, beam_y + 3, px + 8, GROUND - 6), stone[2])
+    c.fill("rect", (CX - 14, GROUND - 46, CX + 14, GROUND - 6), C("2a2c34"))
+    c.fill("ellipse", (CX - 14, GROUND - 56, CX + 14, GROUND - 36), C("2a2c34"))
+    for x in range(CX - 11, CX + 12, 5):
+        c.fill("rect", (x, GROUND - 52, x + 1, GROUND - 6), C("4a4e58"))
+    c.fill("rect", (CX - 12, GROUND - 30, CX + 12, GROUND - 29), C("4a4e58"))
+    for kk in range(2):
+        c.fill("rect", (x0 - 2 - kk * 3, GROUND - 6 + kk * 3, x1 + 2 + kk * 3, GROUND - 3 + kk * 3), shade(stone[1], 1.05 - 0.08 * kk))
+    for ux in (x0 - 16, x1 + 6):
         c.fill("ellipse", (ux, GROUND - 22, ux + 10, GROUND - 6), stone[1])
         c.fill("rect", (ux + 2, GROUND - 25, ux + 8, GROUND - 21), stone[0])
     r = random.Random(4)
@@ -409,199 +414,127 @@ def mausoleum():
             if (x, y) in c.filled and r.random() < 0.18 * (y - (GROUND - 14)) / 13:
                 c.put(x, y, C("6a8a44"))
     c.outline()
-    record("mausoleum", x0 - 14, x1 + d // 2, d, dcx)
+    rec("mausoleum", x0 - 16, x1 + 16, 90, CX)
     return c
 
 
 # ==================================================================== crypt
 
 def crypt():
-    """A sealed crypt's entrance: a low stone frame over a stair that goes
-    down into the dark, its great stone door pushed aside, carved skulls
-    on the lintel, cold blue light far below."""
+    """A sealed crypt's way down: a low stone gatehouse whose flat top of
+    great slabs you see from above, carved skulls along its lintel, the
+    dark opening with steps going down to a cold blue light, the great
+    door slab pushed aside."""
     c = Face(W, H)
-    x0, x1, d = 80, 176, 60
-    c.shadow(140, GROUND - 14, 76, 22, 60)
     stone = ramp("8a8494", "66606e", "44404c")
-    top = GROUND - 70
-    # The opening in the ground with its steps going down.
-    ox0, ox1 = x0 + 14, x1 - 14
-    c.fill("rect", (ox0, GROUND - 46, ox1, GROUND - 1), C("141218"))
-    for k in range(6):
-        y = GROUND - 4 - k * 7
-        w = ox1 - ox0 - 6 - k * 3
-        cx = (ox0 + ox1) // 2
-        c.fill("rect", (cx - w // 2, y - 2, cx + w // 2, y), shade(stone[1], 1.0 - k * 0.12))
-        c.fill("rect", (cx - w // 2, y - 2, cx + w // 2, y - 2), shade(stone[0], 1.0 - k * 0.12))
-    for x in range((ox0 + ox1) // 2 - 6, (ox0 + ox1) // 2 + 7):
-        c.lit(x, GROUND - 46, C("6a8ad8"))
-    # The frame: side walls going back, the front lintel and posts.
-    side = Face(d, 70)
-    blocks(side, 0, d - 1, 0, 69, stone, 3, rows=(7, 6), sizes=(10, 16))
-    paste_side(c, x1 + 1, top, side)
-    blocks(c, x0, ox0 - 1, top, GROUND - 1, stone, 4, rows=(7, 6), sizes=(8, 13))
-    blocks(c, ox1 + 1, x1, top, GROUND - 1, stone, 5, rows=(7, 6), sizes=(8, 13))
-    blocks(c, x0 - 4, x1 + 4, top - 18, top + 2, stone, 6, rows=(10, 10), sizes=(16, 26))
-    plane(c, (x0 - 6, top - 18), (x1 + 6, top - 18), d + 6, lambda s, u, length: shade(stone[0], 1.06 - 0.003 * u) if int(u) % 14 else stone[2])
-    for sx in (x0 + 26, (x0 + x1) // 2, x1 - 26):
-        c.fill("ellipse", (sx - 5, top - 14, sx + 5, top - 5), shade(stone[0], 1.1))
-        c.fill("rect", (sx - 3, top - 5, sx + 3, top - 3), shade(stone[0], 1.1))
-        c.fill("rect", (sx - 3, top - 11, sx - 2, top - 9), C("1c1a22"))
-        c.fill("rect", (sx + 2, top - 11, sx + 3, top - 9), C("1c1a22"))
-    # The great door slab pushed aside, leaning on the frame.
-    c.fill("poly", [(x1 + 6, GROUND - 2), (x1 + 4, GROUND - 58), (x1 + 30, GROUND - 52), (x1 + 34, GROUND + 2)], stone[1])
-    c.fill("line", (x1 + 6, GROUND - 2, x1 + 4, GROUND - 58), stone[0])
-    for y in range(GROUND - 46, GROUND - 6, 12):
-        c.fill("line", (x1 + 10, y, x1 + 28, y + 2), stone[2])
-    rubble(c, x0 - 14, GROUND - 2, 9, 4, stone)
+    x0, x1 = 80, 176
+    front_top = GROUND - 66
+    ground_shadow(c, x0, x1 + 30)
+    top_slab(c, x0 - 4, x1 + 4, front_top, 70, [shade(stone[0], 1.05), stone[1], stone[2]], 6, joints=20)
+    wall(c, x0, x1, front_top, GROUND - 1, stone_skin(stone, 4, sparse=False))
+    ox0, ox1 = x0 + 18, x1 - 18
+    c.fill("rect", (ox0, GROUND - 44, ox1, GROUND - 1), C("141218"))
+    for kk in range(6):
+        y = GROUND - 4 - kk * 7
+        w = ox1 - ox0 - 6 - kk * 3
+        c.fill("rect", (CX - w // 2, y - 2, CX + w // 2, y), shade(stone[1], 1.0 - kk * 0.12))
+        c.fill("rect", (CX - w // 2, y - 2, CX + w // 2, y - 2), shade(stone[0], 1.0 - kk * 0.12))
+    for x in range(CX - 6, CX + 7):
+        c.lit(x, GROUND - 44, C("6a8ad8"))
+    c.fill("rect", (x0 - 4, front_top - 2, x1 + 4, front_top + 14), stone[1])
+    c.fill("rect", (x0 - 4, front_top - 2, x1 + 4, front_top - 2), shade(stone[0], 1.1))
+    for sx in (x0 + 18, CX, x1 - 18):
+        c.fill("ellipse", (sx - 5, front_top + 1, sx + 5, front_top + 10), shade(stone[0], 1.1))
+        c.fill("rect", (sx - 3, front_top + 2, sx - 2, front_top + 4), C("1c1a22"))
+        c.fill("rect", (sx + 2, front_top + 2, sx + 3, front_top + 4), C("1c1a22"))
+    c.fill("poly", [(x1 + 8, GROUND - 2), (x1 + 6, GROUND - 54), (x1 + 30, GROUND - 48), (x1 + 34, GROUND + 2)], stone[1])
+    c.fill("line", (x1 + 8, GROUND - 2, x1 + 6, GROUND - 54), stone[0])
+    rubble(c, x0 - 16, GROUND - 2, 9, 4, stone)
     c.outline()
-    record("crypt", x0, x1 + 34, 24, (x0 + x1) // 2)
+    rec("crypt", x0, x1 + 34, 50, CX)
     return c
 
 
 # =================================================================== shrine
 
 def shrine():
-    """A wayside shrine: a stepped stone platform, four slim pillars, a
-    curved roof of green-glazed tiles with upturned eaves and a finial,
-    a niche at the back where a small statue stands with offerings."""
+    """A wayside shrine: a stepped stone platform, red pillars, a roof of
+    green glazed tiles seen from above with a gold-trimmed gable, and in
+    the back wall's niche a small statue with candles."""
     c = Face(W, H)
-    x0, x1, d = 82, 174, 56
-    c.shadow(130 + d // 3, GROUND - back(d) // 2, 64, back(d) // 2 + 6, 60)
     stone = ramp("c8c0b0", "a49c8c", "746c5e")
-    # The platform in two steps, its top going back.
-    for k, (a, b, h) in enumerate(((x0 - 10, x1 + 10, 8), (x0 - 4, x1 + 4, 8))):
-        y1 = GROUND - k * 8
-        sd = Face(d, h)
-        blocks(sd, 0, d - 1, 0, h - 1, stone, 7 + k, rows=(h, h), sizes=(10, 16))
-        paste_side(c, b + 1, y1 - h, sd)
-        blocks(c, a, b, y1 - h, y1 - 1, stone, 9 + k, rows=(h, h), sizes=(12, 20))
-        plane(c, (a, y1 - h), (b, y1 - h), d, lambda s, u, length: shade(stone[0], 1.04 - 0.003 * u) if int(u) % 12 else stone[1])
-    floor = GROUND - 16
-    # The back wall with its niche, the statue and offerings in it.
-    bx0, bx1 = x0 + d // 2, x1 + d // 2
-    by = floor - back(d)
-    blocks(c, bx0, bx1, by - 74, by, stone, 12, rows=(7, 6), sizes=(10, 16))
-    ncx = (bx0 + bx1) // 2
-    c.fill("rect", (ncx - 12, by - 56, ncx + 12, by - 6), C("4a4038"))
-    c.fill("ellipse", (ncx - 12, by - 66, ncx + 12, by - 46), C("4a4038"))
-    c.fill("ellipse", (ncx - 5, by - 50, ncx + 5, by - 40), stone[0])
-    c.fill("poly", [(ncx - 7, by - 6), (ncx - 5, by - 40), (ncx + 5, by - 40), (ncx + 7, by - 6)], stone[0])
-    c.fill("line", (ncx, by - 38, ncx, by - 8), stone[1])
-    for k, ox in enumerate((ncx - 10, ncx + 8)):
-        c.fill("rect", (ox, by - 10, ox + 2, by - 4), C("f0e8d0"))
-        c.lit(ox + 1, by - 12, C("ffd070"))
-    # The pillars, back pair first.
-    for px in (x0 + d // 2 + 4, x1 + d // 2 - 8):
-        c.fill("rect", (px, by - 78, px + 4, by), shade(C("8a3a2a"), 0.8))
-    for px in (x0 + 4, x1 - 10):
-        c.fill("rect", (px, floor - 84, px + 6, floor), C("a8402e"))
-        c.fill("rect", (px, floor - 84, px + 1, floor), C("d0604a"))
-        c.fill("rect", (px + 5, floor - 84, px + 6, floor), C("6a2418"))
-        c.fill("rect", (px - 2, floor - 4, px + 8, floor), stone[1])
-    # The roof: two curved planes swept up at the eaves.
-    roof = ramp("6aa88a", "4a8a6a", "2e604a")
-    rt = floor - 86
-    mid = (x0 + x1) // 2
-    peak = rt - 34
-
-    def swept(lit):
-        base = tiles_tex(roof, lit, 3, "tile")
-
-        def tex(s, u, length):
-            return base(s, u, length)
-        return tex
-    plane(c, (mid, peak), (x0 - 16, rt + 2), d + 8, swept(True))
-    plane(c, (mid, peak), (x1 + 16, rt + 2), d + 8, swept(False))
-    for u in range(d + 9):
-        c.put(mid + u, peak - back(u) - 1, shade(roof[0], 1.2))
-        c.put(mid + u, peak - back(u), C("8a6a3a"))
-    tri = Face(W, H)
-    tri.fill("poly", [(x0 - 4, rt + 2), (mid, peak + 3), (x1 + 4, rt + 2)], C("8a3a2a"))
-    put_face(c, tri, 0, 0)
-    c.fill("line", (x0 - 2, rt, mid, peak + 6), C("e8c060"))
-    c.fill("line", (mid, peak + 6, x1 + 2, rt), C("e8c060"))
-    for (ex, s) in ((x0 - 16, -1), (x1 + 16, 1)):
-        c.fill("line", (ex, rt + 2, ex + s * 6, rt - 6), roof[1], 3)
-        c.put(ex + s * 7, rt - 8, C("e8c060"))
-    c.fill("rect", (mid - 1, peak - 12, mid + 1, peak - 1), C("8a6a3a"))
-    c.fill("ellipse", (mid - 3, peak - 18, mid + 3, peak - 11), C("e8c060"))
-    c.fill("rect", (x0 - 4, rt + 2, x1 + 4, rt + 6), C("8a3a2a"))
-    c.fill("rect", (x0 - 4, rt + 2, x1 + 4, rt + 2), C("c05a40"))
+    ww = 108
+    x0, x1 = CX - ww // 2, CX + ww // 2 - 1
+    ground_shadow(c, x0 - 10, x1 + 10)
+    # The platform: two steps whose tops you see.
+    top_slab(c, x0 - 10, x1 + 10, GROUND - 6, 24, stone, 7)
+    wall(c, x0 - 10, x1 + 10, GROUND - 6, GROUND - 1, stone_skin(stone, 9, sparse=False))
+    beam_y = GROUND - 86
+    # The back wall in shadow under the roof, its niche and statue.
+    c.fill("rect", (x0 + 6, beam_y, x1 - 6, GROUND - 40), shade(stone[1], 0.8))
+    c.fill("rect", (CX - 12, beam_y + 14, CX + 12, GROUND - 42), C("4a4038"))
+    c.fill("ellipse", (CX - 5, beam_y + 18, CX + 5, beam_y + 28), stone[0])
+    c.fill("poly", [(CX - 7, GROUND - 42), (CX - 5, beam_y + 28), (CX + 5, beam_y + 28), (CX + 7, GROUND - 42)], stone[0])
+    for ox in (CX - 16, CX + 14):
+        c.fill("rect", (ox, GROUND - 48, ox + 2, GROUND - 42), C("f0e8d0"))
+        c.lit(ox + 1, GROUND - 50, C("ffd070"))
+    for px in (x0, x1 - 6):
+        c.fill("rect", (px, beam_y, px + 6, GROUND - 6), C("a8402e"))
+        c.fill("rect", (px, beam_y, px + 1, GROUND - 6), C("d0604a"))
+        c.fill("rect", (px + 5, beam_y, px + 6, GROUND - 6), C("6a2418"))
+    roof = Roof(beam_y - (ww // 2) * 0.7, ww // 2 + 16, 0.7, 78)
+    draw_roof(c, roof, skin("tile", ramp("6aa88a", "4a8a6a", "2e604a"), 3), [C("6aa88a"), C("4a8a6a"), C("2e604a")], ramp("c05a40", "8a3a2a", "5a2418"))
+    gable(c, roof, x0 + 6, x1 - 6, beam_y, lambda x, y: C("8a3a2a"))
+    bargeboards(c, roof, ramp("f0d070", "c89a40", "8a6420"), 4)
+    c.fill("rect", (x0 - 2, beam_y, x1 + 2, beam_y + 4), C("8a3a2a"))
+    c.fill("rect", (x0 - 2, beam_y, x1 + 2, beam_y), C("c05a40"))
+    c.fill("ellipse", (CX - 3, int(roof.apex) - 10, CX + 3, int(roof.apex) - 3), C("e8c060"))
     c.outline()
-    record("shrine", x0 - 10, x1 + d // 2, d, mid)
+    rec("shrine", x0 - 10, x1 + 10, 70, CX)
     return c
 
 
 # ===================================================================== barn
 
 def barn():
-    """A farmstead's barn: red planked walls on a stone footing, a gambrel
-    roof of old shingles, great double doors with a white cross brace, a
-    hay loft door above with hay spilling out, a weathervane."""
+    """A farmstead barn: red planked walls on a stone footing, a big roof
+    of weathered shingles seen from above, great double doors with white
+    cross braces, a hay loft door in the gable with hay spilling out."""
     c = Face(W, H)
-    x0, x1, d = 50, 150, 80
-    wall_top = GROUND - 78
     red = ramp("b8483a", "94342a", "64201c")
-    c.shadow(128 + d // 3, GROUND - back(d) // 2, 84, back(d) // 2 + 8, 70)
-    side = Face(d, GROUND - wall_top)
-    planks(side, 0, d - 1, 0, GROUND - wall_top - 12, red, 3, width=6)
-    blocks(side, 0, d - 1, GROUND - wall_top - 11, GROUND - wall_top - 1, STONE, 4, rows=(5, 6), sizes=(8, 14))
-    for u in (20, 52):
-        window(side, u, 18, 12, 12, frame=C("f0ece0"), sill=False)
-    paste_side(c, x1 + 1, wall_top, side)
-    planks(c, x0, x1, wall_top, GROUND - 12, red, 5, width=6)
-    blocks(c, x0, x1, GROUND - 11, GROUND - 1, STONE, 6, rows=(5, 6), sizes=(8, 14))
-    # The gambrel roof: steep lower planes, shallow upper ones.
-    roof = ramp("8a7464", "6a5648", "4a3c32")
-    mid = (x0 + x1) // 2
-    knee_y = wall_top - 36
-    peak = wall_top - 58
-    for (a, b, lit) in (((x0 + 14, knee_y), (x0 - 6, wall_top + 5), True), ((x1 - 14, knee_y), (x1 + 6, wall_top + 5), False),
-                        ((mid, peak), (x0 + 14, knee_y), True), ((mid, peak), (x1 - 14, knee_y), False)):
-        plane(c, a, b, d + 4, tiles_tex(roof, lit, int(a[0]), "tile"))
-    for u in range(d + 5):
-        c.put(mid + u, peak - back(u) - 1, shade(roof[0], 1.15))
-    tri = Face(W, H)
-    tri.fill("poly", [(x0, wall_top), (x0 + 14, knee_y + 2), (mid, peak + 3), (x1 - 14, knee_y + 2), (x1, wall_top)], red[1])
-    for x in range(x0, x1 + 1, 6):
-        for y in range(peak, wall_top):
-            if (x, y) in tri.filled:
-                tri.put(x, y, red[2])
-    put_face(c, tri, 0, 0)
-    for (a, b) in (((x0 - 6, wall_top + 5), (x0 + 14, knee_y)), ((x0 + 14, knee_y), (mid, peak)), ((mid, peak), (x1 - 14, knee_y)), ((x1 - 14, knee_y), (x1 + 6, wall_top + 5))):
-        c.fill("line", (a[0], a[1], b[0], b[1]), C("f0ece0"), 2)
-    # The hay loft door with hay spilling, its hoist beam.
-    c.fill("rect", (mid - 10, wall_top - 30, mid + 10, wall_top - 6), C("3a2418"))
-    r = random.Random(8)
-    for k in range(40):
-        hx, hy = mid - 9 + r.randint(0, 18), wall_top - 14 + r.randint(0, 8)
-        c.put(hx, hy, r.choice([C("e8c870"), C("d0a848"), C("f0dc90")]))
-    c.fill("rect", (mid - 2, peak + 6, mid + 2, peak + 10), DARK_WOOD[1])
-    # The great doors: two leaves, each with a white X brace.
-    dx0, dx1 = mid - 26, mid + 26
-    dy0 = GROUND - 60
-    for (a, b) in ((dx0, mid - 1), (mid + 1, dx1)):
-        c.fill("rect", (a, dy0, b, GROUND - 2), shade(red[1], 0.92))
-        c.fill("rect", (a, dy0, b, dy0 + 2), C("f0ece0"))
-        c.fill("rect", (a, GROUND - 4, b, GROUND - 2), C("f0ece0"))
-        c.fill("rect", (a, dy0, a + 2, GROUND - 2), C("f0ece0"))
-        c.fill("rect", (b - 2, dy0, b, GROUND - 2), C("f0ece0"))
+    ww = 140
+    x0, x1 = CX - ww // 2, CX + ww // 2 - 1
+    beam_y = GROUND - 70
+    ground_shadow(c, x0, x1)
+    face = plank_skin(red, 5, 7)
+    wall(c, x0, x1, beam_y, GROUND - 1, face)
+    foundation(c, x0, x1, GROUND - 1, STONE, 7, 6)
+    roof = Roof(beam_y - (ww // 2) * 0.72, ww // 2 + 10, 0.72, int(min(ww * 0.78, beam_y - (ww // 2) * 0.72 - 10)))
+    draw_roof(c, roof, skin("tile", ramp("a08470", "7a6252", "54443a"), 8), [C("a08470"), C("7a6252"), C("54443a")], ramp("f0ece0", "c8c0b0", "8a8478"))
+    gable(c, roof, x0, x1, beam_y, face)
+    bargeboards(c, roof, ramp("f0ece0", "d0c8b8", "9a9484"), 4)
+    c.fill("rect", (x0 - 2, beam_y, x1 + 2, beam_y + 4), ramp("f0ece0", "d0c8b8", "9a9484")[1])
+    ly = int(roof.apex) + 26
+    c.fill("rect", (CX - 12, ly, CX + 12, ly + 22), C("3a2418"))
+    rr = random.Random(8)
+    for kk in range(46):
+        c.put(CX - 11 + rr.randint(0, 22), ly + 12 + rr.randint(0, 9), rr.choice([C("e8c870"), C("d0a848"), C("f0dc90")]))
+    c.fill("rect", (CX - 14, ly - 2, CX + 14, ly - 1), C("f0ece0"))
+    dx0, dx1 = CX - 28, CX + 28
+    dy0 = GROUND - 58
+    for (a, b) in ((dx0, CX - 1), (CX + 1, dx1)):
+        c.fill("rect", (a, dy0, b, GROUND - 2), shade(red[1], 0.9))
+        for (r0, r1) in (((a, dy0), (b, dy0 + 2)), ((a, GROUND - 4), (b, GROUND - 2)), ((a, dy0), (a + 2, GROUND - 2)), ((b - 2, dy0), (b, GROUND - 2))):
+            c.fill("rect", (r0[0], r0[1], r1[0], r1[1]), C("f0ece0"))
         c.fill("line", (a + 2, dy0 + 2, b - 2, GROUND - 4), C("f0ece0"), 2)
         c.fill("line", (b - 2, dy0 + 2, a + 2, GROUND - 4), C("f0ece0"), 2)
-    # The weathervane: an iron rooster on the ridge.
-    vx, vy = mid + 10, peak - back(10) - 2
-    c.fill("rect", (vx, vy - 16, vx, vy), IRON)
-    c.fill("poly", [(vx - 6, vy - 18), (vx + 4, vy - 22), (vx + 7, vy - 17), (vx + 2, vy - 14), (vx - 4, vy - 15)], IRON)
-    c.fill("rect", (vx - 5, vy - 10, vx + 5, vy - 10), IRON)
-    # Hay bales by the doors.
-    for (hx, hy) in ((x0 - 22, GROUND - 14), (x0 - 18, GROUND - 26)):
+    for (hx, hy) in ((x0 - 24, GROUND - 14), (x0 - 20, GROUND - 26)):
         c.fill("rect", (hx, hy, hx + 18, hy + 11), C("e0c060"))
         c.fill("rect", (hx, hy, hx + 18, hy), C("f0d880"))
         c.fill("rect", (hx + 6, hy, hx + 6, hy + 11), C("8a6a40"))
         c.fill("rect", (hx + 12, hy, hx + 12, hy + 11), C("8a6a40"))
     c.outline()
-    record("barn", x0 - 22, x1 + d // 2, d, mid)
+    rec("barn", x0 - 24, x1, roof.run, CX)
     return c
 
 

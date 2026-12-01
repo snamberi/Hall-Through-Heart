@@ -32,20 +32,20 @@ class Roof:
     (its back) down to `apex` (its front), each slope `half` wide falling
     `k` pixels per pixel out from the ridge."""
 
-    def __init__(self, apex, half, k, run):
-        self.apex, self.half, self.k, self.run = apex, half, k, run
+    def __init__(self, apex, half, k, run, cx=CX):
+        self.apex, self.half, self.k, self.run, self.cx = apex, half, k, run, cx
         self.top = apex - run
         self.eave = apex + half * k
 
     def plane(self, x, y):
         """(side, u, v) if (x, y) is on the roof: u out from the ridge,
         v down from the roof's back edge; else None."""
-        u = abs(x + 0.5 - CX)
+        u = abs(x + 0.5 - self.cx)
         if u > self.half:
             return None
         v = y - (self.top + u * self.k)
         if 0 <= v <= self.run:
-            return (-1 if x < CX else 1, u, v)
+            return (-1 if x < self.cx else 1, u, v)
         return None
 
 
@@ -122,7 +122,7 @@ def draw_roof(c, roof, tex, fascia, ridge, cap_end=True, curl=0):
     """Paints both slopes, the fascia along their outer sides and back
     edge, and the ridge beam down the middle."""
     for y in range(int(roof.top) - 1, int(roof.eave) + 2):
-        for x in range(CX - roof.half - 1, CX + roof.half + 1):
+        for x in range(roof.cx - roof.half - 1, roof.cx + roof.half + 1):
             p = roof.plane(x, y)
             if p is None:
                 continue
@@ -137,28 +137,28 @@ def draw_roof(c, roof, tex, fascia, ridge, cap_end=True, curl=0):
             c.put(x, y, colour)
     # The ridge beam, lit on its west half; notched every few pixels.
     for y in range(int(roof.top) - 3, int(roof.apex) + 3):
-        for x in range(CX - 6, CX + 6):
-            colour = ridge[0] if x < CX - 3 else ridge[1] if x < CX + 3 else ridge[2]
-            if x in (CX - 6, CX + 5):
+        for x in range(roof.cx - 6, roof.cx + 6):
+            colour = ridge[0] if x < roof.cx - 3 else ridge[1] if x < roof.cx + 3 else ridge[2]
+            if x in (roof.cx - 6, roof.cx + 5):
                 colour = shade(ridge[2], 0.8)
             if (y - int(roof.top)) % 11 == 10:
                 colour = shade(ridge[2], 0.8)
             c.put(x, y, colour)
     if cap_end:
-        c.fill("rect", (CX - 7, int(roof.apex) - 2, CX + 6, int(roof.apex) + 6), ridge[1])
-        c.fill("rect", (CX - 7, int(roof.apex) - 2, CX + 6, int(roof.apex) - 2), shade(ridge[0], 1.1))
-        c.fill("rect", (CX - 7, int(roof.top) - 5, CX + 6, int(roof.top) - 2), ridge[0])
+        c.fill("rect", (roof.cx - 7, int(roof.apex) - 2, roof.cx + 6, int(roof.apex) + 6), ridge[1])
+        c.fill("rect", (roof.cx - 7, int(roof.apex) - 2, roof.cx + 6, int(roof.apex) - 2), shade(ridge[0], 1.1))
+        c.fill("rect", (roof.cx - 7, int(roof.top) - 5, roof.cx + 6, int(roof.top) - 2), ridge[0])
     if curl:
         # The ridge sweeping up at its front into a carved curl.
         for k in range(curl):
-            c.fill("rect", (CX - 3, int(roof.apex) + 2 + k, CX + 2, int(roof.apex) + 2 + k), ridge[1 if k % 3 else 0])
+            c.fill("rect", (roof.cx - 3, int(roof.apex) + 2 + k, roof.cx + 2, int(roof.apex) + 2 + k), ridge[1 if k % 3 else 0])
 
 
 def bargeboards(c, roof, wood, width=5, ends=True):
     """The heavy boards along the gable's two roof edges."""
     for side in (-1, 1):
         for u in range(0, roof.half + 3):
-            x = CX + side * u + (0 if side > 0 else -1)
+            x = roof.cx + side * u + (0 if side > 0 else -1)
             y = roof.apex + u * roof.k
             for t in range(width):
                 tone = wood[0] if t == 0 else wood[2] if t == width - 1 else wood[1]
@@ -166,7 +166,7 @@ def bargeboards(c, roof, wood, width=5, ends=True):
                     tone = shade(tone, 0.85)
                 c.put(x, int(round(y)) + t - 1, tone)
         if ends:
-            ex = CX + side * (roof.half + 2)
+            ex = roof.cx + side * (roof.half + 2)
             ey = int(roof.eave)
             c.fill("rect", (ex - 2, ey - 1, ex + 2, ey + width + 2), wood[2])
 
@@ -175,7 +175,7 @@ def gable(c, roof, x0, x1, beam_y, fill):
     """The wall under the front of the roof, down to the tie beam."""
     for y in range(int(roof.apex) + 2, beam_y):
         for x in range(x0, x1 + 1):
-            u = abs(x + 0.5 - CX)
+            u = abs(x + 0.5 - roof.cx)
             if y > roof.apex + u * roof.k + 2:
                 c.put(x, y, fill(x, y))
 

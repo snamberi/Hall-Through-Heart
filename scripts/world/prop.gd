@@ -171,11 +171,11 @@ static func create_castle(at: Vector2) -> Prop:
 	prop._sprite.frame = 0
 	prop._sprite.position = Vector2(0.0, 10.0 - (376.0 - 192.0))
 	prop.set_meta("building", -1)
-	# Solid walls either side of the gate (the gate itself can be walked
-	# into), the east wall going back, and the courtyard and keep behind.
 	var body := StaticBody2D.new()
-	for part: Array in [[Vector2(-94.0, 2.0), Vector2(144.0, 16.0)], [Vector2(94.0, 2.0), Vector2(144.0, 16.0)],
-			[Vector2(182.0, -11.0), Vector2(84.0, 42.0)], [Vector2(42.0, -24.0), Vector2(364.0, 36.0)]]:
+	# The walls and courtyard: the gate stands in the front wall's middle;
+	# the curtain wall runs 140 either side and 150 back.
+	for part: Array in [[Vector2(-92.0, 0.0), Vector2(148.0, 20.0)], [Vector2(92.0, 0.0), Vector2(148.0, 20.0)],
+			[Vector2(0.0, -78.0), Vector2(340.0, 140.0)]]:
 		var shape := CollisionShape2D.new()
 		var box := RectangleShape2D.new()
 		box.size = part[1]

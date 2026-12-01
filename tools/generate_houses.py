@@ -1464,118 +1464,115 @@ def side_wall(c, x, base, depth, height, stone, seed, slits=True, walk=8):
 
 
 def castle():
+    """The castle in three-quarter top-down view: the front curtain wall and
+    its gatehouse square to you, the side walls running back up the screen
+    as battlemented walks, the back wall behind, a courtyard between, the
+    keep rising in the middle under a slate roof seen from above, and a
+    round tower with a cone roof at each corner."""
+    import houses_topdown as td
     c = Face(CW, CH)
     G = CG
     stone = CASTLE_STONE
     roof = CASTLE_ROOF
-    x0, x1 = 116, 396           # the curtain wall's front
-    D = 84                      # how far its side wall runs back
-    wall_h = 78
-    c.shadow(300, G - 18, 210, 40, 70)
-    # Behind everything: the far west tower, peeping over.
-    round_tower(c, x0 + D, G - back(D), 20, 150, stone, roof, 7, flag=True)
-    # The keep: a tall square block set back in the courtyard.
-    kd = 40
-    kx0, kx1 = 186 + kd, 318 + kd
-    kbase = G - back(kd)
-    kh = 172
+    x0, x1 = 116, 396
+    back = G - 150             # the back wall's foot
+    wall_h = 70
+    c.shadow(256, G - 4, 170, 12, 70)
+    # The courtyard floor between the walls.
+    for y in range(back, G - wall_h + 2):
+        for x in range(x0, x1 + 1):
+            joint = (x + (y // 8) * 5) % 12 == 0 or y % 8 == 0
+            c.put(x, y, shade(C("8a8478") if not joint else C("6a645a"), 1.0 - 0.15 * (G - wall_h - y) / 150))
+    # The back wall: its face toward the courtyard, battlements on top.
+    td.wall(c, x0, x1, back - wall_h, back, td.stone_skin(stone, 51, sparse=False))
+    wall_walk(c, x0, x1, back - wall_h, 10, stone)
+    merlons(c, x0, x1 + 1, back - wall_h, stone)
+    # The far corner towers.
+    round_tower(c, x0, back, 24, 120, stone, roof, 7)
+    round_tower(c, x1, back, 24, 120, stone, roof, 9)
+    # The side walls running back: their walks seen from above.
+    for sx in (x0 - 7, x1 - 7):
+        for y in range(back - wall_h, G - wall_h):
+            for x in range(sx, sx + 15):
+                edge = x in (sx, sx + 14)
+                colour = stone[2] if edge else shade(stone[0] if (y // 10 + x // 7) % 2 else stone[1], 1.04)
+                c.put(x, y, colour)
+            if (y // 9) % 2 == 0:
+                c.put(sx + 1, y, shade(stone[0], 1.15))
+                c.put(sx + 13, y, stone[1])
+    # The keep: a tall hall in the courtyard, its slate roof from above.
+    kx0, kx1 = 196, 316
+    kbase = G - 90
+    kh = 104
     ktop = kbase - kh
-    kdepth = 52
-    f = Face(kdepth, kh + 8)
-    blocks(f, 0, kdepth - 1, 8, kh + 7, stone, 31, rows=(7, 6), sizes=(9, 16))
-    merlons(f, 1, kdepth - 1, 8, stone)
-    for u in (16, 34):
-        window(f, u - 4, 40, 8, 14, frame=C("3a3640"), arched=True, sill=False)
-        window(f, u - 4, 84, 8, 14, frame=C("3a3640"), arched=True, sill=False)
-    paste_side(c, kx1 + 1, ktop - 8 + 1, f, 0.72)
-    wall_walk(c, kx0, kx1, ktop, kdepth, stone)
-    blocks(c, kx0, kx1, ktop, kbase, stone, 32, rows=(7, 6), sizes=(10, 20))
-    merlons(c, kx0, kx1 + 1, ktop, stone)
-    for wx in (kx0 + 18, (kx0 + kx1) // 2 - 5, kx1 - 28):
-        window(c, wx, ktop + 30, 10, 18, frame=C("3a3640"), arched=True, sill=False)
-        window(c, wx, ktop + 76, 10, 18, frame=C("3a3640"), arched=True, sill=False)
-    # The keep's great banner hanging down its face, and its flag on top.
-    bx = (kx0 + kx1) // 2 - 9
-    c.shade("rect", (bx, ktop + 108, bx + 18, ktop + 146), BANNER, dither=False)
-    c.fill("poly", [(bx, ktop + 146), (bx + 9, ktop + 140), (bx + 18, ktop + 146), (bx + 18, ktop + 150), (bx + 9, ktop + 145), (bx, ktop + 150)], BANNER[1])
-    c.fill("poly", [(bx + 4, ktop + 118), (bx + 6, ktop + 114), (bx + 9, ktop + 118), (bx + 12, ktop + 114), (bx + 14, ktop + 118), (bx + 14, ktop + 124), (bx + 4, ktop + 124)], C("e8c060"))
-    fx = kx0 + 20
-    c.fill("line", (fx, ktop - 6, fx, ktop - 40), C("5a4a3a"))
-    c.fill("poly", [(fx + 1, ktop - 40), (fx + 26, ktop - 35), (fx + 1, ktop - 28)], BANNER[1])
-    c.fill("line", (fx + 1, ktop - 40, fx + 22, ktop - 36), BANNER[0])
-    # The east curtain wall going back, its far corner tower.
-    side_wall(c, x1 + 1, G, D, wall_h, stone, 41)
-    round_tower(c, x1 + D, G - back(D), 22, 136, stone, roof, 9)
-    # The front curtain wall: its walk, battlements, arrow slits.
-    wall_walk(c, x0, x1, G - wall_h, 8, stone)
-    blocks(c, x0, x1, G - wall_h, G - 1, stone, 42, rows=(6, 5), sizes=(8, 15))
+    td.wall(c, kx0, kx1, ktop, kbase, td.stone_skin(stone, 61, sparse=False))
+    for wx in (kx0 + 14, 250, kx1 - 24):
+        window(c, wx, ktop + 18, 10, 16, frame=C("3a3640"), arched=True, sill=False)
+        window(c, wx, ktop + 56, 10, 16, frame=C("3a3640"), arched=True, sill=False)
+    kroof = td.Roof(ktop - 60 * 0.62, 70, 0.62, 74, cx=256)
+    td.draw_roof(c, kroof, td.skin("slate", roof, 5), [roof[0], roof[1], roof[2]], ramp("8a8494", "66606e", "44404c"))
+    td.gable(c, kroof, kx0, kx1, ktop, td.stone_skin(stone, 62, sparse=False))
+    td.bargeboards(c, kroof, ramp("8a8494", "66606e", "44404c"), 5)
+    c.fill("rect", (kx0 - 2, ktop - 2, kx1 + 2, ktop + 2), stone[0])
+    c.shade("rect", (247, ktop - 26, 265, ktop - 4), BANNER, dither=False)
+    c.fill("poly", [(250, ktop - 20), (253, ktop - 24), (256, ktop - 20), (259, ktop - 24), (262, ktop - 20), (262, ktop - 14), (250, ktop - 14)], C("e8c060"))
+    fx, fy = 256, int(kroof.top) - 6
+    c.fill("line", (fx, fy, fx, fy - 30), C("5a4a3a"))
+    c.fill("poly", [(fx + 1, fy - 30), (fx + 26, fy - 25), (fx + 1, fy - 18)], BANNER[1])
+    # The front curtain wall: its walk, battlements, slits.
+    wall_walk(c, x0, x1, G - wall_h, 10, stone)
+    td.wall(c, x0, x1, G - wall_h, G - 1, td.stone_skin(stone, 42, sparse=False))
     merlons(c, x0, x1 + 1, G - wall_h, stone)
     for x in (148, 178, 334, 364):
-        arrow_slit(c, x, G - 52, 12)
-    # Moss and a weed at the wall foot.
+        arrow_slit(c, x, G - 50, 12)
     r = random.Random(4)
     for x in range(x0, x1, 3):
         if r.random() < 0.35:
             c.put(x, G - 1 - r.randint(0, 2), C("6a8a44"))
-    # The gatehouse, taller, with the gate, its portcullis half up, the
-    # arms of the king above, banners either side.
+    # The gatehouse: taller, the gate with its portcullis half up, the
+    # king's arms above, banners and torches.
     gx0, gx1 = 216, 296
-    gh = 124
+    gh = 112
     gtop = G - gh
-    side_wall(c, gx1 + 1, G - 4, 14, gh - 4, stone, 43, slits=False)
     wall_walk(c, gx0, gx1, gtop, 14, stone)
-    blocks(c, gx0, gx1, gtop, G - 1, stone, 44, rows=(6, 5), sizes=(8, 15))
+    td.wall(c, gx0, gx1, gtop, G - 1, td.stone_skin(stone, 44, sparse=False))
     merlons(c, gx0, gx1 + 1, gtop, stone)
-    for x in range(gx0 - 2, gx1 + 3):
-        c.put(x, gtop + 8, shade(stone[2], 0.9))
     ax0, ax1 = 236, 276
-    arch_top = G - 66
-    # The ring of stones round the arch.
+    arch_top = G - 62
     for x in range(ax0 - 5, ax1 + 6):
         for y in range(arch_top - 6, G):
             dx = (x - 256) / 25.5
-            if y < arch_top + 20:
-                inside = dx * dx + ((y - (arch_top + 20)) / 26.0) ** 2 <= 1
-            else:
-                inside = abs(x - 256) <= 25
+            inside = (dx * dx + ((y - (arch_top + 20)) / 26.0) ** 2 <= 1) if y < arch_top + 20 else abs(x - 256) <= 25
             if inside:
-                k = 1.12 if (x + y // 4) % 6 else 0.9
-                c.put(x, y, shade(stone[0], k))
+                c.put(x, y, shade(stone[0], 1.12 if (x + y // 4) % 6 else 0.9))
     for x in range(ax0, ax1 + 1):
         for y in range(arch_top, G):
             dx = (x - 256) / 20.5
             inside = (dx * dx + ((y - (arch_top + 20)) / 20.0) ** 2 <= 1) if y < arch_top + 20 else True
             if inside:
                 c.put(x, y, C("1c1a22") if y > arch_top + 14 else C("2a2632"))
-    # The portcullis, raised two thirds: iron bars and cross bands, spikes.
-    py = arch_top + 28
+    py = arch_top + 26
     for x in range(ax0 + 2, ax1 - 1, 5):
         c.fill("rect", (x, arch_top + 6, x + 1, py), C("5a5660"))
         c.put(x, py + 1, C("8a8690"))
     for y in range(arch_top + 10, py, 6):
         c.fill("rect", (ax0 + 1, y, ax1 - 1, y), C("4a4650"))
-    # The courtyard glimpsed through the gate: a lit stretch of ground.
-    c.fill("rect", (ax0 + 3, G - 8, ax1 - 3, G - 1), C("6a6458"))
-    c.fill("rect", (ax0 + 3, G - 8, ax1 - 3, G - 8), C("8a8270"))
-    # The king's arms over the gate: a shield with a gold crown.
-    sx, sy = 256, gtop + 24
+    sx, sy = 256, gtop + 22
     c.shade("poly", [(sx - 9, sy - 9), (sx + 9, sy - 9), (sx + 9, sy + 2), (sx, sy + 11), (sx - 9, sy + 2)], ramp("5a74c0", "3a50a0", "26346c"), dither=False)
     c.fill("poly", [(sx - 6, sy + 1), (sx - 6, sy - 5), (sx - 3, sy - 2), (sx, sy - 7), (sx + 3, sy - 2), (sx + 6, sy - 5), (sx + 6, sy + 1)], C("e8c060"))
     for bx in (gx0 + 6, gx1 - 16):
-        c.shade("rect", (bx, gtop + 14, bx + 10, gtop + 52), BANNER, dither=False)
-        c.fill("poly", [(bx, gtop + 52), (bx + 5, gtop + 47), (bx + 10, gtop + 52), (bx + 10, gtop + 56), (bx + 5, gtop + 51), (bx, gtop + 56)], BANNER[1])
-        c.fill("ellipse", (bx + 2, gtop + 22, bx + 8, gtop + 28), C("e8c060"))
-        c.fill("rect", (bx - 1, gtop + 13, bx + 11, gtop + 14), C("5a4a3a"))
-    # Torches either side of the gate.
+        c.shade("rect", (bx, gtop + 12, bx + 10, gtop + 48), BANNER, dither=False)
+        c.fill("poly", [(bx, gtop + 48), (bx + 5, gtop + 43), (bx + 10, gtop + 48), (bx + 10, gtop + 52), (bx + 5, gtop + 47), (bx, gtop + 52)], BANNER[1])
+        c.fill("ellipse", (bx + 2, gtop + 20, bx + 8, gtop + 26), C("e8c060"))
+        c.fill("rect", (bx - 1, gtop + 11, bx + 11, gtop + 12), C("5a4a3a"))
     for tx in (ax0 - 10, ax1 + 8):
-        c.fill("rect", (tx, G - 46, tx + 2, G - 40), C("4a3a2a"))
-        c.lit(tx + 1, G - 48, C("ffe08a"))
-        c.lit(tx, G - 47, C("ffb040"))
-        c.lit(tx + 2, G - 47, C("ff8a30"))
-        c.lit(tx + 1, G - 50, C("ffd060"))
-    # The two front corner towers, standing proud of the wall.
-    round_tower(c, x0, G + 4, 26, 150, stone, roof, 3)
-    round_tower(c, x1, G + 4, 26, 150, stone, roof, 5)
+        c.fill("rect", (tx, G - 44, tx + 2, G - 38), C("4a3a2a"))
+        c.lit(tx + 1, G - 46, C("ffe08a"))
+        c.lit(tx, G - 45, C("ffb040"))
+        c.lit(tx + 2, G - 45, C("ff8a30"))
+    # The front corner towers, standing proud.
+    round_tower(c, x0, G + 4, 28, 140, stone, roof, 3)
+    round_tower(c, x1, G + 4, 28, 140, stone, roof, 5)
     c.outline()
     return c.img
 
