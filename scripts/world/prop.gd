@@ -110,6 +110,30 @@ static func create_building(people: int, variant: int, at: Vector2, solid: float
 	return prop
 
 
+const STRUCTURES: Texture2D = preload("res://assets/sprites/structures.png")
+const STRUCTURE_ART := preload("res://scripts/world/structure_art.gd")
+
+
+## One of the structures drawn at house scale (a market stall, a smithy, a
+## merchant's pavilion, a ruined watchtower, a mausoleum, a crypt's way
+## down, a shrine, a barn), its front's middle on `at`, solid over the
+## ground it covers unless `solid` is false.
+static func create_structure(kind: String, at: Vector2, solid: bool = true, prompt: String = "", action: Callable = Callable()) -> Prop:
+	var prop := create(Art.HOUSE, at, 0.0, prompt, action)
+	prop._sprite.texture = STRUCTURES
+	prop._sprite.hframes = STRUCTURE_ART.FRAMES.size()
+	prop._sprite.vframes = 1
+	prop._sprite.frame = int(STRUCTURE_ART.FRAMES[kind])
+	prop._sprite.position.y = STRUCTURE_ART.SPRITE_Y
+	prop.set_meta("structure", kind)
+	prop.set_meta("door", float(STRUCTURE_ART.DOORS.get(kind, 0.0)))
+	if solid:
+		prop.set_walls(STRUCTURE_ART.FOOTPRINTS[kind])
+	else:
+		prop.reach = maxf(prop.reach, 70.0)
+	return prop
+
+
 ## Gives a building solid walls over the ground it stands on (a rectangle
 ## relative to its position), and the reach to use its door from anywhere
 ## along its front.
@@ -165,7 +189,7 @@ static func create_castle(at: Vector2) -> Prop:
 
 ## Whether a prop is a house (old or new) for keeping plots clear of it.
 func is_house() -> bool:
-	return has_meta("building") or (_sprite != null and _sprite.texture == SHEET and _sprite.frame == Art.HOUSE)
+	return has_meta("building") or has_meta("structure") or (_sprite != null and _sprite.texture == SHEET and _sprite.frame == Art.HOUSE)
 
 
 ## Things lying flat on the floor cast no shadow.

@@ -197,16 +197,15 @@ func _build_project(project: String, plot: Vector2i, center: Vector2i, add: Call
 	var tile := _world.generator.tile_type_at(center + Vector2i(3, 3))
 	match project:
 		"smithy":
-			var forge := Prop.create_decor(Prop.Decor.FURNACE, _at(plot), 20.0)
+			var forge := Prop.create_structure("smithy", _at(plot))
 			forge.add_light(0.6, 0.8, Color(1.0, 0.6, 0.3))
 			add.call(forge)
-			add.call(Prop.create_decor(Prop.Decor.STALL, _at(plot + Vector2i(-3, 0)), 18.0))
-			var smith := Npc.create("settler", _at(plot + Vector2i(-3, 1), Vector2(0, 16)))
+			var smith := Npc.create("settler", _at(plot + Vector2i(0, 1), Vector2(0, 16)))
 			smith.title_text = "Village Smith"
 			smith.prompt_text = "Trade with the smith"
 			smith.stock_kind = "smith"
 			smith.tint = Color(0.8, 0.8, 0.9)
-			smith.home = _at(plot + Vector2i(-3, 1))
+			smith.home = _at(plot + Vector2i(0, 1))
 			smith.village = center
 			add.call(smith)
 		"inn":
@@ -237,9 +236,7 @@ func _build_project(project: String, plot: Vector2i, center: Vector2i, add: Call
 				add.call(candles)
 			add.call(Prop.create_decor(Prop.Decor.CARVED_PILLAR, _at(plot + Vector2i(0, -2)), 10.0))
 		"market":
-			for offset: Vector2i in [Vector2i(-2, 0), Vector2i(2, 0)]:
-				add.call(Prop.create_decor(Prop.Decor.STALL, _at(plot + offset), 18.0))
-			add.call(Prop.create_decor(Prop.Decor.CRATE, _at(plot + Vector2i(0, 1)), 10.0))
+			add.call(Prop.create_structure("stall", _at(plot)))
 			add.call(Prop.create_decor(Prop.Decor.BARREL, _at(plot + Vector2i(4, 1)), 10.0))
 		"garden":
 			for offset: Vector2i in [Vector2i(-1, 0), Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)]:
@@ -296,9 +293,7 @@ func _build(center: Vector2i) -> Array:
 
 	# The square: a well, a market stall, a fire to rest at.
 	add.call(Prop.create_decor(Prop.Decor.WELL, _at(center + Vector2i(3, -3)), 20.0))
-	add.call(Prop.create_decor(Prop.Decor.STALL, _at(center + Vector2i(-3, -3)), 18.0))
-	add.call(Prop.create_decor(Prop.Decor.BARREL, _at(center + Vector2i(-5, -3)), 10.0))
-	add.call(Prop.create_decor(Prop.Decor.CRATE, _at(center + Vector2i(-5, -2)), 10.0))
+	add.call(Prop.create_structure("stall", _at(center + Vector2i(-3, -3))))
 	var fire := Prop.create(Prop.Art.CAMPFIRE, _at(center + Vector2i(3, 3)), 11.0, "Rest here", func(player: Player) -> void:
 		player.health.heal_full()
 		player.stamina.fill()

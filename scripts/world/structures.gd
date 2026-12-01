@@ -575,8 +575,8 @@ func _build_shrine(cell: Vector2i, key: String, _level: int, random: RandomNumbe
 	_floor(placed, cell, 2, "shrine")
 	for index in 6:
 		_decor(placed, Prop.Decor.CANDLES, cell + Vector2i(Vector2.from_angle(TAU * index / 6.0) * 2.2), 0.0, index % 2 == 0)
-	_decor(placed, Prop.Decor.STATUE, cell + Vector2i(-2, -2), 12.0)
-	_decor(placed, Prop.Decor.STATUE, cell + Vector2i(2, -2), 12.0)
+	# The shrine house behind the stone, its saint in the niche.
+	placed.append(Prop.create_structure("shrine", _at(cell + Vector2i(0, -3))))
 	var stone := Prop.create_decor(Prop.Decor.RUNE_STELE, _at(cell), 12.0, "Pray at the shrine")
 	stone.add_light(0.7, 1.4)
 	stone.on_interact = func(player: Player) -> void:
@@ -802,9 +802,8 @@ static func level_xp(level: int) -> int:
 
 ## A wandering merchant's camp: rarer wares than any village stall.
 func _build_merchant(cell: Vector2i, _key: String, _level: int, _random: RandomNumberGenerator, placed: Array) -> void:
-	_decor(placed, Prop.Decor.STALL, cell + Vector2i(0, -1), 18.0)
-	_decor(placed, Prop.Decor.TENT, cell + Vector2i(-3, -1), 22.0)
-	_decor(placed, Prop.Decor.BARREL, cell + Vector2i(2, -1), 10.0)
+	placed.append(Prop.create_structure("stall", _at(cell + Vector2i(2, -1))))
+	placed.append(Prop.create_structure("pavilion", _at(cell + Vector2i(-3, -2))))
 	_decor(placed, Prop.Decor.LANTERN, cell + Vector2i(2, 1), 5.0, true)
 	var fire := Prop.create(Prop.Art.CAMPFIRE, _at(cell + Vector2i(-1, 2)), 11.0)
 	fire.add_light(1.0, 2.0)
@@ -837,20 +836,19 @@ func _build_dungeon(cell: Vector2i, key: String, level: int, random: RandomNumbe
 	var dungeon_seed := random.randi()
 	var boss_id := BossDB.for_site(_world.generator.tile_type_at(cell), level, dungeon_seed)
 	_floor(placed, cell, 3, "basalt")
-	_decor(placed, Prop.Decor.CARVED_PILLAR, cell + Vector2i(-2, -1), 10.0)
-	_decor(placed, Prop.Decor.CARVED_PILLAR, cell + Vector2i(2, -1), 10.0)
-	_decor(placed, Prop.Decor.STATUE, cell + Vector2i(-3, 1), 12.0)
-	_decor(placed, Prop.Decor.STATUE, cell + Vector2i(3, 1), 12.0)
+	_decor(placed, Prop.Decor.CARVED_PILLAR, cell + Vector2i(-3, -1), 10.0)
+	_decor(placed, Prop.Decor.CARVED_PILLAR, cell + Vector2i(4, -1), 10.0)
+	_decor(placed, Prop.Decor.STATUE, cell + Vector2i(-4, 1), 12.0)
+	_decor(placed, Prop.Decor.STATUE, cell + Vector2i(5, 1), 12.0)
 	_decor(placed, Prop.Decor.BRAZIER, cell + Vector2i(-1, 2), 8.0, true)
 	_decor(placed, Prop.Decor.BRAZIER, cell + Vector2i(1, 2), 8.0, true)
 	var cleared := used.has(key + ":cleared")
-	var entrance := Prop.create(Prop.Art.CAVE, _at(cell), 0.0, "Descend into the crypt" + ("  (cleared)" if cleared else ""), func(_player: Player) -> void:
+	var entrance := Prop.create_structure("crypt", _at(cell), true, "Descend into the crypt" + ("  (cleared)" if cleared else ""), func(_player: Player) -> void:
 		_instances.enter_dungeon(dungeon_seed, level + 1, boss_id, func() -> void:
 			used[key + ":cleared"] = true
 			SaveGame.request_save()
 		)
 	)
-	entrance.sprite().modulate = Color(0.7, 0.65, 0.8)
 	placed.append(entrance)
 
 
@@ -859,7 +857,7 @@ func _build_dungeon(cell: Vector2i, key: String, level: int, random: RandomNumbe
 ## taken.
 func _build_watchtower(cell: Vector2i, key: String, level: int, random: RandomNumberGenerator, placed: Array) -> void:
 	_floor(placed, cell + Vector2i(0, 1), 2)
-	_decor(placed, Prop.Decor.RUINED_TOWER, cell, 26.0)
+	placed.append(Prop.create_structure("watchtower", _at(cell)))
 	for i in 4:
 		_decor(placed, Prop.Decor.RUBBLE, cell + Vector2i(random.randi_range(-3, 3), random.randi_range(1, 3)), 0.0, false, Vector2(random.randf_range(-8.0, 8.0), 0))
 	_decor(placed, Prop.Decor.BRAZIER, cell + Vector2i(2, 2), 8.0, true)
@@ -884,6 +882,8 @@ func _build_graveyard(cell: Vector2i, key: String, level: int, random: RandomNum
 		for dx: int in [-4, 4]:
 			if random.randf() < 0.8:
 				_decor(placed, Prop.Decor.FENCE, cell + Vector2i(dx, dy), 8.0)
+	# The tomb of whoever was laid here first, behind the north fence.
+	placed.append(Prop.create_structure("mausoleum", _at(cell + Vector2i(0, -6))))
 	var rite := GraveyardRite.new()
 	rite.structures = self
 	rite.cell = cell
@@ -1001,6 +1001,7 @@ func _build_farmstead(cell: Vector2i, key: String, level: int, random: RandomNum
 	for row in 2:
 		for column in 3:
 			_decor(placed, Prop.Decor.SOIL, cell + Vector2i(1 + column, row))
+	placed.append(Prop.create_structure("barn", _at(cell + Vector2i(4, -5))))
 	_decor(placed, Prop.Decor.SCARECROW, cell + Vector2i(2, 2), 6.0)
 	_decor(placed, Prop.Decor.WELL, cell + Vector2i(-3, 2), 14.0)
 	_decor(placed, Prop.Decor.CART, cell + Vector2i(0, 3), 14.0)
