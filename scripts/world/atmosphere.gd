@@ -366,6 +366,10 @@ func _read_place() -> void:
 
 
 func _weather_for(tile: int) -> String:
+	# Dev mode can set the weather ("weather" command).
+	if DevConsole.forced_weather != "":
+		_storminess = 0 if DevConsole.forced_weather == "clear" else 2 if DevConsole.forced_weather in ["Thunderstorm", "Blizzard", "Sandstorm", "Ash storm"] else 1
+		return "" if DevConsole.forced_weather == "clear" else DevConsole.forced_weather
 	if _storminess == 0:
 		return ""
 	var T := TerrainTiles.Type

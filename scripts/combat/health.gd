@@ -9,6 +9,8 @@ signal died
 @export var max_health := 100.0
 
 var current := 0.0
+## Dev mode's "god": no damage is taken.
+var godmode := false
 
 
 func _ready() -> void:
@@ -21,7 +23,7 @@ func is_dead() -> bool:
 
 ## Returns the health actually removed.
 func take_damage(amount: float) -> float:
-	if is_dead() or amount <= 0.0:
+	if is_dead() or amount <= 0.0 or godmode:
 		return 0.0
 	var dealt := minf(amount, current)
 	current -= dealt
