@@ -668,6 +668,287 @@ def rubble(c):
         c.put(r.randint(8, 58), r.randint(52, 60), r.choice([GREY[1], GREY[2], MOSS[1]]))
 
 
+# ================================================================ batch 3
+
+def writing_desk(c):
+    # A writing desk: its top seen from above with an open book, a quill in
+    # its inkpot and a candle, the front with two little drawers.
+    c.shadow(32, 61, 22, 3, 70)
+    for x in (10, 51):
+        c.fill("rect", (x, 44, x + 3, 60), DARK[1])
+    top(c, 8, 56, 26, 40, PLANK_TOP, seams=8, vertical=False)
+    slab(c, 8, 56, 41, 47, WOOD)
+    for x0 in (14, 36):
+        c.fill("rect", (x0, 42, x0 + 13, 46), WOOD[0])
+        c.fill("rect", (x0 + 6, 44, x0 + 7, 44), GOLD[1])
+    c.fill("poly", [(18, 30), (30, 28), (30, 37), (18, 38)], C("f0e8d4"))
+    c.fill("poly", [(31, 28), (43, 30), (43, 38), (31, 37)], C("e0d6c0"))
+    for y in (31, 33, 35):
+        c.fill("line", (20, y, 28, y - 1), C("8a8070"))
+    c.fill("ellipse", (46, 30, 51, 35), C("2a2a3a"))
+    c.fill("line", (49, 31, 54, 20), C("f4f0e8"))
+    c.fill("rect", (12, 24, 14, 30), C("f0e8d0"))
+    flame(c, 13, 23, 3)
+
+
+def cauldron(c):
+    # A witch's cauldron on three stones: its rim seen from above, green
+    # brew bubbling inside, fire under it.
+    c.shadow(32, 61, 20, 3, 80)
+    for x in range(14, 51):
+        t = (x - 14) / 36
+        for y in range(30, 54):
+            if abs(x - 32) <= 18 - max(0, y - 46) * 1.2:
+                c.put(x, y, shade(IRON[1] if (x + y) % 9 else IRON[2], 1.0 - 0.45 * t))
+    c.shade("ellipse", (12, 22, 52, 36), IRON)
+    c.fill("ellipse", (16, 24, 48, 34), C("4ab04a"))
+    c.fill("ellipse", (22, 26, 40, 31), C("7ae070"))
+    for (x, y) in ((24, 27), (34, 29), (29, 25)):
+        c.fill("ellipse", (x - 1, y - 1, x + 2, y + 2), C("b8ff90"))
+    for x in (12, 30, 48):
+        c.shade("ellipse", (x - 4, 54, x + 4, 60), GREY)
+    flame(c, 24, 58, 6, 1)
+    flame(c, 38, 58, 7, 2)
+
+
+def herb_rack(c):
+    # A drying rack: its top bar seen from above, bundles of herbs hanging
+    # upside down, a basket of cut stems below.
+    c.shadow(32, 61, 22, 3, 70)
+    for x in (8, 54):
+        c.fill("rect", (x, 12, x + 2, 60), WOOD[1])
+    top(c, 6, 58, 10, 14, PLANK_TOP)
+    cols = [ramp("9ac870", "6a9a4a", "3e6a2a"), ramp("b8a0d8", "8a70b0", "5a4a7a"), ramp("d8c870", "b0a048", "7a6a28")]
+    for k, x in enumerate(range(12, 54, 7)):
+        cc = cols[k % 3]
+        c.fill("line", (x, 15, x, 19), C("c8b890"))
+        c.fill("poly", [(x - 3, 20), (x + 3, 20), (x + 1, 36), (x - 1, 36)], cc[1])
+        c.fill("line", (x - 2, 21, x - 1, 34), cc[0])
+    c.shade("ellipse", (18, 46, 46, 60), ramp("d8b880", "b08a50", "7a5a30"))
+    c.fill("ellipse", (21, 47, 43, 53), C("5a7a3a"))
+
+
+def jar_shelf(c):
+    # A shelf of jars: its top seen from above, two rows of jars and
+    # bottles in many colours with corks, the shelf boards between.
+    c.shadow(32, 61, 20, 3, 70)
+    top(c, 10, 54, 6, 10, WOOD)
+    slab(c, 10, 54, 11, 59, DARK)
+    cols = ["8ad050", "d83a3e", "3a6ae0", "f0c040", "a050e0", "e8e0d0"]
+    r = random.Random(2)
+    for y0 in (14, 36):
+        c.fill("rect", (13, y0, 51, y0 + 18), C("2e2018"))
+        x = 14
+        while x < 48:
+            w = r.choice((5, 6, 7))
+            h = r.randint(9, 15)
+            col = C(r.choice(cols))
+            c.fill("rect", (x, y0 + 18 - h, x + w - 1, y0 + 18), C("d8eef4"))
+            c.fill("rect", (x + 1, y0 + 18 - h + 4, x + w - 2, y0 + 17), col)
+            c.fill("rect", (x + 1, y0 + 16 - h, x + w - 2, y0 + 18 - h), WOOD[1])
+            c.put(x + 1, y0 + 19 - h + 4, C("ffffff"))
+            x += w + 1
+        c.fill("rect", (11, y0 + 19, 53, y0 + 20), WOOD[1])
+
+
+def loom(c):
+    # A weaving loom: its frame's top beams seen from above, the warp
+    # threads stretched down, a band of woven red and gold cloth.
+    c.shadow(32, 61, 22, 3, 70)
+    for x in (8, 53):
+        c.fill("rect", (x, 8, x + 3, 60), WOOD[1])
+        c.fill("rect", (x, 8, x, 60), WOOD[0])
+    top(c, 6, 58, 6, 11, PLANK_TOP)
+    for x in range(13, 52, 2):
+        c.fill("line", (x, 12, x, 40), C("e8e0d0"))
+    for y in range(28, 46):
+        for x in range(12, 52):
+            col = C("b8404a") if (y // 3) % 2 else C("e0b050")
+            if (x + y) % 4 == 0:
+                col = shade(col, 0.85)
+            c.put(x, y, col)
+    slab(c, 8, 56, 46, 50, WOOD)
+    c.fill("rect", (20, 52, 44, 54), DARK[1])
+
+
+def spinning_wheel(c):
+    # A spinning wheel: the big spoked wheel, the bench seen from above
+    # with its treadle, a puff of wool on the distaff.
+    c.shadow(32, 61, 22, 3, 70)
+    top(c, 10, 54, 44, 50, PLANK_TOP)
+    for x in (12, 50):
+        c.fill("line", (x, 50, x - 3, 60), WOOD[2], 2)
+    c.fill("ellipse", (8, 10, 40, 42), WOOD[2])
+    c.fill("ellipse", (10, 12, 38, 40), (0, 0, 0, 0))
+    for (x, y) in list(c.filled):
+        if 10 < x < 38 and 12 < y < 40 and ((x - 24) ** 2 / 196 + (y - 26) ** 2 / 196) < 0.85:
+            c.img.putpixel((x, y), (0, 0, 0, 0))
+            c.filled.discard((x, y))
+    for k in range(6):
+        a = k * math.pi / 6
+        c.fill("line", (24 + math.cos(a) * 13, 26 + math.sin(a) * 13, 24 - math.cos(a) * 13, 26 - math.sin(a) * 13), WOOD[1])
+    c.fill("ellipse", (21, 23, 27, 29), WOOD[0])
+    c.fill("line", (24, 42, 24, 46), WOOD[1], 2)
+    c.fill("line", (46, 44, 50, 16), WOOD[1], 2)
+    c.shade("ellipse", (42, 8, 56, 22), ramp("f8f4ec", "e0d8cc", "b0a898"))
+
+
+def grain_sacks(c):
+    # Sacks of grain stacked: their tied tops seen from above, one open
+    # and spilling golden grain.
+    c.shadow(32, 61, 24, 3, 70)
+    sack = ramp("e8d8b0", "c8b088", "8a7650")
+    for (x, y, w, h) in ((8, 34, 22, 26), (32, 34, 24, 26), (20, 16, 22, 24)):
+        c.shade("ellipse", (x, y, x + w, y + h), sack)
+        c.fill("ellipse", (x + w // 2 - 4, y - 2, x + w // 2 + 4, y + 4), sack[1])
+        c.fill("rect", (x + w // 2 - 3, y + 3, x + w // 2 + 3, y + 4), C("8a6a40"))
+        c.fill("rect", (x + 4, y + h // 2, x + w - 4, y + h // 2 + 1), shade(sack[2], 0.9))
+    c.fill("ellipse", (34, 30, 54, 38), C("e0b858"))
+    r = random.Random(3)
+    for _ in range(30):
+        c.put(r.randint(34, 62), r.randint(54, 61), r.choice([C("e8c060"), C("c89a40")]))
+
+
+def tool_rack(c):
+    # A tool rack: its rail seen from above, a hoe, a rake, a shovel and a
+    # scythe hanging from it, a bucket at its foot.
+    c.shadow(32, 61, 22, 3, 70)
+    for x in (8, 54):
+        c.fill("rect", (x, 12, x + 2, 60), WOOD[1])
+    top(c, 6, 58, 10, 14, PLANK_TOP)
+    steel = ramp("e0e6ee", "aab4c2", "6a7480")
+    for k, x in enumerate((15, 25, 35, 45)):
+        c.fill("rect", (x, 15, x + 1, 52), WOOD[1])
+    c.fill("rect", (12, 48, 19, 52), steel[1])
+    for x in range(21, 30, 2):
+        c.fill("rect", (x, 48, x, 54), steel[1])
+    c.fill("rect", (21, 47, 29, 48), steel[2])
+    c.fill("poly", [(32, 46), (39, 46), (38, 56), (33, 56)], steel[1])
+    c.fill("line", (46, 15, 55, 22), steel[0], 2)
+    c.shade("ellipse", (36, 52, 50, 61), IRON)
+
+
+def dresser(c):
+    # A dresser: its top seen from above with a mirror stand and a comb,
+    # three drawers with brass handles.
+    c.shadow(32, 61, 22, 3, 70)
+    top(c, 8, 56, 22, 30, WOOD)
+    c.fill("rect", (26, 4, 38, 22), DARK[1])
+    c.fill("rect", (28, 6, 36, 20), C("b8d8e8"))
+    c.fill("line", (29, 8, 32, 6), C("ffffff"))
+    c.fill("rect", (44, 25, 50, 27), C("e0c8a0"))
+    slab(c, 8, 56, 31, 59, WOOD)
+    for y in (34, 43, 52):
+        c.fill("rect", (11, y, 53, y + 6), WOOD[0])
+        c.fill("rect", (11, y + 6, 53, y + 6), WOOD[2])
+        for x in (22, 42):
+            c.fill("rect", (x - 2, y + 3, x + 2, y + 3), GOLD[1])
+
+
+def cradle(c):
+    # A baby's cradle on rockers: its inside seen from above with a quilt
+    # and a pillow, the carved headboard.
+    c.shadow(32, 61, 20, 3, 70)
+    c.fill("line", (8, 56, 56, 56), DARK[1], 3)
+    for x in (16, 48):
+        c.fill("rect", (x, 46, x + 2, 56), DARK[1])
+    top(c, 12, 52, 28, 44, WOOD)
+    c.fill("rect", (15, 30, 49, 42), C("f4ecdc"))
+    c.fill("rect", (15, 34, 49, 42), C("a8c8e8"))
+    for x in range(17, 49, 6):
+        c.fill("rect", (x, 36, x + 2, 38), C("e8f0f8"))
+    slab(c, 12, 52, 45, 52, WOOD)
+    c.fill("poly", [(12, 28), (16, 16), (48, 16), (52, 28)], WOOD[0])
+    c.fill("ellipse", (28, 19, 36, 25), C("e8c060"))
+
+
+def pots_rack(c):
+    # A rack of pots and pans hanging from a beam seen from above, a ladle
+    # and a pan swinging.
+    c.shadow(32, 61, 22, 3, 70)
+    for x in (8, 54):
+        c.fill("rect", (x, 10, x + 2, 60), WOOD[1])
+    top(c, 6, 58, 8, 12, PLANK_TOP)
+    copper = ramp("f0a070", "c8703a", "8a4424")
+    for (x, kind) in ((16, "pan"), (28, "pot"), (40, "pan"), (50, "ladle")):
+        c.fill("line", (x, 13, x, 18), IRON[1])
+        if kind == "pan":
+            c.fill("rect", (x - 1, 18, x + 1, 26), IRON[2])
+            c.shade("ellipse", (x - 7, 26, x + 7, 40), copper)
+        elif kind == "pot":
+            c.shade("ellipse", (x - 8, 20, x + 8, 40), IRON)
+            c.fill("rect", (x - 8, 22, x + 8, 23), IRON[0])
+        else:
+            c.fill("rect", (x, 18, x, 34), IRON[0])
+            c.shade("ellipse", (x - 3, 33, x + 3, 39), IRON)
+
+
+def yarn_basket(c):
+    # A wicker basket seen from above, full of balls of yarn in many
+    # colours, knitting needles stuck in one.
+    c.shadow(32, 60, 20, 3, 70)
+    wicker = ramp("d8b880", "b08a50", "7a5a30")
+    for x in range(14, 51):
+        for y in range(36, 58):
+            c.put(x, y, wicker[1] if (x + y) % 3 else wicker[2])
+    c.shade("ellipse", (12, 30, 52, 44), wicker)
+    c.fill("ellipse", (16, 32, 48, 42), C("5a3e24"))
+    for (x, y, col) in ((22, 32, "c83a3a"), (32, 30, "4a6ab0"), (42, 33, "e0b040"), (27, 37, "6a9a4a"), (38, 38, "a050c0")):
+        c.shade("ellipse", (x - 6, y - 5, x + 6, y + 5), ramp(col, col, col))
+        c.fill("line", (x - 4, y - 2, x + 3, y + 3), shade(C(col), 1.25))
+    c.fill("line", (34, 26, 40, 16), C("d8d0c0"))
+    c.fill("line", (36, 27, 44, 19), C("d8d0c0"))
+
+
+def firewood(c):
+    # A stack of split logs: their cut ends toward you, each ringed in dark
+    # bark with pale wood and rings inside, the top row's bark seen from
+    # above; a chopping stump with an axe beside it.
+    c.shadow(30, 61, 26, 3, 70)
+    for row in range(3):
+        for k in range(4 - row):
+            x = 10 + k * 12 + row * 6
+            y = 54 - row * 11
+            c.fill("ellipse", (x - 6, y - 6, x + 6, y + 6), C("4a3220"))
+            c.shade("ellipse", (x - 5, y - 5, x + 4, y + 4), ramp("ecd09a", "c8a068", "9a7444"))
+            c.fill("ellipse", (x - 2, y - 2, x + 1, y + 1), C("a8804a"))
+            c.put(x - 1, y - 1, C("6a4a2a"))
+    for x in range(20, 46):
+        c.put(x, 26, WOOD[1])
+        c.put(x, 25, WOOD[0])
+    c.shade("ellipse", (50, 46, 62, 52), PLANK_TOP)
+    c.fill("rect", (50, 49, 62, 60), WOOD[1])
+    c.fill("line", (56, 48, 60, 38), WOOD[2], 2)
+    c.fill("poly", [(57, 38), (63, 36), (62, 42)], ramp("e0e6ee", "aab4c2", "6a7480")[1])
+
+
+def stool(c):
+    # A three-legged stool: its round seat seen from above, legs splayed.
+    c.shadow(32, 61, 12, 2, 80)
+    for (a, b) in (((24, 44), (18, 60)), ((40, 44), (46, 60)), ((32, 46), (32, 60))):
+        c.fill("line", (a[0], a[1], b[0], b[1]), WOOD[1], 3)
+    c.shade("ellipse", (18, 34, 46, 48), PLANK_TOP)
+    c.fill("line", (22, 40, 42, 40), PLANK_TOP[2])
+
+
+def bones(c):
+    # A scatter of old bones seen from above: a skull, a ribcage, long bones
+    # and a jaw, half sunk in the earth.
+    c.shadow(32, 58, 22, 3, 50)
+    bone = ramp("f4ecd8", "d8ccb0", "a8987a")
+    for (a, b) in (((10, 52), (26, 46)), ((34, 56), (52, 50)), ((40, 44), (56, 46))):
+        c.fill("line", (a[0], a[1], b[0], b[1]), bone[1], 3)
+        for p in (a, b):
+            c.fill("ellipse", (p[0] - 2, p[1] - 2, p[0] + 2, p[1] + 2), bone[0])
+    for k in range(4):
+        c.fill("line", (22 + k * 4, 36, 20 + k * 4, 44), bone[1], 2)
+    c.fill("line", (21, 36, 36, 36), bone[0], 2)
+    c.shade("ellipse", (8, 30, 22, 44), bone)
+    for x in (12, 17):
+        c.fill("ellipse", (x - 1, 35, x + 2, 38), C("2a2020"))
+    c.fill("rect", (13, 41, 17, 42), C("4a3a2a"))
+
+
 PROPS = {
     "crate": crate, "barrel": barrel, "well": well, "table": table, "shelf": shelf, "cupboard": cupboard,
     "hay_bale": hay_bale, "cart": cart, "anvil": anvil, "brazier": brazier, "signpost": signpost,
@@ -676,4 +957,8 @@ PROPS = {
     "torch": torch, "fireplace": fireplace, "furnace": furnace, "trophy_stand": trophy_stand,
     "weapon_rack": weapon_rack, "flower_bed": flower_bed, "fountain": fountain, "stone_planter": stone_planter,
     "stall": stall, "rubble": rubble,
+    "writing_desk": writing_desk, "cauldron": cauldron, "herb_rack": herb_rack, "jar_shelf": jar_shelf, "loom": loom,
+    "spinning_wheel": spinning_wheel, "grain_sacks": grain_sacks, "tool_rack": tool_rack, "dresser": dresser,
+    "cradle": cradle, "pots_rack": pots_rack, "yarn_basket": yarn_basket, "firewood": firewood, "stool": stool,
+    "bones": bones,
 }
