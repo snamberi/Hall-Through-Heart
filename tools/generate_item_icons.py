@@ -3221,6 +3221,13 @@ static func texture(id: String) -> Texture2D:
 
 
 def main():
+    # Items redrawn one routine each (tools/item_icons) replace the older
+    # builders above.
+    import item_icons
+    for item_id, fn in item_icons.load().items():
+        if item_id not in ITEMS:
+            print("warning: drawn icon for unknown item", item_id)
+        ITEMS[item_id] = fn
     ids = sorted(ITEMS)
     order_file = os.path.join(ROOT, "tools", "item_icon_order.txt")
     # Keep every item in the place it had: new items go on the end.

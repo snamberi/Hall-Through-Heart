@@ -245,3 +245,12 @@ def pommel(icon, tones, k, size=1.6):
 def gem_dot(icon, k, colour, size=1):
     for (x, y) in [(x, y) for y in range(SIZE) for x in range(SIZE) if abs((x - y) - k) <= size and abs(x + y - MID) <= size - 1]:
         icon.put(x, y, colour)
+
+
+def at(k, d):
+    """The pixel at k along the diagonal and d across it, or None where no
+    pixel centre falls (k + d + MID odd)."""
+    if (k + d + MID) % 2:
+        return None
+    x = (k + d + MID) // 2
+    return (x, x - k)
