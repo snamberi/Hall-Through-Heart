@@ -111,6 +111,7 @@ static func create_building(people: int, variant: int, at: Vector2, solid: float
 
 
 const STRUCTURES: Texture2D = preload("res://assets/sprites/structures.png")
+const BANNERS: Texture2D = preload("res://assets/sprites/banners.png")
 const STRUCTURE_ART := preload("res://scripts/world/structure_art.gd")
 
 
@@ -359,6 +360,16 @@ static func create_decor(index: int, at: Vector2, solid: float = 0.0, prompt: St
 	prop._sprite.hframes = DECOR_FRAMES
 	prop._sprite.frame = index
 	prop.set_meta("decor", index)
+	# Banners and hangings stir in the wind, frame by frame.
+	if index == Decor.BANNER or index == Decor.ELF_HANGING:
+		prop._sprite.texture = BANNERS
+		prop._sprite.hframes = ClothFlap.FRAMES
+		prop._sprite.vframes = 2
+		var flap := ClothFlap.new()
+		flap.sprite = prop._sprite
+		flap.row = 0 if index == Decor.BANNER else 1
+		prop._sprite.frame = flap.row * ClothFlap.FRAMES
+		prop.add_child(flap)
 	# Crates and barrels found in the world can be smashed open.
 	if index == Decor.CRATE or index == Decor.BARREL:
 		prop.hits_left = 1 if index == Decor.CRATE else 2
