@@ -5,7 +5,7 @@ weapon (x - y) and d across it (x + y - 31, negative toward the upper left).
 import math
 import random
 
-from icon_kit import Icon, ramp, hex_rgb, mix, blade, grip, guard, pommel, across, at
+from icon_kit import Icon, ramp, hex_rgb, mix, blade, grip, guard, pommel, across, at, near
 from item_icons import item
 from palette import (STEEL, IRON, DARK_IRON, GOLD, SILVER, MITHRIL, WOOD, DARK_WOOD, PALE_WOOD, LEATHER, DARK_LEATHER,
                      HEART, HEART_DARK, FROST, EMBER, BONE, CLOTH_RED, NAVY, WHITE)
@@ -44,7 +44,7 @@ def sword():
     guard(icon, ramp(GOLD), -11, 6, 1, curl=2)
     grip(icon, ramp(DARK_LEATHER), -21, -13, 1, wrap=ramp(DARK_LEATHER)[3])
     pommel(icon, ramp(GOLD), -23, 1.9)
-    icon.sparkle(*at(20, -1))
+    icon.sparkle(*near(20, -1))
     return icon
 
 
@@ -118,7 +118,7 @@ def frost_sword():
     grip(icon, ramp(NAVY), -21, -13, 1, wrap=ramp(NAVY)[0])
     icon.km(lambda k, d: (k + 23) ** 2 * 0.5 + d * d * 0.5 <= 4, ramp("8ad8ff"))
     _recolour(icon, -24, -1, WHITE)
-    icon.sparkle(*at(10, -5))
+    icon.sparkle(*near(10, -5))
     return icon
 
 
@@ -140,7 +140,7 @@ def ninefold_blade():
     _recolour(icon, -13, -1, "ffb0b8")
     grip(icon, ramp(HEART_DARK), -23, -14, 1, wrap=ramp(GOLD)[3])
     pommel(icon, g, -25, 2.0)
-    icon.sparkle(*at(22, -1))
+    icon.sparkle(*near(22, -1))
     return icon
 
 
@@ -302,7 +302,7 @@ def frostbite():
     icon.km(lambda k, d: -7 <= k <= -5 and abs(d) <= 2, ice)
     grip(icon, ramp(NAVY), -15, -8, 1, wrap=ramp(NAVY)[0])
     pommel(icon, ramp(SILVER), -17, 1.6)
-    icon.sparkle(*at(12, -1))
+    icon.sparkle(*near(12, -1))
     return icon
 
 
@@ -533,7 +533,7 @@ def altar_staff():
     icon.km(lambda k, d: 25 <= k <= 27 and abs(d) <= 1, g)
     icon.km(lambda k, d: -2 <= k <= -1 and abs(d) <= 1.6, g)
     _recolour(icon, 19, -1, WHITE)
-    icon.sparkle(*at(23, -6))
+    icon.sparkle(*near(23, -6))
     return icon
 
 

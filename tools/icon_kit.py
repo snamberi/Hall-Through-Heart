@@ -254,3 +254,8 @@ def at(k, d):
         return None
     x = (k + d + MID) // 2
     return (x, x - k)
+
+
+def near(k, d):
+    """The pixel nearest k, d on the diagonal grid (always one)."""
+    return at(k, d) or at(k, d + 1)
