@@ -559,6 +559,8 @@ func _check_ships() -> void:
 # ------------------------------------------------------------------ inside the House
 
 func enter_house() -> void:
+	if not Unlocks.allow(_player, "saint_lull"):
+		return
 	if stage == 0:
 		_arrive()
 	_instances.prepare_room()

@@ -279,7 +279,26 @@ func _cell_record(kind: String, cell: Vector2i) -> Dictionary:
 
 
 ## Why a kind of building cannot go at a world position, or "".
+## Which feature (Unlocks) a kind of building belongs to; the crafting
+## stations a beginner needs stand open from the first level.
+static func feature_of(kind: String) -> String:
+	if kind in ["table", "furnace", "anvil", "torch"]:
+		return ""
+	if kind in ["plot", "scarecrow"]:
+		return "farming"
+	if kind == "farmhouse":
+		return "animal_farming"
+	if kind.begins_with("root_"):
+		return "root_tech"
+	if kind == "waygate":
+		return "waystones"
+	return "building"
+
+
 func placement_problem(kind: String, at: Vector2) -> String:
+	var feature := feature_of(kind)
+	if feature != "" and _player and not Unlocks.is_open(_player, feature):
+		return "%s opens at level %d" % [Unlocks.feature(feature)["name"], Unlocks.level_of(feature)]
 	if kind in ["ground", "wall"]:
 		if _instances.is_inside():
 			return "This belongs outdoors"

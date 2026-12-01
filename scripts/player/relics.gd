@@ -43,6 +43,9 @@ func store(item: Item) -> String:
 func wear(item: Item) -> String:
 	if not item in bag:
 		return ""
+	var holder := get_parent() as Node
+	if holder and not Unlocks.is_open(holder, "relics"):
+		return "Relics open at level %d." % Unlocks.level_of("relics")
 	for other: Item in worn:
 		if other.definition()["relic"] == item.definition()["relic"]:
 			return "You already wear a %s." % other.display_name()

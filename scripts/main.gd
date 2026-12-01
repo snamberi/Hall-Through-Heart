@@ -174,6 +174,10 @@ func _ready() -> void:
 	camps.y_sort_enabled = true
 	add_child(camps)
 	camps.setup(_world)
+	var unlock_card := UnlockCard.new()
+	unlock_card.name = "UnlockCard"
+	add_child(unlock_card)
+	unlock_card.setup(_player)
 	var roots := Heartroots.new()
 	roots.name = "Heartroots"
 	roots.y_sort_enabled = true

@@ -159,6 +159,29 @@ the table, then measure again.
 The game is not released, so there is nothing to carry over: every
 character, old or new, follows the new levels.
 
+## 8. Built so far
+
+- The unlock table (`scripts/progression/unlocks.gd`) with every feature,
+  its level, picture and text; `Unlocks.allow()` / `is_open()`.
+- Every feature's way in is locked to it: menu screens (they show the
+  Progression page at that feature instead), build mode and building
+  kinds, item uses (mounts, boats, treats, seeds, treasure maps, gate keys,
+  trinket orbs), belts, trinkets, relics, gems, side professions, ego and
+  the dread aura, crypts and portal arenas, world boss arenas and the
+  Sword Keeper, the graveyard rite, Saint Lull's House, flight, the Heart
+  Rift, settlers' raids, the Pact, gates (ranks E-S at 725-1100), the
+  Vigil, echoes, the second class, oaths, heartroots and caravans.
+- Inner ladders: drop rarity by level, evolution stages at 625/725/850/975.
+- The Progression page (menu, first in the Character list): the five acts
+  as tabs, a milestone track with level medallions, a card per feature
+  (open, next, or locked).
+- Locked screens greyed with their level on the menu wheel and list.
+- "NEW AT LEVEL N" card when a milestone is reached; the XP bar names the
+  next unlock.
+
+Still to do: teaching quests per unlock, moving world places to their
+land levels, the pace retune (step 6 below).
+
 ## 8. Building it, in order
 
 1. The unlock table, `Unlocks.open()`, the locked UI pieces (menus,

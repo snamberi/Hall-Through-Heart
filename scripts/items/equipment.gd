@@ -122,6 +122,10 @@ func select(slot: String) -> bool:
 
 ## Why an item cannot be equipped, or "" if it can.
 func cannot_equip_reason(item: Item) -> String:
+	# Belts and trinkets open with their features (Unlocks).
+	var feature := "relics" if item.is_belt() else "trinkets" if item.definition().has("trinket") else ""
+	if feature != "" and not Unlocks.is_open_at(feature, _leveling.level):
+		return "%s open at level %d." % [Unlocks.feature(feature)["name"], Unlocks.level_of(feature)]
 	if item.is_tool() or item.is_backpack() or item.is_belt():
 		return ""
 	if not item.is_equipment():

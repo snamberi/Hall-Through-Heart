@@ -22,6 +22,7 @@ const SCREENS: Array[Dictionary] = [
 	{"id": "professions", "title": "Professions", "icon": 49, "text": "Mining, smithing,\ncooking and the rest"},
 	{"id": "journal", "title": "Quests", "icon": 41, "text": "The quest book:\nevery chapter and goal"},
 	{"id": "map", "title": "Map", "icon": 12, "text": "The land as far\nas you have walked"},
+	{"id": "progression", "title": "Progression", "icon": 101, "text": "What opens at which level", "side": true, "group": "Character"},
 	{"id": "attributes", "title": "Character", "icon": 38, "text": "Attribute points", "side": true, "group": "Character"},
 	{"id": "talents", "title": "Talents", "icon": 28, "text": "Passive gifts", "side": true, "group": "Character"},
 	{"id": "mastery", "title": "Mastery", "icon": 0, "text": "Weapon skill", "side": true, "group": "Character"},
@@ -37,6 +38,12 @@ const SCREENS: Array[Dictionary] = [
 	{"id": "log", "title": "Log", "icon": 41, "text": "What was said and seen", "side": true, "group": "System"},
 	{"id": "pause", "title": "Settings", "icon": 5, "text": "Options and saving", "side": true, "group": "System"},
 ]
+## Screens that open with a feature (Unlocks): screen id -> feature id.
+## A locked one shows the Progression page at that feature instead.
+const SCREEN_FEATURES := {"magic": "magic", "build": "building", "talents": "talents", "evolution": "evolution", "runes": "runes",
+	"echoes": "echoes", "pact": "pact", "pets": "pets", "town": "monster_town", "relics": "relics", "waystones": "waystones",
+	"bounty_board": "bounties", "recruit": "settlers", "projects": "village_projects", "festival": "festivals", "rift": "heart_rift",
+	"teacher": "combat_styles"}
 ## Screens with a key of their own (rebindable): action -> screen id.
 const SHORTCUTS := {"open_inventory": "inventory", "open_quests": "journal", "open_map": "map", "open_system": "pact"}
 ## Where a screen's Back button leads, when not to the wheel. "" closes.
@@ -94,8 +101,11 @@ func setup(player: Player) -> void:
 			_wheel.entries.append(screen)
 	_wheel.chosen.connect(open)
 	_wheel.badge_for = badge_for
+	_wheel.locked_level = locked_level
 	_wheel.hub_text = func() -> Array:
-		return ["Menu", "Level %d\n%d gold" % [_player.leveling.level, _player.inventory.gold]]
+		var next := Unlocks.next_milestone(_player.leveling.level)
+		var coming := "Next unlock at %d" % next if next > 0 else "%d gold" % _player.inventory.gold
+		return ["Menu", "Level %d\n%s" % [_player.leveling.level, coming]]
 	_root.add_child(_wheel)
 	_side = _make_side_panel()
 	_root.add_child(_side)
@@ -134,6 +144,7 @@ func setup(player: Player) -> void:
 	_root.add_child(_hint)
 
 	_add("inventory", InventoryMenu.new())
+	_add("progression", ProgressionMenu.new())
 	_add("attributes", CharacterMenu.new())
 	_add("mastery", MasteryMenu.new())
 	_add("talents", TalentMenu.new())
@@ -228,6 +239,11 @@ func get_menu(id: String) -> GameMenu:
 func open(id: String) -> void:
 	if _player.is_dead() or not _menus.has(id):
 		return
+	# A screen not open yet shows where it opens on the Progression page.
+	if locked_level(id) > 0:
+		var page: ProgressionMenu = _menus["progression"]
+		page.focus_id = SCREEN_FEATURES[id]
+		id = "progression"
 	_show(id)
 	_menus[id].refresh()
 
@@ -408,7 +424,14 @@ func _make_side_panel() -> PanelContainer:
 func _refresh_side() -> void:
 	for id: String in _side_badges:
 		var waiting := badge_for(id)
-		(_side_badges[id] as Label).text = str(waiting) if waiting > 0 else ""
+		var locked := locked_level(id)
+		var badge := _side_badges[id] as Label
+		badge.text = "Lv %d" % locked if locked > 0 else str(waiting) if waiting > 0 else ""
+		badge.add_theme_color_override("font_color", UITheme.DIM if locked > 0 else Color(1.0, 0.6, 0.5))
+		badge.offset_left = -64.0 if locked > 0 else -30.0
+		var row := badge.get_parent() as Button
+		if row:
+			row.modulate = Color(0.62, 0.62, 0.66) if locked > 0 else Color.WHITE
 	_fit_wheel()
 
 
@@ -426,8 +449,18 @@ func _fit_wheel() -> void:
 	_side.position = Vector2(maxf(16.0, room.x / 2.0 - (MenuWheel.OUTER + 40.0) * fit - side.x), (room.y - side.y) / 2.0).round()
 
 
+## The level a screen opens at while it is still locked, else 0.
+func locked_level(id: String) -> int:
+	var feature: String = SCREEN_FEATURES.get(id, "")
+	if feature == "" or Unlocks.is_open(_player, feature):
+		return 0
+	return Unlocks.level_of(feature)
+
+
 ## How many things wait for the player on a screen (points to spend...).
 func badge_for(id: String) -> int:
+	if locked_level(id) > 0:
+		return 0
 	match id:
 		"attributes":
 			return _player.attributes.unspent

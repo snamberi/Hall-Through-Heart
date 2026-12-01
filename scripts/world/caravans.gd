@@ -189,6 +189,8 @@ func _drop(key: String) -> void:
 
 ## The driver's word: where it goes, and what you can do.
 func _hail(caravan: Dictionary, player: Player) -> void:
+	if not Unlocks.allow(player, "caravans"):
+		return
 	var to_name: String = _world.generator.village_name(caravan["to"])
 	var from_name: String = _world.generator.village_name(caravan["from"])
 	var price := share_price()

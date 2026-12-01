@@ -14,12 +14,12 @@ extends Node
 ## unknown. It opens near you once you are strong enough to survive it.
 
 const RANKS := {
-	"E": {"color": Color("a8a8b0"), "offset": -3, "days": 3, "rooms": 3, "leader": Enemy.Rank.ELITE, "floor": TerrainTiles.Type.CAVE_FLOOR, "walls": "rock", "from": 1},
-	"D": {"color": Color("7ad07a"), "offset": -1, "days": 3, "rooms": 3, "leader": Enemy.Rank.CHAMPION, "floor": TerrainTiles.Type.CAVE_FLOOR, "walls": "rock", "from": 8},
-	"C": {"color": Color("6aa8f0"), "offset": 1, "days": 4, "rooms": 4, "leader": Enemy.Rank.MINIBOSS, "floor": TerrainTiles.Type.CAVE_FLOOR, "walls": "stone", "from": 18},
-	"B": {"color": Color("b07af0"), "offset": 3, "days": 4, "rooms": 4, "leader": Enemy.Rank.BOSS, "floor": TerrainTiles.Type.ASH, "walls": "stone", "from": 30},
-	"A": {"color": Color("f0a050"), "offset": 6, "days": 5, "rooms": 5, "leader": Enemy.Rank.BOSS, "floor": TerrainTiles.Type.ASH, "walls": "void", "from": 50},
-	"S": {"color": Color("f05a4a"), "offset": 10, "days": 6, "rooms": 5, "leader": Enemy.Rank.BOSS, "floor": TerrainTiles.Type.VOIDSCAR, "walls": "void", "from": 80},
+	"E": {"color": Color("a8a8b0"), "offset": -3, "days": 3, "rooms": 3, "leader": Enemy.Rank.ELITE, "floor": TerrainTiles.Type.CAVE_FLOOR, "walls": "rock", "from": 725},
+	"D": {"color": Color("7ad07a"), "offset": -1, "days": 3, "rooms": 3, "leader": Enemy.Rank.CHAMPION, "floor": TerrainTiles.Type.CAVE_FLOOR, "walls": "rock", "from": 775},
+	"C": {"color": Color("6aa8f0"), "offset": 1, "days": 4, "rooms": 4, "leader": Enemy.Rank.MINIBOSS, "floor": TerrainTiles.Type.CAVE_FLOOR, "walls": "stone", "from": 825},
+	"B": {"color": Color("b07af0"), "offset": 3, "days": 4, "rooms": 4, "leader": Enemy.Rank.BOSS, "floor": TerrainTiles.Type.ASH, "walls": "stone", "from": 900},
+	"A": {"color": Color("f0a050"), "offset": 6, "days": 5, "rooms": 5, "leader": Enemy.Rank.BOSS, "floor": TerrainTiles.Type.ASH, "walls": "void", "from": 1000},
+	"S": {"color": Color("f05a4a"), "offset": 10, "days": 6, "rooms": 5, "leader": Enemy.Rank.BOSS, "floor": TerrainTiles.Type.VOIDSCAR, "walls": "void", "from": 1100},
 }
 const ORDER: Array[String] = ["E", "D", "C", "B", "A", "S"]
 ## The monsters a gate may hold (one theme of three, chosen by its seed).

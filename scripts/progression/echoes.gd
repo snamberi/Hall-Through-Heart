@@ -11,7 +11,7 @@ extends Node
 ## using both up. Rare Echoes and fusions are announced by the Heart.
 
 ## The gift of devouring is woken at this level.
-const WAKE_LEVEL := 3
+const WAKE_LEVEL := 775
 ## How long a remnant lingers (bosses and their like for longer).
 const REMNANT_SECONDS := 9.0
 const REMNANT_BIG_SECONDS := 24.0

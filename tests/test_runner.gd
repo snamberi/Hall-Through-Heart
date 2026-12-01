@@ -21,6 +21,9 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	# The suites test features, not when they open: everything is open for
+	# them (the progression tests close it again for themselves).
+	Unlocks.everything_open = true
 	var t := TestContext.new()
 	t.tree = get_tree()
 	var files := Array(DirAccess.get_files_at(FOLDER)).filter(func(f: String) -> bool:

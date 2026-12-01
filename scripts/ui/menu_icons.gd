@@ -11,7 +11,7 @@ static var _icons: Dictionary = {}
 
 
 ## Screens drawn with an item icon instead (screen id -> item icon index).
-const FROM_ITEMS := {"runes": 156}
+const FROM_ITEMS := {"runes": 156, "progression": 101}
 
 
 static func icon(screen_id: String) -> Texture2D:

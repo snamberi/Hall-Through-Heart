@@ -77,4 +77,4 @@ static func make(relic_id: String = "", rarity: int = 2) -> Item:
 ## Rarity for a relic won from a foe of this rank.
 static func roll_rarity(rank: String, magic_find: float) -> int:
 	var bonus := 4.0 if rank == "boss" else 2.0
-	return clampi(maxi(LootGenerator.roll_rarity(magic_find, bonus), 2 if rank == "boss" else 1), 0, 5)
+	return clampi(maxi(LootGenerator.roll_rarity(magic_find, bonus), 2 if rank == "boss" else 1), 0, maxi(Unlocks.rarity_cap(Unlocks.current_level), 1))

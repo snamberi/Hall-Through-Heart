@@ -12,13 +12,20 @@ const MILESTONE_INTERVAL := 10
 ## Share of progress toward the next level lost on death.
 const DEATH_XP_LOSS := 0.25
 
-var level := 1
+var level := 1:
+	set(value):
+		level = value
+		# What may drop and open is read from the player's level (Unlocks).
+		if is_inside_tree() and get_parent() is Player:
+			Unlocks.current_level = value
 var xp := 0
 ## Unspent talent points. The skill tree will spend these.
 var talent_points := 0
 
 
 func _ready() -> void:
+	if get_parent() is Player:
+		Unlocks.current_level = level
 	Events.enemy_killed.connect(func(info: Dictionary) -> void: add_xp(info["xp"], "combat"))
 	SaveGame.register("leveling", self)
 

@@ -71,6 +71,9 @@ func _on_kill(info: Dictionary) -> void:
 
 ## Adds pride (from a fight won above your station).
 func add(amount: float) -> void:
+	# Ego wakes at its level (Unlocks).
+	if _player and not Unlocks.is_open(_player, "ego"):
+		return
 	var before := tier()
 	value = clampf(value + amount, 0.0, MAX)
 	_apply()

@@ -188,6 +188,8 @@ func _refresh_all() -> void:
 
 
 func _use(key: String, player: Player) -> void:
+	if not Unlocks.allow(player, "heartroots"):
+		return
 	var want := craving_of(key)
 	var item_id: String = want[0]
 	var count: int = want[1]

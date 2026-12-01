@@ -65,6 +65,8 @@ func setup(player: Player, instances: Instances, world: World, spawner: EnemySpa
 
 ## Steps through the Sky Shrine into Puzzlementson.
 func enter(player: Player) -> void:
+	if not Unlocks.allow(player, "flight"):
+		return
 	_player = player
 	if player.flight_unlocked:
 		Events.announcement.emit("THE SHRINE IS QUIET", "You have already won your wings.")

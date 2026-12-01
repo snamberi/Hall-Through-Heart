@@ -62,6 +62,9 @@ func _dusk() -> void:
 	var home: Variant = _settlers.home_point()
 	if home == null or _player.indoors or _player.is_dead():
 		return
+	# Raiders come for a base only once it has settlers (Unlocks).
+	if not Unlocks.is_open(_player, "settlers"):
+		return
 	if _day_night.day < MIN_DAY or _day_night.day - last_raid_day < MIN_GAP_DAYS:
 		return
 	if (home as Vector2).distance_to(_player.global_position) > NEAR_HOME:

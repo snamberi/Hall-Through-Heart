@@ -286,6 +286,8 @@ const DUNGEON_SPACING := 24
 ## earn a key; each corridor has a locked door. Traps line the rooms, and
 ## a world boss waits in the last, largest room.
 func enter_dungeon(dungeon_seed: int, level: int, boss_id: String, on_cleared: Callable) -> void:
+	if not Unlocks.allow(_player, "dungeons"):
+		return
 	var random := RandomNumberGenerator.new()
 	random.seed = dungeon_seed
 	_choose_origin()
@@ -447,6 +449,8 @@ func enter_dungeon(dungeon_seed: int, level: int, boss_id: String, on_cleared: C
 ## more crowded, every monster carrying the week's affixes, and the week's
 ## boss in the last room. A RiftRun keeps the clock.
 func enter_rift(rift_seed: int, level: int, boss_id: String, affixes: Array[String], rifts: HeartRift) -> void:
+	if not Unlocks.allow(_player, "heart_rift"):
+		return
 	var random := RandomNumberGenerator.new()
 	random.seed = rift_seed
 	_choose_origin()
@@ -551,6 +555,8 @@ func _trap(kind: String, at: Vector2, damage: float, level: int) -> Trap:
 ## One round room and a number of waves. `on_cleared` runs when the last
 ## wave falls, and the way out opens.
 func enter_arena(arena_seed: int, level: int, on_cleared: Callable) -> void:
+	if not Unlocks.allow(_player, "dungeons"):
+		return
 	var random := RandomNumberGenerator.new()
 	random.seed = arena_seed
 	_choose_origin()

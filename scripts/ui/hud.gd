@@ -245,6 +245,11 @@ func _refresh() -> void:
 	_points_label.visible = false
 	HudMenuButton.waiting_note = "" if notes.is_empty() else "Waiting for you: " + ", ".join(notes) + "."
 	_xp_bar.queue_redraw()
+	# The next unlock, named on the XP bar.
+	var next := Unlocks.next_milestone(_player.leveling.level)
+	if next > 0:
+		var names: Array = Unlocks.opening_at(next).map(func(f: Dictionary) -> String: return str(f["name"]))
+		_xp_bar.tooltip_text = "Next at level %d: %s" % [next, " and ".join(names)]
 	if _xp_text:
 		_xp_text.queue_redraw()
 

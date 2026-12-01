@@ -18,7 +18,7 @@ const WEAPON_BONUS := 0.1
 const MAX_CLASS_LEVEL := 25
 ## At this character level a second class can be taken up: half its
 ## strengths, its weapons as your own, and the first of its abilities.
-const SECOND_CLASS_LEVEL := 75
+const SECOND_CLASS_LEVEL := 425
 const SECOND_SHARE := 0.5
 const SECOND_ABILITIES := 3
 ## (Older saves: class points once came every CLASS_POINT_LEVELS levels.)

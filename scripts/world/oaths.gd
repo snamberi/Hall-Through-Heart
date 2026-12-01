@@ -95,6 +95,8 @@ func price_factor() -> float:
 
 ## The oath stone in a village was touched.
 func visit(village: Vector2i, player: Player) -> void:
+	if not Unlocks.allow(player, "oaths"):
+		return
 	if not sworn.is_empty():
 		DialogueMenu.talk(player, "The Oath Stone", [
 			"Your oath is cut into the stone: \"%s\"" % sworn["text"],

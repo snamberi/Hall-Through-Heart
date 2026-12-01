@@ -10,7 +10,7 @@ const PX := preload("res://scripts/effects/pixel_draw.gd")
 ## Drawn round your feet: rings of dark pressure pulsing outward, pixel by
 ## pixel, and motes of shadow rising off you.
 
-const WAKE_LEVEL := 10
+const WAKE_LEVEL := 375
 const RADIUS := 290.0
 ## Mana a second it costs, and a little more as you grow.
 const COST := 6.0

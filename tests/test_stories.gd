@@ -345,6 +345,7 @@ func test_the_pact_is_won_in_the_chapel_and_keeps_a_tenday_road(t: TestContext) 
 	var instances: Instances = main.get_node("Instances")
 	var day_night: DayNight = main.get_node("DayNight")
 	t.check(not pact.awakened, "no Pact at first")
+	player.leveling.level = ThePact.CHAPEL_LEVEL
 	player.leveling.add_xp(3000)
 	gates._chapel_check()
 	t.check(gates.chapel_cell != Vector2i.MAX, "the crimson gate opens near you at level %d" % ThePact.CHAPEL_LEVEL)
@@ -412,7 +413,7 @@ func test_gates_open_break_seal_and_yield_to_keys(t: TestContext) -> void:
 	var buildings: Buildings = main.get_node("Buildings")
 	pact.awakened = true
 	t.equal(Gates.rank_for_level(1, 0.5), "E", "a beginner meets E-rank gates")
-	t.equal(Gates.rank_for_level(90, 0.5), "S", "the strong meet S-rank gates")
+	t.equal(Gates.rank_for_level(1150, 0.5), "S", "the strong meet S-rank gates")
 	var gate := gates.open_gate("D", false)
 	t.equal(gates.gates.size(), 1, "a gate opens")
 	gates._physics_process(1.1)
@@ -472,7 +473,7 @@ func test_the_vigil_makes_a_shade_sovereign_who_raises_shadows(t: TestContext) -
 	var instances: Instances = main.get_node("Instances")
 	pact.awakened = true
 	t.check(pact.vigil_problem() != "", "the Vigil waits for level %d" % ThePact.VIGIL_LEVEL)
-	player.leveling.add_xp(4000000)
+	player.leveling.level = ThePact.VIGIL_LEVEL
 	t.check(player.leveling.level >= ThePact.VIGIL_LEVEL, "grown enough")
 	player.class_id = "warrior"
 	t.check(pact.vigil_problem() != "", "only a Necromancer may hold the Vigil")
