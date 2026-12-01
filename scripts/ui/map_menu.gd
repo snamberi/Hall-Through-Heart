@@ -39,7 +39,8 @@ const GROUPS := [
 	["sights", "Ruins and sights", ["ruin", "shrine", "cave", "camp", "obelisk", "watchtower", "henge", "library", "dojo", "sky_shrine", "orphanage", "bunker", "promise_stone"]],
 	["life", "Creatures and people", ["monster", "animal", "npc", "pet"]],
 ]
-const VIEW := Vector2(870.0, 492.0)
+## The smallest the map's view gets; it grows to fill the window.
+const VIEW := Vector2(420.0, 260.0)
 const SIDE := 290.0
 
 ## Legend groups the player has hidden.
@@ -112,6 +113,7 @@ var _icons: Array = []
 var _colors: Dictionary = {}
 ## A place another screen asked to see: [tile, name], drawn ringed.
 var _marker: Array = []
+var _head: HBoxContainer
 
 ## Waiting for the map's next opening: [world position, name], or empty.
 static var _focus: Array = []
@@ -137,6 +139,7 @@ func _build() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 12)
 	content.add_child(head)
+	_head = head
 	head.add_child(UITheme.heading("MAP", 30))
 	_region = UITheme.label("", 16, UITheme.TEXT)
 	_region.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -191,9 +194,16 @@ func _build() -> void:
 	side.add_theme_stylebox_override("panel", UITheme.card("card", 12))
 	side.custom_minimum_size.x = SIDE
 	row.add_child(side)
+	# The legend and the rest scroll when the window is short, so the map
+	# itself can have all the room there is.
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(SIDE - 24.0, 120.0)
+	side.add_child(scroll)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 5)
-	side.add_child(box)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(box)
 	box.add_child(UITheme.label("Legend", 16, UITheme.HEADING))
 	for group: Array in GROUPS:
 		var line := HBoxContainer.new()
@@ -304,7 +314,37 @@ func _build() -> void:
 	box.add_child(UITheme.label("Drag: move   Scroll: zoom", 14, UITheme.DIM))
 
 
+## Grows the map's view to fill the window: everything but the legend
+## column, the heading row and the frame round it.
+func _fill_window() -> void:
+	# The room the menus have (the holder fills it), less the margin the
+	# menu manager keeps clear for its top bar and hint: the map takes all
+	# of it, and its view takes all the map but the heading and legend.
+	var holder := get_parent() as Control
+	var window := holder.size if holder != null and holder.size.x > 0.0 else get_viewport().get_visible_rect().size
+	var whole := (window - Vector2(24.0, 70.0)).floor()
+	var frame := get_theme_stylebox("panel")
+	var pad := Vector2(frame.get_margin(SIDE_LEFT) + frame.get_margin(SIDE_RIGHT), frame.get_margin(SIDE_TOP) + frame.get_margin(SIDE_BOTTOM)) if frame else Vector2(40, 40)
+	var head_h := maxf(_head.get_combined_minimum_size().y, 36.0) if _head else 44.0
+	var hover_h := maxf(_hover.get_combined_minimum_size().y, 20.0)
+	var room := whole - pad - Vector2(SIDE + 12.0, head_h + 14.0 + hover_h + 4.0)
+	var size := Vector2(maxf(room.x, VIEW.x), maxf(room.y, VIEW.y)).floor()
+	custom_minimum_size = whole
+	if _view.custom_minimum_size != size:
+		_view.custom_minimum_size = size
+		_hover.custom_minimum_size.x = size.x
+		_dirty = true
+
+
+func _notification(what: int) -> void:
+	# The window changed size while the map is open: fill it again.
+	if what == NOTIFICATION_VISIBILITY_CHANGED or what == NOTIFICATION_RESIZED:
+		if is_visible_in_tree() and _view != null:
+			_fill_window.call_deferred()
+
+
 func refresh() -> void:
+	_fill_window()
 	if _world == null:
 		_world = player.get_parent().get_node("World")
 		_exploration = player.get_parent().get_node("Exploration")
