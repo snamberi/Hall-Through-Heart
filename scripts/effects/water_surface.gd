@@ -243,6 +243,24 @@ void fragment() {
 				}
 			}
 		}
+		// --- rain on open water: drops land all over it, each a bright
+		// splash that opens into a ring and fades, more of them the harder
+		// it rains; whole pixels only.
+		if (rain > 0.0) {
+			vec2 grid = floor(cell / 6.0);
+			float h = hash12(grid + 31.0);
+			if (h < 0.35 + 0.5 * rain) {
+				vec2 centre = grid * 6.0 + 3.0 + (vec2(h, hash12(grid + 13.0)) - 0.5) * 3.0;
+				float life = fract(wave_time * 1.1 + h * 7.0);
+				float r = life * 4.0;
+				float dist = length((cell - centre) * vec2(1.0, 1.6));
+				if (life < 0.12 && dist < 0.8) {
+					col = over(col, vec4(foam_hi.rgb, 0.7 * rain));
+				} else if (r > 0.6 && abs(dist - r) < 0.55) {
+					col = over(col, vec4(ripple.rgb, (0.5 - 0.4 * life) * rain));
+				}
+			}
+		}
 		// --- the open water's own movement: short crests of light that
 		// drift with the current and wink in and out, a dark trough under
 		// each, whole pixels only; fewer far out, more where it is shallow.

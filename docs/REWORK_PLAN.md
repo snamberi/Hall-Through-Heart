@@ -76,7 +76,7 @@ Order chosen so the most seen things improve first.
 
 ## Phase 6: the agreed systems
 
-- Small changes not yet done: tree falls away from you; footprints that linger and trackers follow; rain ripples and better fishing in rain; Shift gear compare on the ground and in chests; torchlight on walls; critters that flee.
+- Small changes — done: trees fall away from whoever cuts them; prints in snow, sand, mud and ash last 45 s and hunters (wolves, hounds, stalkers, lynxes, bears, jackals) follow a fresh trail; rain rings on open water, and fish bite faster and better in the rain; Shift over loot on the ground names it and compares gear with what is worn (chests already compared); a flickering torchlit wash on wall faces near flames; critters already bolt from the player.
 - Medium: named bounty monsters, weather you can use, home comfort, seasonal world (frozen lakes, flooded fords...).
 - Big: Heartroots, Oaths, Caravans.
 

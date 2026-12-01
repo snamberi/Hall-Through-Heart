@@ -7,8 +7,9 @@ extends Node2D
 const STRIDE := 36.0
 ## Ground that takes a print, and the colour of the pressed-in print.
 const SOFT := {"snow": Color(0.34, 0.42, 0.62, 0.75), "sand": Color(0.42, 0.3, 0.16, 0.65), "mud": Color(0.1, 0.07, 0.04, 0.65), "ash": Color(0.12, 0.12, 0.14, 0.65)}
-const PRINT_LIFE := 12.0
-const MOST_PRINTS := 220
+## Prints in soft ground linger a good while, so a trail can be followed.
+const PRINT_LIFE := 45.0
+const MOST_PRINTS := 400
 ## Prints as pixel stencils, drawn for walking north ("#" pressed in);
 ## other ways turn them in exact quarter turns.
 const STENCILS := {
@@ -123,7 +124,7 @@ func _step() -> void:
 	var side := forward.orthogonal() * (4.0 if _left_foot else -4.0)
 	var at := _player.global_position + side + Vector2(0, 2)
 	if SOFT.has(ground) and not _player.indoors:
-		_add_print(at, forward, "hoof" if mounted else "boot", ground)
+		_add_print(at, forward, "hoof" if mounted else "boot", ground, true)
 	# A run on dry ground kicks up dust.
 	if _player.sprinting and ground in ["sand", "stone", "grass"] and _left_foot:
 		Gore.spray(_player.get_parent(), _player.global_position - forward * 6.0, "_dust", -forward, 2, false)
@@ -142,11 +143,29 @@ static func print_for(creature: String, at: Vector2, velocity: Vector2) -> void:
 		_current._add_print(at + Vector2(0, 2), velocity.normalized(), feet, ground)
 
 
-## [position, age, colour, quarter turns, stencil]
-func _add_print(at: Vector2, forward: Vector2, stencil: String, ground: String) -> void:
-	_marks.append([at.round(), 0.0, SOFT[ground], _quarter(forward), stencil])
+## [position, age, colour, quarter turns, stencil, the player's own]
+func _add_print(at: Vector2, forward: Vector2, stencil: String, ground: String, players := false) -> void:
+	_marks.append([at.round(), 0.0, SOFT[ground], _quarter(forward), stencil, players])
 	if _marks.size() > MOST_PRINTS:
 		_marks.pop_front()
+
+
+## Where a tracker goes next on the player's trail: the freshest of the
+## player's prints within `reach` of `from`, so following it leads on to
+## fresher ones and so to the player; Vector2.INF when there is no trail.
+static func trail_lead(from: Vector2, reach: float) -> Vector2:
+	if _current == null or not is_instance_valid(_current):
+		return Vector2.INF
+	var best := Vector2.INF
+	var best_age := INF
+	for mark: Array in _current._marks:
+		if mark.size() < 6 or not mark[5]:
+			continue
+		var at: Vector2 = mark[0]
+		if float(mark[1]) < best_age and at.distance_squared_to(from) <= reach * reach:
+			best = at
+			best_age = float(mark[1])
+	return best
 
 
 ## The quarter turn nearest a direction: 0 north, 1 east, 2 south, 3 west.

@@ -481,6 +481,7 @@ func _physics_process(delta: float) -> void:
 		State.WANDER:
 			velocity = _direction * _speed * 0.4 * _ground_speed
 			_gave_up_left = maxf(_gave_up_left - delta, 0.0)
+			_follow_trail(delta)
 			if has_target and distance < AGGRO_RADIUS * senses and (not Difficulty.monsters_passive() or _since_hurt < 30.0) and not target.buffs.has("night_veil") and not _at_peace() \
 					and (_gave_up_left == 0.0 or _since_hurt < 0.5):
 				state = State.CHASE
@@ -1262,6 +1263,36 @@ func _inspired() -> bool:
 		if other and other != self and other.has_trait("inspire") and other.global_position.distance_to(global_position) < 220.0:
 			return true
 	return false
+
+
+## Hunters that read the ground: they follow the player's prints in snow,
+## sand, mud and ash when they come across a fresh trail.
+const TRACKERS: Array[String] = ["rot_hound", "cinder_hound", "jackal", "grey_wolf", "alpha_wolf", "frost_wolf", "thorn_stalker", "void_stalker", "crimson_lynx", "bear", "ice_bear"]
+const TRAIL_REACH := 240.0
+var _trail_left := 0.0
+var _trail_lead := Vector2.INF
+var _trail_told := -100.0
+
+
+## Wandering, a tracker that finds the player's fresh prints follows them,
+## nose down, at a lope, until it catches the scent and gives chase.
+func _follow_trail(delta: float) -> void:
+	if not enemy_id in TRACKERS:
+		return
+	_trail_left -= delta
+	if _trail_left <= 0.0:
+		_trail_left = 0.5
+		_trail_lead = Footsteps.trail_lead(global_position, TRAIL_REACH)
+		if _trail_lead != Vector2.INF and _gave_up_left == 0.0:
+			var now := Time.get_ticks_msec() / 1000.0
+			if now - _trail_told > 20.0:
+				_trail_told = now
+				DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -16), "Picks up your trail", Color(0.9, 0.78, 0.55), 11)
+	if _trail_lead == Vector2.INF or _gave_up_left > 0.0 or global_position.distance_to(_trail_lead) < 10.0:
+		return
+	_direction = global_position.direction_to(_trail_lead)
+	velocity = _direction * _speed * 0.75 * _ground_speed
+	_state_time_left = maxf(_state_time_left, 0.6)
 
 
 func _chase_velocity(to_target: Vector2, distance: float, delta: float) -> Vector2:

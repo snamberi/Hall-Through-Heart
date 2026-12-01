@@ -62,8 +62,55 @@ func scatter() -> void:
 	create_tween().tween_property(self, "position", landing, 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 
 
+## Holding Shift near loot: its name over it, and for the gear nearest the
+## cursor a card comparing it with what is worn in its place.
+const LOOK_REACH := 260.0
+static var _card_for: Pickup
+var _card: PanelContainer
+var _naming := false
+
+
+func _look_closer() -> void:
+	var shift := Input.is_key_pressed(KEY_SHIFT) and item != null and _player != null \
+		and global_position.distance_to(_player.global_position) < LOOK_REACH
+	if shift != _naming:
+		_naming = shift
+	var wants_card := false
+	if shift and item.is_equipment():
+		var mouse := get_global_mouse_position()
+		var mine := global_position.distance_to(mouse)
+		if mine < 36.0:
+			if _card_for == null or not is_instance_valid(_card_for) or _card_for == self \
+					or _card_for.global_position.distance_to(mouse) > mine:
+				_card_for = self
+		wants_card = _card_for == self and mine < 36.0
+	if wants_card and _card == null:
+		_card = PanelContainer.new()
+		_card.add_theme_stylebox_override("panel", UITheme.card("card", 8))
+		_card.z_index = 40
+		_card.z_as_relative = false
+		var text := RichTextLabel.new()
+		text.bbcode_enabled = true
+		text.fit_content = true
+		text.scroll_active = false
+		text.custom_minimum_size.x = 220.0
+		text.add_theme_font_size_override("normal_font_size", 12)
+		var title := "[color=#%s]%s[/color]" % [item.color().to_html(false), item.display_name()]
+		var comparison := ItemText.compare(item, _player)
+		text.text = title + ("\n" + comparison if comparison != "" else "\n[color=#%s]Nothing worn to compare with.[/color]" % UITheme.DIM.to_html(false))
+		_card.add_child(text)
+		add_child(_card)
+		_card.position = Vector2(14, -60).round()
+	elif not wants_card and _card != null:
+		_card.queue_free()
+		_card = null
+		if _card_for == self:
+			_card_for = null
+
+
 func _physics_process(delta: float) -> void:
 	_age += delta
+	_look_closer()
 	_blocked_left = maxf(_blocked_left - delta, 0.0)
 	_sprite.position.y = roundf(-8.0 + sin(_age * 4.0) * 2.0)
 	queue_redraw()
@@ -95,6 +142,13 @@ func filtered() -> bool:
 ## on the ground, and a glint now and then on a pile of gold. Drawn in hard
 ## pixel steps to match the art.
 func _draw() -> void:
+	if _naming and _card == null:
+		var font := UITheme.body_bold()
+		var words := item.display_name() if item.count == 1 else "%s x%d" % [item.display_name(), item.count]
+		var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		var at := Vector2(-roundf(width / 2.0), -22.0)
+		draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 4, Color(0, 0, 0, 0.85))
+		draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, item.color())
 	var pulse := 0.8 + 0.2 * sin(_age * 3.0)
 	# A small shadow on the ground under it, narrower as it bobs up.
 	var lift := -8.0 - _sprite.position.y

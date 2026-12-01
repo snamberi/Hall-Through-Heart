@@ -13,6 +13,8 @@ const REGROW_SECONDS := 240.0
 const CLEAR_RADIUS := 6.0
 const CRITTERS_PER_CHUNK := 2
 
+## Which way each felled tree fell (true: to the left), for its stump.
+var _fall_side: Dictionary = {}
 var _world: World
 var _forest := FastNoiseLite.new()
 ## Where flowers grow in colonies.
@@ -240,7 +242,7 @@ func _place_node(placed: Array, id: String, cell: Vector2i, look: int, offset: V
 	if _gathered.has(cell) and _now() - _gathered[cell] < REGROW_SECONDS:
 		# A felled tree's stump stands until it grows back; a mined rock's rubble.
 		if tree:
-			placed.append(_stump(_world.cell_to_world(cell) + offset, look, hash(cell) % 2 == 0))
+			placed.append(_stump(_world.cell_to_world(cell) + offset, look, bool(_fall_side.get(cell, hash(cell) % 2 == 0))))
 		elif ore:
 			placed.append(_rubble(_world.cell_to_world(cell) + offset, GatherDB.color(id)))
 		return
@@ -249,8 +251,15 @@ func _place_node(placed: Array, id: String, cell: Vector2i, look: int, offset: V
 	node.harvested.connect(func(gone: ResourceNode) -> void:
 		_gathered[gone.cell] = _now()
 		if tree:
-			placed.append(_stump(gone.position, look, hash(gone.cell) % 2 == 0))
-			_fell_animation(gone.position, look, hash(gone.cell) % 2 == 0)
+			# It comes down away from whoever cut it.
+			var standing := hash(gone.cell) % 2 == 0
+			var cutter := get_tree().get_first_node_in_group("player") as Node2D
+			var fall_left := standing
+			if cutter:
+				fall_left = cutter.global_position.x > gone.global_position.x
+			_fall_side[gone.cell] = fall_left
+			placed.append(_stump(gone.position, look, fall_left))
+			_fell_animation(gone.position, look, fall_left, standing)
 		elif ore:
 			placed.append(_rubble(gone.position, GatherDB.color(id)))
 			var memory: WorldMemory = get_parent().get_node_or_null("WorldMemory")
@@ -293,8 +302,9 @@ func fell(cell: Vector2i, ago: float) -> void:
 ## nothing is turned in the game and its pixels stay whole): it shudders,
 ## leans, topples faster and faster and hits the ground in a burst of dust
 ## and leaves; its crown is shaken off and its own trunk lies beside the
-## stump a while before it is carried off. It falls the way it faces.
-func _fell_animation(at: Vector2, look: int, flipped: bool) -> void:
+## stump a while before it is carried off. It falls away from the one who
+## cut it (`flipped`: toward the left).
+func _fell_animation(at: Vector2, look: int, flipped: bool, standing_flipped: Variant = null) -> void:
 	var holder := Node2D.new()
 	holder.position = at.round()
 	add_child(holder)
@@ -303,7 +313,8 @@ func _fell_animation(at: Vector2, look: int, flipped: bool) -> void:
 	tree.region_enabled = true
 	tree.region_rect = Flora.tall_region(look)
 	tree.position.y = Flora.tall_offset(look)
-	tree.flip_h = flipped
+	# The standing tree as it stood; the falling frames go the way it falls.
+	tree.flip_h = flipped if standing_flipped == null else bool(standing_flipped)
 	tree.material = Seasons.material_for(look)
 	holder.add_child(tree)
 	var falling := Flora.fell_sprite(look, Flora.FELL_TILT, flipped)
