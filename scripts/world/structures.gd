@@ -159,10 +159,61 @@ func site_for(chunk: Vector2i) -> Dictionary:
 			roll -= entry[1]
 			if roll < 0.0:
 				if level >= MIN_LEVEL.get(entry[0], 1):
-					site = {"kind": entry[0], "cell": cell, "key": "%s:%d,%d" % [entry[0], chunk.x, chunk.y], "level": level, "seed": random.randi()}
+					var at := _settle(chunk, cell, entry[0])
+					if at == NO_SPOT:
+						break
+					site = {"kind": entry[0], "cell": at, "key": "%s:%d,%d" % [entry[0], chunk.x, chunk.y], "level": _world.generator.enemy_level_at(at), "seed": random.randi()}
 				break
 	_sites[chunk] = site
 	return site
+
+
+## Places that keep to the roads, where travellers pass: set beside a road
+## when one runs through their chunk.
+const ROADSIDE: Array[String] = ["merchant", "watchtower", "waystone", "camp", "farmstead", "shrine", "graveyard"]
+## Places that keep away from them: never within this many tiles of a road.
+const WILD: Array[String] = ["lair", "boss", "dungeon", "portal", "cave", "colossus"]
+const WILD_SETBACK := 10.0
+const NO_SPOT := Vector2i(2147483647, 2147483647)
+
+
+## Where a place of this kind settles in its chunk: beside a road for
+## roadside places (a few tiles off it, on clear ground), well back from any
+## road for wild ones; NO_SPOT if a wild place cannot get clear of the road.
+func _settle(chunk: Vector2i, cell: Vector2i, kind: String) -> Vector2i:
+	var bounds := Rect2(Vector2(chunk * World.CHUNK_SIZE) + Vector2(3, 3), Vector2(World.CHUNK_SIZE - 6, World.CHUNK_SIZE - 6))
+	var region := Vector2i((Vector2(cell) / WorldGenerator.VILLAGE_REGION).floor())
+	var best := Vector2.INF
+	var best_side := Vector2.ZERO
+	for road: Array in _world.generator.roads_near(region):
+		var length: float = (road[0] as Vector2).distance_to(road[1])
+		var direction := ((road[1] as Vector2) - (road[0] as Vector2)).normalized()
+		var steps := int(length)
+		for k in steps + 1:
+			var point := WorldGenerator.road_point(road, float(k) / maxf(steps, 1))
+			if point.distance_squared_to(Vector2(cell)) < best.distance_squared_to(Vector2(cell)):
+				best = point
+				best_side = direction.orthogonal()
+	var near_road := best != Vector2.INF and best.distance_to(Vector2(cell)) < World.CHUNK_SIZE * 1.5
+	if kind in WILD:
+		if near_road and best.distance_to(Vector2(cell)) < WILD_SETBACK:
+			# Step away from the road, across the chunk.
+			var away := (Vector2(cell) - best).normalized()
+			if away == Vector2.ZERO:
+				away = best_side
+			for push in [WILD_SETBACK, WILD_SETBACK + 3.0]:
+				var spot := Vector2i((best + away * push).round())
+				if bounds.has_point(Vector2(spot)) and _clear_ground(spot):
+					return spot
+			return NO_SPOT
+		return cell
+	if kind in ROADSIDE and near_road:
+		for side: float in [1.0, -1.0]:
+			for off in [5.0, 6.0, 7.0]:
+				var spot := Vector2i((best + best_side * side * off).round())
+				if bounds.has_point(Vector2(spot)) and not _world.generator.on_road(spot) and _clear_ground(spot):
+					return spot
+	return cell
 
 
 ## Structures stand at most one to a block of this many chunks a side...
