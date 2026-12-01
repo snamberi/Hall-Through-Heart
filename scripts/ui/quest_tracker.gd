@@ -33,6 +33,17 @@ func _lines() -> Array:
 				steps.append([str(ItemDB.ITEMS[item_id]["name"]), mini(Stash.available(_player, item_id), int(recipe["inputs"][item_id])), int(recipe["inputs"][item_id])])
 			var made_id: String = recipe.get("equipment", recipe.get("item", ""))
 			result.append(["Craft: " + str(ItemDB.ITEMS.get(made_id, {}).get("name", "something")), steps.slice(0, 4), true])
+	# The oath sworn, with its countdown.
+	var oaths: Oaths = _player.get_parent().get_node_or_null("Oaths")
+	if oaths:
+		var ribbon := oaths.ribbon()
+		if not ribbon.is_empty():
+			result.append(ribbon)
+	var caravans: Caravans = _player.get_parent().get_node_or_null("Caravans")
+	if caravans:
+		var escorting := caravans.ribbon()
+		if not escorting.is_empty():
+			result.append(escorting)
 	# Saint Lull's, while its story is under way.
 	var lull: Node = _player.get_parent().get_node_or_null("SaintLull")
 	if lull:

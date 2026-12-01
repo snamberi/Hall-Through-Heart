@@ -134,6 +134,8 @@ func _physics_process(delta: float) -> void:
 func _grow_crops(seconds: float) -> void:
 	var raining := Atmosphere.weather in ["Rain", "Thunderstorm"]
 	var scarecrows: Array = records.filter(func(r: Dictionary) -> bool: return r["kind"] == "scarecrow")
+	# Land held by the Heartroots grows faster.
+	var roots := get_tree().get_first_node_in_group("heartroots") as Heartroots
 	for record in records:
 		if record["kind"] != "plot" or record.get("crop", "") == "":
 			continue
@@ -145,6 +147,8 @@ func _grow_crops(seconds: float) -> void:
 		var at := Vector2(record["x"], record["y"])
 		if scarecrows.any(func(r: Dictionary) -> bool: return Vector2(r["x"], r["y"]).distance_to(at) < Crops.SCARECROW_REACH):
 			rate *= Crops.SCARECROW
+		if roots and roots.holds(at):
+			rate *= 1.5
 		record["growth"] = minf(float(record.get("growth", 0.0)) + seconds / DayNight.DAY_SECONDS * rate, 1.0)
 		var prop: Variant = _props.get(record["id"])
 		if is_instance_valid(prop):

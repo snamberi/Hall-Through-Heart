@@ -1215,6 +1215,10 @@ func _blast(radius: float = -1.0) -> void:
 ## Damages the player and applies this enemy's on-hit status. Returns whether
 ## the blow landed (it may have been dodged).
 func _hit_target(amount: float) -> bool:
+	# Land held by the Heartroots: monsters strike softer there.
+	var roots := get_tree().get_first_node_in_group("heartroots") as Heartroots
+	if roots and roots.holds(global_position):
+		amount *= 0.85
 	if not target.take_damage(amount, global_position, level, Elements.attack_element(enemy_id)):
 		return false
 	on_dealt_damage(amount)

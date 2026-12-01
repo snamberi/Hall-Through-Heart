@@ -608,3 +608,107 @@ func test_map_pins_recap_bedroll_and_the_log(t: TestContext) -> void:
 	t.check(chronicle.entries.back()[4] == "The well's gone sour again." and chronicle.entries.back()[3] == "Mira", "speech goes into the log")
 	t.check(chronicle.save_data()["entries"].size() > 0, "the log is kept in the save")
 	t.close_game()
+
+
+func test_heartroots_wake_bind_gnaw_and_mend(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var roots: Heartroots = main.get_node("Heartroots")
+	var found: Array = []
+	for ry in range(-6, 7):
+		for rx in range(-6, 7):
+			var c: Variant = roots.root_in(Vector2i(rx, ry))
+			if c != null:
+				found.append(c)
+	t.check(found.size() > 10, "roots lie about the land (%d)" % found.size())
+	var pair: Array = []
+	for a: Vector2i in found:
+		for b: Vector2i in found:
+			if pair.is_empty() and a != b and Vector2(a - b).length() <= Heartroots.LINK_REACH:
+				pair = [Heartroots.key_of(a), Heartroots.key_of(b)]
+	t.check(not pair.is_empty(), "two roots near enough to bind")
+	for key: String in pair:
+		var want: Array = roots.craving_of(key)
+		player.inventory.add(Item.create(want[0], want[1]))
+		roots._use(key, player)
+		t.check(roots.woken.has(key), "fed what it craves, the root wakes")
+	roots._use(pair[0], player)
+	t.equal(roots.thread_from, pair[0], "a thread is drawn from the first root")
+	roots._use(pair[1], player)
+	t.equal(roots.links.size(), 1, "bound to the second")
+	var at: Vector2 = (main.get_node("World") as World).cell_to_world(Heartroots.cell_from(pair[0]))
+	t.check(roots.holds(at), "the land round a bound root is held")
+	roots.links[0]["cut"] = true
+	t.check(not roots.holds(at), "a gnawed vein holds nothing")
+	var want: Array = roots.craving_of(pair[0])
+	player.inventory.add(Item.create(want[0], want[1]))
+	roots._use(pair[0], player)
+	t.check(not roots.links[0]["cut"], "fed again, the root mends its vein")
+	var saved := roots.save_data()
+	roots.load_data(saved)
+	t.equal(roots.links.size(), 1, "veins are saved")
+	t.close_game()
+
+
+func test_oaths_are_sworn_kept_and_broken(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var oaths: Oaths = main.get_node("Oaths")
+	var offers: Array = oaths._offers(Vector2i(0, 0))
+	t.equal(offers.size(), 3, "three oaths are offered at a stone")
+	oaths._swear({"kind": "slay", "text": "test", "need": 2, "have": 0, "until": 99, "village": [0, 0], "penance": false})
+	t.check(not oaths.ribbon().is_empty(), "the oath shows on the tracker")
+	var gold := player.inventory.gold
+	oaths._on_kill({"rank": 0})
+	oaths._on_kill({"rank": 0})
+	t.check(oaths.sworn.is_empty() and oaths.total_kept() == 1, "slaying enough keeps it")
+	t.check(player.inventory.gold > gold and oaths.marks > 0, "kept, it pays gold and Oath Marks")
+	var before := player.trade.buy_price(100)
+	oaths._swear({"kind": "unbroken", "text": "test", "need": 2, "have": 0, "until": 99, "village": [0, 0], "penance": false})
+	Events.player_died.emit(0)
+	t.check(oaths.branded(), "falling breaks it and brands you")
+	t.check(player.trade.buy_price(100) > before, "an Oathbreaker pays more (%d)" % player.trade.buy_price(100))
+	t.close_game()
+
+
+func test_caravans_roll_the_roads_and_pay_their_sponsors(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var caravans: Caravans = main.get_node("Caravans")
+	var night: DayNight = main.get_node("DayNight")
+	var world: World = main.get_node("World")
+	var village := Vector2i.ZERO
+	for ry in range(-2, 3):
+		for rx in range(-2, 3):
+			var c: Variant = world.generator.village_center(Vector2i(rx, ry))
+			if c != null and not world.generator.roads_near(Vector2i(rx, ry)).is_empty():
+				village = c
+	var found: Array = []
+	for day in range(1, 8):
+		night.day = day
+		for time in [0.3, 0.45, 0.6]:
+			night.time = time
+			found = caravans.caravans_near(village)
+			if not found.is_empty():
+				break
+		if not found.is_empty():
+			break
+	t.check(not found.is_empty(), "caravans are out on the roads")
+	var caravan: Dictionary = found[0][0]
+	var a := caravans.position_at(caravan, 0.0)
+	var b := caravans.position_at(caravan, 1.0)
+	t.check(world.world_to_cell(a).distance_to(caravan["from"]) < 4.0 and world.world_to_cell(b).distance_to(caravan["to"]) < 4.0, "they run from one village to the other")
+	player.inventory.add_gold(100000)
+	var gold := player.inventory.gold
+	caravans._sponsor(caravan, player)
+	t.equal(player.inventory.gold, gold - caravans.share_price(), "a share is bought")
+	caravans.done[caravan["key"]] = "arrived"
+	night.day += 2
+	caravans._settle_shares()
+	t.check(caravans.shares.is_empty() and player.inventory.gold > gold, "arrived, it pays back more")
+	caravans._start_escort(caravan)
+	caravans.escort["ambushes"] = []
+	caravans.escort["t"] = 1.0
+	caravans._arrived()
+	t.equal(caravans.standing_of(caravan["to"]), 1, "an escort earns Road Standing")
+	t.close_game()
