@@ -3191,6 +3191,25 @@ MAP_ICONS = [
     ("arches", [("god_m", "rect", (3, 7, 6, 20)), ("god_m", "rect", (15, 11, 18, 20)), ("god_m", "poly", [(3, 7), (5, 3), (10, 1), (13, 2), (12, 5), (9, 4), (7, 6), (6, 8)]),
                 ("god_m", "rect", (8, 18, 11, 20)), ("grass_m", "rect", (2, 19, 19, 21))]),
 ]
+# Phase 5 markers: a gate's tear, a goblin camp's totem, a hermit's hut, a
+# castle, a quest's mark and one of your own buildings.
+MAP_ICONS += [
+    ("gate", [("void_m", "ellipse", (5, 1, 16, 20)), ("night", "ellipse", (7, 3, 14, 18)), ("void_m", "rect", (10, 7, 11, 13)),
+              ("shell", "rect", (9, 9, 12, 10)), ("shell", "rect", (6, 5, 6, 5)), ("shell", "rect", (15, 15, 15, 15))]),
+    ("goblin", [("goblin_m", "ellipse", (4, 4, 17, 17)), ("goblin_m", "poly", [(1, 6), (5, 8), (4, 12)]), ("goblin_m", "poly", [(20, 6), (16, 8), (17, 12)]),
+                ("coin", "rect", (7, 8, 9, 10)), ("coin", "rect", (12, 8, 14, 10)), ("night", "rect", (7, 13, 14, 14)), ("shell", "rect", (8, 14, 8, 15)),
+                ("shell", "rect", (13, 14, 13, 15)), ("wood", "rect", (10, 17, 11, 21))]),
+    ("hermit", [("wood", "poly", [(2, 19), (4, 11), (17, 11), (19, 19)]), ("grass_m", "poly", [(1, 12), (10.5, 3), (20, 12)]), ("night", "rect", (9, 14, 12, 19)),
+                ("flame", "rect", (15, 14, 16, 15)), ("stone_m", "rect", (15, 2, 16, 7))]),
+    ("castle", [("stone_m", "rect", (3, 8, 18, 20)), ("stone_m", "rect", (1, 4, 5, 20)), ("stone_m", "rect", (16, 4, 20, 20)), ("sky_m", "poly", [(0, 4), (3, 0), (6, 4)]),
+                ("sky_m", "poly", [(15, 4), (18, 0), (21, 4)]), ("stone_m", "rect", (6, 6, 7, 8)), ("stone_m", "rect", (10, 6, 11, 8)), ("stone_m", "rect", (14, 6, 15, 8)),
+                ("night", "poly", [(8, 20), (8, 14), (10.5, 12), (13, 14), (13, 20)]), ("danger", "rect", (10, 1, 13, 3)), ("wood", "rect", (10, 1, 10, 6))]),
+    ("quest", [("shell", "rect", (4, 3, 17, 18)), ("wood", "rect", (3, 2, 18, 3)), ("wood", "rect", (3, 18, 18, 19)), ("coin", "rect", (9, 5, 12, 12)),
+               ("coin", "rect", (9, 14, 12, 16))]),
+    ("building", [("wall_w", "rect", (3, 9, 18, 19)), ("wood", "rect", (3, 9, 18, 10)), ("wood", "rect", (3, 14, 18, 14)), ("wood", "rect", (10, 9, 11, 19)),
+                  ("grass_m", "poly", [(1, 9), (10.5, 2), (20, 9)]), ("coin", "rect", (5, 11, 7, 12))]),
+]
+ICON_PALETTE.update({"goblin_m": ["9ad06a", "6aa040", "3e6a26"]})
 ICON_PALETTE.update({"god_m": ["e4dccb", "b4aa96", "7a7262"]})
 ICON_PALETTE.update({"porcelain_m": ["fbf8f0", "e2dcd0", "a8a090"], "slate_m": ["7a8090", "5a6070", "3e4452"]})
 

@@ -148,8 +148,56 @@ func _place_road_signs(chunk: Vector2i) -> void:
 				add_child(sign)
 				placed.append(sign)
 			along += SIGN_EVERY
+		# Life along the road between the signs.
+		along = SIGN_EVERY * 0.5 + (WorldGenerator.VILLAGE_RADIUS + 30.0)
+		while along < length - WorldGenerator.VILLAGE_RADIUS - 20.0:
+			var t := along / length
+			var roll := posmod(hash(Vector3i(int(along), int((road[0] as Vector2).x), _world.generator.world_seed + 313)), 100)
+			var direction := ((road[1] as Vector2) - (road[0] as Vector2)).normalized()
+			var side := 1.0 if roll % 2 == 0 else -1.0
+			var spot := Vector2i((WorldGenerator.road_point(road, t) + direction.orthogonal() * side * 4.5).round())
+			if bounds.has_point(spot) and _world.generator.village_near(spot) == null \
+					and (structures == null or not structures.is_reserved(spot)):
+				placed.append_array(_roadside(spot, roll, direction.orthogonal() * side))
+			along += ROADSIDE_EVERY
 	if not placed.is_empty():
 		_signs[chunk] = placed
+
+
+## How far apart things by the road stand (a sign between each pair).
+const ROADSIDE_EVERY := 40.0
+
+
+## Something by the road, chosen by `roll` (0-99): a milestone, a wayside
+## shrine with candles and flowers, a cart left by the road with its load
+## spilled, a travellers' camp gone cold, or nothing. `out` points away
+## from the road. Only on dry ground clear of the road.
+func _roadside(spot: Vector2i, roll: int, out: Vector2) -> Array:
+	var D := Prop.Decor
+	var pieces: Array = []
+	var step := Vector2i(out.round())
+	var along := Vector2i(Vector2(-out.y, out.x).round())
+	match roll / 20:
+		0:
+			pieces = [[D.MENHIR, Vector2i.ZERO, 10.0]]
+		1:
+			pieces = [[D.STONE_PEDESTAL, Vector2i.ZERO, 10.0], [D.CANDLES, along, 0.0], [D.FLOWER_BED, -along, 6.0]]
+		2:
+			pieces = [[D.CART, Vector2i.ZERO, 14.0], [D.CRATE, along + step, 8.0], [D.BARREL, -along, 8.0]]
+		3:
+			pieces = [[D.TENT, step, 18.0], [D.FIREWOOD, along, 6.0], [D.BENCH, -along, 8.0]]
+		_:
+			return []
+	var nodes: Array = []
+	for piece: Array in pieces:
+		var cell: Vector2i = spot + (piece[1] as Vector2i)
+		if not _world.generator.is_dry_land(cell) or _world.generator.on_road(cell):
+			continue
+		nodes.append(Prop.create_decor(piece[0], _at(cell), float(piece[2])))
+	PropSpacing.untangle(nodes, {}, func(c: Vector2i) -> bool: return _world.generator.is_dry_land(c) and not _world.generator.on_road(c))
+	for node: Node in nodes:
+		add_child(node)
+	return nodes
 
 
 ## Where finished projects may stand, from the centre, nearest first.

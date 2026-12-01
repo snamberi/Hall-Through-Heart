@@ -20,6 +20,8 @@ const ICONS := {
 	"farmstead": [Color("d8b070"), "Abandoned farmstead"], "library": [Color("c8a070"), "Ruined library"],
 	"dojo": [Color("e8a060"), "Dojo"], "orphanage": [Color("f4f0e8"), "Saint Lull's House"], "bunker": [Color("a08060"), "A grassy hatch"],
 	"promise_stone": [Color("f0e0b0"), "Promise Stone"],
+	"gate": [Color("b07af0"), "Gate"], "goblin": [Color("8ad06a"), "Goblin camp"], "hermit": [Color("c8b080"), "Hermit's hut"],
+	"castle": [Color("c8c4d0"), "Castle"], "quest": [Color("ffd060"), "Errand"], "building": [Color("8fd66a"), "Your building"],
 }
 
 ## A marker kind's name, for any kind (unknown ones are named from their id).
@@ -29,9 +31,10 @@ static func marker_name(kind: String) -> String:
 
 ## Marker kinds by group, for the legend and its filters.
 const GROUPS := [
-	["places", "Settlements", ["village", "temple", "home", "farmstead"]],
+	["places", "Settlements", ["village", "castle", "temple", "home", "building", "farmstead", "hermit"]],
 	["travel", "Travel", ["waystone", "portal", "checkpoint"]],
-	["danger", "Danger", ["lair", "boss", "bounty", "dungeon", "graveyard"]],
+	["quests", "Quests", ["quest", "bounty"]],
+	["danger", "Danger", ["lair", "boss", "gate", "goblin", "dungeon", "graveyard"]],
 	["treasure", "Treasure and trade", ["treasure", "shipwreck", "merchant", "altar"]],
 	["sights", "Ruins and sights", ["ruin", "shrine", "cave", "camp", "obelisk", "watchtower", "henge", "library", "dojo", "sky_shrine", "orphanage", "bunker", "promise_stone"]],
 	["life", "Creatures and people", ["monster", "animal", "npc", "pet"]],
@@ -717,6 +720,37 @@ func _collect_icons(origin: Vector2i, cells: Vector2i, offset: Vector2, scale: f
 			var center: Variant = generator.village_center(Vector2i(rx, ry))
 			if center != null and _exploration.is_tile_seen(center):
 				_add_icon(to_view, center, "village")
+				if generator.has_castle(center):
+					_add_icon(to_view, center + Villages.CASTLE_SPOT, "castle")
+	# Goblin camps and hermits' huts, once seen.
+	var camps: Node = player.get_parent().get_node_or_null("GoblinCamps")
+	if camps and scale >= 2.0:
+		for pair: Array in [[int(camps.CAMP_REGION), "goblin"], [int(camps.HERMIT_REGION), "hermit"]]:
+			var size: int = pair[0]
+			var first := Vector2i((Vector2(first_tile) / size).floor())
+			var last := Vector2i((Vector2(last_tile) / size).ceil())
+			for gy in range(first.y, last.y + 1):
+				for gx in range(first.x, last.x + 1):
+					var at: Variant = camps.camp_center(Vector2i(gx, gy)) if pair[1] == "goblin" else camps.hermit_home(Vector2i(gx, gy))
+					if at != null and _exploration.is_tile_seen(at):
+						_add_icon(to_view, at, pair[1])
+	# Gates standing open in the world.
+	var gate_book: Gates = player.get_parent().get_node_or_null("Gates")
+	if gate_book:
+		for gate: Dictionary in gate_book.gates:
+			if not gate.get("broken", false) and gate.has("cell"):
+				var spot: Variant = gate["cell"]
+				var gate_cell: Vector2i = spot if spot is Vector2i else Vector2i(int(spot[0]), int(spot[1]))
+				_add_icon(to_view, gate_cell, "gate")
+	# Errands you have taken: marked at the village of the one who asked.
+	var errands: Errands = player.get_parent().get_node_or_null("Errands")
+	if errands:
+		for key: String in errands.taken:
+			var parts := key.split(":")
+			if parts.size() >= 2 and parts[0] == "villager":
+				var xy := parts[1].split(",")
+				if xy.size() == 2:
+					_add_icon(to_view, Vector2i(int(xy[0]), int(xy[1])) + Vector2i(2, -2), "quest")
 	if _exploration.is_tile_seen(Vector2i.ZERO):
 		_add_icon(to_view, Vector2i.ZERO, "temple")
 	# The Altar of Magic is known by rumour from the start.
@@ -727,10 +761,14 @@ func _collect_icons(origin: Vector2i, cells: Vector2i, offset: Vector2, scale: f
 			_add_icon(to_view, hunts.cell_of(spot), "treasure")
 	var stones: Waystones = player.get_parent().get_node_or_null("Waystones")
 	if stones:
+		# Every kind of stone woken: by the road, in villages, your own
+		# waygates (a village's sits under its own marker, so is left out).
 		for key: String in stones.known:
-			if not key.begins_with("waystone:"):
+			if key.begins_with("village:"):
 				continue
-			_add_icon(to_view, stones.cell_of(key), "waystone")
+			var stone_cell: Variant = stones.cell_of(key)
+			if stone_cell is Vector2i and stone_cell != Vector2i.MAX:
+				_add_icon(to_view, stone_cell, "waystone")
 	var bounties: Bounties = player.get_parent().get_node_or_null("Bounties")
 	if bounties:
 		for bounty: Dictionary in bounties.active:
@@ -741,8 +779,22 @@ func _collect_icons(origin: Vector2i, cells: Vector2i, offset: Vector2, scale: f
 	if last_death != null:
 		_icons.append([to_view.call(_world.world_to_cell(last_death)), "fell", _world.world_to_cell(last_death)])
 	var buildings: Buildings = player.get_parent().get_node("Buildings")
+	var home_cell := Vector2i.MAX
 	if not buildings.home.is_empty():
-		_add_icon(to_view, _world.world_to_cell(Vector2(buildings.home["position"][0], buildings.home["position"][1])), "home")
+		home_cell = _world.world_to_cell(Vector2(buildings.home["position"][0], buildings.home["position"][1]))
+		_add_icon(to_view, home_cell, "home")
+	# What you have built out in the world, one marker to each patch of
+	# ground (not the walls and floors, and not by your home).
+	var patches := {}
+	for record: Dictionary in buildings.records:
+		if record.get("where", "") != "world" or record["kind"] in ["ground", "wall", "floor"]:
+			continue
+		var cell := _world.world_to_cell(Vector2(float(record["x"]), float(record["y"])))
+		if home_cell != Vector2i.MAX and Vector2(cell - home_cell).length() < 14.0:
+			continue
+		patches[Vector2i((Vector2(cell) / 16.0).floor())] = cell
+	for patch: Vector2i in patches:
+		_add_icon(to_view, patches[patch], "building")
 
 
 ## Where you fell: a small pale skull.

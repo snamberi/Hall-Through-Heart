@@ -70,8 +70,9 @@ Order chosen so the most seen things improve first.
 
 ## Phase 5: world variety
 
-- More structure kinds and several layouts per kind (3-5 each), village squares that differ (plan picked per village), roadside life (wayside shrines, milestones, abandoned carts, camps), biome-specific landmarks.
-- Map shows villages, gates, goblin camps, waystones of all kinds, quest targets, your buildings.
+- Done: village squares that differ (ring, market square, fountain plaza, green; picked per village); roadside life (milestones, wayside shrines, abandoned carts, travellers' camps between the signs); structures settle by roads (roadside kinds) or away from them (wild kinds).
+- Done: the map shows castles, gates, goblin camps, hermits' huts, waystones of all kinds, errands (at the asker's village) and your buildings, with a Quests group in the legend.
+- Still to do: more structure kinds and several layouts per kind (3-5 each); biome-specific landmarks.
 
 ## Phase 6: the agreed systems
 
