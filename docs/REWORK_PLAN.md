@@ -62,7 +62,7 @@ Order chosen so the most seen things improve first.
 
 1. **Enemies (all 34 that are not hand-built yet)** — done, each its own drawing and animation set: idle, walk, windup, attack, hurt, death, rest, plus back views. Bosses get their own larger art instead of scaled-up normal monsters.
 2. **Item icons (432)** — done, one routine per item; no more 40 furniture or 35 gems from one function. Each must be recognisable at 32 and at 16.
-3. **Structures and houses**: human, elf, dwarf houses, shops, castle, tents, graveyards, shrines, towers, ruins, farmsteads, dungeon walls and doors; all three-quarter view with depth.
+3. **Structures and houses** — done (three-quarter top-down, like the reference house): human, elf, dwarf houses, shops, castle, tents, graveyards, shrines, towers, ruins, farmsteads, dungeon walls and doors; all three-quarter view with depth.
 4. **Props and decor (94)**: each redrawn with depth and a clear purpose; flags and banners get frame-by-frame cloth animation (no shearing).
 5. **Trees**: fix the odd-looking crowns one species at a time; sway frames redrawn by hand per species.
 6. **Effects**: hand glows, auras, spells, statuses, gate portals and ego as frame animations with shapes (flames, frost shards, runes, sparks), not circles.
