@@ -16,6 +16,8 @@ import random
 from generate_flora import Canvas, C
 from generate_trees import (SUMMER, OAK_BARK, DARK_BARK, PINE, CRIMSON, THORN, SNOW,
                             trunk, roots, bough, crown, shadow, fruit, finish, hash2, mix)
+# Crowns of lobes, as the grand trees have (tools/trees_topdown.py).
+from trees_topdown import crown_compat as crown  # noqa: E402,F811
 
 W, H = 64, 96
 FOOT = 90

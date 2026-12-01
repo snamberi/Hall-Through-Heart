@@ -64,7 +64,7 @@ Order chosen so the most seen things improve first.
 2. **Item icons (432)** — done, one routine per item; no more 40 furniture or 35 gems from one function. Each must be recognisable at 32 and at 16.
 3. **Structures and houses** — done (three-quarter top-down, like the reference house): human, elf, dwarf houses, shops, castle, tents, graveyards, shrines, towers, ruins, farmsteads, dungeon walls and doors; all three-quarter view with depth.
 4. **Props and decor (94)** — done (top-down like the houses; banners animated): each redrawn with depth and a clear purpose; flags and banners get frame-by-frame cloth animation (no shearing).
-5. **Trees**: fix the odd-looking crowns one species at a time; sway frames redrawn by hand per species.
+5. **Trees** — done (lobed crowns in the top-down light, like the houses): each grand species drawn by its own routine with its 4 sway frames drawn anew (no shearing); the smaller trees share the same lobed crowns.
 6. **Effects**: hand glows, auras, spells, statuses, gate portals and ego as frame animations with shapes (flames, frost shards, runes, sparks), not circles.
 7. **Terrain meeting water** and other tiles: shore transitions drawn per terrain pair.
 
