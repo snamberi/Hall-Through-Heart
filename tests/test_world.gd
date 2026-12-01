@@ -614,13 +614,16 @@ func test_heartroots_wake_bind_gnaw_and_mend(t: TestContext) -> void:
 	var main := await t.game()
 	var player: Player = main.get_node("Player")
 	var roots: Heartroots = main.get_node("Heartroots")
+	# Roots only break the ground far out, where the land is old.
+	var far := int(WorldGenerator.distance_for_level(Unlocks.level_of("heartroots")) / Heartroots.REGION)
 	var found: Array = []
 	for ry in range(-6, 7):
 		for rx in range(-6, 7):
-			var c: Variant = roots.root_in(Vector2i(rx, ry))
+			var c: Variant = roots.root_in(Vector2i(far + rx, ry))
 			if c != null:
 				found.append(c)
-	t.check(found.size() > 10, "roots lie about the land (%d)" % found.size())
+	t.check(found.size() > 10, "roots lie about the land far out (%d)" % found.size())
+	t.check(roots.root_in(Vector2i(2, 2)) == null, "and none near the Sanctuary")
 	var pair: Array = []
 	for a: Vector2i in found:
 		for b: Vector2i in found:

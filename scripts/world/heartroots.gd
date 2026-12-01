@@ -85,6 +85,10 @@ func root_in(region: Vector2i) -> Variant:
 	var cell := region * REGION + Vector2i(random.randi_range(8, REGION - 8), random.randi_range(8, REGION - 8))
 	if Vector2(cell).length() < 60.0 or not generator.is_dry_land(cell) or generator.village_near(cell) != null:
 		return null
+	# The god's roots run deep: they only break the ground far out, where the
+	# land is near the level they open at (Unlocks).
+	if generator.enemy_level_at(cell) < int(Unlocks.level_of("heartroots") * 0.85):
+		return null
 	if generator.tile_type_at(cell) in [T.PATH, T.TRACK] or generator.on_road(cell):
 		return null
 	return cell

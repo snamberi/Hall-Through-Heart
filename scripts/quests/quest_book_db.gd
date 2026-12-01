@@ -11,6 +11,7 @@ extends RefCounted
 
 const CHAPTERS: Array[Dictionary] = [
 	{"id": "main", "color": Color("e0b860"), "name": "Main Story", "icon": {"atlas": 41}},
+	{"id": "lessons", "color": Color("f0d890"), "name": "Lessons", "icon": {"atlas": 101}},
 	{"id": "combat", "color": Color("e06a5a"), "name": "Combat", "icon": {"atlas": 0}},
 	{"id": "magic", "color": Color("6aa8f0"), "name": "Magic", "icon": {"atlas": 34}},
 	{"id": "classes", "color": Color("d89a5a"), "name": "Classes", "icon": {"atlas": 6}},
@@ -31,13 +32,16 @@ const CHAPTERS: Array[Dictionary] = [
 ## is finished: [title, quest ids].
 const STORY: Array[Array] = [
 	["Waking", ["main_first_step", "main_torchlight", "main_old_blade", "main_awakening", "main_tools", "main_first_forge", "main_wild"]],
-	["Faces in the Fog", ["main_village", "main_waystone", "main_merchant", "main_warden"]],
-	["A Roof Overhead", ["main_roof", "main_elite", "main_cave", "main_class"]],
-	["Old Things Below", ["main_ancient", "main_crypt", "main_portal", "main_bounty"]],
-	["The Six Thrones", ["main_kingslayer", "main_level25", "main_voidscar", "main_islands", "main_six", "main_level50"]],
-	["To Be Continued", ["main_level75"]],
+	["Faces in the Fog", ["main_village", "main_merchant", "main_warden", "main_elite", "main_cave", "main_class"]],
+	["A Roof Overhead", ["main_roof", "main_level25", "main_fields", "main_level75"]],
+	["Standing Stones", ["main_waystone", "main_level125", "main_bounty", "main_level175"]],
+	["Old Things Below", ["main_ancient", "main_crypt", "main_portal", "main_spark"]],
+	["Beyond the Black Water", ["main_voidscar", "main_islands", "main_level425"]],
+	["The Six Thrones", ["main_settled", "main_kingslayer", "main_six", "main_level675"]],
+	["The Heart Stirs", ["main_pact", "main_gate", "main_level875", "main_wings"]],
+	["Heartbound", ["main_keeper", "main_level1100", "main_last_beat"]],
 ]
-const ROMAN: Array[String] = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
+const ROMAN: Array[String] = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"]
 
 
 static func chapter_color(id: String) -> Color:
@@ -189,6 +193,7 @@ static func _build() -> void:
 	_quests.clear()
 	_by_id.clear()
 	_main()
+	_lessons()
 	_combat()
 	_magic()
 	_classes()
@@ -204,10 +209,165 @@ static func _build() -> void:
 	_dead()
 	_side()
 	_mark_milestones()
+	_assign_levels()
+
+
+## The lessons: one short quest for each feature as it opens (Unlocks),
+## teaching it by doing. [feature, title, text, hint, objectives, tier,
+## place (a map kind "Show on map" looks for, or "")].
+static func _lessons() -> void:
+	_chapter = "lessons"
+	var lessons := [
+		["combat_styles", "The Old Ways", "Masters of the fighting styles live in dojos in the wilds. Find one and learn a style beside your fists.", "Dojos stand in the wild a little way from villages. A style takes the first hotbar slot.", [_o("styles", {"count": 2})], 4.0, "dojo"],
+		["building", "Four Walls", "Build mode is open. Put down a bed and a chest, and sleep to make it home.", "Press B for build mode. Beds and chests are made at the crafting table.", [_o("place", {"kind": "bed", "count": 1}), _o("place", {"kind": "chest", "count": 1}), _o("home")], 4.0, ""],
+		["talents", "Gifts of the Road", "The talent tree is open. Spend your first talent point.", "Open the menu (M), then Talents. Points you earned before are waiting.", [_o("talents", {"count": 1})], 5.0, ""],
+		["farming", "Seed and Soil", "Place a farm plot, sow it and bring in the harvest.", "Plots are in build mode; seeds come from merchants and the wild. Rain waters them.", [_o("place", {"kind": "plot", "count": 1}), _stat("harvests", 1, "Harvest a crop")], 5.0, ""],
+		["waystones", "The Humming Stones", "Wake two waystones and travel between them.", "Lay a hand on a waystone to wake it; a woken one lists the others to travel to.", [_stat("waystones", 2, "Wake waystones")], 6.0, "waystone"],
+		["treasure_maps", "X Marks It", "Read a treasure map and dig up what it leads to.", "Maps turn up in chests and with merchants. Use one from the bag to read it.", [_stat("treasure", 1, "Dig up a treasure")], 6.0, ""],
+		["side_professions", "More Than One Trade", "Your side professions wake. Practise one to level 2.", "Side trades grow by doing their work, as your main one does.", [_o("side_trade", {"level": 2})], 7.0, ""],
+		["bounties", "Wanted", "Take a bounty from a village board and bring the mark down.", "Bounty boards stand in every village square.", [_stat("bounties", 1, "Collect a bounty")], 7.0, "village"],
+		["pets", "A Friend in the Wild", "Tame a creature with a taming treat.", "Treats are cooked or bought. Use one standing by a wild animal.", [_stat("pets", 1, "Tame a pet")], 8.0, ""],
+		["dungeons", "Below the Seal", "Find a sealed crypt and clear it to its boss door.", "Crypts stand out where the land is around level 225.", [_stat("dungeons", 1, "Clear a crypt")], 8.0, "dungeon"],
+		["magic", "The Violet Fire", "Find the Altar of Magic, take up a school and cast its spells.", "The altar burns violet far out, where the land is around level 250. Its light shows from afar.", [_o("mastery", {"weapon": "staves", "level": 1}), _stat("spells_cast", 5, "Cast spells")], 9.0, "altar"],
+		["gems", "Set in Stone", "Set a gem into a socket.", "Socketed gear shows its empty sockets in the item card.", [_stat("gems_socketed", 1, "Socket a gem")], 9.0, ""],
+		["mounts", "Hooves on the Road", "Call a mount with its whistle and ride.", "Whistles are sold by merchants now and then. Use one, then press H.", [_stat("mounts", 1, "Ride a mount")], 9.5, ""],
+		["boats", "Black Water", "Launch a boat and set foot on an island.", "Rowboats are crafted or bought. Use one by deep water.", [_stat("boats", 1, "Launch a boat"), _stat("islands", 1, "Reach an island")], 10.0, ""],
+		["animal_farming", "The Herd", "Pen animals by your farmhouse and raise a young one.", "Lure animals with their food; build a farmhouse and pens.", [_stat("animals_bred", 1, "Breed animals")], 10.0, ""],
+		["ego", "Pride", "Win fights above your station until your ego swells.", "Ego grows from beating stronger foes and fades with humble work.", [_o("ego", {"value": 25})], 11.0, ""],
+		["festivals", "Lanterns and Games", "Join a festival and win a token.", "Festivals come with the seasons and the blood moon.", [_stat("festival_tokens", 1, "Win a festival token")], 11.0, "village"],
+		["second_class", "A Second Path", "Take up a second class.", "Open Class in the menu; the second path is for life.", [_o("second_class")], 12.0, ""],
+		["relics", "Old Powers", "Wear a relic and use its power.", "Relics drop from bosses; the relic bag holds them.", [_stat("relic_powers", 1, "Use a relic's power")], 12.0, ""],
+		["legendaries", "A Thing of Legend", "Wear a legendary item.", "Legendaries drop from now on, most from bosses.", [_o("equip_rarity", {"rarity": 4})], 13.0, ""],
+		["settlers", "Company", "Bring a settler home from a village.", "Villagers who like you can be asked to settle at your home.", [_stat("settlers", 1, "Bring a settler home")], 13.0, "village"],
+		["village_projects", "Raise a Village", "Help a village with one of its projects.", "The project board stands in each village square.", [_stat("projects", 1, "Help a project")], 14.0, "village"],
+		["root_tech", "Roots That Work", "Build a root machine.", "Root machines are in build mode once root tech opens.", [_o("place", {"kind": "root_cutter", "count": 1})], 14.0, ""],
+		["world_bosses", "A Throne in the Wild", "Defeat a world boss in its arena.", "Arenas of basalt and braziers stand where the land is around level 575.", [_stat("bosses", 1, "Defeat a world boss")], 15.0, "boss"],
+		["graveyard_rite", "Rest Them", "Put down the risen of a graveyard and the Corpse of Roots.", "Graveyards wake at night now.", [_stat("graveyards_cleansed", 1, "Cleanse a graveyard")], 15.0, "graveyard"],
+		["saint_lull", "The House on the Hill", "Find Saint Lull's House.", "It stands far out, where the land is around level 625.", [_stat("lull_found", 1, "Find the house")], 16.0, "orphanage"],
+		["evolution", "Becoming", "Take your race's first evolution.", "Open Evolution in the menu to see what each stage asks.", [_stat("evolutions", 1, "Evolve")], 16.0, ""],
+		["trinkets", "Small Treasures", "Wear a trinket.", "Trinkets grow through three levels as you do their work.", [_o("trinket")], 17.0, ""],
+		["runes", "Words in Steel", "Bind runes into a runeword.", "The rune screen is in the menu's Character list.", [_stat("runewords", 1, "Bind a runeword")], 17.0, ""],
+		["pact", "The Pact", "A crimson gate opens near you. Survive the Drowned Chapel.", "The chapel's gate opens close by once the Pact opens.", [_o("pact")], 18.0, ""],
+		["gates", "The Torn Sky", "Clear a gate.", "Gates tear open in the world; the Pact lists them.", [_stat("gates", 1, "Clear a gate")], 18.0, ""],
+		["caravans", "On the Road", "Escort a caravan safely to the next village.", "Caravans roll the roads between villages by day.", [_stat("escorts", 1, "Escort a caravan")], 19.0, "village"],
+		["echoes", "What Is Devoured", "Devour a fallen foe and keep its echo.", "Echoes wake now; the Echoes screen shows what you hold.", [_stat("devoured", 1, "Devour a foe")], 19.0, ""],
+		["shadows", "The Vigil", "Win the Vigil of Ashes and raise a shadow (Necromancers only).", "The Pact offers the Vigil to a Necromancer.", [_stat("shadows", 1, "Raise a shadow")], 20.0, ""],
+		["monster_town", "A Town of Monsters", "Give a monster a name and let it settle.", "Named monsters settle your town.", [_stat("names_given", 1, "Name a monster")], 20.0, ""],
+		["oaths", "On My Word", "Swear an oath at a village stone and keep it.", "Oath stones stand in every village square.", [_stat("oaths_kept", 1, "Keep an oath")], 21.0, "village"],
+		["heartroots", "The God's Veins", "Wake two heartroots and bind them.", "Heartroots break the ground far out, where the land is around level 875.", [_stat("heartroots", 2, "Wake heartroots")], 21.0, ""],
+		["heart_rift", "Down the Rift", "Make a run into the Heart Rift.", "The rift screen opens from its stone.", [_stat("rifts", 1, "Run the rift")], 22.0, ""],
+		["flight", "Wings", "Find Puzzlementson, pass the Trial of Panic and win your wings.", "It stands very far out, where the land is around level 925.", [_o("flight")], 22.0, "sky_shrine"],
+		["sword_keeper", "The Keeper", "Defeat the Sword Keeper.", "Its arena stands where the land is around level 975.", [_o("boss", {"boss": "sword_keeper", "count": 1})], 23.0, "boss"],
+		["weapon_awakening", "Awakened Steel", "Train one weapon to mastery 400.", "Every weapon has its own mastery track.", [_o("mastery_any", {"level": 400})], 24.0, ""],
+		["mythic", "Beyond Legend", "Wear a mythic item.", "Mythic gear drops and can be crafted now.", [_o("equip_rarity", {"rarity": 5})], 25.0, ""],
+	]
+	for lesson: Array in lessons:
+		var feature: String = lesson[0]
+		var id := _q("lesson_" + feature, lesson[1], lesson[2], {"atlas": 101}, [], lesson[4], lesson[5])
+		_by_id[id]["feature"] = feature
+		_by_id[id]["hint"] = lesson[3]
+		_by_id[id]["place"] = lesson[6]
+		_by_id[id]["lesson"] = true
+
+
+## Which feature (Unlocks) each Codex count needs before it can grow.
+const STAT_FEATURES := {
+	"houses": "building", "waystones": "waystones", "treasure": "treasure_maps", "bounties": "bounties",
+	"pets": "pets", "dungeons": "dungeons", "portals": "dungeons", "magic": "magic", "spells_cast": "magic", "enchants": "magic",
+	"gems_socketed": "gems", "gems_found": "gems", "mounts": "mounts", "boats": "boats", "islands": "boats",
+	"animals_bred": "animal_farming", "livestock": "animal_farming", "festival_tokens": "festivals", "festivals": "festivals",
+	"relic_powers": "relics", "uniques": "legendaries", "set_pieces": "dungeons", "settlers": "settlers", "raids": "settlers",
+	"projects": "village_projects", "project_goods": "village_projects", "bosses": "world_bosses", "boss_kinds": "world_bosses",
+	"risen_slain": "world_bosses", "graveyards_cleansed": "graveyard_rite", "graveyards_woken": "graveyard_rite",
+	"lull_found": "saint_lull", "evolutions": "evolution", "runewords": "runes", "infusions": "runes", "gates": "gates",
+	"red_gates": "gates", "gate_breaks": "gates", "escorts": "caravans", "devoured": "echoes", "echoes": "echoes",
+	"names_given": "monster_town", "citizens": "monster_town", "shadows": "shadows", "oaths_kept": "oaths",
+	"heartroots": "heartroots", "rifts": "heart_rift", "flight": "flight", "harvests": "farming",
+}
+## Objective types that need a feature.
+const TYPE_FEATURES := {
+	"home": "building", "house_tier": "building", "styles": "combat_styles", "style": "combat_styles", "pet_level": "pets",
+	"settler": "settlers", "talents": "talents", "own_set": "dungeons", "set_worn": "dungeons", "second_class": "second_class",
+	"ego": "ego", "pact": "pact", "flight": "flight", "trinket": "trinkets", "side_trade": "side_professions",
+	"mastery_any": "weapon_awakening",
+}
+## Whole chapters that belong to a feature.
+const CHAPTER_FEATURES := {"magic": "magic", "farming": "farming", "dead": "graveyard_rite"}
+
+
+## The level a quest opens at: the highest the features its objectives
+## need (Unlocks), and never below the quests it follows. Rewards are then
+## set from that level, so a quest is worth the same share of a level
+## whenever it comes.
+static func _assign_levels() -> void:
+	for quest in _quests:
+		var level := 1
+		if quest.has("feature"):
+			level = Unlocks.level_of(quest["feature"])
+		var chapter_feature: String = CHAPTER_FEATURES.get(quest["chapter"], "")
+		if chapter_feature != "":
+			level = maxi(level, Unlocks.level_of(chapter_feature))
+		for objective: Dictionary in quest["objectives"]:
+			level = maxi(level, _objective_level(objective))
+		quest["level"] = level
+	# Follow the trees: a quest is never open before the quests it needs.
+	for pass_index in 12:
+		var moved := false
+		for quest in _quests:
+			for need: String in quest["requires"]:
+				var parent: Dictionary = _by_id.get(need, {})
+				if not parent.is_empty() and int(parent["level"]) > int(quest["level"]):
+					quest["level"] = parent["level"]
+					moved = true
+		if not moved:
+			break
+	for quest in _quests:
+		var rewards: Dictionary = quest["rewards"]
+		var tier := pow(maxf(float(rewards["xp"]), 1.0) / 30.0, 1.0 / 1.7)
+		var share := 0.05 + 0.006 * tier
+		if quest["big"]:
+			share *= 1.6
+		var level := int(quest["level"])
+		rewards["xp"] = maxi(int(rewards["xp"]), roundi(Leveling.xp_required(level) * share))
+		rewards["gold"] = maxi(int(rewards["gold"]), roundi(5.0 * pow(level, 0.95) * (1.0 + tier / 6.0)))
+
+
+static func _objective_level(objective: Dictionary) -> int:
+	var level := 1
+	match objective["type"]:
+		"stat":
+			var stat: String = objective["stat"]
+			if STAT_FEATURES.has(stat):
+				level = Unlocks.level_of(STAT_FEATURES[stat])
+			elif stat.begins_with("harvest_"):
+				level = Unlocks.level_of("farming")
+		"place":
+			var feature := Buildings.feature_of(str(objective["kind"]))
+			if feature != "":
+				level = Unlocks.level_of(feature)
+		"mastery":
+			if objective["weapon"] == "staves":
+				level = Unlocks.level_of("magic")
+		"boss":
+			var boss: String = objective["boss"]
+			level = Unlocks.level_of("sword_keeper" if boss == "sword_keeper" else "graveyard_rite" if boss == "corpse_of_roots" else "world_bosses")
+		"equip_rarity":
+			for step: Array in Unlocks.RARITY_STEPS:
+				if int(step[1]) >= int(objective["rarity"]):
+					level = int(step[0])
+					break
+		"styles":
+			if int(objective.get("count", 1)) > 1:
+				level = Unlocks.level_of("combat_styles")
+		_:
+			if TYPE_FEATURES.has(objective["type"]):
+				level = Unlocks.level_of(TYPE_FEATURES[objective["type"]])
+	return level
 
 
 static func _main() -> void:
 	_chapter = "main"
+	# Act I: waking with nothing, finding people, a roof, the roads.
 	var root := _q("main_first_step", "The First Step", "You woke in the Sanctuary with nothing. Gather wood, build a table, and make something to swing.",
 		{"atlas": 41}, [], [_o("have", {"item": "oak_wood", "count": 8}), _o("craft", {"item": "crafting_table", "count": 1}), _o("craft", {"item": "wooden_club", "count": 1})], 1.0, [["health_potion", 2]], true)
 	_q("main_torchlight", "Torchlight", "The nights are long. Make torches to keep them back.", {"item": "torch"}, [root], [_o("craft", {"item": "torch", "count": 1})], 1.0)
@@ -218,37 +378,60 @@ static func _main() -> void:
 		["main_first_forge", "First Forge", "Smelt ore at a furnace, or forge something at the crafting table.", {"atlas": 46}, [_stat("crafted_blacksmithing", 1, "Craft at the forge")], 2.0],
 		["main_wild", "Into the Wild", "The land changes as you walk. See three kinds of country.", {"atlas": 9}, [_stat("biomes", 3, "Discover lands")], 2.4],
 	])
-	var village := _chain(husks, [
+	var fog := _chain(husks, [
 		["main_village", "Faces in the Fog", "There are still people out here. Find a village.", {"atlas": 56}, [_stat("villages", 1, "Visit a village")], 3.0],
-		["main_waystone", "Standing Stones", "Lay your hand on a waystone and wake it.", {"item": "boss_trophy"}, [_stat("waystones", 1, "Wake a waystone")], 3.0],
+		["main_elite", "The Hunt", "Some of the dead are stronger, and carry more. Bring down an Elite.", {"monster": "rot_hound"}, [_stat("elites", 1, "Defeat an Elite")], 4.0],
+		["main_cave", "Into the Deep", "Find a cave and go down.", {"atlas": 42}, [_stat("caves", 1, "Enter a cave")], 4.5],
+		["main_class", "A Path Walked", "Grow into the class you chose: reach level 10 and spend a point in its tree.", {"atlas": 6}, [_o("level", {"level": 10}), _o("class_nodes", {"count": 1})], 5.0],
 	])
 	_q("main_merchant", "Coin and Trade", "Talk to a village merchant and buy something.", {"atlas": 17}, ["main_village"], [_stat("purchases", 1, "Buy from a merchant")], 2.5)
 	_q("main_warden", "Work for the Warden", "The warden posts jobs. Finish one.", {"atlas": 53}, ["main_village"], [_o("wardens", {"count": 1})], 3.0)
-	var roof := _chain(village, [
-		["main_roof", "A Roof Overhead", "Build a house and sleep in a bed: make a home.", {"atlas": 56}, [_stat("houses", 1, "Build a house"), _o("home")], 4.0, [["torch", 5]]],
-		["main_elite", "The Hunt", "Some of the dead are stronger, and carry more. Bring down an Elite.", {"monster": "rot_hound"}, [_stat("elites", 1, "Defeat an Elite")], 4.5],
-		["main_cave", "Into the Deep", "Find a cave and go down.", {"atlas": 42}, [_stat("caves", 1, "Enter a cave")], 5.0],
-		["main_class", "A Path Chosen", "At level 10 you can choose what you will become.", {"atlas": 6}, [_o("level", {"level": 10}), _o("class")], 6.0, [], ],
+	var roof := _chain(fog, [
+		["main_roof", "A Roof Overhead", "At level 25 the land lets you stay. Build a house and sleep in a bed: make a home.", {"atlas": 56}, [_stat("houses", 1, "Build a house"), _o("home")], 6.0, [["torch", 5]]],
+		["main_level25", "Seasoned", "Reach level 25.", {"atlas": 35}, [_o("level", {"level": 25})], 6.0],
+		["main_fields", "Fields of Your Own", "Sow a plot by your home and bring in a harvest.", {"item": "wheat_seeds"}, [_stat("harvests", 1, "Harvest a crop")], 7.0],
+		["main_level75", "Rooted", "Reach level 75.", {"atlas": 35}, [_o("level", {"level": 75})], 8.0],
 	])
-	var crypt := _chain(roof, [
-		["main_ancient", "The Ancient Ones", "Lairs hold mini-bosses older than the husks. Defeat one.", {"monster": "crag_golem"}, [_stat("minibosses", 1, "Defeat an Ancient")], 7.0],
-		["main_crypt", "The Sealed Crypt", "Descend into a crypt and clear it to the last room.", {"item": "dungeon_key"}, [_stat("dungeons", 1, "Clear a crypt")], 8.0, [["heart_shard", 2]]],
-		["main_portal", "Through the Void", "Step into a void portal and survive its waves.", {"atlas": 16}, [_stat("portals", 1, "Clear a void portal")], 8.5],
+	var stones := _chain(roof, [
+		["main_waystone", "Standing Stones", "The old stones still hum. Wake two and travel between them.", {"item": "boss_trophy"}, [_stat("waystones", 2, "Wake waystones")], 9.0],
+		["main_level125", "Far Walker", "Reach level 125.", {"atlas": 35}, [_o("level", {"level": 125})], 9.5],
+		["main_bounty", "A Name and a Price", "Take a bounty from a village board and collect it.", {"atlas": 53}, [_stat("bounties", 1, "Collect a bounty")], 10.0],
+		["main_level175", "The Road Behind", "Reach level 175. Act I is done.", {"atlas": 35}, [_o("level", {"level": 175})], 11.0],
 	])
-	_q("main_bounty", "A Name and a Price", "Take a bounty from a village board and collect it.", {"atlas": 53}, ["main_crypt"], [_stat("bounties", 1, "Collect a bounty")], 7.0)
-	var throne := _chain(crypt, [
-		["main_kingslayer", "Kingslayer", "Somewhere out there a world boss waits in its arena. Defeat one.", {"monster": "husk"}, [_stat("bosses", 1, "Defeat a world boss")], 10.0, [["heart_shard", 3]]],
-		["main_level25", "Seasoned", "Reach level 25.", {"atlas": 35}, [_o("level", {"level": 25})], 9.0],
-		["main_voidscar", "The Scar in the World", "Walk the Voidscar, where the world has worn through.", {"atlas": 16}, [_o("biome", {"name": "Voidscar"})], 10.0],
-		["main_islands", "Beyond the Black Water", "Build or buy a boat and set foot on an island.", {"atlas": 43}, [_stat("boats", 1, "Launch a boat"), _stat("islands", 1, "Reach an island")], 10.0],
-		["main_six", "The Six Thrones", "Defeat all six world bosses.", {"monster": "ash_wraith"}, [_stat("boss_kinds", 6, "World bosses defeated")], 14.0, [["heart_shard", 6]]],
-		["main_level50", "Echoes of the Heart", "Reach level 50. Something beneath the world stirs.", {"atlas": 35}, [_o("level", {"level": 50})], 15.0, [], ],
+	# Act II: the old places below, magic, the islands.
+	var below := _chain(stones, [
+		["main_ancient", "The Ancient Ones", "Lairs hold mini-bosses older than the husks. Defeat one.", {"monster": "crag_golem"}, [_stat("minibosses", 1, "Defeat an Ancient")], 11.0],
+		["main_crypt", "The Sealed Crypt", "Far out, where the land is old, crypts lie sealed. Descend into one and clear it to the last room.", {"item": "dungeon_key"}, [_stat("dungeons", 1, "Clear a crypt")], 12.0, [["heart_shard", 2]]],
+		["main_portal", "Through the Void", "Step into a void portal and survive its waves.", {"atlas": 16}, [_stat("portals", 1, "Clear a void portal")], 12.5],
+		["main_spark", "The Altar of Magic", "Somewhere far out an altar burns violet. Find it and take up a school of magic.", {"atlas": 33}, [_o("mastery", {"weapon": "staves", "level": 1})], 13.0],
 	])
-	_quests[-1]["big"] = true
-	_by_id["main_six"]["big"] = true
-	_by_id["main_crypt"]["big"] = true
-	_by_id["main_class"]["big"] = true
-	_q("main_level75", "To Be Continued", "The story goes on from here in a later update.", {"atlas": 41}, [throne], [_o("level", {"level": 75})], 18.0)
+	var water := _chain(below, [
+		["main_voidscar", "The Scar in the World", "Walk the Voidscar, where the world has worn through.", {"atlas": 16}, [_o("biome", {"name": "Voidscar"})], 13.0],
+		["main_islands", "Beyond the Black Water", "Build or buy a boat and set foot on an island.", {"atlas": 43}, [_stat("boats", 1, "Launch a boat"), _stat("islands", 1, "Reach an island")], 14.0],
+		["main_level425", "A Second Path", "Reach level 425. Act II is done.", {"atlas": 35}, [_o("level", {"level": 425})], 15.0],
+	])
+	# Act III: holding what you built, the world's bosses.
+	var thrones := _chain(water, [
+		["main_settled", "Not Alone", "Bring settlers to live at your home, and hold it when raiders come.", {"atlas": 56}, [_stat("settlers", 1, "Bring a settler home")], 15.0],
+		["main_kingslayer", "Kingslayer", "Out where the land is fierce, a world boss waits in its arena. Defeat one.", {"monster": "husk"}, [_stat("bosses", 1, "Defeat a world boss")], 16.0, [["heart_shard", 3]]],
+		["main_six", "The Six Thrones", "Defeat all six world bosses.", {"monster": "ash_wraith"}, [_stat("boss_kinds", 6, "World bosses defeated")], 18.0, [["heart_shard", 6]]],
+		["main_level675", "Warden of the Land", "Reach level 675. Act III is done.", {"atlas": 35}, [_o("level", {"level": 675})], 18.0],
+	])
+	# Act IV: the heart notices you.
+	var stirs := _chain(thrones, [
+		["main_pact", "The Drowned Chapel", "A crimson gate opens near you. Survive the chapel and take the Pact.", {"atlas": 41}, [_o("pact")], 19.0],
+		["main_gate", "Hunter", "Clear a gate that tears open in the world.", {"atlas": 16}, [_stat("gates", 1, "Clear a gate")], 19.5],
+		["main_level875", "Rooted in the Heart", "Reach level 875.", {"atlas": 35}, [_o("level", {"level": 875})], 20.0],
+		["main_wings", "Wings", "Far out, where the land is wild, Puzzlementson waits. Win your wings.", {"item": "harpy_feather"}, [_o("flight")], 21.0],
+	])
+	# Act V: reaching the heart.
+	_chain(stirs, [
+		["main_keeper", "The Keeper's Blade", "Defeat the Sword Keeper in its high arena.", {"monster": "heartsworn_knight"}, [_o("boss", {"boss": "sword_keeper", "count": 1})], 22.0, [["heart_shard", 8]]],
+		["main_level1100", "Heartbound", "Reach level 1100.", {"atlas": 35}, [_o("level", {"level": 1100})], 23.0],
+		["main_last_beat", "The Last Beat", "Reach level 1200, the end of the road.", {"atlas": 35}, [_o("level", {"level": 1200})], 25.0],
+	])
+	for id: String in ["main_first_step", "main_class", "main_roof", "main_level175", "main_crypt", "main_level425", "main_six", "main_level675", "main_wings", "main_last_beat"]:
+		_by_id[id]["big"] = true
 
 
 static func _combat() -> void:

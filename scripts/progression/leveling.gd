@@ -31,8 +31,13 @@ func _ready() -> void:
 
 
 ## Experience needed to go from `from_level` to the next: 29, 87, 167, 267, 388...
+## Levelling is a quarter slower than it was (PACE), for the 90-100 hour
+## road to 1200 (docs/PROGRESSION_PLAN.md).
+const PACE := 1.25
+
+
 static func xp_required(from_level: int) -> int:
-	return roundi((9 * from_level * from_level + 24 * from_level - 8) * 1.15)
+	return roundi((9 * from_level * from_level + 24 * from_level - 8) * 1.15 * PACE)
 
 
 func xp_to_next() -> int:

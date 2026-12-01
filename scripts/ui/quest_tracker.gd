@@ -16,7 +16,7 @@ func setup(player: Player) -> void:
 
 
 func _process(_delta: float) -> void:
-	if Engine.get_process_frames() % 30 == 0:
+	if Engine.get_process_frames() % (6 if _book and not _book.flashed.is_empty() else 30) == 0:
 		queue_redraw()
 
 
@@ -66,9 +66,16 @@ func _lines() -> Array:
 			if quest.is_empty() or _book.is_done(id):
 				continue
 			var steps: Array = []
+			var index := 0
 			for objective: Dictionary in quest["objectives"]:
-				steps.append([_book.describe(objective), _book.progress(objective), _book.goal(objective)])
-			result.append([quest["title"], steps.slice(0, 3), chosen])
+				# A step that just moved on glows for a moment.
+				var lit := Time.get_ticks_msec() - int(_book.flashed.get("%s:%d" % [id, index], -99999)) < 1600
+				steps.append([_book.describe(objective), _book.progress(objective), _book.goal(objective), lit])
+				index += 1
+			var title: String = quest["title"]
+			if quest.get("lesson", false):
+				title = "Lesson: " + title
+			result.append([title, steps.slice(0, 3), chosen])
 	for quest in _player.quests.active.slice(0, 2):
 		var objective: Dictionary = quest["objective"]
 		result.append([quest["title"], [[QuestDB.describe_objective(objective), quest["progress"], objective["count"]]], false])
@@ -115,6 +122,8 @@ func _draw() -> void:
 		y += 22.0
 		for step: Array in entry[1]:
 			var done: bool = step[1] >= step[2]
+			if step.size() > 3 and step[3]:
+				draw_rect(Rect2(panel.position.x + 8.0, y, WIDTH - 16.0, LINE - 1.0), Color(UITheme.GOLD, 0.18))
 			var box := Rect2(panel.position.x + 14.0, y + 3.0, 11.0, 11.0)
 			draw_rect(box, Color(0.083, 0.063, 0.047))
 			draw_rect(box, Color("8a683a") if not done else UITheme.GOOD, false, 1.5)

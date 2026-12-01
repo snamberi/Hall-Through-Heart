@@ -179,8 +179,20 @@ character, old or new, follows the new levels.
 - "NEW AT LEVEL N" card when a milestone is reached; the XP bar names the
   next unlock.
 
-Still to do: teaching quests per unlock, moving world places to their
-land levels, the pace retune (step 6 below).
+- Pace: every level needs 1.25 times the experience it did (Leveling.PACE);
+  bosses and ancients give a third of what they did.
+- World placement: the Altar of Magic stands where the land is about level
+  250, Saint Lull's House about 625, Puzzlementson about 925; crypts and
+  void portals only from land level 225, world boss arenas from 575, the
+  Sword Keeper's from 975, dojos from 25, heartroots from about 745.
+- Quests: every quest has a level, from the features its goals need, never
+  below the quests it follows; quests wait ("Opens at level N") until then,
+  and pay by their level. A Lessons chapter: one quest per feature, opening
+  with it, tracked by itself, with a hint and "Show on map". The Main Story
+  is nine chapters across the five acts (to level 1200). The tracker lights
+  a step as it moves and notes it in the feed.
+
+Still to do: measure the real pace in play and tune it to the table.
 
 ## 8. Building it, in order
 

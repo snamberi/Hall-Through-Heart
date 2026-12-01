@@ -505,3 +505,28 @@ func test_locked_features_wait_for_their_level(t: TestContext) -> void:
 	t.equal(menus.locked_level("magic"), 0, "the magic screen is open")
 	Unlocks.everything_open = true
 	t.close_game()
+
+
+func test_quests_follow_the_progression(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var book: QuestBook = main.get_node("QuestBook")
+	t.equal(int(QuestBookDB.find("main_crypt")["level"]), Unlocks.level_of("dungeons"), "the crypt quest waits for crypts to open")
+	t.equal(int(QuestBookDB.find("lesson_magic")["level"]), 250, "the magic lesson opens at 250")
+	t.check(int(QuestBookDB.find("magic_root")["level"]) >= 250, "the Magic chapter waits for magic")
+	var lessons := QuestBookDB.all().filter(func(q: Dictionary) -> bool: return q.get("lesson", false))
+	t.check(lessons.size() >= 40, "a lesson for each feature (%d)" % lessons.size())
+	for quest in QuestBookDB.all():
+		for need: String in quest["requires"]:
+			t.check(int(QuestBookDB.find(need).get("level", 1)) <= int(quest["level"]), "%s never opens before %s" % [quest["id"], need])
+	t.check(int(QuestBookDB.find("main_crypt")["rewards"]["xp"]) > int(QuestBookDB.find("main_awakening")["rewards"]["xp"]) * 20, "later quests pay by their level")
+	Unlocks.everything_open = false
+	player.leveling.level = 30
+	t.equal(book.state("lesson_magic"), "waiting", "a lesson waits for its level")
+	t.equal(book.state("lesson_building"), "open", "the building lesson is open at 30")
+	book._physics_process(2.0)
+	t.check("lesson_building" in book.tracked, "an open lesson is tracked by itself")
+	var at: Variant = book.show_on_map("lesson_magic")
+	t.check(at != null and MapMenu.waypoint != null, "a lesson can point the way on the map")
+	Unlocks.everything_open = true
+	t.close_game()
