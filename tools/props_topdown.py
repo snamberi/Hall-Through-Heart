@@ -1135,6 +1135,215 @@ def standing_stone(c):
         c.put(x, y, MOSS[0])
 
 
+# ================================================================ batch 5
+
+def _mini_roof(c, x0, x1, apex_y, run, colours, k=0.7):
+    """A little gabled roof seen from above, as the houses' are: two slopes
+    running back to a ridge down the middle."""
+    cx = (x0 + x1) / 2
+    half = (x1 - x0) / 2
+    for y in range(int(apex_y - run) - 1, int(apex_y + half * k) + 2):
+        for x in range(x0, x1 + 1):
+            u = abs(x + 0.5 - cx)
+            v = y - (apex_y - run + u * k)
+            if 0 <= v <= run and u <= half:
+                tone = colours[0] if x < cx else colours[1]
+                if int(v) % 5 == 4 or int(u) % 6 == 5:
+                    tone = shade(tone, 0.82)
+                c.put(x, y, tone)
+    for y in range(int(apex_y - run) - 1, int(apex_y) + 1):
+        c.put(int(cx), y, DARK[0])
+        c.put(int(cx) - 1, y, DARK[1])
+
+
+def farmhouse(c):
+    # A small farmhouse: red plank walls, a shingled roof seen from above,
+    # white-trimmed doors, a hay loft window.
+    c.shadow(32, 61, 26, 3, 70)
+    red = ramp("c8584a", "a43c30", "742620")
+    slab(c, 8, 56, 36, 60, red, seams=4)
+    _mini_roof(c, 4, 60, 34, 26, [C("a08470"), C("7a6252")])
+    c.fill("poly", [(8, 36), (32, 18), (56, 36)], red[1])
+    c.fill("line", (6, 37, 32, 17), C("f0ece0"), 2)
+    c.fill("line", (32, 17, 58, 37), C("e0d8c8"), 2)
+    c.fill("rect", (28, 26, 36, 33), C("3a2418"))
+    c.fill("rect", (29, 30, 35, 33), C("e8c870"))
+    for x0 in (22, 33):
+        c.fill("rect", (x0, 44, x0 + 9, 60), shade(red[1], 0.88))
+        c.fill("line", (x0, 44, x0 + 9, 60), C("f0ece0"))
+        c.fill("line", (x0 + 9, 44, x0, 60), C("f0ece0"))
+        c.fill("rect", (x0, 44, x0 + 9, 44), C("f0ece0"))
+
+
+def _rootling_stump(c, gem):
+    bark = ramp("8a6a48", "6a4a30", "4a3220")
+    for x in range(16, 49):
+        for y in range(28, 60):
+            c.put(x, y, shade(bark[1] if (x // 4) % 2 else bark[2], 1.12 - 0.4 * (x - 16) / 32))
+    c.shade("ellipse", (14, 20, 50, 36), PLANK_TOP)
+    c.fill("ellipse", (22, 24, 42, 32), C("c89a64"))
+    c.fill("ellipse", (28, 26, 36, 30), C("b08850"))
+    for x in (26, 38):
+        c.fill("ellipse", (x - 2, 40, x + 2, 44), C(gem))
+        c.put(x - 1, 41, C("ffffff"))
+    for (a, b) in (((16, 56), (8, 61)), ((48, 56), (56, 61))):
+        c.fill("line", (a[0], a[1], b[0], b[1]), bark[1], 3)
+
+
+def root_cutter(c):
+    # A rootling woodcutter's stump: glowing green eyes in its bark, a tiny
+    # axe stuck in its cut top.
+    c.shadow(32, 61, 20, 3, 70)
+    _rootling_stump(c, "9aff6a")
+    c.fill("line", (36, 26, 44, 12), WOOD[2], 2)
+    c.fill("poly", [(42, 10), (50, 8), (50, 16), (44, 15)], ramp("e0e6ee", "aab4c2", "6a7480")[1])
+
+
+def root_delver(c):
+    # A rootling delver's stump: amber eyes, a little pick and a lump of ore
+    # on its cut top.
+    c.shadow(32, 61, 20, 3, 70)
+    _rootling_stump(c, "ffb040")
+    c.fill("line", (26, 28, 36, 14), WOOD[2], 2)
+    c.fill("line", (30, 14, 42, 18), IRON[0], 2)
+    c.shade("ellipse", (36, 24, 44, 30), ramp("d08a6a", "a06040", "6a3a24"))
+
+
+def root_tender(c):
+    # A rootling tender's stump: pink eyes, flowers growing from its top, a
+    # small watering can beside it.
+    c.shadow(32, 61, 22, 3, 70)
+    _rootling_stump(c, "ff8ac8")
+    for (x, col) in ((24, "f0a0c0"), (32, "f8f4ec"), (40, "f0d050")):
+        c.fill("line", (x, 28, x, 18), C("4a8a3a"))
+        c.fill("ellipse", (x - 3, 14, x + 3, 20), C(col))
+        c.put(x, 17, C("f8e070"))
+    c.shade("rect", (50, 48, 58, 58), ramp("8ab0e0", "5a8ac8", "3a5a9a"))
+    c.fill("line", (58, 50, 62, 46), C("5a8ac8"))
+
+
+def _waystone(c, lit):
+    stone = ramp("9a98a8", "72707e", "4e4c5a")
+    top(c, 14, 50, 52, 55, GREY_TOP)
+    slab(c, 14, 50, 56, 60, GREY)
+    c.fill("poly", [(20, 52), (44, 52), (42, 12), (32, 4), (22, 12)], stone[1])
+    c.fill("poly", [(20, 52), (24, 52), (25, 12), (22, 12)], stone[0])
+    c.fill("poly", [(22, 12), (32, 4), (42, 12), (32, 9)], shade(stone[0], 1.1))
+    glow = C("8ad0ff") if lit else C("4a5a6a")
+    for (y, w) in ((18, 4), (26, 6), (34, 4), (42, 6)):
+        c.fill("rect", (32 - w // 2, y, 32 + w // 2, y + 2), glow)
+    if lit:
+        for (x, y) in ((16, 20), (48, 24), (14, 40), (50, 44), (32, 1)):
+            c.put(x, y, C("c8f0ff"))
+
+
+def waystone(c):
+    # A sleeping waystone: a tall carved stone on a plinth whose top you
+    # see, its runes dark.
+    c.shadow(32, 61, 18, 3, 80)
+    _waystone(c, False)
+
+
+def waystone_lit(c):
+    # An awakened waystone: its runes alight, motes of light about it.
+    c.shadow(32, 61, 18, 3, 80)
+    _waystone(c, True)
+
+
+def chime_stone(c):
+    # A chime stone: a hanging slab of blue-grey stone on a wooden frame, a
+    # beater on a cord, its note marked by a rune.
+    c.shadow(32, 61, 22, 3, 70)
+    for x in (10, 52):
+        c.fill("rect", (x, 10, x + 2, 60), WOOD[1])
+    top(c, 8, 56, 8, 12, PLANK_TOP)
+    for x in (24, 40):
+        c.fill("line", (x, 13, x, 20), C("c8b890"))
+    stone = ramp("a8b8c8", "7a8a9e", "4e5a6a")
+    slab(c, 18, 46, 20, 46, stone)
+    c.fill("rect", (30, 28, 34, 38), C("8ad0ff"))
+    c.fill("line", (48, 30, 50, 46), C("c8b890"))
+    c.shade("ellipse", (46, 46, 54, 52), PLANK_TOP)
+
+
+def answer_tablet(c):
+    # A stone tablet for answers: its slanted top seen from above with words
+    # cut in it, a stand of stone below.
+    c.shadow(32, 61, 18, 3, 80)
+    slab(c, 24, 40, 40, 60, GREY)
+    top(c, 12, 52, 18, 38, GREY_TOP)
+    for y in range(22, 36, 4):
+        for x in range(16, 48, 6):
+            c.fill("rect", (x, y, x + 3, y + 1), GREY[2])
+    slab(c, 12, 52, 39, 42, GREY)
+
+
+def antler_mount(c):
+    # A stag's antlers mounted on a wooden shield.
+    c.shadow(32, 58, 12, 2, 50)
+    c.shade("poly", [(22, 30), (42, 30), (42, 46), (32, 54), (22, 46)], WOOD)
+    bone = ramp("f0e6d0", "d0c0a0", "9a8868")
+    for side in (-1, 1):
+        x0 = 32 + side * 4
+        c.fill("line", (x0, 30, x0 + side * 14, 10), bone[0 if side < 0 else 1], 2)
+        c.fill("line", (x0 + side * 6, 22, x0 + side * 16, 22), bone[1], 2)
+        c.fill("line", (x0 + side * 10, 16, x0 + side * 6, 6), bone[1], 2)
+    c.shade("ellipse", (27, 26, 37, 36), ramp("a8805a", "86603c", "5a3e24"))
+
+
+def dwarf_trophy(c):
+    # A dwarven trophy: crossed axes behind a round shield on a stone base
+    # whose top you see.
+    c.shadow(32, 61, 18, 3, 80)
+    top(c, 16, 48, 50, 54, GREY_TOP)
+    slab(c, 16, 48, 55, 60, GREY)
+    steel = ramp("e0e6ee", "aab4c2", "6a7480")
+    for side in (-1, 1):
+        c.fill("line", (32 - side * 18, 48, 32 + side * 14, 10), WOOD[1], 2)
+        x = 32 + side * 14
+        c.fill("poly", [(x, 10), (x + side * 8, 6), (x + side * 9, 16), (x + side * 2, 16)], steel[1])
+    c.shade("ellipse", (20, 18, 44, 44), ramp("c8a060", "a07a3e", "6a4c24"))
+    c.fill("ellipse", (28, 26, 36, 34), IRON[0])
+    for a in range(0, 360, 45):
+        c.put(round(32 + math.cos(math.radians(a)) * 10), round(31 + math.sin(math.radians(a)) * 10), IRON[1])
+
+
+def ruined_tower(c):
+    # A broken stump of a round tower: you look into its open top, dark
+    # inside, its rim jagged, fallen stones at its foot.
+    c.shadow(32, 61, 24, 3, 80)
+    for x in range(10, 55):
+        t = (x - 10) / 44
+        for y in range(24, 60):
+            row = (y - 24) // 6
+            joint = (y - 24) % 6 == 5 or (x + row * 5) % 10 == 0
+            c.put(x, y, shade(GREY[2] if joint else GREY[1], 1.1 - 0.4 * t))
+    c.shade("ellipse", (9, 14, 55, 34), GREY_TOP)
+    c.fill("ellipse", (16, 18, 48, 30), C("1e1a22"))
+    c.fill("rect", (26, 44, 36, 59), C("1c1a22"))
+    c.fill("ellipse", (26, 39, 36, 49), C("1c1a22"))
+    rubble_bits = random.Random(5)
+    for _ in range(4):
+        x, y = rubble_bits.randint(4, 60), rubble_bits.randint(56, 61)
+        c.fill("rect", (x - 2, y - 2, x + 2, y), GREY_TOP[1])
+
+
+def horn_post(c):
+    # A signal horn on a post: the post's cap seen from above, a great curved
+    # horn hanging from a bracket by a cord.
+    c.shadow(32, 61, 8, 2, 80)
+    c.fill("rect", (22, 12, 26, 60), WOOD[1])
+    c.fill("rect", (22, 12, 22, 60), WOOD[0])
+    c.fill("ellipse", (21, 9, 27, 13), PLANK_TOP[0])
+    c.fill("rect", (26, 18, 42, 20), DARK[1])
+    c.fill("line", (40, 21, 40, 28), C("c8b890"))
+    bone = ramp("f0e6d0", "d0c0a0", "9a8868")
+    c.fill("line", (30, 32, 48, 30), bone[1], 3)
+    c.fill("line", (48, 30, 54, 36), bone[1], 5)
+    c.fill("line", (30, 32, 48, 30), bone[0])
+    c.fill("rect", (36, 29, 37, 33), GOLD[1])
+
+
 PROPS = {
     "crate": crate, "barrel": barrel, "well": well, "table": table, "shelf": shelf, "cupboard": cupboard,
     "hay_bale": hay_bale, "cart": cart, "anvil": anvil, "brazier": brazier, "signpost": signpost,
@@ -1150,4 +1359,7 @@ PROPS = {
     "carriage": carriage, "dwarf_keg": dwarf_keg, "dwarf_table": dwarf_table, "goblin_bed": goblin_bed,
     "goblin_scrap": goblin_scrap, "elf_basin": elf_basin, "stone_pedestal": stone_pedestal, "carved_pillar": carved_pillar,
     "iron_gate": iron_gate, "hatch": hatch, "root_hollow": root_hollow, "standing_stone": standing_stone,
+    "farmhouse": farmhouse, "root_cutter": root_cutter, "root_delver": root_delver, "root_tender": root_tender,
+    "chime_stone": chime_stone, "answer_tablet": answer_tablet,
+    "antler_mount": antler_mount, "dwarf_trophy": dwarf_trophy, "ruined_tower": ruined_tower, "horn_post": horn_post,
 }
