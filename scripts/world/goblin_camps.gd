@@ -13,9 +13,9 @@ extends Node2D
 
 const T := TerrainTiles.Type
 const CAMP_REGION := 120
-const CAMP_CHANCE := 0.4
+const CAMP_CHANCE := 0.2
 const HERMIT_REGION := 240
-const HERMIT_CHANCE := 0.55
+const HERMIT_CHANCE := 0.275
 ## Kept clear of villages and the start.
 const KEEP_AWAY := 45.0
 ## Tents round the fire: [offset, tent].

@@ -3609,6 +3609,9 @@ def write_decor_sheet():
     import generate_props2
     PROPS_V2.update(generate_props.PROPS)
     PROPS_V2.update(generate_props2.PROPS)
+    # Props redrawn in the houses' top-down view (tools/props_topdown.py).
+    import props_topdown
+    PROPS_V2.update(props_topdown.PROPS)
     sheet([decor(k) for k in DECOR], 64, 64).save(os.path.join(ROOT, "decor.png"))
     # The same props with their fire painted in, for icons only (the
     # build palette): in the world a live flame burns on the unlit art.

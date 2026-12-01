@@ -14,6 +14,7 @@ const DEFAULTS := {
 	"music_volume": 0.6,
 	"sfx_volume": 0.8,
 	"show_minimap": true,
+	"show_own_name": true,
 	"fullscreen": false,
 	"vsync": true,
 	"screen_shake": true,
@@ -127,6 +128,8 @@ var master_volume := 1.0
 var music_volume := 0.6
 var sfx_volume := 0.8
 var show_minimap := true
+## Your own name over your head.
+var show_own_name := true
 var fullscreen := false
 var vsync := true
 var screen_shake := true

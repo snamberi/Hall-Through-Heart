@@ -55,7 +55,9 @@ def rigs():
         found[name] = (rig, GA.HUSK_ORDER, GA.HUSK_ANIMATIONS)
     for name, entry in generate_minions.MINIONS.items():
         found[name] = entry
-    return found
+    # Those drawn one by one in tools/monsters/ have no rig to turn round.
+    import monsters
+    return {k: v for k, v in found.items() if k not in monsters.NAMES}
 
 
 def main(only=()):
@@ -112,8 +114,9 @@ def palette_of(sheet):
 def quad_backs(only=()):
     import generate_beasts as BE
     out = os.path.join(GA.ROOT, "sprites", "enemies")
+    import monsters
     for name, shape in QUADS.items():
-        if only and name not in only:
+        if name in monsters.NAMES or (only and name not in only):
             continue
         path = os.path.join(out, name + ".png")
         old = Image.open(path).convert("RGBA")

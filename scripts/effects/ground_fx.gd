@@ -401,3 +401,4 @@ func _update_surface(delta: float) -> void:
 	m.set_shader_parameter("wet", wet)
 	m.set_shader_parameter("damp", damp)
 	m.set_shader_parameter("rain", 1.0 if raining else 0.0)
+	m.set_shader_parameter("frozen", 1.0 if Seasons.frozen() else 0.0)

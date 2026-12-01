@@ -13,8 +13,16 @@ extends RefCounted
 const TILE_SIZE := 44
 const ATLAS: Texture2D = preload("res://assets/tiles/terrain.png")
 const FRINGES: Texture2D = preload("res://assets/tiles/fringes.png")
+## Where land meets water, drawn per land and per side (tools/generate_shores.py).
+const SHORES: Texture2D = preload("res://assets/tiles/shores.png")
 const TERRAIN_SOURCE := 0
 const FRINGE_SOURCE := 1
+const SHORE_SOURCE := 2
+## shores.png: per variant, 15 pieces for the sets of sides the land lies
+## on (bit 1 north, 2 east, 4 south, 8 west; column = mask - 1), then the
+## lone corners NE, SE, SW, NW; two variants side by side.
+const SHORE_COLUMNS := 19
+const SHORE_CORNER := 15
 ## Physics layers: walls stop everyone; deep water stops walkers only.
 const WALL_COLLISION := 1
 const WATER_COLLISION := 8
@@ -137,6 +145,7 @@ static func set_season(day: int, time: float) -> void:
 		return
 	var looks: Array[Vector3] = [Vector3(1.0, 0.0, 0.0), Vector3.ZERO, Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.3, 1.0)]
 	var now := Seasons.index(day, time)
+	Seasons.now = now
 	var tint := looks[now].lerp(looks[(now + 1) % 4], Seasons.turning(day, time))
 	_ground_material.set_shader_parameter("season_grass", tint)
 
@@ -224,4 +233,14 @@ static func build_tileset() -> TileSet:
 		fringes.create_tile(Vector2i(1, type))
 		if type in HIGH:
 			fringes.create_tile(Vector2i(2, type))
+
+	var shores := TileSetAtlasSource.new()
+	shores.texture = SHORES
+	shores.texture_region_size = Vector2i(TILE_SIZE, TILE_SIZE)
+	tile_set.add_source(shores, SHORE_SOURCE)
+	for type in Type.size():
+		if is_water(type):
+			continue
+		for column in SHORE_COLUMNS * 2:
+			shores.create_tile(Vector2i(column, type))
 	return tile_set

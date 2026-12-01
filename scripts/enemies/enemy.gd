@@ -130,6 +130,9 @@ var modifiers: Array[String] = []
 var extra_modifiers: Array[String] = []
 ## Mini-bosses guard a spot and walk back to it rather than chase forever.
 var lair_home := Vector2.INF
+## Asleep behind a sealed door (see BossChamber): stands still, takes no
+## notice, until woken.
+var dormant := false
 ## Set before adding to the tree to make this a world boss (BossDB id).
 var boss_id := ""
 ## A named miniboss (MinibossDB), or "".
@@ -358,6 +361,12 @@ func adopt_add(add: Enemy) -> void:
 	_adds.append(add)
 
 
+## Woken by its chamber's door opening: it already knows you are there,
+## and the moment is not announced twice.
+func wake_from_dormancy() -> void:
+	_engaged = true
+
+
 ## Experience scaled by how far the foe's level is from yours: worth
 ## less and less once it is more than three levels below you (down to a
 ## tenth), a little more when it is above you (at most half again).
@@ -416,6 +425,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if state == State.DEAD:
 		return
+	if dormant:
+		velocity = Vector2.ZERO
+		return
 	_state_time_left = maxf(_state_time_left - delta, 0.0)
 	revive_shield = maxf(revive_shield - delta, 0.0)
 	_since_hurt += delta
@@ -469,7 +481,8 @@ func _physics_process(delta: float) -> void:
 		State.WANDER:
 			velocity = _direction * _speed * 0.4 * _ground_speed
 			_gave_up_left = maxf(_gave_up_left - delta, 0.0)
-			if has_target and distance < AGGRO_RADIUS * senses and (not Difficulty.monsters_passive() or _since_hurt < 30.0) and not target.buffs.has("night_veil") and not _at_peace() \
+			_follow_trail(delta)
+			if has_target and distance < AGGRO_RADIUS * senses * Atmosphere.cover() and (not Difficulty.monsters_passive() or _since_hurt < 30.0) and not target.buffs.has("night_veil") and not _at_peace() \
 					and (_gave_up_left == 0.0 or _since_hurt < 0.5):
 				state = State.CHASE
 				_chase_time = 0.0
@@ -846,6 +859,8 @@ func take_damage(
 		# Elemental damage riding on a blow: its own coloured number, and no
 		# extra shove, dodge, or thorns.
 		amount *= 1.0 - float(wards.get(element, 0.0))
+		# The weather feeds or starves an element (rain and lightning...).
+		amount *= Atmosphere.element_bonus(element)
 		if _glanced:
 			amount *= MASK_GLANCE
 		_learn("elements", element)
@@ -1250,6 +1265,36 @@ func _inspired() -> bool:
 		if other and other != self and other.has_trait("inspire") and other.global_position.distance_to(global_position) < 220.0:
 			return true
 	return false
+
+
+## Hunters that read the ground: they follow the player's prints in snow,
+## sand, mud and ash when they come across a fresh trail.
+const TRACKERS: Array[String] = ["rot_hound", "cinder_hound", "jackal", "grey_wolf", "alpha_wolf", "frost_wolf", "thorn_stalker", "void_stalker", "crimson_lynx", "bear", "ice_bear"]
+const TRAIL_REACH := 240.0
+var _trail_left := 0.0
+var _trail_lead := Vector2.INF
+var _trail_told := -100.0
+
+
+## Wandering, a tracker that finds the player's fresh prints follows them,
+## nose down, at a lope, until it catches the scent and gives chase.
+func _follow_trail(delta: float) -> void:
+	if not enemy_id in TRACKERS:
+		return
+	_trail_left -= delta
+	if _trail_left <= 0.0:
+		_trail_left = 0.5
+		_trail_lead = Footsteps.trail_lead(global_position, TRAIL_REACH)
+		if _trail_lead != Vector2.INF and _gave_up_left == 0.0:
+			var now := Time.get_ticks_msec() / 1000.0
+			if now - _trail_told > 20.0:
+				_trail_told = now
+				DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -16), "Picks up your trail", Color(0.9, 0.78, 0.55), 11)
+	if _trail_lead == Vector2.INF or _gave_up_left > 0.0 or global_position.distance_to(_trail_lead) < 10.0:
+		return
+	_direction = global_position.direction_to(_trail_lead)
+	velocity = _direction * _speed * 0.75 * _ground_speed
+	_state_time_left = maxf(_state_time_left, 0.6)
 
 
 func _chase_velocity(to_target: Vector2, distance: float, delta: float) -> Vector2:

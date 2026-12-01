@@ -329,6 +329,9 @@ func enter_dungeon(dungeon_seed: int, level: int, boss_id: String, on_cleared: C
 					floor_cells[wide] = T.PATH
 					outside.append(wide)
 		corridors.append(outside)
+	# Every room between the first and the last takes a shape of its own.
+	for index in range(1, rects.size() - 1):
+		RoomEvents.shape(floor_cells, rects[index], random, T.CAVE_FLOOR)
 	for cell: Vector2i in floor_cells.keys():
 		for dy in range(-1, 2):
 			for dx in range(-1, 2):
@@ -379,7 +382,13 @@ func enter_dungeon(dungeon_seed: int, level: int, boss_id: String, on_cleared: C
 		var last := index == rects.size() - 1
 		var inner := Rect2i(rect.position + Vector2i(2, 2), rect.size - Vector2i(4, 4))
 		var spot := func() -> Vector2i:
-			return inner.position + Vector2i(random.randi_range(0, inner.size.x - 1), random.randi_range(0, inner.size.y - 1))
+			# Never in a pillar, a heap of rubble or the black water.
+			var cell := inner.position + Vector2i(random.randi_range(0, inner.size.x - 1), random.randi_range(0, inner.size.y - 1))
+			for attempt in 10:
+				if crypt.is_floor(cell) and crypt.cells[cell] != T.DEEP_WATER:
+					break
+				cell = inner.position + Vector2i(random.randi_range(0, inner.size.x - 1), random.randi_range(0, inner.size.y - 1))
+			return cell
 		if last:
 			var boss: Enemy = _spawner.enemy_scene.instantiate()
 			boss.boss_id = boss_id
@@ -393,6 +402,7 @@ func enter_dungeon(dungeon_seed: int, level: int, boss_id: String, on_cleared: C
 			_spawner.add_child(boss)
 			info["enemies"].append(boss)
 			crypt.enemies.append(boss)
+			BossChamber.seal(crypt, rect, boss, _player, BossDB.BOSSES[boss_id]["color"])
 			for corner: Vector2i in [Vector2i(1, 1), Vector2i(rect.size.x - 2, 1), Vector2i(1, rect.size.y - 2), Vector2i(rect.size.x - 2, rect.size.y - 2)]:
 				var brazier := Prop.create_decor(Prop.Decor.BRAZIER, crypt.cell_position(rect.position + corner), 10.0)
 				brazier.add_light(1.0, 2.0)
@@ -403,6 +413,7 @@ func enter_dungeon(dungeon_seed: int, level: int, boss_id: String, on_cleared: C
 				var enemy := _spawner.spawn_at(crypt.cell_position(spot.call()), level, rank, options[random.randi_range(0, options.size() - 1)])
 				info["enemies"].append(enemy)
 				crypt.enemies.append(enemy)
+			RoomEvents.dress(self, crypt, rect, info["enemies"], level, random, _spawner, _player)
 			for i in random.randi_range(2, 4):
 				var kind: String = ["spikes", "spikes", "flame"][random.randi_range(0, 2)]
 				crypt.add_child(_trap(kind, crypt.cell_position(spot.call()) - crypt.position, trap_damage, level))
@@ -469,6 +480,8 @@ func enter_rift(rift_seed: int, level: int, boss_id: String, affixes: Array[Stri
 				var wide := at + (Vector2i(0, k) if b.x != a.x else Vector2i(k, 0))
 				if not floor_cells.has(wide):
 					floor_cells[wide] = T.PATH
+	for index in range(1, rects.size() - 1):
+		RoomEvents.shape(floor_cells, rects[index], random, T.CAVE_FLOOR)
 	for cell: Vector2i in floor_cells.keys():
 		for dy in range(-1, 2):
 			for dx in range(-1, 2):
@@ -506,13 +519,19 @@ func enter_rift(rift_seed: int, level: int, boss_id: String, affixes: Array[Stri
 			info["enemies"].append(boss)
 			rift.enemies.append(boss)
 			run.boss = boss
+			BossChamber.seal(rift, rect, boss, _player, BossDB.BOSSES[boss_id]["color"])
 		elif index > 0:
 			for i in random.randi_range(6, 8):
 				var cell := inner.position + Vector2i(random.randi_range(0, inner.size.x - 1), random.randi_range(0, inner.size.y - 1))
+				for attempt in 10:
+					if rift.is_floor(cell) and rift.cells[cell] != T.DEEP_WATER:
+						break
+					cell = inner.position + Vector2i(random.randi_range(0, inner.size.x - 1), random.randi_range(0, inner.size.y - 1))
 				var rank := Enemy.Rank.ELITE if random.randf() < 0.25 else Enemy.Rank.NORMAL
 				var enemy := _spawner.spawn_at(rift.cell_position(cell), level, rank, options[random.randi_range(0, options.size() - 1)])
 				info["enemies"].append(enemy)
 				rift.enemies.append(enemy)
+			RoomEvents.dress(self, rift, rect, info["enemies"], level, random, _spawner, _player)
 		for i in random.randi_range(2, 4):
 			var crystal := Prop.create_decor(Prop.Decor.STONE_SHARD, rift.cell_position(rect.position + Vector2i(random.randi_range(1, rect.size.x - 2), 1 if random.randf() < 0.5 else rect.size.y - 2)), 10.0)
 			crystal.sprite().modulate = Color(0.9, 0.72, 0.74)
@@ -812,6 +831,11 @@ func enter_dwelling(kind: String, title: String, level: int, dwelling_seed: int,
 # --- shared
 
 ## A chest that scatters its loot when opened. `richness` scales it.
+## A chest in a room, for room events (RoomEvents).
+func add_room_chest(in_room: Room, cell: Vector2i, level: int, richness: float) -> void:
+	_add_chest(in_room, cell, level, richness, func() -> void: pass)
+
+
 func _add_chest(in_room: Room, cell: Vector2i, level: int, richness: float, on_open: Callable) -> void:
 	var contents: Array = []
 	# Made first, then given its action: a lambda captures variables when it

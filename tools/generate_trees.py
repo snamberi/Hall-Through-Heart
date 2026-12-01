@@ -531,6 +531,10 @@ def grand_sway(i):
 def main():
     import sway
     sway.stacked(TREES, W, H, grand_sway).save(os.path.join(ROOT, "flora_grand.png"))
+    # The broadleaf, conifer, bloodwood and thornwood trees redrawn to sit
+    # with the houses, each sway frame drawn anew (tools/trees_topdown.py).
+    import trees_topdown
+    trees_topdown.main()
 
 
 if __name__ == "__main__":

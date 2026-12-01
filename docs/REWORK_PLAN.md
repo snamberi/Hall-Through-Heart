@@ -42,7 +42,7 @@ outline pass and the lighting direction, so the style stays one style.
 - **Inventory**: base 200 slots; packs 12 / 20 / 35 / 50; belts 8 / 15 / 20.
 - Also: archers and spitters face what they shoot at; The Pact menu shows a badge for open gates; the build palette and preview show lanterns, braziers, torches, candles and hearths lit.
 
-## Phase 3: systems reworks
+## Phase 3: systems reworks — done
 
 - **The Pact**: the Status tab is removed (it duplicates the Character menu). The Tenday Road is removed. In its place: **Trials of the Pact**, optional sworn tasks you pick when you want them (no clock running while you do other things); failing a trial you swore to costs a real price (a Pit of Atonement, a weakened heart for a day), so the punishment stays but only for what you chose. Gates and Shadows tabs stay.
 - **Shadows**: only Necromancers can become a Shade Sovereign and raise shadows; other classes keep the Pact without shadows. Shadow soldiers and summons optimised: shared target search, no per-frame redraws, cached animations, idle animation only when idle.
@@ -60,23 +60,26 @@ outline pass and the lighting direction, so the style stays one style.
 
 Order chosen so the most seen things improve first.
 
-1. **Enemies (all 34 that are not hand-built yet)**, each its own drawing and animation set: idle, walk, windup, attack, hurt, death, rest, plus back views. Bosses get their own larger art instead of scaled-up normal monsters.
-2. **Item icons (432)**, one routine per item; no more 40 furniture or 35 gems from one function. Each must be recognisable at 32 and at 16.
-3. **Structures and houses**: human, elf, dwarf houses, shops, castle, tents, graveyards, shrines, towers, ruins, farmsteads, dungeon walls and doors; all three-quarter view with depth.
-4. **Props and decor (94)**: each redrawn with depth and a clear purpose; flags and banners get frame-by-frame cloth animation (no shearing).
-5. **Trees**: fix the odd-looking crowns one species at a time; sway frames redrawn by hand per species.
-6. **Effects**: hand glows, auras, spells, statuses, gate portals and ego as frame animations with shapes (flames, frost shards, runes, sparks), not circles.
-7. **Terrain meeting water** and other tiles: shore transitions drawn per terrain pair.
+1. **Enemies (all 34 that are not hand-built yet)** — done, each its own drawing and animation set: idle, walk, windup, attack, hurt, death, rest, plus back views. Bosses get their own larger art instead of scaled-up normal monsters.
+2. **Item icons (432)** — done, one routine per item; no more 40 furniture or 35 gems from one function. Each must be recognisable at 32 and at 16.
+3. **Structures and houses** — done (three-quarter top-down, like the reference house): human, elf, dwarf houses, shops, castle, tents, graveyards, shrines, towers, ruins, farmsteads, dungeon walls and doors; all three-quarter view with depth.
+4. **Props and decor (94)** — done (top-down like the houses; banners animated): each redrawn with depth and a clear purpose; flags and banners get frame-by-frame cloth animation (no shearing).
+5. **Trees** — done (lobed crowns in the top-down light, like the houses): each grand species drawn by its own routine with its 4 sway frames drawn anew (no shearing); the smaller trees share the same lobed crowns.
+6. **Effects** — done (frame animations drawn per effect in tools/generate_fx.py): hand glows per school and style, the dark and dread auras, burn/poison/bleed/chill particles with ground crusts and drawn badges, portal swirls, gates per rank and the ego crown and ring. Spell bursts already draw shapes (flames, shards, sigils) in scripts/effects/ability_fx.gd.
+7. **Terrain meeting water** — done (tools/generate_shores.py): every land has its own shore, drawn per set of sides the land lies on (one drawing per set, so corners never overlap) and per lone corner: a bank face in the land's own stuff where land lies north of the water (earth under grass, wet sand, peat, ice under a snow lip, stone, piles), a rim to the sides, a wet band to the south, a wet line and a shallow shelf; the moving foam meets it. Still to do: the straight seam where shallow water meets deep.
 
 ## Phase 5: world variety
 
-- More structure kinds and several layouts per kind (3-5 each), village squares that differ (plan picked per village), roadside life (wayside shrines, milestones, abandoned carts, camps), biome-specific landmarks.
-- Map shows villages, gates, goblin camps, waystones of all kinds, quest targets, your buildings.
+- Done: village squares that differ (ring, market square, fountain plaza, green; picked per village); roadside life (milestones, wayside shrines, abandoned carts, travellers' camps between the signs); structures settle by roads (roadside kinds) or away from them (wild kinds).
+- Done: the map shows castles, gates, goblin camps, hermits' huts, waystones of all kinds, errands (at the asker's village) and your buildings, with a Quests group in the legend.
+- Done: every kind can stand mirrored, and shrines, camps, lairs, waystones, merchant camps, watchtowers, graveyards and farmsteads each have three layouts (six with mirroring); new kinds: old battlefield, hunter's lodge, witch's hut, old mine; a landmark for each country (frozen sentinel, sun dial, drowned bell, ember forge, witch ring, void spire, old king's barrow), each with a blessing for the first hand on it.
+
+## Phase 5: done
 
 ## Phase 6: the agreed systems
 
-- Small changes not yet done: tree falls away from you; footprints that linger and trackers follow; rain ripples and better fishing in rain; Shift gear compare on the ground and in chests; torchlight on walls; critters that flee.
-- Medium: named bounty monsters, weather you can use, home comfort, seasonal world (frozen lakes, flooded fords...).
+- Small changes — done: trees fall away from whoever cuts them; prints in snow, sand, mud and ash last 45 s and hunters (wolves, hounds, stalkers, lynxes, bears, jackals) follow a fresh trail; rain rings on open water, and fish bite faster and better in the rain; Shift over loot on the ground names it and compares gear with what is worn (chests already compared); a flickering torchlit wash on wall faces near flames; critters already bolt from the player.
+- Medium — done: named bounty marks carry one or two traits (Swift, Armored, Vampiric...) and may flee once when brought low, moving their mark on the map and keeping their wounds; weather you can use (rain and storms feed lightning and starve fire, snow feeds frost, ash feeds fire; storms, blizzards and sandstorms hide you from distant eyes; each weather says what it changes when it turns); home comfort (furnishings round your bed, each kind counted, give comfort 0-5: a longer Well Rested and a Comfort buff); seasonal world (winter freezes lakes and rivers into walkable ice, spring's snowmelt slows the fords).
 - Big: Heartroots, Oaths, Caravans.
 
 ## Phase 7: performance

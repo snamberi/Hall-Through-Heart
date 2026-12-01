@@ -142,14 +142,62 @@ func _place_road_signs(chunk: Vector2i) -> void:
 		while along < length - WorldGenerator.VILLAGE_RADIUS - 20.0:
 			var t := along / length
 			var spot := _beside_road(road, t)
-			if bounds.has_point(spot) and not _world.generator.on_road(spot) and _world.generator.is_walkable(spot) \
+			if bounds.has_point(spot) and not _world.generator.on_road(spot) and _world.generator.is_dry_land(spot) \
 					and (structures == null or not structures.is_reserved(spot) or along < 10.0):
 				var sign := Signpost.create(_at(spot), spot, get_parent().get_node_or_null("Structures"))
 				add_child(sign)
 				placed.append(sign)
 			along += SIGN_EVERY
+		# Life along the road between the signs.
+		along = SIGN_EVERY * 0.5 + (WorldGenerator.VILLAGE_RADIUS + 30.0)
+		while along < length - WorldGenerator.VILLAGE_RADIUS - 20.0:
+			var t := along / length
+			var roll := posmod(hash(Vector3i(int(along), int((road[0] as Vector2).x), _world.generator.world_seed + 313)), 100)
+			var direction := ((road[1] as Vector2) - (road[0] as Vector2)).normalized()
+			var side := 1.0 if roll % 2 == 0 else -1.0
+			var spot := Vector2i((WorldGenerator.road_point(road, t) + direction.orthogonal() * side * 4.5).round())
+			if bounds.has_point(spot) and _world.generator.village_near(spot) == null \
+					and (structures == null or not structures.is_reserved(spot)):
+				placed.append_array(_roadside(spot, roll, direction.orthogonal() * side))
+			along += ROADSIDE_EVERY
 	if not placed.is_empty():
 		_signs[chunk] = placed
+
+
+## How far apart things by the road stand (a sign between each pair).
+const ROADSIDE_EVERY := 40.0
+
+
+## Something by the road, chosen by `roll` (0-99): a milestone, a wayside
+## shrine with candles and flowers, a cart left by the road with its load
+## spilled, a travellers' camp gone cold, or nothing. `out` points away
+## from the road. Only on dry ground clear of the road.
+func _roadside(spot: Vector2i, roll: int, out: Vector2) -> Array:
+	var D := Prop.Decor
+	var pieces: Array = []
+	var step := Vector2i(out.round())
+	var along := Vector2i(Vector2(-out.y, out.x).round())
+	match roll / 20:
+		0:
+			pieces = [[D.MENHIR, Vector2i.ZERO, 10.0]]
+		1:
+			pieces = [[D.STONE_PEDESTAL, Vector2i.ZERO, 10.0], [D.CANDLES, along, 0.0], [D.FLOWER_BED, -along, 6.0]]
+		2:
+			pieces = [[D.CART, Vector2i.ZERO, 14.0], [D.CRATE, along + step, 8.0], [D.BARREL, -along, 8.0]]
+		3:
+			pieces = [[D.TENT, step, 18.0], [D.FIREWOOD, along, 6.0], [D.BENCH, -along, 8.0]]
+		_:
+			return []
+	var nodes: Array = []
+	for piece: Array in pieces:
+		var cell: Vector2i = spot + (piece[1] as Vector2i)
+		if not _world.generator.is_dry_land(cell) or _world.generator.on_road(cell):
+			continue
+		nodes.append(Prop.create_decor(piece[0], _at(cell), float(piece[2])))
+	PropSpacing.untangle(nodes, {}, func(c: Vector2i) -> bool: return _world.generator.is_dry_land(c) and not _world.generator.on_road(c))
+	for node: Node in nodes:
+		add_child(node)
+	return nodes
 
 
 ## Where finished projects may stand, from the centre, nearest first.
@@ -197,16 +245,15 @@ func _build_project(project: String, plot: Vector2i, center: Vector2i, add: Call
 	var tile := _world.generator.tile_type_at(center + Vector2i(3, 3))
 	match project:
 		"smithy":
-			var forge := Prop.create_decor(Prop.Decor.FURNACE, _at(plot), 20.0)
+			var forge := Prop.create_structure("smithy", _at(plot))
 			forge.add_light(0.6, 0.8, Color(1.0, 0.6, 0.3))
 			add.call(forge)
-			add.call(Prop.create_decor(Prop.Decor.STALL, _at(plot + Vector2i(-3, 0)), 18.0))
-			var smith := Npc.create("settler", _at(plot + Vector2i(-3, 1), Vector2(0, 16)))
+			var smith := Npc.create("settler", _at(plot + Vector2i(0, 1), Vector2(0, 16)))
 			smith.title_text = "Village Smith"
 			smith.prompt_text = "Trade with the smith"
 			smith.stock_kind = "smith"
 			smith.tint = Color(0.8, 0.8, 0.9)
-			smith.home = _at(plot + Vector2i(-3, 1))
+			smith.home = _at(plot + Vector2i(0, 1))
 			smith.village = center
 			add.call(smith)
 		"inn":
@@ -237,9 +284,7 @@ func _build_project(project: String, plot: Vector2i, center: Vector2i, add: Call
 				add.call(candles)
 			add.call(Prop.create_decor(Prop.Decor.CARVED_PILLAR, _at(plot + Vector2i(0, -2)), 10.0))
 		"market":
-			for offset: Vector2i in [Vector2i(-2, 0), Vector2i(2, 0)]:
-				add.call(Prop.create_decor(Prop.Decor.STALL, _at(plot + offset), 18.0))
-			add.call(Prop.create_decor(Prop.Decor.CRATE, _at(plot + Vector2i(0, 1)), 10.0))
+			add.call(Prop.create_structure("stall", _at(plot)))
 			add.call(Prop.create_decor(Prop.Decor.BARREL, _at(plot + Vector2i(4, 1)), 10.0))
 		"garden":
 			for offset: Vector2i in [Vector2i(-1, 0), Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)]:
@@ -265,6 +310,100 @@ func _beside_road(road: Array, t: float) -> Vector2i:
 	return Vector2i(point.round())
 
 
+## Where things stand in a village square, by plan (offsets from the
+## middle; the roads run along x = 0 and y = 0, two tiles wide either way).
+## "dressing" holds [decor, offset, solid] for the benches, flowers and the
+## rest; anything that lands on a road or another thing is left out.
+func _square_layout(plan: String) -> Dictionary:
+	var D := Prop.Decor
+	var L := {
+		"well": Vector2i(3, -3), "stall": Vector2i(-3, -3), "fire": Vector2i(3, 3), "merchant": Vector2i(-3, -2),
+		"warden": Vector2i(-3, 3), "board": Vector2i(-5, 3), "recruit": Vector2i(5, 4), "waystone": Vector2i(5, -3),
+		"banner": Vector2i(2, -6), "race": Vector2i(-6, -7), "project": Vector2i(6, -6),
+		"dressing": [[D.BENCH, Vector2i(5, 2)], [D.BENCH, Vector2i(2, 5)], [D.FLOWER_BED, Vector2i(2, 2), 6.0],
+			[D.FLOWER_BED, Vector2i(-2, -2), 6.0], [D.STONE_PLANTER, Vector2i(2, -2)], [D.HAY_BALE, Vector2i(-6, -4), 10.0],
+			[D.CART, Vector2i(-7, -2), 14.0], [D.ANVIL, Vector2i(-4, 6), 10.0], [D.WEAPON_RACK, Vector2i(-6, 6), 10.0]],
+	}
+	match plan:
+		"market":
+			# Two stalls facing each other across the north road, the well
+			# at the square's corner, crates and barrels of trade about.
+			L["stall"] = Vector2i(-3, -3)
+			L["stall2"] = Vector2i(3, -3)
+			L["well"] = Vector2i(-3, 3)
+			L["fire"] = Vector2i(6, 6)
+			L["warden"] = Vector2i(3, 3)
+			L["board"] = Vector2i(-6, -2)
+			L["project"] = Vector2i(6, -2)
+			L["recruit"] = Vector2i(5, 5)
+			L["waystone"] = Vector2i(-6, 5)
+			L["dressing"] = [[D.CRATE, Vector2i(-2, -4), 8.0], [D.BARREL, Vector2i(2, -4), 8.0], [D.BARREL, Vector2i(4, -2), 8.0],
+				[D.GRAIN_SACKS, Vector2i(-4, -2), 8.0], [D.BENCH, Vector2i(2, 3)], [D.STONE_PLANTER, Vector2i(4, 4)],
+				[D.STONE_PLANTER, Vector2i(-4, 4)], [D.CART, Vector2i(-6, 7), 14.0], [D.ANVIL, Vector2i(-5, 7), 10.0],
+				[D.WEAPON_RACK, Vector2i(5, 7), 10.0], [D.HAY_BALE, Vector2i(7, 5), 10.0]]
+		"fountain":
+			# A fountain where the roads meet, benches round it, flower beds
+			# at the plaza's edge, the stall and fire to either side.
+			L.erase("well")
+			L["middle"] = Vector2i(2, 2)
+			L["middle_kind"] = D.FOUNTAIN
+			L["stall"] = Vector2i(-3, -3)
+			L["fire"] = Vector2i(6, 4)
+			L["warden"] = Vector2i(-3, 3)
+			L["board"] = Vector2i(-6, 2)
+			L["project"] = Vector2i(6, -3)
+			L["recruit"] = Vector2i(4, 6)
+			L["waystone"] = Vector2i(3, -4)
+			L["dressing"] = [[D.BENCH, Vector2i(4, 2)], [D.BENCH, Vector2i(2, 4)], [D.FLOWER_BED, Vector2i(-4, -4), 6.0],
+				[D.FLOWER_BED, Vector2i(4, -4), 6.0], [D.FLOWER_BED, Vector2i(-4, 4), 6.0], [D.STONE_PLANTER, Vector2i(5, 5)],
+				[D.HAY_BALE, Vector2i(-6, -4), 10.0], [D.CART, Vector2i(-7, -2), 14.0], [D.ANVIL, Vector2i(-5, 6), 10.0],
+				[D.WEAPON_RACK, Vector2i(-7, 6), 10.0]]
+		"green":
+			# A grassy green: a statue of the founder, standing stones and
+			# flowers round it, the well and stall at its far side.
+			L["middle"] = Vector2i(3, 3)
+			L["middle_kind"] = D.STATUE
+			L["well"] = Vector2i(-3, 4)
+			L["stall"] = Vector2i(3, -4)
+			L["fire"] = Vector2i(-4, -4)
+			L["merchant"] = Vector2i(3, -3)
+			L["warden"] = Vector2i(-6, 2)
+			L["board"] = Vector2i(6, 2)
+			L["project"] = Vector2i(-6, -2)
+			L["recruit"] = Vector2i(-2, -6)
+			L["waystone"] = Vector2i(6, -6)
+			L["dressing"] = [[D.FLOWER_BED, Vector2i(2, 2), 6.0], [D.FLOWER_BED, Vector2i(4, 4), 6.0], [D.FLOWER_BED, Vector2i(2, 5), 6.0],
+				[D.BENCH, Vector2i(5, 3)], [D.BENCH, Vector2i(-3, -2)], [D.STANDING_STONE, Vector2i(-5, 5), 10.0],
+				[D.HAY_BALE, Vector2i(6, -3), 10.0], [D.CART, Vector2i(7, -2), 14.0], [D.ANVIL, Vector2i(-5, 7), 10.0],
+				[D.WEAPON_RACK, Vector2i(-7, 7), 10.0]]
+	return L
+
+
+## Whether a spot lies on a plan's paved plaza (where things may stand on
+## paving).
+func _on_plaza(plan: String, off: Vector2i) -> bool:
+	match plan:
+		"market":
+			return maxi(absi(off.x), absi(off.y)) <= 4
+		"fountain":
+			return Vector2(off).length() <= 4.6
+	return false
+
+
+const NO_CELL := Vector2i(2147483647, 2147483647)
+
+
+## The nearest dry tile within `reach` of a cell (the cell itself if dry),
+## or NO_CELL when there is only water and rock about.
+func _dry_near(cell: Vector2i, reach: int = 3) -> Vector2i:
+	for radius in reach + 1:
+		for y in range(-radius, radius + 1):
+			for x in range(-radius, radius + 1):
+				if maxi(absi(x), absi(y)) == radius and _world.generator.is_dry_land(cell + Vector2i(x, y)):
+					return cell + Vector2i(x, y)
+	return NO_CELL
+
+
 func _at(cell: Vector2i, offset: Vector2 = Vector2.ZERO) -> Vector2:
 	return _world.cell_to_world(cell) + offset
 
@@ -283,45 +422,60 @@ func _build(center: Vector2i) -> Array:
 	var capital := _world.generator.is_capital(center)
 	var castle := _world.generator.has_castle(center)
 	var town_name := _world.generator.village_name(center)
+	# The square, laid out by the village's own plan (WorldGenerator.
+	# village_plan): where its well or fountain, stalls, fire, people and
+	# boards stand.
+	var plan := _world.generator.village_plan(center)
+	var L := _square_layout(plan)
 	# Tiles already taken, so the dressing below never piles up or lands on a road.
 	var used := {}
-	for offset: Vector2i in [Vector2i(3, -3), Vector2i(-3, -3), Vector2i(-5, -3), Vector2i(-5, -2), Vector2i(3, 3), Vector2i(-3, -2),
-			Vector2i(-3, 3), Vector2i(-5, 3), Vector2i(5, 4), Vector2i(5, -3), Vector2i(2, -6), Vector2i(-6, -7), Vector2i(-7, 3)]:
-		used[center + offset] = true
+	for key: String in ["well", "stall", "fire", "warden", "board", "recruit", "waystone", "banner", "race", "project", "stall2", "middle"]:
+		if L.has(key):
+			used[center + (L[key] as Vector2i)] = true
+	used[center + (L["merchant"] as Vector2i)] = true
 	var decor := func(kind: int, cell: Vector2i, solid: float = 8.0) -> Prop:
-		if used.has(cell) or _world.generator.tile_type_at(cell) in [T.PATH, T.TRACK] or not _world.generator.is_dry_land(cell):
+		var off := cell - center
+		# Paving is fine inside a plaza; the roads through it stay clear.
+		var on_road := absi(off.x) <= 1 or absi(off.y) <= 1
+		var paved := _world.generator.tile_type_at(cell) in [T.PATH, T.TRACK]
+		if used.has(cell) or on_road or (paved and not _on_plaza(plan, off)) or not _world.generator.is_dry_land(cell):
 			return null
 		used[cell] = true
 		return add.call(Prop.create_decor(kind, _at(cell), solid))
 
-	# The square: a well, a market stall, a fire to rest at.
-	add.call(Prop.create_decor(Prop.Decor.WELL, _at(center + Vector2i(3, -3)), 20.0))
-	add.call(Prop.create_decor(Prop.Decor.STALL, _at(center + Vector2i(-3, -3)), 18.0))
-	add.call(Prop.create_decor(Prop.Decor.BARREL, _at(center + Vector2i(-5, -3)), 10.0))
-	add.call(Prop.create_decor(Prop.Decor.CRATE, _at(center + Vector2i(-5, -2)), 10.0))
-	var fire := Prop.create(Prop.Art.CAMPFIRE, _at(center + Vector2i(3, 3)), 11.0, "Rest here", func(player: Player) -> void:
+	# The square: a well (or the plan's centrepiece), a market stall, a fire.
+	if L.has("well"):
+		add.call(Prop.create_decor(Prop.Decor.WELL, _at(center + (L["well"] as Vector2i)), 20.0))
+	if L.has("middle"):
+		var piece := Prop.create_decor(L["middle_kind"], _at(center + (L["middle"] as Vector2i)), 20.0)
+		add.call(piece)
+	add.call(Prop.create_structure("stall", _at(center + (L["stall"] as Vector2i))))
+	if L.has("stall2"):
+		add.call(Prop.create_structure("stall", _at(center + (L["stall2"] as Vector2i))))
+	var fire_cell: Vector2i = center + (L["fire"] as Vector2i)
+	var fire := Prop.create(Prop.Art.CAMPFIRE, _at(fire_cell), 11.0, "Rest here", func(player: Player) -> void:
 		player.health.heal_full()
 		player.stamina.fill()
 		player.mana.fill()
-		Events.checkpoint_set.emit(_at(center + Vector2i(3, 4)), "the village")
+		Events.checkpoint_set.emit(_at(fire_cell + Vector2i(0, 1)), "the village")
 		Events.announcement.emit("RESTED", "You will wake in the village")
 	)
 	fire.add_light(1.0, 2.2)
 	add.call(fire)
-	var merchant := Npc.create("merchant", _at(center + Vector2i(-3, -2), Vector2(0, 16)))
+	var merchant := Npc.create("merchant", _at(center + (L["merchant"] as Vector2i), Vector2(0, 16)))
 	merchant.village = center
 	if _projects() and _projects().has(center, "market"):
 		merchant.extra_shelf = 1
 		merchant.discount = 0.05
 	add.call(merchant)
-	add.call(Npc.create("warden", _at(center + Vector2i(-3, 3))))
-	var board := Prop.create_decor(Prop.Decor.SIGNPOST, _at(center + Vector2i(-5, 3)), 6.0, "Read the bounty board", func(_player: Player) -> void:
+	add.call(Npc.create("warden", _at(center + (L["warden"] as Vector2i))))
+	var board := Prop.create_decor(Prop.Decor.SIGNPOST, _at(center + (L["board"] as Vector2i)), 6.0, "Read the bounty board", func(_player: Player) -> void:
 		Events.screen_requested.emit("bounty_board")
 	)
 	board.sprite().modulate = Color(1.0, 0.8, 0.7)
 	add.call(board)
 	# Someone here would move to the player's home, given a bed.
-	var recruit := Npc.create("recruit", _at(center + Vector2i(5, 4)))
+	var recruit := Npc.create("recruit", _at(center + (L["recruit"] as Vector2i)))
 	recruit.offer = Settlers.offer_for(center, _world.generator.world_seed)
 	recruit.title_text = "%s the %s" % [recruit.offer["name"], Settlers.ROLES[recruit.offer["role"]]["title"]]
 	recruit.prompt_text = "Talk to %s" % recruit.offer["name"]
@@ -329,20 +483,11 @@ func _build(center: Vector2i) -> Array:
 	add.call(recruit)
 	var stones: Waystones = get_parent().get_node_or_null("Waystones")
 	if stones:
-		add.call(stones.make_stone("village:%d,%d" % [center.x, center.y], ("%s (capital)" if capital else "%s") % town_name, center + Vector2i(5, -3)))
+		add.call(stones.make_stone("village:%d,%d" % [center.x, center.y], ("%s (capital)" if capital else "%s") % town_name, center + (L["waystone"] as Vector2i)))
 
-	# The square: benches by the fire, flowers at its corners, hay by the stall.
-	decor.call(Prop.Decor.BENCH, center + Vector2i(5, 2), 8.0)
-	decor.call(Prop.Decor.BENCH, center + Vector2i(2, 5), 8.0)
-	decor.call(Prop.Decor.FLOWER_BED, center + Vector2i(2, 2), 6.0)
-	decor.call(Prop.Decor.FLOWER_BED, center + Vector2i(-2, -2), 6.0)
-	decor.call(Prop.Decor.STONE_PLANTER, center + Vector2i(2, -2), 8.0)
-	decor.call(Prop.Decor.HAY_BALE, center + Vector2i(-6, -4), 10.0)
-	decor.call(Prop.Decor.CART, center + Vector2i(-7, -2), 14.0)
-	# The warden's corner: an anvil and a rack of arms (a full smithy is a
-	# village project).
-	decor.call(Prop.Decor.ANVIL, center + Vector2i(-4, 6), 10.0)
-	decor.call(Prop.Decor.WEAPON_RACK, center + Vector2i(-6, 6), 10.0)
+	# The square's dressing, by plan.
+	for entry: Array in L["dressing"]:
+		decor.call(entry[0], center + (entry[1] as Vector2i), float(entry[2]) if entry.size() > 2 else 8.0)
 	# A field outside, its rows tilled, a scarecrow and hay at its edge.
 	var field_quarter: Vector2i = [Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)][random.randi_range(0, 2 if castle else 3)]
 	var field := Vector2i(field_quarter.x * 15, field_quarter.y * 15)
@@ -353,10 +498,14 @@ func _build(center: Vector2i) -> Array:
 	decor.call(Prop.Decor.HAY_BALE, center + field + Vector2i(-1, 1), 10.0)
 	decor.call(Prop.Decor.HAY_BALE, center + field + Vector2i(-1, 2), 10.0)
 
-	# Lanterns along the roads.
-	for distance in [4, 9, 13]:
-		for side: Vector2i in [Vector2i(2, distance), Vector2i(-2, -distance), Vector2i(distance, -2), Vector2i(-distance, 2)]:
-			var lantern := Prop.create_decor(Prop.Decor.LANTERN, _at(center + side), 5.0)
+	# Lanterns along the roads, staggered from side to side.
+	for distance in [6, 12]:
+		var flip := 1 if distance == 6 else -1
+		for side: Vector2i in [Vector2i(2 * flip, distance), Vector2i(-2 * flip, -distance), Vector2i(distance, -2 * flip), Vector2i(-distance, 2 * flip)]:
+			var lamp_at := _dry_near(center + side, 1)
+			if lamp_at == NO_CELL:
+				continue
+			var lantern := Prop.create_decor(Prop.Decor.LANTERN, _at(lamp_at), 5.0)
 			lantern.add_light(0.9, 1.5)
 			add.call(lantern)
 	# Signposts where the roads leave the village, pointing to what is near.
@@ -370,14 +519,18 @@ func _build(center: Vector2i) -> Array:
 		elif (road[1] as Vector2).distance_to(Vector2(center)) < 1.0:
 			t = 1.0 - (WorldGenerator.VILLAGE_RADIUS + 3.0) / length
 		if t > 0.0:
-			var spot := _beside_road(road, t)
-			add.call(Signpost.create(_at(spot), spot, site_book))
-			exits += 1
+			# Beside the road, on dry ground (never out in a stream).
+			var spot := _dry_near(_beside_road(road, t))
+			if spot != NO_CELL:
+				add.call(Signpost.create(_at(spot), spot, site_book))
+				exits += 1
 	if exits == 0:
-		add.call(Signpost.create(_at(center + Vector2i(3, 15)), center + Vector2i(3, 15), site_book))
-	add.call(Prop.create_decor(Prop.Decor.BANNER, _at(center + Vector2i(2, -6)), 5.0))
+		var spot := _dry_near(center + Vector2i(3, 15))
+		if spot != NO_CELL:
+			add.call(Signpost.create(_at(spot), spot, site_book))
+	add.call(Prop.create_decor(Prop.Decor.BANNER, _at(center + (L["banner"] as Vector2i)), 5.0))
 	# The race post: a gold banner where the village's mount race starts.
-	var post_at := _at(center + Vector2i(-6, -7))
+	var post_at := _at(center + (L["race"] as Vector2i))
 	var course_key := "race:%d,%d" % [center.x, center.y]
 	var race_post := Prop.create_decor(Prop.Decor.BANNER, post_at, 5.0, "Race the village course", func(player: Player) -> void:
 		var problem := RaceCourse.start(player, course_key, post_at, RaceCourse.plan(_world, center, post_at))
@@ -390,7 +543,7 @@ func _build(center: Vector2i) -> Array:
 	# The project board, and whatever the village has built with your help.
 	var projects := _projects()
 	var asking := projects.current(center) if projects else ""
-	var project_board := Prop.create_decor(Prop.Decor.SIGNPOST, _at(center + Vector2i(-7, 3)), 6.0,
+	var project_board := Prop.create_decor(Prop.Decor.SIGNPOST, _at(center + (L["project"] as Vector2i)), 6.0,
 		("Village project: %s" % VillageProjects.PROJECTS[asking]["name"]) if asking != "" else "Read the village's story", func(_player: Player) -> void:
 			Events.project_board_opened.emit(center)
 	)
@@ -430,7 +583,7 @@ func _build(center: Vector2i) -> Array:
 					SaveGame.request_save()
 				, "", people)
 			)
-			doors.append(_at(center + spot, Vector2(0, 10)))
+			doors.append(house.door_spot())
 			if people == "human":
 				HouseStyles.dress(house, tile)
 			else:
@@ -442,9 +595,10 @@ func _build(center: Vector2i) -> Array:
 				var smoke := ChimneySmoke.new()
 				smoke.position = house.sprite().position + (chimney as Vector2)
 				house.add_child(smoke)
-			for k in range(-1, 2):
-				used[center + spot + Vector2i(k, 0)] = true
-				used[center + spot + Vector2i(k, 1)] = true
+			# The walls, the roof rising behind them, and the step.
+			for k in range(-2, 3):
+				for row in range(-3, 1):
+					used[center + spot + Vector2i(k, row)] = true
 			# A yard: a fence along its front with a gap at the door, a
 			# garden or flowers to one side, barrels and crates to the other,
 			# and a lamp at the gate.
@@ -574,6 +728,7 @@ func _build(center: Vector2i) -> Array:
 			_build_project(project, plot, center, add)
 	PropSpacing.untangle(placed, {}, func(c: Vector2i) -> bool:
 		return _world.generator.is_dry_land(c) and not _world.generator.tile_type_at(c) in [T.PATH, T.TRACK])
+	Prop.join_runs(placed)
 	for node: Node in placed:
 		if node.get_parent() == null:
 			add_child(node)

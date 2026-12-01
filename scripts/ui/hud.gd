@@ -129,6 +129,11 @@ func setup(player: Player) -> void:
 	ego_bar.setup(player)
 	ego_bar.position = Vector2(4.0, 96.0)
 	add_child(ego_bar)
+	# Pride pressing in at the edges of the screen, from Vain on.
+	var pulse := EgoPulse.new()
+	pulse.setup(player)
+	add_child(pulse)
+	move_child(pulse, 0)
 	_death_message.visible = false
 	_banner.visible = false
 	_refresh()

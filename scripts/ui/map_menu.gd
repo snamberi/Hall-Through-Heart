@@ -20,6 +20,10 @@ const ICONS := {
 	"farmstead": [Color("d8b070"), "Abandoned farmstead"], "library": [Color("c8a070"), "Ruined library"],
 	"dojo": [Color("e8a060"), "Dojo"], "orphanage": [Color("f4f0e8"), "Saint Lull's House"], "bunker": [Color("a08060"), "A grassy hatch"],
 	"promise_stone": [Color("f0e0b0"), "Promise Stone"],
+	"gate": [Color("b07af0"), "Gate"], "goblin": [Color("8ad06a"), "Goblin camp"], "hermit": [Color("c8b080"), "Hermit's hut"],
+	"castle": [Color("c8c4d0"), "Castle"], "quest": [Color("ffd060"), "Errand"], "building": [Color("8fd66a"), "Your building"],
+	"battlefield": [Color("c8c4b8"), "Old battlefield"], "hunters_lodge": [Color("c89a6a"), "Hunter's lodge"], "witch_hut": [Color("8ad06a"), "Witch's hut"],
+	"old_mine": [Color("b4b0bd"), "Old mine"], "landmark": [Color("f0c040"), "Landmark"],
 }
 
 ## A marker kind's name, for any kind (unknown ones are named from their id).
@@ -29,14 +33,16 @@ static func marker_name(kind: String) -> String:
 
 ## Marker kinds by group, for the legend and its filters.
 const GROUPS := [
-	["places", "Settlements", ["village", "temple", "home", "farmstead"]],
+	["places", "Settlements", ["village", "castle", "temple", "home", "building", "farmstead", "hermit"]],
 	["travel", "Travel", ["waystone", "portal", "checkpoint"]],
-	["danger", "Danger", ["lair", "boss", "bounty", "dungeon", "graveyard"]],
+	["quests", "Quests", ["quest", "bounty"]],
+	["danger", "Danger", ["lair", "boss", "gate", "goblin", "dungeon", "graveyard", "battlefield"]],
 	["treasure", "Treasure and trade", ["treasure", "shipwreck", "merchant", "altar"]],
-	["sights", "Ruins and sights", ["ruin", "shrine", "cave", "camp", "obelisk", "watchtower", "henge", "library", "dojo", "sky_shrine", "orphanage", "bunker", "promise_stone"]],
+	["sights", "Ruins and sights", ["ruin", "shrine", "cave", "camp", "obelisk", "watchtower", "henge", "library", "dojo", "sky_shrine", "orphanage", "bunker", "promise_stone", "hunters_lodge", "witch_hut", "old_mine", "landmark"]],
 	["life", "Creatures and people", ["monster", "animal", "npc", "pet"]],
 ]
-const VIEW := Vector2(870.0, 492.0)
+## The smallest the map's view gets; it grows to fill the window.
+const VIEW := Vector2(420.0, 260.0)
 const SIDE := 290.0
 
 ## Legend groups the player has hidden.
@@ -109,6 +115,7 @@ var _icons: Array = []
 var _colors: Dictionary = {}
 ## A place another screen asked to see: [tile, name], drawn ringed.
 var _marker: Array = []
+var _head: HBoxContainer
 
 ## Waiting for the map's next opening: [world position, name], or empty.
 static var _focus: Array = []
@@ -134,6 +141,7 @@ func _build() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 12)
 	content.add_child(head)
+	_head = head
 	head.add_child(UITheme.heading("MAP", 30))
 	_region = UITheme.label("", 16, UITheme.TEXT)
 	_region.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -168,11 +176,11 @@ func _build() -> void:
 	_view.mouse_filter = Control.MOUSE_FILTER_STOP
 	_view.gui_input.connect(_on_view_input)
 	_view.draw.connect(_draw_view)
-	# The land itself, blended smoothly between cells (its own filter, so
-	# the markers drawn over it stay crisp); drawn behind the view's marks.
+	# The land itself, in crisp pixels like the rest of the game; drawn
+	# behind the view's marks.
 	_ground = TextureRect.new()
 	_ground.show_behind_parent = true
-	_ground.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_ground.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_ground.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_ground.stretch_mode = TextureRect.STRETCH_SCALE
 	_ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -188,9 +196,16 @@ func _build() -> void:
 	side.add_theme_stylebox_override("panel", UITheme.card("card", 12))
 	side.custom_minimum_size.x = SIDE
 	row.add_child(side)
+	# The legend and the rest scroll when the window is short, so the map
+	# itself can have all the room there is.
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(SIDE - 24.0, 120.0)
+	side.add_child(scroll)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 5)
-	side.add_child(box)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(box)
 	box.add_child(UITheme.label("Legend", 16, UITheme.HEADING))
 	for group: Array in GROUPS:
 		var line := HBoxContainer.new()
@@ -301,7 +316,37 @@ func _build() -> void:
 	box.add_child(UITheme.label("Drag: move   Scroll: zoom", 14, UITheme.DIM))
 
 
+## Grows the map's view to fill the window: everything but the legend
+## column, the heading row and the frame round it.
+func _fill_window() -> void:
+	# The room the menus have (the holder fills it), less the margin the
+	# menu manager keeps clear for its top bar and hint: the map takes all
+	# of it, and its view takes all the map but the heading and legend.
+	var holder := get_parent() as Control
+	var window := holder.size if holder != null and holder.size.x > 0.0 else get_viewport().get_visible_rect().size
+	var whole := (window - Vector2(24.0, 70.0)).floor()
+	var frame := get_theme_stylebox("panel")
+	var pad := Vector2(frame.get_margin(SIDE_LEFT) + frame.get_margin(SIDE_RIGHT), frame.get_margin(SIDE_TOP) + frame.get_margin(SIDE_BOTTOM)) if frame else Vector2(40, 40)
+	var head_h := maxf(_head.get_combined_minimum_size().y, 36.0) if _head else 44.0
+	var hover_h := maxf(_hover.get_combined_minimum_size().y, 20.0)
+	var room := whole - pad - Vector2(SIDE + 12.0, head_h + 14.0 + hover_h + 4.0)
+	var size := Vector2(maxf(room.x, VIEW.x), maxf(room.y, VIEW.y)).floor()
+	custom_minimum_size = whole
+	if _view.custom_minimum_size != size:
+		_view.custom_minimum_size = size
+		_hover.custom_minimum_size.x = size.x
+		_dirty = true
+
+
+func _notification(what: int) -> void:
+	# The window changed size while the map is open: fill it again.
+	if what == NOTIFICATION_VISIBILITY_CHANGED or what == NOTIFICATION_RESIZED:
+		if is_visible_in_tree() and _view != null:
+			_fill_window.call_deferred()
+
+
 func refresh() -> void:
+	_fill_window()
 	if _world == null:
 		_world = player.get_parent().get_node("World")
 		_exploration = player.get_parent().get_node("Exploration")
@@ -595,7 +640,9 @@ func _draw_view() -> void:
 	var scale := _scale()
 	var need := Vector2i((_view.size / scale).ceil()) + Vector2i(2, 2)
 	var need_origin := Vector2i((_center - Vector2(need) / 2.0).floor())
-	var sub := clampi(int(scale / 3.0), 1, 4)
+	# As fine as one sample a tile, never more than two screen pixels each
+	# way to a sample at the closer zooms.
+	var sub := clampi(ceili(scale / 2.0), 1, Exploration.CELL)
 	var drawn := Rect2i(_drawn_origin, _drawn_cells)
 	if _dirty or sub != _drawn_sub or not drawn.encloses(Rect2i(need_origin, need)):
 		_dirty = false
@@ -666,11 +713,16 @@ func _draw_view() -> void:
 ## in, each read from its own tiles, so shores and borders run in curves
 ## rather than in squares; land a little lit where it rises.
 func _render(origin: Vector2i, cells: Vector2i, sub: int = 1) -> void:
-	_image = Image.create(cells.x * sub, cells.y * sub, false, Image.FORMAT_RGBA8)
+	var wide := cells.x * sub
+	var tall := cells.y * sub
+	_image = Image.create(wide, tall, false, Image.FORMAT_RGBA8)
 	var generator := _world.generator
 	var step := float(Exploration.CELL) / sub
-	for y in cells.y * sub:
-		for x in cells.x * sub:
+	# What each sample is: 0 unseen, 1 land, 2 water; for the coast lines.
+	var kinds := PackedByteArray()
+	kinds.resize(wide * tall)
+	for y in tall:
+		for x in wide:
 			var map_cell := origin + Vector2i(x / sub, y / sub)
 			if not _exploration.is_seen(map_cell):
 				# Unexplored: dark, with a faint texture so it reads as fog.
@@ -679,14 +731,35 @@ func _render(origin: Vector2i, cells: Vector2i, sub: int = 1) -> void:
 				continue
 			var tile := map_cell * Exploration.CELL + Vector2i(int((x % sub + 0.5) * step), int((y % sub + 0.5) * step))
 			var color: Variant = _colors.get(tile)
+			var type := generator.tile_type_at(tile)
 			if color == null:
-				var type := generator.tile_type_at(tile)
 				color = TerrainTiles.COLORS[type].lightened(0.12)
 				if generator.height_at(tile) > 0 and not type in TerrainTiles.HIGH:
 					color = (color as Color).lightened(0.08)
 				_colors[tile] = color
+			kinds[y * wide + x] = 2 if TerrainTiles.is_water(type) else 1
 			_image.set_pixel(x, y, color)
-	if _texture == null or _texture.get_size() != Vector2(cells):
+	# Coasts and river banks drawn as a line: the water's edge darkened, the
+	# land's edge lit, so shores read sharply at every zoom.
+	for y in tall:
+		for x in wide:
+			var here := kinds[y * wide + x]
+			if here == 0:
+				continue
+			var edge := false
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var nx := x + d.x
+				var ny := y + d.y
+				if nx < 0 or ny < 0 or nx >= wide or ny >= tall:
+					continue
+				var there := kinds[ny * wide + nx]
+				if there != 0 and there != here:
+					edge = true
+					break
+			if edge:
+				var c := _image.get_pixel(x, y)
+				_image.set_pixel(x, y, c.darkened(0.35) if here == 2 else c.lightened(0.18))
+	if _texture == null or _texture.get_size() != Vector2(wide, tall):
 		_texture = ImageTexture.create_from_image(_image)
 	else:
 		_texture.update(_image)
@@ -717,6 +790,37 @@ func _collect_icons(origin: Vector2i, cells: Vector2i, offset: Vector2, scale: f
 			var center: Variant = generator.village_center(Vector2i(rx, ry))
 			if center != null and _exploration.is_tile_seen(center):
 				_add_icon(to_view, center, "village")
+				if generator.has_castle(center):
+					_add_icon(to_view, center + Villages.CASTLE_SPOT, "castle")
+	# Goblin camps and hermits' huts, once seen.
+	var camps: Node = player.get_parent().get_node_or_null("GoblinCamps")
+	if camps and scale >= 2.0:
+		for pair: Array in [[int(camps.CAMP_REGION), "goblin"], [int(camps.HERMIT_REGION), "hermit"]]:
+			var size: int = pair[0]
+			var first := Vector2i((Vector2(first_tile) / size).floor())
+			var last := Vector2i((Vector2(last_tile) / size).ceil())
+			for gy in range(first.y, last.y + 1):
+				for gx in range(first.x, last.x + 1):
+					var at: Variant = camps.camp_center(Vector2i(gx, gy)) if pair[1] == "goblin" else camps.hermit_home(Vector2i(gx, gy))
+					if at != null and _exploration.is_tile_seen(at):
+						_add_icon(to_view, at, pair[1])
+	# Gates standing open in the world.
+	var gate_book: Gates = player.get_parent().get_node_or_null("Gates")
+	if gate_book:
+		for gate: Dictionary in gate_book.gates:
+			if not gate.get("broken", false) and gate.has("cell"):
+				var spot: Variant = gate["cell"]
+				var gate_cell: Vector2i = spot if spot is Vector2i else Vector2i(int(spot[0]), int(spot[1]))
+				_add_icon(to_view, gate_cell, "gate")
+	# Errands you have taken: marked at the village of the one who asked.
+	var errands: Errands = player.get_parent().get_node_or_null("Errands")
+	if errands:
+		for key: String in errands.taken:
+			var parts := key.split(":")
+			if parts.size() >= 2 and parts[0] == "villager":
+				var xy := parts[1].split(",")
+				if xy.size() == 2:
+					_add_icon(to_view, Vector2i(int(xy[0]), int(xy[1])) + Vector2i(2, -2), "quest")
 	if _exploration.is_tile_seen(Vector2i.ZERO):
 		_add_icon(to_view, Vector2i.ZERO, "temple")
 	# The Altar of Magic is known by rumour from the start.
@@ -727,10 +831,14 @@ func _collect_icons(origin: Vector2i, cells: Vector2i, offset: Vector2, scale: f
 			_add_icon(to_view, hunts.cell_of(spot), "treasure")
 	var stones: Waystones = player.get_parent().get_node_or_null("Waystones")
 	if stones:
+		# Every kind of stone woken: by the road, in villages, your own
+		# waygates (a village's sits under its own marker, so is left out).
 		for key: String in stones.known:
-			if not key.begins_with("waystone:"):
+			if key.begins_with("village:"):
 				continue
-			_add_icon(to_view, stones.cell_of(key), "waystone")
+			var stone_cell: Variant = stones.cell_of(key)
+			if stone_cell is Vector2i and stone_cell != Vector2i.MAX:
+				_add_icon(to_view, stone_cell, "waystone")
 	var bounties: Bounties = player.get_parent().get_node_or_null("Bounties")
 	if bounties:
 		for bounty: Dictionary in bounties.active:
@@ -741,8 +849,22 @@ func _collect_icons(origin: Vector2i, cells: Vector2i, offset: Vector2, scale: f
 	if last_death != null:
 		_icons.append([to_view.call(_world.world_to_cell(last_death)), "fell", _world.world_to_cell(last_death)])
 	var buildings: Buildings = player.get_parent().get_node("Buildings")
+	var home_cell := Vector2i.MAX
 	if not buildings.home.is_empty():
-		_add_icon(to_view, _world.world_to_cell(Vector2(buildings.home["position"][0], buildings.home["position"][1])), "home")
+		home_cell = _world.world_to_cell(Vector2(buildings.home["position"][0], buildings.home["position"][1]))
+		_add_icon(to_view, home_cell, "home")
+	# What you have built out in the world, one marker to each patch of
+	# ground (not the walls and floors, and not by your home).
+	var patches := {}
+	for record: Dictionary in buildings.records:
+		if record.get("where", "") != "world" or record["kind"] in ["ground", "wall", "floor"]:
+			continue
+		var cell := _world.world_to_cell(Vector2(float(record["x"]), float(record["y"])))
+		if home_cell != Vector2i.MAX and Vector2(cell - home_cell).length() < 14.0:
+			continue
+		patches[Vector2i((Vector2(cell) / 16.0).floor())] = cell
+	for patch: Vector2i in patches:
+		_add_icon(to_view, patches[patch], "building")
 
 
 ## Where you fell: a small pale skull.

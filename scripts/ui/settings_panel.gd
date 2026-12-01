@@ -92,6 +92,7 @@ func _ready() -> void:
 		_choice(page, "tracker_mode", "Quest tracker", [["full", "Full"], ["compact", "Compact"], ["off", "Off"]])
 		_check(page, "show_worn", "Show worn armour on the hotbar")
 		_check(page, "show_minimap", "Show the minimap")
+		_check(page, "show_own_name", "Show your name over your head")
 		_check(page, "damage_numbers", "Show damage numbers")
 		_choice(page, "wing_display", "Wings of flight", [["flight", "While flying"], ["always", "Always"], ["never", "Never"]], 130.0)
 		_check(page, "quest_arrows", "Arrows at the screen's edge to the waypoint, pins, bounties and treasure")

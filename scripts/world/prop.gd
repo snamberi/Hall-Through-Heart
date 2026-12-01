@@ -9,6 +9,13 @@ const REACH := 70.0
 const DECOR: Texture2D = preload("res://assets/sprites/decor.png")
 const DECOR_FRAMES := 94
 const DECOR_LIT: Texture2D = preload("res://assets/sprites/decor_lit.png")
+## Other views of pieces that can be turned (tools/generate_turned.py).
+const TURNED: Texture2D = preload("res://assets/sprites/decor_turned.png")
+enum Turned { FENCE_NS, FENCE_POST, PALISADE_NS, PALISADE_POST, BENCH_N, BENCH_E, CHAIR_N, CHAIR_E }
+## Facings: the way a seat faces, or for a fence south/north = running
+## east-west, east/west = running north-south.
+enum Facing { SOUTH, EAST, NORTH, WEST }
+const TURNABLE: Array[int] = [Decor.FENCE, Decor.PALISADE, Decor.BENCH, Decor.CHAIR]
 enum Decor { FLOOR, RUBBLE, STATUE, BRAZIER, BANNER, BONES, CRATE, BARREL, WELL, FENCE, LANTERN, STALL, SIGNPOST,
 	RUG, SHELF, PLANT_POT, TABLE, CHAIR, CANDLES, CAGE, TENT, OBELISK, PALISADE, SPIKE_TRAP, BALLISTA, SOIL, SCARECROW,
 	TORCH, FIREPLACE, WAYSTONE, WAYSTONE_LIT, GRAVESTONE, RUINED_TOWER, CART,
@@ -76,58 +83,114 @@ static func create(art: Art, at: Vector2, solid: float = 0.0, prompt: String = "
 	return prop
 
 
-## The peoples' buildings (tools/generate_houses.py): 128 x 128 frames drawn
+## The peoples' buildings (tools/generate_houses.py): 256 x 256 frames drawn
 ## at the size they stand, one row each for human, elf and dwarf houses
 ## (15 apiece) and a fourth for goblin tents; and the castle, 256 x 224.
+## Where each one's door, chimney and walls are is in house_art.gd.
 const HOUSES: Texture2D = preload("res://assets/sprites/houses.png")
 const CASTLE: Texture2D = preload("res://assets/sprites/castle.png")
 enum People { HUMAN, ELF, DWARF, GOBLIN }
 const HOUSE_VARIANTS := 15
+const HOUSE_ART := preload("res://scripts/world/house_art.gd")
 
 
 ## A building of one of the peoples, standing with its base on `at`.
 static func create_building(people: int, variant: int, at: Vector2, solid: float = 34.0, prompt: String = "", action: Callable = Callable()) -> Prop:
-	var prop := create(Art.HOUSE, at, solid, prompt, action)
+	var prop := create(Art.HOUSE, at, 0.0, prompt, action)
 	prop._sprite.texture = HOUSES
 	prop._sprite.hframes = HOUSE_VARIANTS
 	prop._sprite.vframes = 4
 	prop._sprite.frame = people * HOUSE_VARIANTS + posmod(variant, HOUSE_VARIANTS)
-	# The art stands on row 124 of its frame.
-	prop._sprite.position.y = -60.0 + 14.0
+	prop._sprite.position.y = HOUSE_ART.SPRITE_Y
 	prop.set_meta("building", people)
+	var key := "%d,%d" % [people, posmod(variant, HOUSE_VARIANTS)]
+	prop.set_meta("door", float(HOUSE_ART.DOORS.get(key, 0.0)))
+	if solid > 0.0:
+		prop.set_walls(HOUSE_ART.FOOTPRINTS.get(key, Rect2(-50, -10, 100, 24)))
 	return prop
 
 
-## The castle of a village with a king: its gate on `at`.
+const STRUCTURES: Texture2D = preload("res://assets/sprites/structures.png")
+const BANNERS: Texture2D = preload("res://assets/sprites/banners.png")
+const STRUCTURE_ART := preload("res://scripts/world/structure_art.gd")
+
+
+## One of the structures drawn at house scale (a market stall, a smithy, a
+## merchant's pavilion, a ruined watchtower, a mausoleum, a crypt's way
+## down, a shrine, a barn), its front's middle on `at`, solid over the
+## ground it covers unless `solid` is false.
+static func create_structure(kind: String, at: Vector2, solid: bool = true, prompt: String = "", action: Callable = Callable()) -> Prop:
+	var prop := create(Art.HOUSE, at, 0.0, prompt, action)
+	prop._sprite.texture = STRUCTURES
+	prop._sprite.hframes = STRUCTURE_ART.FRAMES.size()
+	prop._sprite.vframes = 1
+	prop._sprite.frame = int(STRUCTURE_ART.FRAMES[kind])
+	prop._sprite.position.y = STRUCTURE_ART.SPRITE_Y
+	prop.set_meta("structure", kind)
+	prop.set_meta("door", float(STRUCTURE_ART.DOORS.get(kind, 0.0)))
+	if solid:
+		prop.set_walls(STRUCTURE_ART.FOOTPRINTS[kind])
+	else:
+		prop.reach = maxf(prop.reach, 70.0)
+	return prop
+
+
+## Gives a building solid walls over the ground it stands on (a rectangle
+## relative to its position), and the reach to use its door from anywhere
+## along its front.
+func set_walls(footprint: Rect2) -> void:
+	for child in get_children():
+		if child is StaticBody2D:
+			remove_child(child)
+			child.queue_free()
+	var body := StaticBody2D.new()
+	var shape := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = footprint.size
+	shape.shape = box
+	shape.position = footprint.get_center()
+	body.add_child(shape)
+	add_child(body)
+	solid_radius = maxf(footprint.size.x, footprint.size.y) * 0.5
+	set_meta("footprint", footprint)
+	reach = maxf(reach, footprint.size.x * 0.5 + 34.0)
+
+
+## Where a building's door is (just before its step), beside its own
+## position; its parent is set at the origin of the world.
+func door_spot() -> Vector2:
+	return position + Vector2(float(get_meta("door", 0.0)), 24.0)
+
+
+## The castle of a village with a king: its gate on `at`. The art
+## (tools/generate_houses.py, castle()) is 512 x 384 with the gate's middle
+## at column 256 and the ground on row 376.
 static func create_castle(at: Vector2) -> Prop:
 	var prop := create(Art.HOUSE, at, 0.0)
 	prop._sprite.texture = CASTLE
 	prop._sprite.hframes = 1
 	prop._sprite.frame = 0
-	prop._sprite.position.y = -108.0 + 10.0
+	prop._sprite.position = Vector2(0.0, 10.0 - (376.0 - 192.0))
 	prop.set_meta("building", -1)
-	# Solid walls either side of the gate, which can be walked into.
 	var body := StaticBody2D.new()
-	for side: float in [-1.0, 1.0]:
+	# The walls and courtyard: the gate stands in the front wall's middle;
+	# the curtain wall runs 140 either side and 150 back.
+	for part: Array in [[Vector2(-92.0, 0.0), Vector2(148.0, 20.0)], [Vector2(92.0, 0.0), Vector2(148.0, 20.0)],
+			[Vector2(0.0, -78.0), Vector2(340.0, 140.0)]]:
 		var shape := CollisionShape2D.new()
 		var box := RectangleShape2D.new()
-		box.size = Vector2(96.0, 40.0)
+		box.size = part[1]
 		shape.shape = box
-		shape.position = Vector2(side * 70.0, -10.0)
+		shape.position = part[0]
 		body.add_child(shape)
-	var keep := CollisionShape2D.new()
-	var keep_box := RectangleShape2D.new()
-	keep_box.size = Vector2(240.0, 30.0)
-	keep.shape = keep_box
-	keep.position = Vector2(0, -46.0)
-	body.add_child(keep)
 	prop.add_child(body)
+	prop.reach = maxf(prop.reach, 260.0)
 	return prop
 
 
 ## Whether a prop is a house (old or new) for keeping plots clear of it.
 func is_house() -> bool:
-	return has_meta("building") or (_sprite != null and _sprite.texture == SHEET and _sprite.frame == Art.HOUSE)
+	return has_meta("building") or has_meta("structure") or (_sprite != null and _sprite.texture == SHEET and _sprite.frame == Art.HOUSE)
 
 
 ## Things lying flat on the floor cast no shadow.
@@ -140,6 +203,76 @@ const FLAT_DECOR: Array[int] = [Decor.FLOOR, Decor.RUBBLE, Decor.BONES, Decor.RU
 ## shares the wall's tile on purpose.
 func is_wall_dressing() -> bool:
 	return _sprite != null and _sprite.texture == DECOR and _sprite.frame in [Decor.IVY_WALL, Decor.WALL_CARVING, Decor.COBWEB, Decor.CHAINS, Decor.WALL_TORCH]
+
+
+## Turns a fence, palisade, bench or chair to face one of the four ways
+## (see Facing), showing the view drawn for it. `post` shows a fence's or
+## palisade's lone post (an end or a corner of a run).
+func set_facing(facing: int, post: bool = false) -> void:
+	if _sprite == null:
+		return
+	var art := base_decor()
+	if not art in TURNABLE:
+		return
+	set_meta("facing", facing)
+	var texture: Texture2D = DECOR
+	var frame := art
+	var mirrored := false
+	match art:
+		Decor.FENCE, Decor.PALISADE:
+			if post:
+				texture = TURNED
+				frame = Turned.FENCE_POST if art == Decor.FENCE else Turned.PALISADE_POST
+			elif facing in [Facing.EAST, Facing.WEST]:
+				texture = TURNED
+				frame = Turned.FENCE_NS if art == Decor.FENCE else Turned.PALISADE_NS
+		Decor.BENCH, Decor.CHAIR:
+			match facing:
+				Facing.NORTH:
+					texture = TURNED
+					frame = Turned.BENCH_N if art == Decor.BENCH else Turned.CHAIR_N
+				Facing.EAST, Facing.WEST:
+					texture = TURNED
+					frame = Turned.BENCH_E if art == Decor.BENCH else Turned.CHAIR_E
+					mirrored = facing == Facing.WEST
+	_sprite.texture = texture
+	_sprite.hframes = DECOR_FRAMES if texture == DECOR else Turned.size()
+	_sprite.frame = frame
+	_sprite.flip_h = mirrored
+
+
+## The decor this prop was made as, whatever view it shows now.
+func base_decor() -> int:
+	if has_meta("decor"):
+		return int(get_meta("decor"))
+	return _sprite.frame if _sprite != null and _sprite.texture == DECOR else -1
+
+
+## Joins fences and palisades among `props` into runs: each looks at its
+## neighbours of the same kind and runs east-west, north-south, or stands
+## as a post where the run turns a corner.
+static func join_runs(props: Array) -> void:
+	var cells := {}
+	for node: Variant in props:
+		var prop := node as Prop
+		if prop and prop.base_decor() in [Decor.FENCE, Decor.PALISADE]:
+			cells[Vector2i((prop.position / TILE_STEP).floor())] = prop
+	for cell: Vector2i in cells:
+		var prop: Prop = cells[cell]
+		var kind := prop.base_decor()
+		var same := func(step: Vector2i) -> bool:
+			return cells.has(cell + step) and (cells[cell + step] as Prop).base_decor() == kind
+		var across: bool = same.call(Vector2i.LEFT) or same.call(Vector2i.RIGHT)
+		var along: bool = same.call(Vector2i.UP) or same.call(Vector2i.DOWN)
+		if across and along:
+			prop.set_facing(Facing.SOUTH, true)
+		elif along:
+			prop.set_facing(Facing.EAST)
+		elif across:
+			prop.set_facing(Facing.SOUTH)
+
+
+const TILE_STEP := 44.0
 
 
 ## Lies flat on the ground (rugs, soil, rubble, bones, doors in the
@@ -170,6 +303,11 @@ func _ready() -> void:
 		z_index = mini(z_index, -5)
 		if _sprite:
 			_sprite.remove_from_group("occluders")
+	# A portal stone lies flat but its swirl still turns in it.
+	if _sprite and _sprite.texture == SHEET and _sprite.frame == Art.PORTAL:
+		var swirl := PortalFX.new()
+		swirl.position = Vector2(0, -24)
+		add_child(swirl)
 	if z_index < 0 or _sprite == null:
 		return
 	var flat: Array[int] = FLAT_DECOR if _sprite.texture == DECOR else FLAT_ART if _sprite.texture == SHEET else NOT_FLAT
@@ -181,10 +319,7 @@ func _ready() -> void:
 			_sprite.material = Wind.still
 	if _sprite.texture == DECOR and _sprite.frame == Decor.BANNER:
 		_sprite.material = Wind.material
-	elif _sprite.texture == SHEET and _sprite.frame == Art.PORTAL:
-		var swirl := PortalFX.new()
-		swirl.position = Vector2(0, -24)
-		add_child(swirl)
+
 
 
 ## The ruins of the dead god (tools/generate_ruins.py): big pieces, each
@@ -226,6 +361,17 @@ static func create_decor(index: int, at: Vector2, solid: float = 0.0, prompt: St
 	prop._sprite.texture = DECOR
 	prop._sprite.hframes = DECOR_FRAMES
 	prop._sprite.frame = index
+	prop.set_meta("decor", index)
+	# Banners and hangings stir in the wind, frame by frame.
+	if index == Decor.BANNER or index == Decor.ELF_HANGING:
+		prop._sprite.texture = BANNERS
+		prop._sprite.hframes = ClothFlap.FRAMES
+		prop._sprite.vframes = 2
+		var flap := ClothFlap.new()
+		flap.sprite = prop._sprite
+		flap.row = 0 if index == Decor.BANNER else 1
+		prop._sprite.frame = flap.row * ClothFlap.FRAMES
+		prop.add_child(flap)
 	# Crates and barrels found in the world can be smashed open.
 	if index == Decor.CRATE or index == Decor.BARREL:
 		prop.hits_left = 1 if index == Decor.CRATE else 2

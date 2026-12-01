@@ -293,6 +293,9 @@ func enter(gate: Dictionary) -> void:
 			at += Vector2i(0, signi(b.y - at.y)) if at.y != b.y else Vector2i(signi(b.x - at.x), 0)
 			for k in range(-1, 2):
 				floor_cells[at + Vector2i(k, 0)] = TerrainTiles.Type.PATH if not red else floor_type
+	# The chambers between the first and the master's each take a shape.
+	for index in range(1, count - 1):
+		RoomEvents.shape(floor_cells, rects[index], random, floor_type)
 	for cell: Vector2i in floor_cells.keys():
 		for dy in range(-1, 2):
 			for dx in range(-1, 2):
@@ -310,17 +313,26 @@ func enter(gate: Dictionary) -> void:
 	for index in range(1, count):
 		var rect := rects[index]
 		var last := index == count - 1
+		var chamber_enemies: Array = []
 		for i in random.randi_range(4, 6) + ORDER.find(rank):
-			var spot := room.cell_position(rect.position + Vector2i(random.randi_range(2, rect.size.x - 3), random.randi_range(2, rect.size.y - 3)))
+			var cell := rect.position + Vector2i(random.randi_range(2, rect.size.x - 3), random.randi_range(2, rect.size.y - 3))
+			for attempt in 10:
+				if room.is_floor(cell) and room.cells[cell] != TerrainTiles.Type.DEEP_WATER:
+					break
+				cell = rect.position + Vector2i(random.randi_range(2, rect.size.x - 3), random.randi_range(2, rect.size.y - 3))
+			var spot := room.cell_position(cell)
 			var enemy := _spawner.spawn_at(spot, level, Enemy.Rank.ELITE if random.randf() < 0.12 + 0.03 * ORDER.find(rank) else Enemy.Rank.NORMAL, kinds[random.randi_range(0, kinds.size() - 1)])
 			if enemy:
 				room.enemies.append(enemy)
+				chamber_enemies.append(enemy)
+		if not last:
+			RoomEvents.dress(_instances, room, rect, chamber_enemies, level, random, _spawner, _player)
 		for k in 2:
 			var brazier := Prop.create_decor(Prop.Decor.BRAZIER if not red else Prop.Decor.LANTERN, room.cell_position(rect.position + Vector2i(1 + k * (rect.size.x - 3), 1)), 10.0)
 			brazier.add_light(0.9, 1.6, (data["color"] as Color).lightened(0.3) if not red else Color(1.0, 0.4, 0.35))
 			room.add_prop(brazier)
 		if last:
-			_spawn_master(room, rank, room.cell_position(rect.get_center() + Vector2i(0, -2)), level, kinds, red)
+			_spawn_master(room, rank, room.cell_position(rect.get_center() + Vector2i(0, -2)), level, kinds, red, rect)
 	for k in random.randi_range(4, 8):
 		var rect := rects[random.randi_range(0, count - 1)]
 		var piece: int = [Prop.Decor.BONES, Prop.Decor.RUBBLE, Prop.Decor.STONE_SHARD, Prop.Decor.CANDLES][random.randi_range(0, 3)]
@@ -337,7 +349,7 @@ func enter(gate: Dictionary) -> void:
 		Voices.pact(get_tree(), "%s-RANK GATE" % rank, ["Defeat the gate's master to close it."])
 
 
-func _spawn_master(room: Room, rank: String, at: Vector2, level: int, kinds: Array, red: bool) -> void:
+func _spawn_master(room: Room, rank: String, at: Vector2, level: int, kinds: Array, red: bool, chamber := Rect2i()) -> void:
 	var data: Dictionary = RANKS[rank]
 	var master: Enemy = null
 	if rank == "S":
@@ -365,6 +377,9 @@ func _spawn_master(room: Room, rank: String, at: Vector2, level: int, kinds: Arr
 	_master = master
 	LightPillar.spawn(room, at, data["color"])
 	master.died.connect(_on_master_fallen.bind(rank, red))
+	# The master waits behind a great door in its own chamber.
+	if chamber.size != Vector2i.ZERO:
+		BossChamber.seal(room, chamber, master, _player, Color("e03a3a") if red else data["color"])
 
 
 ## A Monarch: the strongest form of a great boss, crowned and three times
@@ -521,42 +536,24 @@ class GateTear:
 		light.texture_scale = 2.2
 		light.position = Vector2(0, -50)
 		add_child(light)
+		# The tear: a rippling rim in the rank's colour round a dark heart
+		# with arms of light winding in, drawn frame by frame.
+		var row := 7
+		if not gate.is_empty():
+			row = 6 if gate["red"] else Gates.ORDER.find(gate["rank"])
+		var tear := FxSheet.make(FxSheet.GATE, 8, maxi(row, 0), 8.0)
+		tear.position = Vector2(0, -52)
+		tear.show_behind_parent = true
+		add_child(tear)
 
 	func _process(_delta: float) -> void:
 		queue_redraw()
 
 	func _draw() -> void:
+		# The tear itself is a frame animation (assets/effects/gate.png);
+		# only the rank's letter is drawn here.
 		var t := Time.get_ticks_msec() / 1000.0
-		# A scorch on the ground under it.
-		draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.4))
-		draw_circle(Vector2.ZERO, 34.0, Color(0, 0, 0, 0.35))
-		draw_set_transform(Vector2.ZERO)
-		# The tear: rows of an upright oval, a ragged rim that ripples.
 		var top := -104.0
-		var height := 100.0
-		for row in int(height):
-			var y := top + row
-			var share := float(row) / height
-			var half := 22.0 * sqrt(maxf(1.0 - pow((share - 0.5) * 2.0, 2.0), 0.0))
-			var wobble := roundf(sin(t * 4.0 + row * 0.35) * 1.5)
-			var left := roundf(-half + wobble)
-			var right := roundf(half + wobble)
-			if right - left < 2.0:
-				continue
-			draw_rect(Rect2(left, y, right - left, 1), Color(0.03, 0.02, 0.06, 0.95))
-			# Swirling bands inside.
-			var band := fmod(row * 0.13 + t * 1.2, 1.0)
-			if band < 0.18:
-				draw_rect(Rect2(left + 3.0, y, maxf(right - left - 6.0, 0.0), 1), Color(_color, 0.22))
-			draw_rect(Rect2(left - 2.0, y, 3, 1), _rim)
-			draw_rect(Rect2(right - 1.0, y, 3, 1), _rim)
-			draw_rect(Rect2(left - 3.0, y, 1, 1), Color(_rim.lightened(0.4), 0.6))
-		# Snow in a red gate; sparks off any gate.
-		for k in 12:
-			var phase := fmod(t * 0.35 + k / 12.0, 1.0)
-			var spot := Vector2(roundf(sin(k * 3.1 + t * 0.7) * 30.0), roundf(top + height - phase * (height + 30.0)))
-			var colour := Color(0.95, 0.97, 1.0) if not gate.is_empty() and gate.get("red", false) else _color.lightened(0.3)
-			draw_rect(Rect2(spot, Vector2(2, 2) if k % 3 == 0 else Vector2(1, 1)), Color(colour, 0.85 * (1.0 - phase)))
 		# The rank's letter over it.
 		var font := UITheme.bold()
 		var bob := roundf(sin(t * 2.0) * 2.0)

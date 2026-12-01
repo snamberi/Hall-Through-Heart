@@ -82,6 +82,15 @@ def improved(name, rig, size, cap=None):
             for group, data in out.items()}, scale
 
 
+def _hand_drawn():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import monsters as M
+    return set(M.NAMES)
+
+
+HAND_DRAWN = _hand_drawn()
+
+
 def monsters():
     """Every monster (generate_art.MONSTERS) and the husk drawn at its own
     size; writes scripts/enemies/drawn_sizes.gd with the size each was
@@ -91,8 +100,9 @@ def monsters():
     drawn = {}
     import generate_predators
     for name, (rig, order, animations) in GA.MONSTERS.items():
-        if name in generate_predators.NAMES:
-            # Drawn pixel by pixel at their own size by generate_predators.py.
+        if name in generate_predators.NAMES or name in HAND_DRAWN:
+            # Drawn pixel by pixel at their own size by generate_predators.py
+            # or one by one in tools/monsters/.
             drawn[name] = table.get(name, 1.0)
             continue
         sheet, size = _native_sheet(name, rig, order, animations, table)

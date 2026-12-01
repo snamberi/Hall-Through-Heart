@@ -31,7 +31,10 @@ static func untangle(placed: Array, taken: Dictionary = {}, free_land: Callable 
 		var reach := _reach(prop)
 		# Buildings stand where they were planned: villagers' doors and
 		# saved homes are tied to them.
-		if _fits(cell, reach, taken) or prop.is_house():
+		# Nothing stands in the water: a prop planned onto it is moved to
+		# dry ground close by like any other clash, or left out.
+		var dry := not free_land.is_valid() or bool(free_land.call(cell))
+		if (_fits(cell, reach, taken) and dry) or prop.is_house():
 			_claim(cell, reach, taken)
 			continue
 		var moved := false
@@ -77,6 +80,12 @@ static func _reach(prop: Prop) -> Rect2i:
 	if prop.has_meta("building") and int(prop.get_meta("building")) < 0:
 		return Rect2i(-3, -2, 7, 3)
 	if prop.is_house():
+		if prop.has_meta("footprint"):
+			var walls: Rect2 = prop.get_meta("footprint")
+			var left := floori((walls.position.x + 6.0) / TILE)
+			var right := floori((walls.end.x - 6.0) / TILE)
+			# The rows behind the walls are under the roof.
+			return Rect2i(left, -3, right - left + 1, 4)
 		return Rect2i(-1, -2, 3, 4)
 	if prop.solid_radius >= 22.0:
 		return Rect2i(-1, -1, 3, 3)

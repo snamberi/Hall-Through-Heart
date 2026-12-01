@@ -309,7 +309,7 @@ func placement_problem(kind: String, at: Vector2) -> String:
 		return "This goes inside a house"
 	else:
 		var world: World = get_parent().get_node("World")
-		var reach := 1 if kind == "house" else 0
+		var reach := 2 if kind == "house" else 0
 		for y in range(-reach, reach + 1):
 			for x in range(-reach, reach + 1):
 				if not world.generator.is_dry_land(world.world_to_cell(at) + Vector2i(x, y)):
@@ -317,12 +317,14 @@ func placement_problem(kind: String, at: Vector2) -> String:
 	var taken := _tile_taken(kind, at, place)
 	if taken != "":
 		return taken
-	var gap := 90.0 if kind == "house" else 30.0 if _instances.is_inside() else 40.0
+	var gap := 120.0 if kind == "house" else 30.0 if _instances.is_inside() else 40.0
 	if not KINDS[kind].get("flat", false):
 		for group: String in ["props", "npcs", "resource_nodes", "crafting_tables"]:
 			for node in get_tree().get_nodes_in_group(group):
 				if node.global_position.distance_to(at) < gap and not (node is Prop and node.get_meta("flat", false)):
 					return "Something is in the way"
+	if kind == "house" and Rect2(at + Vector2(-80, -40), Vector2(160, 62)).has_point(_player.global_position):
+		return "You are standing there"
 	if at.distance_to(_player.global_position) < 30.0 and KINDS[kind]["solid"] > 0.0:
 		return "You are standing there"
 	return ""
@@ -367,7 +369,7 @@ func _tile_taken(kind: String, at: Vector2, place: String) -> String:
 
 ## Sets a building down. The caller has already checked placement_problem.
 ## `flip` mirrors it left to right.
-func place(kind: String, at: Vector2, item_id: String = "", flip: bool = false) -> void:
+func place(kind: String, at: Vector2, item_id: String = "", flip: bool = false, facing: int = 0) -> void:
 	if not kind in ["ground", "wall"]:
 		Events.codex_event.emit("built", 1)
 	var where := current_place()
@@ -377,6 +379,8 @@ func place(kind: String, at: Vector2, item_id: String = "", flip: bool = false) 
 		record["name"] = "Your Waygate" if count == 0 else "Your Waygate %d" % (count + 1)
 	if flip:
 		record["flip"] = true
+	if facing != 0:
+		record["facing"] = facing
 	if kind in ["ground", "wall"]:
 		_place_tile(kind, _world().world_to_cell(at), item_id)
 		return
@@ -564,6 +568,8 @@ func take_down(record: Dictionary) -> String:
 		_props[record["id"]].queue_free()
 	_props.erase(record["id"])
 	records.erase(record)
+	if record["kind"] in ["fence", "palisade"]:
+		rejoin_runs()
 	if record["kind"] == "trophy_stand":
 		apply_trophies()
 	if record["kind"] == "waygate":
@@ -832,12 +838,15 @@ func _spawn(record: Dictionary) -> void:
 		art.vframes = 4
 		art.frame = Prop.People.HUMAN * Prop.HOUSE_VARIANTS + int(HOUSE_ART[tier])
 		art.scale = Vector2.ONE
-		art.position.y = -46.0
+		art.position.y = Prop.HOUSE_ART.SPRITE_Y
 		prop.set_meta("building", Prop.People.HUMAN)
+		var key := "%d,%d" % [Prop.People.HUMAN, int(HOUSE_ART[tier])]
+		prop.set_meta("door", float(Prop.HOUSE_ART.DOORS.get(key, 0.0)))
+		prop.set_walls(Prop.HOUSE_ART.FOOTPRINTS.get(key, Rect2(-50, -10, 100, 24)))
 		if not in_room:
 			var world: World = get_parent().get_node("World")
 			HouseStyles.dress(prop, world.tile_type_at_position(at), str(record.get("style", "")))
-		prop.reach = 110.0 + 20.0 * (int(record.get("tier", 1)) - 1)
+		prop.reach = maxf(prop.reach, 110.0 + 20.0 * (int(record.get("tier", 1)) - 1))
 	if record["kind"] == "table":
 		prop.add_to_group("crafting_tables")
 	if record["kind"] == "chest":
@@ -845,12 +854,32 @@ func _spawn(record: Dictionary) -> void:
 		label_chest(record)
 	if record.get("flip", false) and prop.sprite():
 		prop.sprite().flip_h = true
+		# A house turned round: its walls and door are mirrored too.
+		if prop.has_meta("footprint"):
+			var walls: Rect2 = prop.get_meta("footprint")
+			prop.set_walls(Rect2(-walls.end.x, walls.position.y, walls.size.x, walls.size.y))
+			prop.set_meta("door", -float(prop.get_meta("door", 0.0)))
+	# Turned when placed (R), and fences joined to their neighbours.
+	if record.has("facing"):
+		prop.set_facing(int(record["facing"]))
 	_props[record["id"]] = prop
 	if in_room:
 		_instances.room.add_prop(prop)
 		_room_props.append(prop)
 	else:
 		add_child(prop)
+	if record["kind"] in ["fence", "palisade"]:
+		rejoin_runs()
+
+
+## Joins the player's own fences and palisades into runs again (after one
+## is placed or taken down).
+func rejoin_runs() -> void:
+	var runs: Array = []
+	for record in records:
+		if record["kind"] in ["fence", "palisade"] and is_instance_valid(_props.get(record["id"])):
+			runs.append(_props[record["id"]])
+	Prop.join_runs(runs)
 
 
 ## A waygate joins the waystones as a stone already awake, named for the
@@ -952,8 +981,44 @@ func _use(player: Player, record: Dictionary) -> void:
 			if day_night.is_night():
 				day_night.time = 0.3
 			Events.checkpoint_set.emit(at, "home")
-			Events.announcement.emit("HOME SET", "Press H to recall here")
+			# Home comfort: what is round the bed makes the rest better.
+			var comfort := comfort_of(record)
+			player.buffs.add("well_rested", "Well Rested", 600.0 + 240.0 * comfort, {"xp_gain": {"flat": 0.1}, "health_regen": {"flat": 2.0}})
+			if comfort > 0:
+				player.buffs.add("home_comfort", "Comfort %d" % comfort, 1800.0, {"xp_gain": {"flat": 0.03 * comfort},
+					"health_regen": {"flat": 0.6 * comfort}, "max_health": {"percent": 0.02 * comfort}})
+			Events.announcement.emit("HOME SET", "Comfort %d / %d%s  -  press H to recall here" % [comfort, COMFORT_MAX,
+				"" if comfort >= COMFORT_MAX else "  (furnish round the bed for more)"])
 			SaveGame.request_save()
+
+
+## Home comfort: furnishings near a bed, each kind counted once (two
+## chairs), make a home: two points a level, up to COMFORT_MAX.
+const COMFORT := {"rug": 1.0, "bookshelf": 1.0, "potted_plant": 1.0, "dining_table": 1.0, "chair": 1.0, "candles": 1.0,
+	"wall_banner": 1.0, "stone_statue": 1.0, "brazier": 1.0, "fireplace": 2.0, "cupboard": 1.0, "flower_bed": 1.0, "bench": 1.0,
+	"fountain": 2.0, "trophy_stand": 1.0, "stone_planter": 1.0, "torch": 0.5, "lantern_post": 1.0, "chest": 0.5, "table": 0.5}
+const COMFORT_MAX := 5
+const COMFORT_REACH := 7.0
+
+
+func comfort_of(bed: Dictionary) -> int:
+	var points := 0.0
+	var counted := {}
+	var bed_at := Vector2(float(bed["x"]), float(bed["y"]))
+	# Rooms keep cells; the world keeps positions.
+	var reach := COMFORT_REACH if bed["where"] != "world" else COMFORT_REACH * TerrainTiles.TILE_SIZE
+	for record: Dictionary in records:
+		var kind: String = record["kind"]
+		if record == bed or record["where"] != bed["where"] or not COMFORT.has(kind):
+			continue
+		if Vector2(float(record["x"]), float(record["y"])).distance_to(bed_at) > reach:
+			continue
+		var seen := int(counted.get(kind, 0))
+		if seen >= (2 if kind == "chair" else 1):
+			continue
+		counted[kind] = seen + 1
+		points += float(COMFORT[kind])
+	return mini(floori(points / 2.0), COMFORT_MAX)
 
 
 # --- a shared world (Net): what is built is built for everyone

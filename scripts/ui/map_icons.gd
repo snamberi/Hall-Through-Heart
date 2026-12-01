@@ -8,7 +8,9 @@ const SHEET: Texture2D = preload("res://assets/icons/map.png")
 const CELL := 22
 const KINDS: Array[String] = ["village", "ruin", "shrine", "cave", "lair", "portal", "camp", "waystone", "obelisk", "merchant", "shipwreck", "treasure",
 	"boss", "dungeon", "bounty", "temple", "home", "checkpoint", "player", "animal", "monster", "pet", "npc", "chest", "altar",
-	"watchtower", "graveyard", "henge", "farmstead", "library", "dojo", "orphanage", "bunker", "promise_stone", "colossus", "arches"]
+	"watchtower", "graveyard", "henge", "farmstead", "library", "dojo", "orphanage", "bunker", "promise_stone", "colossus", "arches",
+	"gate", "goblin", "hermit", "castle", "quest", "building",
+	"battlefield", "hunters_lodge", "witch_hut", "old_mine", "landmark"]
 
 static var _textures: Dictionary = {}
 

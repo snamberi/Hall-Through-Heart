@@ -75,6 +75,9 @@ func _card(bounty: Dictionary, action: String, on_press: Callable, disabled: boo
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(text)
 	text.add_child(UITheme.heading(bounty["name"], 17))
+	var known := Bounties.trait_text(bounty)
+	if known != "" or bounty.get("fled", false):
+		text.add_child(UITheme.label(("Known to be %s" % known if known != "" else "") + ("  -  fled wounded" if bounty.get("fled", false) else ""), 13, UITheme.BAD))
 	text.add_child(UITheme.label("Level %d Champion%s" % [bounty["level"], "  -  " + where if where != "" else ""], 13, UITheme.DIM))
 	text.add_child(UITheme.label("%d gold, %d XP, and a fine piece of gear" % [bounty["gold"], bounty["xp"]], 13, UITheme.GOOD))
 	var button := UITheme.button(action, on_press, 100.0)

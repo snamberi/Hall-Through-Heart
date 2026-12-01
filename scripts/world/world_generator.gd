@@ -381,7 +381,7 @@ func village_near(cell: Vector2i) -> Variant:
 ## Capitals are bigger: more houses on a wider clearing.
 const CAPITAL_RADIUS := 22.0
 const CAPITAL_CHANCE := 0.18
-const CASTLE_CHANCE := 0.10
+const CASTLE_CHANCE := 0.05
 
 
 func _village_roll(center: Vector2i, salt: int) -> float:
@@ -411,9 +411,23 @@ func is_capital(center: Vector2i) -> bool:
 	return center != first_village() and _village_roll(center, 2) < CAPITAL_CHANCE
 
 
-## One village in ten has a castle where the king sometimes stays.
+## One village in twenty has a castle where the king sometimes stays.
 func has_castle(center: Vector2i) -> bool:
 	return village_culture(center) == "human" and _village_roll(center, 3) < CASTLE_CHANCE / 0.62
+
+
+## How a village's middle is laid out, the same each visit:
+##   "ring"     the roads cross inside a ring of paving round the square
+##   "market"   a paved market square where the roads meet
+##   "fountain" a round paved plaza with a fountain in the middle
+##   "green"    a village green, the roads crossing it, a monument at its heart
+const SQUARE_PLANS: Array[String] = ["ring", "market", "fountain", "green"]
+
+
+func village_plan(center: Vector2i) -> String:
+	if center == first_village():
+		return "ring"
+	return SQUARE_PLANS[int(_village_roll(center, 5) * SQUARE_PLANS.size()) % SQUARE_PLANS.size()]
 
 
 func village_radius(center: Vector2i) -> float:
@@ -613,8 +627,19 @@ func _village_tile(cell: Vector2i, center: Vector2i) -> int:
 	var offset := cell - center
 	var distance := Vector2(offset).length()
 	var reach := village_radius(center)
-	if distance <= reach and (absi(offset.x) <= 1 or absi(offset.y) <= 1 or (distance > 5.5 and distance < 7.0) or (reach > VILLAGE_RADIUS and distance > 13.5 and distance < 15.0)):
+	if distance <= reach and (absi(offset.x) <= 1 or absi(offset.y) <= 1 or (reach > VILLAGE_RADIUS and distance > 13.5 and distance < 15.0)):
 		return T.PATH
+	if distance <= reach:
+		match village_plan(center):
+			"ring":
+				if distance > 5.5 and distance < 7.0:
+					return T.PATH
+			"market":
+				if maxi(absi(offset.x), absi(offset.y)) <= 4:
+					return T.PATH
+			"fountain":
+				if distance <= 4.6:
+					return T.PATH
 	var natural := _natural(cell)
 	if TerrainTiles.is_water(natural) or natural in TerrainTiles.HIGH or natural == T.VOIDSCAR:
 		var temperature := _temperature.get_noise_2d(cell.x, cell.y)

@@ -12,7 +12,8 @@ const T := TerrainTiles.Type
 const CHANCES: Array[Array] = [["ruin", 0.07], ["shrine", 0.03], ["cave", 0.035], ["lair", 0.03], ["portal", 0.02], ["dungeon", 0.014], ["boss", 0.009],
 	["camp", 0.04], ["waystone", 0.025], ["obelisk", 0.015], ["merchant", 0.015],
 	["watchtower", 0.02], ["graveyard", 0.02], ["henge", 0.015], ["farmstead", 0.02], ["library", 0.012], ["dojo", 0.006],
-	["colossus", 0.016], ["arches", 0.022]]
+	["colossus", 0.016], ["arches", 0.022],
+	["battlefield", 0.015], ["hunters_lodge", 0.015], ["witch_hut", 0.012], ["old_mine", 0.015], ["landmark", 0.02]]
 ## Notes left in abandoned camps.
 const NOTES: Array[String] = [
 	"Day nine. The husks came again at dusk. We burned the fence to keep them back. No fence now.",
@@ -29,7 +30,7 @@ const NOTES: Array[String] = [
 ## How far an obelisk shows the land around it, in tiles.
 const OBELISK_SIGHT := 90
 ## Lairs and portals only appear where the area is at least this level.
-const MIN_LEVEL := {"lair": 3, "portal": 4, "dungeon": 4, "boss": 6, "watchtower": 2, "graveyard": 2}
+const MIN_LEVEL := {"battlefield": 3, "old_mine": 2, "lair": 3, "portal": 4, "dungeon": 4, "boss": 6, "watchtower": 2, "graveyard": 2}
 ## Nothing but the temple within this many tiles of the origin.
 const CLEAR_RADIUS := 26.0
 ## How far a structure's grounds reach, in tiles: nothing grows inside.
@@ -159,17 +160,69 @@ func site_for(chunk: Vector2i) -> Dictionary:
 			roll -= entry[1]
 			if roll < 0.0:
 				if level >= MIN_LEVEL.get(entry[0], 1):
-					site = {"kind": entry[0], "cell": cell, "key": "%s:%d,%d" % [entry[0], chunk.x, chunk.y], "level": level, "seed": random.randi()}
+					var at := _settle(chunk, cell, entry[0])
+					if at == NO_SPOT:
+						break
+					site = {"kind": entry[0], "cell": at, "key": "%s:%d,%d" % [entry[0], chunk.x, chunk.y], "level": _world.generator.enemy_level_at(at), "seed": random.randi()}
 				break
 	_sites[chunk] = site
 	return site
 
 
+## Places that keep to the roads, where travellers pass: set beside a road
+## when one runs through their chunk.
+const ROADSIDE: Array[String] = ["merchant", "watchtower", "waystone", "camp", "farmstead", "shrine", "graveyard"]
+## Places that keep away from them: never within this many tiles of a road.
+const WILD: Array[String] = ["lair", "boss", "dungeon", "portal", "cave", "colossus", "battlefield", "old_mine", "witch_hut"]
+const WILD_SETBACK := 10.0
+const NO_SPOT := Vector2i(2147483647, 2147483647)
+
+
+## Where a place of this kind settles in its chunk: beside a road for
+## roadside places (a few tiles off it, on clear ground), well back from any
+## road for wild ones; NO_SPOT if a wild place cannot get clear of the road.
+func _settle(chunk: Vector2i, cell: Vector2i, kind: String) -> Vector2i:
+	var bounds := Rect2(Vector2(chunk * World.CHUNK_SIZE) + Vector2(3, 3), Vector2(World.CHUNK_SIZE - 6, World.CHUNK_SIZE - 6))
+	var region := Vector2i((Vector2(cell) / WorldGenerator.VILLAGE_REGION).floor())
+	var best := Vector2.INF
+	var best_side := Vector2.ZERO
+	for road: Array in _world.generator.roads_near(region):
+		var length: float = (road[0] as Vector2).distance_to(road[1])
+		var direction := ((road[1] as Vector2) - (road[0] as Vector2)).normalized()
+		var steps := int(length)
+		for k in steps + 1:
+			var point := WorldGenerator.road_point(road, float(k) / maxf(steps, 1))
+			if point.distance_squared_to(Vector2(cell)) < best.distance_squared_to(Vector2(cell)):
+				best = point
+				best_side = direction.orthogonal()
+	var near_road := best != Vector2.INF and best.distance_to(Vector2(cell)) < World.CHUNK_SIZE * 1.5
+	if kind in WILD:
+		if near_road and best.distance_to(Vector2(cell)) < WILD_SETBACK:
+			# Step away from the road, across the chunk.
+			var away := (Vector2(cell) - best).normalized()
+			if away == Vector2.ZERO:
+				away = best_side
+			for push in [WILD_SETBACK, WILD_SETBACK + 3.0]:
+				var spot := Vector2i((best + away * push).round())
+				if bounds.has_point(Vector2(spot)) and _clear_ground(spot):
+					return spot
+			return NO_SPOT
+		return cell
+	if kind in ROADSIDE and near_road:
+		for side: float in [1.0, -1.0]:
+			for off in [5.0, 6.0, 7.0]:
+				var spot := Vector2i((best + best_side * side * off).round())
+				if bounds.has_point(Vector2(spot)) and not _world.generator.on_road(spot) and _clear_ground(spot):
+					return spot
+	return cell
+
+
 ## Structures stand at most one to a block of this many chunks a side...
 const SPREAD := 2
 ## ...and the roll for what stands there is scaled by this (under 1 makes
-## a place likelier where one may stand at all).
-const SITE_ROLL := 0.42
+## a place likelier where one may stand at all). The chances add up to about
+## 0.51, so at 0.99 about half the blocks that may hold a place hold one.
+const SITE_ROLL := 0.99
 
 
 func _candidate_of(block: Vector2i) -> Vector2i:
@@ -218,7 +271,7 @@ func _story_grounds(cell: Vector2i, margin: float = 0.0) -> bool:
 
 
 ## What each kind of place is called on signs and in talk.
-const SITE_NAMES := {"ruin": "Ruins", "shrine": "Shrine", "cave": "Cave", "lair": "Lair", "portal": "Void Portal", "dungeon": "Sealed Crypt",
+const SITE_NAMES := {"battlefield": "Old Battlefield", "hunters_lodge": "Hunter's Lodge", "witch_hut": "Witch's Hut", "old_mine": "Old Mine", "landmark": "Landmark", "ruin": "Ruins", "shrine": "Shrine", "cave": "Cave", "lair": "Lair", "portal": "Void Portal", "dungeon": "Sealed Crypt",
 	"boss": "Boss Arena", "camp": "Abandoned Camp", "waystone": "Waystone", "obelisk": "Obelisk", "merchant": "Merchant's Camp",
 	"watchtower": "Watchtower", "graveyard": "Graveyard", "henge": "Standing Stones", "farmstead": "Farmstead", "library": "Library",
 	"dojo": "Dojo", "shipwreck": "Shipwreck", "altar": "Altar of Magic", "village": "Village", "orphanage": "Saint Lull's House",
@@ -282,8 +335,15 @@ func _on_chunk_built(chunk: Vector2i) -> void:
 	if not site.is_empty():
 		var random := RandomNumberGenerator.new()
 		random.seed = site["seed"]
+		var shape := absi(hash(str(site["key"]) + "layout"))
+		_layout = shape % 3
+		_mirror = (shape / 3) % 2 == 1 and not site["kind"] in NEVER_MIRRORED
+		_mirror_x = (site["cell"] as Vector2i).x
 		call("_build_" + site["kind"], site["cell"], site["key"], site["level"], random, placed)
+		_layout = 0
+		_mirror = false
 		PropSpacing.untangle(placed, {}, func(c: Vector2i) -> bool: return _world.generator.is_dry_land(c))
+		Prop.join_runs(placed)
 	for node: Node in placed:
 		if node.get_parent() == null:
 			add_child(node)
@@ -311,7 +371,21 @@ func _clear_ground(cell: Vector2i) -> bool:
 	return true
 
 
+## While a site is being built: its layout (0-2, chosen per site) and
+## whether it is laid out mirrored left to right about its middle, so each
+## kind stands in several ways. Only where things stand is mirrored, never
+## the art.
+var _layout := 0
+var _mirror := false
+var _mirror_x := 0
+## Kinds always built as drawn (their places are told in stories).
+const NEVER_MIRRORED: Array[String] = ["altar", "sky_shrine", "orphanage", "bunker", "promise_stone", "dojo", "library"]
+
+
 func _at(cell: Vector2i, offset: Vector2 = Vector2.ZERO) -> Vector2:
+	if _mirror:
+		cell.x = 2 * _mirror_x - cell.x
+		offset.x = -offset.x
 	return _world.cell_to_world(cell) + offset
 
 
@@ -571,11 +645,29 @@ func _build_sky_shrine(cell: Vector2i, _key: String, _level: int, random: Random
 ## A standing stone ringed with candles. Praying there blesses the player
 ## for a while, once a day.
 func _build_shrine(cell: Vector2i, key: String, _level: int, random: RandomNumberGenerator, placed: Array) -> void:
-	_floor(placed, cell, 2, "shrine")
-	for index in 6:
-		_decor(placed, Prop.Decor.CANDLES, cell + Vector2i(Vector2.from_angle(TAU * index / 6.0) * 2.2), 0.0, index % 2 == 0)
-	_decor(placed, Prop.Decor.STATUE, cell + Vector2i(-2, -2), 12.0)
-	_decor(placed, Prop.Decor.STATUE, cell + Vector2i(2, -2), 12.0)
+	match _layout:
+		1:
+			# A wayside shrine: the house to one side, lanterns and flowers.
+			_floor(placed, cell, 1, "shrine")
+			placed.append(Prop.create_structure("shrine", _at(cell + Vector2i(-3, -2))))
+			_decor(placed, Prop.Decor.LANTERN, cell + Vector2i(2, -1), 5.0, true)
+			_decor(placed, Prop.Decor.FLOWER_BED, cell + Vector2i(-1, 2), 6.0)
+			_decor(placed, Prop.Decor.FLOWER_BED, cell + Vector2i(1, 2), 6.0)
+			_decor(placed, Prop.Decor.BENCH, cell + Vector2i(3, 1), 8.0)
+		2:
+			# A grove shrine: the stone in a ring of standing stones.
+			_floor(placed, cell, 1, "shrine")
+			for index in 5:
+				_decor(placed, Prop.Decor.STANDING_STONE, cell + Vector2i(Vector2.from_angle(TAU * index / 5.0 - PI / 2.0) * 3.4), 10.0)
+			for index in 3:
+				_decor(placed, Prop.Decor.CANDLES, cell + Vector2i(index - 1, 1), 0.0, index == 1)
+			placed.append(Prop.create_structure("shrine", _at(cell + Vector2i(0, -5))))
+		_:
+			_floor(placed, cell, 2, "shrine")
+			for index in 6:
+				_decor(placed, Prop.Decor.CANDLES, cell + Vector2i(Vector2.from_angle(TAU * index / 6.0) * 2.2), 0.0, index % 2 == 0)
+			# The shrine house behind the stone, its saint in the niche.
+			placed.append(Prop.create_structure("shrine", _at(cell + Vector2i(0, -3))))
 	var stone := Prop.create_decor(Prop.Decor.RUNE_STELE, _at(cell), 12.0, "Pray at the shrine")
 	stone.add_light(0.7, 1.4)
 	stone.on_interact = func(player: Player) -> void:
@@ -602,11 +694,31 @@ func _build_shrine(cell: Vector2i, key: String, _level: int, random: RandomNumbe
 ## A war camp: totems, cages, bone piles, a tent and fire, and a sealed
 ## chest guarded by a mini-boss.
 func _build_lair(cell: Vector2i, key: String, level: int, random: RandomNumberGenerator, placed: Array) -> void:
-	for index in 8:
-		placed.append(Prop.create(Prop.Art.TOTEM, _at(cell + Vector2i(Vector2.from_angle(TAU * index / 8.0 + 0.4) * 5.0)), 6.0))
-	placed.append(_tent(cell + Vector2i(-3, -2), key, level + 1, "Raiders' tent"))
-	_decor(placed, Prop.Decor.CAGE, cell + Vector2i(3, -2), 16.0)
-	_decor(placed, Prop.Decor.CAGE, cell + Vector2i(3, 2), 16.0)
+	match _layout:
+		1:
+			# A stockade: a palisade arc to the north, spikes at the gap.
+			for dx in range(-5, 6):
+				_decor(placed, Prop.Decor.PALISADE, cell + Vector2i(dx, -5), 10.0)
+			for dy in range(-4, 1):
+				_decor(placed, Prop.Decor.PALISADE, cell + Vector2i(-5, dy), 10.0)
+				_decor(placed, Prop.Decor.PALISADE, cell + Vector2i(5, dy), 10.0)
+			_decor(placed, Prop.Decor.SPIKE_TRAP, cell + Vector2i(-1, 4))
+			_decor(placed, Prop.Decor.SPIKE_TRAP, cell + Vector2i(1, 4))
+			placed.append(_tent(cell + Vector2i(-3, -3), key, level + 1, "Raiders' tent"))
+			_decor(placed, Prop.Decor.CAGE, cell + Vector2i(3, -3), 16.0)
+		2:
+			# A killing field: bones everywhere, cages in a ring.
+			for index in 6:
+				_decor(placed, Prop.Decor.CAGE, cell + Vector2i(Vector2.from_angle(TAU * index / 6.0) * 4.5), 16.0)
+			for i in 5:
+				_decor(placed, Prop.Decor.BONES, cell + Vector2i(random.randi_range(-4, 4), random.randi_range(-3, 4)))
+			placed.append(_tent(cell + Vector2i(0, -4), key, level + 1, "Raiders' tent"))
+		_:
+			for index in 8:
+				placed.append(Prop.create(Prop.Art.TOTEM, _at(cell + Vector2i(Vector2.from_angle(TAU * index / 8.0 + 0.4) * 5.0)), 6.0))
+			placed.append(_tent(cell + Vector2i(-3, -2), key, level + 1, "Raiders' tent"))
+			_decor(placed, Prop.Decor.CAGE, cell + Vector2i(3, -2), 16.0)
+			_decor(placed, Prop.Decor.CAGE, cell + Vector2i(3, 2), 16.0)
 	for i in 3:
 		_decor(placed, Prop.Decor.BONES, cell + Vector2i(random.randi_range(-3, 3), random.randi_range(-1, 3)))
 	_decor(placed, Prop.Decor.BANNER, cell + Vector2i(-1, -3), 4.0)
@@ -731,7 +843,20 @@ func _waystones() -> Waystones:
 
 ## An abandoned camp: a cold fire, a torn tent, crates, and a note.
 func _build_camp(cell: Vector2i, key: String, level: int, random: RandomNumberGenerator, placed: Array) -> void:
-	placed.append(_tent(cell + Vector2i(-2, -1), key, level, "Abandoned tent"))
+	match _layout:
+		1:
+			# Two tents facing over the fire, a cart left behind.
+			placed.append(_tent(cell + Vector2i(-3, -1), key, level, "Abandoned tent"))
+			_decor(placed, Prop.Decor.TENT, cell + Vector2i(4, -1), 22.0)
+			_decor(placed, Prop.Decor.CART, cell + Vector2i(-4, 2), 14.0)
+		2:
+			# A lean-to by a cart, hay and firewood stacked.
+			placed.append(_tent(cell + Vector2i(-1, -2), key, level, "Abandoned tent"))
+			_decor(placed, Prop.Decor.CART, cell + Vector2i(-4, -1), 14.0)
+			_decor(placed, Prop.Decor.HAY_BALE, cell + Vector2i(-4, 1), 10.0)
+			_decor(placed, Prop.Decor.FIREWOOD, cell + Vector2i(3, 2), 6.0)
+		_:
+			placed.append(_tent(cell + Vector2i(-2, -1), key, level, "Abandoned tent"))
 	var fire := Prop.create(Prop.Art.CAMPFIRE, _at(cell + Vector2i(1, 1)), 11.0)
 	fire.sprite().modulate = Color(0.55, 0.5, 0.5)
 	placed.append(fire)
@@ -765,8 +890,20 @@ func _build_waystone(cell: Vector2i, key: String, _level: int, _random: RandomNu
 	_floor(placed, cell, 1)
 	var biome: String = TerrainTiles.Type.keys()[_world.generator.tile_type_at(cell + Vector2i(2, 2))].capitalize()
 	placed.append(_waystones().make_stone(key, "Waystone (%s, %d, %d)" % [biome, cell.x, cell.y], cell))
-	_decor(placed, Prop.Decor.CANDLES, cell + Vector2i(-1, 1))
-	_decor(placed, Prop.Decor.CANDLES, cell + Vector2i(1, 1))
+	match _layout:
+		1:
+			# On a dais, four standing stones at its corners.
+			_floor(placed, cell, 2)
+			for corner: Vector2i in [Vector2i(-2, -2), Vector2i(2, -2), Vector2i(-2, 2), Vector2i(2, 2)]:
+				_decor(placed, Prop.Decor.STANDING_STONE, cell + corner, 10.0)
+		2:
+			# A travellers' rest: braziers and a bench.
+			_decor(placed, Prop.Decor.BRAZIER, cell + Vector2i(-2, 0), 8.0, true)
+			_decor(placed, Prop.Decor.BRAZIER, cell + Vector2i(2, 0), 8.0, true)
+			_decor(placed, Prop.Decor.BENCH, cell + Vector2i(0, 2), 8.0)
+		_:
+			_decor(placed, Prop.Decor.CANDLES, cell + Vector2i(-1, 1))
+			_decor(placed, Prop.Decor.CANDLES, cell + Vector2i(1, 1))
 
 
 ## An ancient obelisk: touching it shows the land for miles around.
@@ -801,9 +938,22 @@ static func level_xp(level: int) -> int:
 
 ## A wandering merchant's camp: rarer wares than any village stall.
 func _build_merchant(cell: Vector2i, _key: String, _level: int, _random: RandomNumberGenerator, placed: Array) -> void:
-	_decor(placed, Prop.Decor.STALL, cell + Vector2i(0, -1), 18.0)
-	_decor(placed, Prop.Decor.TENT, cell + Vector2i(-3, -1), 22.0)
-	_decor(placed, Prop.Decor.BARREL, cell + Vector2i(2, -1), 10.0)
+	match _layout:
+		1:
+			placed.append(Prop.create_structure("pavilion", _at(cell + Vector2i(3, -2))))
+			placed.append(Prop.create_structure("stall", _at(cell + Vector2i(-3, -1))))
+			_decor(placed, Prop.Decor.CART, cell + Vector2i(-4, 2), 14.0)
+			_decor(placed, Prop.Decor.BARREL, cell + Vector2i(-2, 2), 10.0)
+		2:
+			# A little fair: two stalls before the big top.
+			placed.append(Prop.create_structure("pavilion", _at(cell + Vector2i(0, -4))))
+			placed.append(Prop.create_structure("stall", _at(cell + Vector2i(-4, 0))))
+			placed.append(Prop.create_structure("stall", _at(cell + Vector2i(4, 0))))
+			_decor(placed, Prop.Decor.BANNER, cell + Vector2i(-2, -1), 4.0)
+			_decor(placed, Prop.Decor.BANNER, cell + Vector2i(2, -1), 4.0)
+		_:
+			placed.append(Prop.create_structure("stall", _at(cell + Vector2i(2, -1))))
+			placed.append(Prop.create_structure("pavilion", _at(cell + Vector2i(-3, -2))))
 	_decor(placed, Prop.Decor.LANTERN, cell + Vector2i(2, 1), 5.0, true)
 	var fire := Prop.create(Prop.Art.CAMPFIRE, _at(cell + Vector2i(-1, 2)), 11.0)
 	fire.add_light(1.0, 2.0)
@@ -836,20 +986,19 @@ func _build_dungeon(cell: Vector2i, key: String, level: int, random: RandomNumbe
 	var dungeon_seed := random.randi()
 	var boss_id := BossDB.for_site(_world.generator.tile_type_at(cell), level, dungeon_seed)
 	_floor(placed, cell, 3, "basalt")
-	_decor(placed, Prop.Decor.CARVED_PILLAR, cell + Vector2i(-2, -1), 10.0)
-	_decor(placed, Prop.Decor.CARVED_PILLAR, cell + Vector2i(2, -1), 10.0)
-	_decor(placed, Prop.Decor.STATUE, cell + Vector2i(-3, 1), 12.0)
-	_decor(placed, Prop.Decor.STATUE, cell + Vector2i(3, 1), 12.0)
+	_decor(placed, Prop.Decor.CARVED_PILLAR, cell + Vector2i(-3, -1), 10.0)
+	_decor(placed, Prop.Decor.CARVED_PILLAR, cell + Vector2i(4, -1), 10.0)
+	_decor(placed, Prop.Decor.STATUE, cell + Vector2i(-4, 1), 12.0)
+	_decor(placed, Prop.Decor.STATUE, cell + Vector2i(5, 1), 12.0)
 	_decor(placed, Prop.Decor.BRAZIER, cell + Vector2i(-1, 2), 8.0, true)
 	_decor(placed, Prop.Decor.BRAZIER, cell + Vector2i(1, 2), 8.0, true)
 	var cleared := used.has(key + ":cleared")
-	var entrance := Prop.create(Prop.Art.CAVE, _at(cell), 0.0, "Descend into the crypt" + ("  (cleared)" if cleared else ""), func(_player: Player) -> void:
+	var entrance := Prop.create_structure("crypt", _at(cell), true, "Descend into the crypt" + ("  (cleared)" if cleared else ""), func(_player: Player) -> void:
 		_instances.enter_dungeon(dungeon_seed, level + 1, boss_id, func() -> void:
 			used[key + ":cleared"] = true
 			SaveGame.request_save()
 		)
 	)
-	entrance.sprite().modulate = Color(0.7, 0.65, 0.8)
 	placed.append(entrance)
 
 
@@ -858,12 +1007,29 @@ func _build_dungeon(cell: Vector2i, key: String, level: int, random: RandomNumbe
 ## taken.
 func _build_watchtower(cell: Vector2i, key: String, level: int, random: RandomNumberGenerator, placed: Array) -> void:
 	_floor(placed, cell + Vector2i(0, 1), 2)
-	_decor(placed, Prop.Decor.RUINED_TOWER, cell, 26.0)
+	placed.append(Prop.create_structure("watchtower", _at(cell)))
 	for i in 4:
 		_decor(placed, Prop.Decor.RUBBLE, cell + Vector2i(random.randi_range(-3, 3), random.randi_range(1, 3)), 0.0, false, Vector2(random.randf_range(-8.0, 8.0), 0))
-	_decor(placed, Prop.Decor.BRAZIER, cell + Vector2i(2, 2), 8.0, true)
-	_decor(placed, Prop.Decor.BANNER, cell + Vector2i(-2, 1), 4.0)
-	_decor(placed, Prop.Decor.CRATE, cell + Vector2i(-2, 3), 10.0)
+	match _layout:
+		1:
+			# Still held: a palisade round its foot, spikes at the gate.
+			for dx in range(-4, 5):
+				if absi(dx) > 1:
+					_decor(placed, Prop.Decor.PALISADE, cell + Vector2i(dx, 4), 10.0)
+			for dy in range(0, 4):
+				_decor(placed, Prop.Decor.PALISADE, cell + Vector2i(-4, dy), 10.0)
+				_decor(placed, Prop.Decor.PALISADE, cell + Vector2i(4, dy), 10.0)
+			_decor(placed, Prop.Decor.SPIKE_TRAP, cell + Vector2i(0, 5))
+			_decor(placed, Prop.Decor.BRAZIER, cell + Vector2i(2, 2), 8.0, true)
+		2:
+			# Long fallen: more rubble, a broken ballista, no fire.
+			for i in 4:
+				_decor(placed, Prop.Decor.RUBBLE, cell + Vector2i(random.randi_range(-3, 3), random.randi_range(-1, 3)))
+			_decor(placed, Prop.Decor.BALLISTA, cell + Vector2i(-3, 2), 12.0)
+		_:
+			_decor(placed, Prop.Decor.BRAZIER, cell + Vector2i(2, 2), 8.0, true)
+			_decor(placed, Prop.Decor.BANNER, cell + Vector2i(-2, 1), 4.0)
+			_decor(placed, Prop.Decor.CRATE, cell + Vector2i(-2, 3), 10.0)
 	placed.append(_chest(cell + Vector2i(1, 3), key, level, 1.3))
 	if used.has(key):
 		return
@@ -883,15 +1049,35 @@ func _build_graveyard(cell: Vector2i, key: String, level: int, random: RandomNum
 		for dx: int in [-4, 4]:
 			if random.randf() < 0.8:
 				_decor(placed, Prop.Decor.FENCE, cell + Vector2i(dx, dy), 8.0)
+	# The tomb of whoever was laid here first, behind the north fence.
+	placed.append(Prop.create_structure("mausoleum", _at(cell + Vector2i(0, -6))))
 	var rite := GraveyardRite.new()
 	rite.structures = self
 	rite.cell = cell
 	rite.key = key
 	rite.level = level
-	for row in 3:
-		for column in 4:
+	var plots: Array[Vector2i] = []
+	match _layout:
+		1:
+			# Graves round a statue of the first-buried, in a ring.
+			_decor(placed, Prop.Decor.STATUE, cell + Vector2i(-2, -1), 12.0)
+			for index in 10:
+				plots.append(Vector2i(Vector2.from_angle(TAU * index / 10.0) * 3.0) + Vector2i(0, -1))
+		2:
+			# Two long rows either side of a path up to the tomb.
+			for dy in range(-3, 2, 2):
+				plots.append(Vector2i(-3, dy))
+				plots.append(Vector2i(-2, dy))
+				plots.append(Vector2i(2, dy))
+				plots.append(Vector2i(3, dy))
+		_:
+			for row in 3:
+				for column in 4:
+					plots.append(Vector2i(-3 + column * 2, -3 + row * 2))
+	for plot: Vector2i in plots:
+		if true:
 			if random.randf() < 0.85:
-				var grave := cell + Vector2i(-3 + column * 2, -3 + row * 2)
+				var grave := cell + plot
 				if grave == cell + Vector2i(1, -1):
 					continue
 				_decor(placed, Prop.Decor.GRAVESTONE, grave, 8.0, false, Vector2(random.randf_range(-4.0, 4.0), 0))
@@ -997,9 +1183,15 @@ func _build_farmstead(cell: Vector2i, key: String, level: int, random: RandomNum
 	)
 	HouseStyles.dress(house, _world.generator.tile_type_at(cell))
 	placed.append(house)
-	for row in 2:
-		for column in 3:
+	var rows := 2 if _layout == 0 else 3
+	for row in rows:
+		for column in (3 if _layout != 2 else 5):
 			_decor(placed, Prop.Decor.SOIL, cell + Vector2i(1 + column, row))
+	placed.append(Prop.create_structure("barn", _at(cell + (Vector2i(4, -5) if _layout != 1 else Vector2i(6, 1)))))
+	if _layout == 2:
+		# A paddock of hay beside the field.
+		for k in 3:
+			_decor(placed, Prop.Decor.HAY_BALE, cell + Vector2i(-4, -1 + k), 10.0)
 	_decor(placed, Prop.Decor.SCARECROW, cell + Vector2i(2, 2), 6.0)
 	_decor(placed, Prop.Decor.WELL, cell + Vector2i(-3, 2), 14.0)
 	_decor(placed, Prop.Decor.CART, cell + Vector2i(0, 3), 14.0)
@@ -1072,6 +1264,183 @@ func _build_library(cell: Vector2i, key: String, level: int, random: RandomNumbe
 
 ## A tent that can be entered: inside are a bedroll, candles, a crate and
 ## a chest worth opening once.
+## An old battlefield: bones and broken arms in the grass, a war banner
+## still standing, spikes and a wrecked ballista, the dead that will not
+## lie still, and a war chest under the banner.
+func _build_battlefield(cell: Vector2i, key: String, level: int, random: RandomNumberGenerator, placed: Array) -> void:
+	for i in 9:
+		_decor(placed, Prop.Decor.BONES, cell + Vector2i(random.randi_range(-5, 5), random.randi_range(-4, 4)))
+	for i in 3:
+		_decor(placed, Prop.Decor.SPIKE_TRAP, cell + Vector2i(random.randi_range(-5, 5), random.randi_range(-4, 4)))
+	_decor(placed, Prop.Decor.BALLISTA, cell + Vector2i(-4, -2), 12.0)
+	_decor(placed, Prop.Decor.WEAPON_RACK, cell + Vector2i(3, -3), 10.0)
+	_decor(placed, Prop.Decor.BANNER, cell + Vector2i(0, -2), 4.0)
+	_decor(placed, Prop.Decor.RUBBLE, cell + Vector2i(4, 2))
+	var contents: Array = roll_chest(level, 1.6)
+	placed.append(_chest(cell + Vector2i(0, -1), key, level, 1.6, contents))
+	if used.has(key):
+		return
+	for spot: Vector2i in [Vector2i(-3, 2), Vector2i(3, 1), Vector2i(0, 3)]:
+		placed.append(_spawner.spawn_at(_at(cell + spot), level, Enemy.Rank.NORMAL, ["bone_archer", "husk"][absi(spot.x) % 2]))
+
+
+## A hunter's lodge: a hide tent by a fire, pelts drying, a trophy stand,
+## firewood and a chest of what the hunt brought in.
+func _build_hunters_lodge(cell: Vector2i, key: String, level: int, random: RandomNumberGenerator, placed: Array) -> void:
+	placed.append(_tent(cell + Vector2i(-2, -2), key, level, "Hunter's lodge"))
+	var fire := Prop.create(Prop.Art.CAMPFIRE, _at(cell + Vector2i(1, 1)), 11.0)
+	fire.add_light(1.0, 2.0)
+	placed.append(fire)
+	_decor(placed, Prop.Decor.PELT_RUG, cell + Vector2i(-1, 2))
+	_decor(placed, Prop.Decor.TROPHY_STAND, cell + Vector2i(3, -1), 10.0)
+	_decor(placed, Prop.Decor.FIREWOOD, cell + Vector2i(3, 2), 6.0)
+	_decor(placed, Prop.Decor.TOOL_RACK, cell + Vector2i(-4, 0), 10.0)
+	_decor(placed, Prop.Decor.BARREL, cell + Vector2i(2, -2), 10.0)
+	placed.append(_chest(cell + Vector2i(0, -1), key, level, 1.1))
+
+
+## A witch's hut: a patched tent, a cauldron that bubbles day and night,
+## herbs drying and jars on a shelf. Once a day the brew may be tasted.
+func _build_witch_hut(cell: Vector2i, key: String, level: int, random: RandomNumberGenerator, placed: Array) -> void:
+	placed.append(_tent(cell + Vector2i(-2, -3), key, level + 1, "Witch's hut"))
+	_decor(placed, Prop.Decor.HERB_RACK, cell + Vector2i(2, -3), 10.0)
+	_decor(placed, Prop.Decor.JAR_SHELF, cell + Vector2i(3, -1), 10.0)
+	_decor(placed, Prop.Decor.RUNE_STELE, cell + Vector2i(-4, 1), 10.0)
+	for index in 4:
+		_decor(placed, Prop.Decor.CANDLES, cell + Vector2i(Vector2.from_angle(TAU * index / 4.0 + 0.4) * 2.0), 0.0, index == 0)
+	var cauldron := Prop.create_decor(Prop.Decor.CAULDRON, _at(cell), 12.0, "Taste the brew")
+	cauldron.add_light(0.8, 1.6, Color(0.6, 1.0, 0.6))
+	cauldron.on_interact = func(player: Player) -> void:
+		var day: int = get_parent().get_node("DayNight").day
+		var today := "%s:brew%d" % [key, day]
+		if used.has(today):
+			Events.announcement.emit("", "The cauldron is empty. Come back tomorrow.")
+			return
+		used[today] = true
+		var brews := [
+			["Witch's Fire", {"fire_damage": {"percent": 0.15}}],
+			["Witch's Sight", {"magic_find": {"flat": 0.25}}],
+			["Witch's Skin", {"armor": {"percent": 0.15}}],
+			["Witch's Vigour", {"max_mana": {"percent": 0.2}, "mana_regen": {"flat": 1.0}}],
+		]
+		var brew: Array = brews[randi() % brews.size()]
+		player.buffs.add("witch_brew", brew[0], 420.0, brew[1])
+		Events.announcement.emit(str(brew[0]).to_upper(), "For seven minutes")
+		SaveGame.request_save()
+	placed.append(cauldron)
+	placed.append(_chest(cell + Vector2i(1, 2), key, level, 1.3))
+
+
+## An old mine: a shaft into the hill, a cart off its rails, picks on a
+## rack, a lantern still hanging; inside, the dark goes a long way down.
+func _build_old_mine(cell: Vector2i, key: String, level: int, random: RandomNumberGenerator, placed: Array) -> void:
+	var mine_seed := random.randi()
+	placed.append(Prop.create(Prop.Art.CAVE, _at(cell), 0.0, "Go down the old mine", func(_player: Player) -> void:
+		_instances.enter_cave(mine_seed, level + 1, false, func() -> void: pass)
+	))
+	_decor(placed, Prop.Decor.CART, cell + Vector2i(3, 2), 14.0)
+	_decor(placed, Prop.Decor.TOOL_RACK, cell + Vector2i(-3, 1), 10.0)
+	_decor(placed, Prop.Decor.LANTERN, cell + Vector2i(-2, 0), 5.0, true)
+	for i in 4:
+		_decor(placed, Prop.Decor.RUBBLE, cell + Vector2i(random.randi_range(-4, 4), random.randi_range(1, 3)))
+	var contents: Array = roll_chest(level, 1.0)
+	for ore: String in ["iron_ore", "copper_ore", "coal"]:
+		if ItemDB.ITEMS.has(ore) and random.randf() < 0.6:
+			contents.append(Item.create(ore, random.randi_range(2, 5)).to_dict())
+	placed.append(_chest(cell + Vector2i(2, -1), key, level, 1.0, contents))
+
+
+## The land's own landmarks, one for each kind of country, each with a
+## blessing given once to whoever finds it first:
+##   frozen sentinel (snow), sun dial (sand, salt), drowned bell (mud, bog,
+##   tar), ember forge (ash, cinder), witch ring (gloomwood, thorn, crimson,
+##   spores), void spire (voidscar), barrow of the old king (elsewhere).
+func _build_landmark(cell: Vector2i, key: String, level: int, random: RandomNumberGenerator, placed: Array) -> void:
+	var tile := _world.generator.tile_type_at(cell)
+	var kind := "barrow"
+	if tile in [T.SNOW, T.FROSTPINE, T.PEAK]:
+		kind = "sentinel"
+	elif tile in [T.SAND, T.SALT]:
+		kind = "sundial"
+	elif tile in [T.MUD, T.BOG, T.TAR]:
+		kind = "bell"
+	elif tile in [T.ASH, T.CINDER]:
+		kind = "forge"
+	elif tile in [T.DARK_GRASS, T.THORN, T.CRIMSON, T.FUNGAL]:
+		kind = "ring"
+	elif tile == T.VOIDSCAR:
+		kind = "spire"
+	var D := Prop.Decor
+	var centre: Prop
+	match kind:
+		"sentinel":
+			centre = Prop.create_decor(D.STATUE, _at(cell), 14.0)
+			centre.sprite().modulate = Color(0.75, 0.9, 1.1)
+			for index in 6:
+				_decor(placed, D.STONE_SHARD, cell + Vector2i(Vector2.from_angle(TAU * index / 6.0) * 3.0), 8.0)
+		"sundial":
+			_floor(placed, cell, 3, "temple")
+			centre = Prop.create_decor(D.CARVED_PILLAR, _at(cell), 12.0)
+			for index in 8:
+				_decor(placed, D.STONE_PEDESTAL, cell + Vector2i(Vector2.from_angle(TAU * index / 8.0) * 3.6), 8.0)
+		"bell":
+			centre = Prop.create_decor(D.CHIME_STONE, _at(cell), 12.0)
+			for index in 4:
+				_decor(placed, D.CANDLES, cell + Vector2i(Vector2.from_angle(TAU * index / 4.0) * 2.0), 0.0, index == 0)
+			_decor(placed, D.BONES, cell + Vector2i(2, 2))
+		"forge":
+			centre = Prop.create_decor(D.FURNACE, _at(cell), 14.0)
+			_decor(placed, D.ANVIL, cell + Vector2i(2, 1), 10.0)
+			_decor(placed, D.BRAZIER, cell + Vector2i(-3, 0), 8.0, true)
+			_decor(placed, D.BRAZIER, cell + Vector2i(3, -2), 8.0, true)
+		"ring":
+			centre = Prop.create_decor(D.RUNE_STELE, _at(cell), 12.0)
+			for index in 7:
+				_decor(placed, D.CANDLES if index % 2 == 0 else D.STANDING_STONE, cell + Vector2i(Vector2.from_angle(TAU * index / 7.0) * 3.2), 0.0 if index % 2 == 0 else 10.0, index % 2 == 0)
+		"spire":
+			centre = Prop.create_decor(D.OBELISK, _at(cell), 14.0)
+			centre.sprite().modulate = Color(0.85, 0.65, 1.2)
+			for index in 5:
+				_decor(placed, D.STONE_SHARD, cell + Vector2i(Vector2.from_angle(TAU * index / 5.0) * 2.6), 8.0)
+		_:
+			centre = Prop.create_decor(D.MENHIR, _at(cell), 12.0)
+			for index in 6:
+				_decor(placed, D.STANDING_STONE, cell + Vector2i(Vector2.from_angle(TAU * index / 6.0) * 3.4), 10.0)
+			_decor(placed, D.GRAVESTONE, cell + Vector2i(0, 2), 8.0)
+	var blessing: Array = LANDMARK_BLESSINGS[kind]
+	centre.add_light(0.8, 1.6, blessing[2])
+	if used.has(key):
+		centre.prompt_text = "%s (its blessing given)" % blessing[0]
+	else:
+		centre.prompt_text = "Touch %s" % blessing[0]
+		centre.on_interact = func(player: Player) -> void:
+			if used.has(key):
+				return
+			used[key] = true
+			player.buffs.add("landmark", blessing[0], 900.0, blessing[1])
+			player.leveling.add_xp(40 * level_xp(level), "explore")
+			LightPillar.spawn(get_parent(), centre.global_position, blessing[2])
+			Events.announcement.emit(str(blessing[0]).to_upper(), "Its blessing stays with you for fifteen minutes")
+			Events.codex_event.emit("landmarks", 1)
+			centre.prompt_text = "%s (its blessing given)" % blessing[0]
+			centre.on_interact = Callable()
+			SaveGame.request_save()
+	placed.append(centre)
+	placed.append(_chest(cell + Vector2i(0, 3), key + ":chest", level, 1.5))
+
+
+## [name, blessing, colour] for each kind of landmark.
+const LANDMARK_BLESSINGS := {
+	"sentinel": ["the Frozen Sentinel", {"armor": {"percent": 0.2}}, Color(0.7, 0.9, 1.0)],
+	"sundial": ["the Sun Dial", {"move_speed": {"percent": 0.12}}, Color(1.0, 0.9, 0.55)],
+	"bell": ["the Drowned Bell", {"health_regen": {"flat": 2.0}}, Color(0.6, 0.85, 0.7)],
+	"forge": ["the Ember Forge", {"physical_damage": {"percent": 0.15}}, Color(1.0, 0.55, 0.25)],
+	"ring": ["the Witch Ring", {"magic_find": {"flat": 0.3}}, Color(0.75, 0.55, 1.0)],
+	"spire": ["the Void Spire", {"critical_chance": {"flat": 0.06}}, Color(0.8, 0.5, 1.0)],
+	"barrow": ["the Old King's Barrow", {"max_health": {"percent": 0.15}}, Color(0.95, 0.9, 0.7)],
+}
+
+
 func _tent(cell: Vector2i, key: String, level: int, title: String) -> Prop:
 	var inside := key + ":tent"
 	return Prop.create_decor(Prop.Decor.TENT, _at(cell), 22.0, "Enter the tent", func(_p: Player) -> void:

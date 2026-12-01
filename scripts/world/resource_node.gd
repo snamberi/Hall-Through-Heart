@@ -220,6 +220,9 @@ func gather_seconds(player: Player) -> float:
 		speed *= float(RaceTraits.value(player.race(), "mining", 1.0))
 	# Each spare tool tier works a tenth faster again.
 	speed *= 1.0 + 0.1 * tool_surplus(player)
+	# Fish bite in the rain: quicker at the line.
+	if kind() == "fish" and Atmosphere.weather in ["Rain", "Thunderstorm"]:
+		speed *= 1.35
 	return (_kind["seconds"] + _data["level"] * 0.02) / speed * (RICH_WORK if rich else 1.0)
 
 
@@ -241,10 +244,14 @@ func harvest(player: Player, perfects := 0) -> void:
 			_give_treasure(player)
 			item_id = ""
 		else:
-			# Perfect timing on a teeming spot hooks finer fish.
-			item_id = _roll_fish(skill + (perfects * 12 if rich else 0))
+			# Perfect timing on a teeming spot hooks finer fish; rain brings
+			# the better ones up, and now and then two to the hook.
+			var rain := Atmosphere.weather in ["Rain", "Thunderstorm"]
+			item_id = _roll_fish(skill + (perfects * 12 if rich else 0) + (10 if rain else 0))
 			if rich:
 				count += perfects / 2
+			if rain and randf() < 0.25:
+				count += 1
 	if item_id != "":
 		if randf() < player.professions.double_chance(profession()):
 			count *= 2

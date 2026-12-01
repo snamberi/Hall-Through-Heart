@@ -23,8 +23,65 @@ var room: Room
 var style := "rock"
 
 
+## Torchlight on the walls: a warm wash over each wall face near a
+## flickering light (torches, braziers, lanterns, a carried light), brighter
+## the nearer, wavering with the flame. Drawn over the faces in its own
+## node, a few times a second.
+const GLOW_REACH := 190.0
+var _glow: Node2D
+var _faces: Array[Rect2] = []
+var _glow_left := 0.0
+
+
 func _ready() -> void:
 	z_index = -9
+	_glow = Node2D.new()
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_glow.material = add
+	_glow.draw.connect(_draw_glow)
+	add_child(_glow)
+
+
+func _process(delta: float) -> void:
+	_glow_left -= delta
+	if _glow_left > 0.0 or room == null:
+		return
+	_glow_left = 0.08
+	if _faces.is_empty():
+		var size := float(TerrainTiles.TILE_SIZE)
+		for cell: Vector2i in room.cells:
+			if _is_wall(cell) and _is_open(cell + Vector2i.DOWN):
+				_faces.append(Rect2(Vector2(cell) * size + Vector2(0, size * (1.0 - FACE)), Vector2(size, size * FACE)))
+	_glow.queue_redraw()
+
+
+func _draw_glow() -> void:
+	var lights: Array[Vector2] = []
+	var strength: Array[float] = []
+	for node in get_tree().get_nodes_in_group("shadow_lights"):
+		var light := node as PointLight2D
+		if light == null or not light.is_visible_in_tree() or light.energy <= 0.05:
+			continue
+		lights.append(to_local(light.global_position))
+		strength.append(light.energy)
+	if lights.is_empty():
+		return
+	for face in _faces:
+		var middle := face.get_center()
+		var heat := 0.0
+		for k in lights.size():
+			var d := middle.distance_to(lights[k])
+			if d < GLOW_REACH:
+				heat += pow(1.0 - d / GLOW_REACH, 2.0) * strength[k]
+		if heat < 0.03:
+			continue
+		heat = minf(heat, 1.2)
+		# Brightest low on the face nearest the flame, in two-pixel bands.
+		var rows := int(face.size.y / 2.0)
+		for r in rows:
+			var share := 1.0 - float(r) / rows * 0.5
+			_glow.draw_rect(Rect2(face.position.x, face.position.y + r * 2.0, face.size.x, 2.0), Color(0.42, 0.22, 0.08, 0.55 * heat * share))
 
 
 func _is_wall(cell: Vector2i) -> bool:
@@ -36,6 +93,7 @@ func _is_open(cell: Vector2i) -> bool:
 
 
 func _draw() -> void:
+	_faces.clear()
 	if room == null:
 		return
 	var colors: Dictionary = STYLES.get(style, STYLES["rock"])

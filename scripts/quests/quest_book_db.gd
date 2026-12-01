@@ -10,22 +10,50 @@ extends RefCounted
 ##   {"monster": id}.
 
 const CHAPTERS: Array[Dictionary] = [
-	{"id": "main", "name": "Main Story", "icon": {"atlas": 41}},
-	{"id": "combat", "name": "Combat", "icon": {"atlas": 0}},
-	{"id": "magic", "name": "Magic", "icon": {"atlas": 34}},
-	{"id": "classes", "name": "Classes", "icon": {"atlas": 6}},
-	{"id": "equipment", "name": "Equipment", "icon": {"atlas": 7}},
-	{"id": "crafting", "name": "Crafting", "icon": {"atlas": 54}},
-	{"id": "mining", "name": "Mining", "icon": {"atlas": 49}},
-	{"id": "farming", "name": "Farming", "icon": {"atlas": 44}},
-	{"id": "fishing", "name": "Fishing", "icon": {"atlas": 45}},
-	{"id": "hunting", "name": "Hunting & Cooking", "icon": {"monster": "deer"}},
-	{"id": "exploration", "name": "Exploration", "icon": {"atlas": 9}},
-	{"id": "raids", "name": "Raids & Bosses", "icon": {"monster": "crimson_fiend"}},
-	{"id": "legends", "name": "Legends", "icon": {"item": "ninefold_blade"}},
-	{"id": "dead", "name": "The Restless Dead", "icon": {"monster": "rotten_corpse"}},
-	{"id": "side", "name": "Side Quests", "icon": {"atlas": 53}},
+	{"id": "main", "color": Color("e0b860"), "name": "Main Story", "icon": {"atlas": 41}},
+	{"id": "combat", "color": Color("e06a5a"), "name": "Combat", "icon": {"atlas": 0}},
+	{"id": "magic", "color": Color("6aa8f0"), "name": "Magic", "icon": {"atlas": 34}},
+	{"id": "classes", "color": Color("d89a5a"), "name": "Classes", "icon": {"atlas": 6}},
+	{"id": "equipment", "color": Color("a8b4c8"), "name": "Equipment", "icon": {"atlas": 7}},
+	{"id": "crafting", "color": Color("c89a6a"), "name": "Crafting", "icon": {"atlas": 54}},
+	{"id": "mining", "color": Color("9aa0b0"), "name": "Mining", "icon": {"atlas": 49}},
+	{"id": "farming", "color": Color("8ac860"), "name": "Farming", "icon": {"atlas": 44}},
+	{"id": "fishing", "color": Color("5ac0c8"), "name": "Fishing", "icon": {"atlas": 45}},
+	{"id": "hunting", "color": Color("b88a5a"), "name": "Hunting & Cooking", "icon": {"monster": "deer"}},
+	{"id": "exploration", "color": Color("6ad0a0"), "name": "Exploration", "icon": {"atlas": 9}},
+	{"id": "raids", "color": Color("e05a7a"), "name": "Raids & Bosses", "icon": {"monster": "crimson_fiend"}},
+	{"id": "legends", "color": Color("f0c850"), "name": "Legends", "icon": {"item": "ninefold_blade"}},
+	{"id": "dead", "color": Color("a0a8c0"), "name": "The Restless Dead", "icon": {"monster": "rotten_corpse"}},
+	{"id": "side", "color": Color("c8b88a"), "name": "Side Quests", "icon": {"atlas": 53}},
 ]
+
+## The Main Story told in chapters, each opening when the one before it
+## is finished: [title, quest ids].
+const STORY: Array[Array] = [
+	["Waking", ["main_first_step", "main_torchlight", "main_old_blade", "main_awakening", "main_tools", "main_first_forge", "main_wild"]],
+	["Faces in the Fog", ["main_village", "main_waystone", "main_merchant", "main_warden"]],
+	["A Roof Overhead", ["main_roof", "main_elite", "main_cave", "main_class"]],
+	["Old Things Below", ["main_ancient", "main_crypt", "main_portal", "main_bounty"]],
+	["The Six Thrones", ["main_kingslayer", "main_level25", "main_voidscar", "main_islands", "main_six", "main_level50"]],
+	["To Be Continued", ["main_level75"]],
+]
+const ROMAN: Array[String] = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
+
+
+static func chapter_color(id: String) -> Color:
+	for chapter in CHAPTERS:
+		if chapter["id"] == id:
+			return chapter["color"]
+	return Color("c8b88a")
+
+
+## Which part of the story a main quest belongs to (-1 for none).
+static func story_part(quest_id: String) -> int:
+	for index in STORY.size():
+		if quest_id in (STORY[index][1] as Array):
+			return index
+	return -1
+
 
 ## What a quest pays in goods when it names none itself, by chapter:
 ## [item, count, from tier]. Gems climb a grade every four tiers.

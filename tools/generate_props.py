@@ -235,18 +235,33 @@ def prop_torch(c):
 
 
 def prop_gravestone(c):
-    c.shadow(32, 60, 16, 3, 90)
-    c.shade("poly", [(20, 60), (44, 60), (44, 22), (40, 15), (32, 12), (24, 15), (20, 22)], GREY)
-    c.fill("line", (21, 22, 25, 15), C("d8d4e0"), 1)
-    c.fill("rect", (31, 20, 33, 34), GREY[2])
-    c.fill("rect", (27, 24, 37, 26), GREY[2])
-    for y in (40, 44, 48):
-        c.fill("line", (25, y, 39, y), GREY[2], 1)
-    c.fill("line", (36, 16, 41, 30), C("4a4652"), 1)
-    for (x, y) in ((21, 52), (22, 51), (23, 53), (42, 46), (43, 47), (24, 58)):
+    # A grave seen from above as the houses are: the headstone standing at
+    # its head, its rounded top lit, a cross cut in its face, moss at its
+    # foot; before it the long mound of the grave, grassed over, a few
+    # flowers left on it, a stone kerb round it.
+    c.shadow(32, 60, 18, 3, 70)
+    kerb = ramp("aaa6b2", "86828e", "5e5a66")
+    c.fill("rect", (17, 36, 47, 61), kerb[1])
+    c.fill("rect", (17, 36, 47, 36), kerb[0])
+    c.fill("rect", (17, 36, 17, 61), kerb[0])
+    c.fill("rect", (47, 37, 47, 61), kerb[2])
+    c.fill("rect", (17, 61, 47, 61), kerb[2])
+    c.shade("ellipse", (20, 38, 44, 59), ramp("7a9a50", "5a7a3a", "3e5a2a"))
+    for (x, y) in ((25, 44), (30, 48), (37, 45), (34, 53), (27, 54)):
+        c.put(x, y, MOSS[0])
+    for (x, y, col) in ((28, 50, "e88aa0"), (31, 49, "f4d860"), (35, 51, "f0f0f0"), (33, 47, "e88aa0")):
+        c.put(x, y, C(col))
+        c.put(x, y + 1, C("4a7a32"))
+    # The headstone: its front face, its rounded top seen from above.
+    c.shade("poly", [(22, 40), (42, 40), (42, 16), (38, 10), (32, 8), (26, 10), (22, 16)], GREY)
+    c.fill("poly", [(23, 15), (27, 10), (32, 8), (37, 10), (41, 15), (37, 13), (32, 11), (27, 13)], C("d8d4e0"))
+    c.fill("rect", (31, 17, 33, 31), GREY[2])
+    c.fill("rect", (27, 21, 37, 23), GREY[2])
+    for y in (34, 37):
+        c.fill("line", (26, y, 38, y), GREY[2], 1)
+    c.fill("line", (37, 14, 41, 26), C("4a4652"), 1)
+    for (x, y) in ((22, 37), (23, 38), (24, 39), (41, 36), (40, 38), (22, 33)):
         c.put(x, y, MOSS[1])
-    c.shade("ellipse", (16, 54, 26, 61), MOSS)
-    c.shade("ellipse", (38, 56, 48, 61), MOSS)
 
 
 def prop_statue(c):

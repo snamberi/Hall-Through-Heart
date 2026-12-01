@@ -412,3 +412,46 @@ func test_a_freed_settings_panel_leaves_nothing_behind(t: TestContext) -> void:
 	GameSettings.set_value("bloom", not GameSettings.bloom)
 	GameSettings.set_value("bloom", not GameSettings.bloom)
 	t.check(true, "changing settings afterwards is safe")
+
+
+func test_evolution_paths_wake_their_powers(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var powers: PathPowers = player.get_node("PathPowers")
+	player.appearance["race"] = "human"
+	player.evolution_path = 2
+	player.evolution_stage = 1
+	t.equal(powers.held().size(), 0, "no power at the first stage")
+	player.evolution_stage = 2
+	t.equal(powers.held().size(), 1, "the trait from the second stage")
+	player.health.take_damage(player.health.max_health * 0.5)
+	var before := player.health.current
+	Events.enemy_killed.emit({"id": "husk", "name": "Husk", "rank": "normal", "level": 1, "xp": 1, "xp_multiplier": 1.0, "position": player.global_position, "weapon_type": "", "fragment": false, "modifiers": 0, "named": ""})
+	t.check(player.health.current > before, "Chosen Blood heals on a kill")
+	player.evolution_stage = 4
+	t.equal(powers.held().size(), 2, "and the signature at the fourth")
+	for race: String in EvolutionDB.PATHS:
+		for index in (EvolutionDB.PATHS[race] as Array).size():
+			var entry := EvolutionPowers.of(race, index)
+			t.check(entry.has("mark") and entry.has("trait") and entry.has("sign"), "%s path %d has a mark, a trait and a signature" % [race, index])
+	t.close_game()
+
+
+func test_fences_join_and_seats_turn(t: TestContext) -> void:
+	var tile := TerrainTiles.TILE_SIZE
+	var props: Array = []
+	for k in 3:
+		props.append(Prop.create_decor(Prop.Decor.FENCE, Vector2(tile * 0.5, tile * (k + 0.5)), 8.0))
+	props.append(Prop.create_decor(Prop.Decor.FENCE, Vector2(tile * 1.5, tile * 2.5), 8.0))
+	Prop.join_runs(props)
+	t.check(props[0].sprite().texture == Prop.TURNED and props[0].sprite().frame == Prop.Turned.FENCE_NS, "a fence in a north-south run runs north-south")
+	t.check(props[2].sprite().frame == Prop.Turned.FENCE_POST, "where the run turns the corner, a post")
+	t.check(props[3].sprite().texture == Prop.DECOR, "the arm going east runs east-west")
+	var bench := Prop.create_decor(Prop.Decor.BENCH, Vector2.ZERO, 8.0)
+	bench.set_facing(Prop.Facing.WEST)
+	t.check(bench.sprite().frame == Prop.Turned.BENCH_E and bench.sprite().flip_h, "a bench turned west shows its side, turned round")
+	bench.set_facing(Prop.Facing.NORTH)
+	t.check(bench.sprite().frame == Prop.Turned.BENCH_N and not bench.sprite().flip_h, "and turned north, its back")
+	for prop: Prop in props:
+		prop.free()
+	bench.free()
