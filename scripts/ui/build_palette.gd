@@ -38,6 +38,8 @@ func setup(player: Player, builder: Builder) -> void:
 
 
 func toggle() -> void:
+	if not active and not Unlocks.allow(_player, "building"):
+		return
 	set_active(not active)
 
 

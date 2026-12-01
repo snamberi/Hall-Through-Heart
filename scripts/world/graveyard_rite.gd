@@ -64,6 +64,9 @@ func _process(delta: float) -> void:
 
 ## Whether the graveyard has slept long enough since it was last put to rest.
 func _awake() -> bool:
+	var player: Node = structures.get_parent().get_node_or_null("Player")
+	if player and not Unlocks.is_open(player, "graveyard_rite"):
+		return false
 	var day: int = (structures.get_parent().get_node("DayNight") as DayNight).day
 	return day - int(structures.boss_days.get(key, -999)) >= BossDB.RESPAWN_DAYS
 

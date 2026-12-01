@@ -312,6 +312,13 @@ func _build_chunk(chunk: Vector2i, announce: bool = true) -> void:
 		cliffs.origin = origin
 		cliffs.levelled = levelled
 		layer.add_child(cliffs)
+	# Layers left empty (fringes on a side with no neighbour to blend,
+	# shores never used) are dropped: each is drawn and culled every frame
+	# whether it holds anything or not, and there were hundreds.
+	for child in layer.get_children():
+		if child is TileMapLayer and (child as TileMapLayer).get_used_cells().is_empty():
+			layer.remove_child(child)
+			child.free()
 	add_child(layer)
 	_chunks[chunk] = layer
 	if announce and _streaming:

@@ -196,6 +196,9 @@ static func follow(sprite: AnimatedSprite2D) -> SunShadow:
 	return shadow
 
 
+var _source_y := INF
+
+
 func _process(_delta: float) -> void:
 	if not is_instance_valid(source):
 		queue_free()
@@ -209,6 +212,12 @@ func _process(_delta: float) -> void:
 	if sprite_frames != source.sprite_frames:
 		sprite_frames = source.sprite_frames
 		_frames_size = Vector2.ZERO
+	# Nothing to do while the source shows the same picture in the same
+	# place (most creatures stand still most of the time).
+	if animation == source.animation and frame == source.frame and flip_h == source.flip_h \
+			and scale == source.scale and _frames_size != Vector2.ZERO and position.x == source.position.x and _source_y == source.position.y:
+		return
+	_source_y = source.position.y
 	if not sprite_frames.has_animation(source.animation):
 		return
 	if animation != source.animation:

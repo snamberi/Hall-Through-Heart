@@ -3226,6 +3226,18 @@ MAP_ICONS += [
                   ("stone_m", "rect", (9, 1, 12, 2)), ("wood", "rect", (10, 2, 11, 6))]),
     ("landmark", [("stone_m", "rect", (4, 15, 17, 20)), ("coin", "poly", [(10.5, 1), (13, 8), (20, 8), (14.5, 12), (17, 19), (10.5, 15), (4, 19), (6.5, 12), (1, 8), (8, 8)])]),
 ]
+# The Phase 6 systems: a heartroot (a red heart with roots running out of
+# it), an oath stone (a stone tablet with a gold mark) and a caravan (a
+# covered wagon).
+MAP_ICONS += [
+    ("heartroot", [("night", "poly", [(2, 19), (6, 14), (10.5, 16), (15, 14), (19, 19), (16, 20), (10.5, 18), (5, 20)]),
+                   ("red", "poly", [(10.5, 16), (3, 9), (3, 5), (6, 2), (10.5, 5), (15, 2), (18, 5), (18, 9)]),
+                   ("meat_raw", "rect", (5, 4, 7, 6)), ("red", "rect", (10, 15, 11, 20)), ("red", "rect", (4, 18, 6, 19)), ("red", "rect", (15, 18, 17, 19))]),
+    ("oath", [("stone_m", "poly", [(4, 20), (4, 6), (10.5, 1), (17, 6), (17, 20)]), ("night", "rect", (7, 7, 14, 8)),
+              ("coin", "poly", [(10.5, 9), (13, 12), (10.5, 17), (8, 12)]), ("wood", "rect", (2, 19, 19, 20))]),
+    ("caravan", [("wall_w", "ellipse", (3, 3, 18, 14)), ("wood", "rect", (2, 10, 19, 15)), ("night", "ellipse", (3, 14, 8, 19)),
+                 ("night", "ellipse", (13, 14, 18, 19)), ("coin", "rect", (5, 16, 6, 17)), ("coin", "rect", (15, 16, 16, 17)), ("roof", "rect", (6, 6, 15, 7))]),
+]
 ICON_PALETTE.update({"goblin_m": ["9ad06a", "6aa040", "3e6a26"]})
 ICON_PALETTE.update({"god_m": ["e4dccb", "b4aa96", "7a7262"]})
 ICON_PALETTE.update({"porcelain_m": ["fbf8f0", "e2dcd0", "a8a090"], "slate_m": ["7a8090", "5a6070", "3e4452"]})

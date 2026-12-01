@@ -174,6 +174,24 @@ func _ready() -> void:
 	camps.y_sort_enabled = true
 	add_child(camps)
 	camps.setup(_world)
+	var unlock_card := UnlockCard.new()
+	unlock_card.name = "UnlockCard"
+	add_child(unlock_card)
+	unlock_card.setup(_player)
+	var roots := Heartroots.new()
+	roots.name = "Heartroots"
+	roots.y_sort_enabled = true
+	add_child(roots)
+	roots.setup(_world, _player, _day_night)
+	var oaths := Oaths.new()
+	oaths.name = "Oaths"
+	add_child(oaths)
+	oaths.setup(_world, _player, _day_night)
+	var caravans := Caravans.new()
+	caravans.name = "Caravans"
+	caravans.y_sort_enabled = true
+	add_child(caravans)
+	caravans.setup(_world, _player, _day_night, _spawner)
 	$Exploration.setup(_player, _world)
 	_resources.setup(_world)
 	$Atmosphere.setup(_player, _world, _day_night)

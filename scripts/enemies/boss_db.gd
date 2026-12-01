@@ -15,7 +15,7 @@ const BOSSES := {
 	# Keeper of the Ninefold Blade's last piece, deep in the high, cold places.
 	"sword_keeper": {"name": "The Sword Keeper", "monster": "heartsworn_knight", "tint": Color(0.8, 0.88, 1.0), "size": 2.4, "health": 1.4,
 		"attacks": ["charge", "slam", "volley"], "phase2": ["spiral"], "phase3": ["teleport"], "color": Color(0.85, 0.9, 1.0),
-		"tiles": [T.ROCK, T.PEAK, T.SNOW, T.ASH], "set": "gravewarden", "unique": "stormcaller", "min_level": 30},
+		"tiles": [T.ROCK, T.PEAK, T.SNOW, T.ASH], "set": "gravewarden", "unique": "stormcaller", "min_level": 975},
 	# Rises in a graveyard once its dead have been put down (see Structures).
 	"corpse_of_roots": {"name": "The Corpse of Roots", "monster": "rotten_corpse", "tint": Color(0.85, 1.0, 0.75), "size": 2.8, "health": 1.1,
 		"attacks": ["slam", "summon", "pools"], "phase2": ["charge"], "phase3": ["nova"], "color": Color(0.55, 0.85, 0.35),

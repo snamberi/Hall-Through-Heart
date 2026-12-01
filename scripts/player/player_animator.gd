@@ -301,12 +301,33 @@ func casts_shadow() -> bool:
 	return not (_player.swimming or _player.boating or _player.mount_id != "")
 
 
+var _followed := 0
+var _followed_layers := -1
+var _aura_sparked := false
+var _aura_drawn := Color(0, 0, 0, 0)
+
+
 func _process(delta: float) -> void:
 	_choose_animation(delta)
-	for sprite: AnimatedSprite2D in _layers.values():
-		if sprite.visible:
-			BodyFit.follow(sprite, self)
+	# The worn layers follow the body only when its frame changes (it was
+	# every layer, every frame).
+	var key := hash([animation, frame])
+	if key != _followed or _layers.size() != _followed_layers:
+		_followed = key
+		_followed_layers = _layers.size()
+		for sprite: AnimatedSprite2D in _layers.values():
+			if sprite.visible:
+				BodyFit.follow(sprite, self)
+	# The aura's ring stands still; it is redrawn only while its spark runs
+	# round (and once after, to clear it).
 	if _aura_color.a > 0.0:
+		var sparking := fmod(Time.get_ticks_msec() / 1000.0, 4.0) / 4.0 < 0.24
+		if sparking or _aura_sparked or _aura_color != _aura_drawn:
+			_aura_sparked = sparking
+			_aura_drawn = _aura_color
+			queue_redraw()
+	elif _aura_drawn.a > 0.0:
+		_aura_drawn = Color(0, 0, 0, 0)
 		queue_redraw()
 	# Sink while swimming (deeper in deep water) and bob with each stroke;
 	# the water line is drawn over the body.
@@ -528,6 +549,7 @@ func _show_features() -> void:
 		BodyFit.wear(sprite, "looks/" + _features[slot]["sheet"], "look_" + slot, _appearance)
 		BodyFit.follow(sprite, self)
 		sprite.visible = true
+		_followed = 0
 		var look_material := sprite.material as ShaderMaterial
 		Appearance.apply_tint(look_material, _features[slot])
 		look_material.set_shader_parameter("rarity_color", Color.BLACK)
@@ -547,6 +569,7 @@ func _update_hood() -> void:
 	BodyFit.wear(sprite, "layers/hood", "hood", _appearance)
 	BodyFit.follow(sprite, self)
 	sprite.visible = true
+	_followed = 0
 	var hood_material := sprite.material as ShaderMaterial
 	hood_material.set_shader_parameter("tint", _hood_color)
 	hood_material.set_shader_parameter("rarity_color", Color.BLACK)
@@ -739,6 +762,7 @@ func set_guarding(on: bool) -> void:
 	_guarding = on
 	if _layers.has("shield") and _layers["shield"].get_meta("worn", false):
 		_layers["shield"].visible = not on
+		_followed = 0
 
 
 func _set_layer(layer: String, item: Item, path: String, tier_tint: bool = true, tint: Color = Color.WHITE) -> void:

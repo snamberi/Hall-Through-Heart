@@ -58,6 +58,7 @@ var _player: Player
 
 
 func setup(player: Player) -> void:
+	Events.level_up.connect(func(_l: int) -> void: _apply())
 	_player = player
 	Events.enemy_killed.connect(_on_kill)
 	Events.codex_event.connect(func(stat: String, amount: int) -> void:
@@ -113,7 +114,14 @@ func max_level(id: String) -> int:
 
 ## A profession's level (0 if not followed).
 func level(id: String) -> int:
+	if id in sides and not sides_open():
+		return 0
 	return int(levels.get(id, 0)) if id in chosen() else 0
+
+
+## The side professions sleep until their level (Unlocks).
+func sides_open() -> bool:
+	return _player == null or Unlocks.is_open(_player, "side_professions")
 
 
 static func xp_required(from_level: int) -> float:
@@ -123,6 +131,8 @@ static func xp_required(from_level: int) -> float:
 ## Experience for doing a profession's work.
 func practice(id: String, amount: float) -> void:
 	if not id in chosen() or amount <= 0.0 or level(id) >= max_level(id):
+		return
+	if id in sides and not sides_open():
 		return
 	xp[id] = float(xp.get(id, 0.0)) + amount
 	var gained := false

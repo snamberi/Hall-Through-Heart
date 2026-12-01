@@ -41,6 +41,9 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+var _drawn_over := false
+
+
 func _process(delta: float) -> void:
 	_check -= delta
 	if _check <= 0.0:
@@ -48,7 +51,13 @@ func _process(delta: float) -> void:
 		var menus: Node = _player.get_parent().get_node_or_null("Menus") if _player else null
 		_waiting = menus.badge_total() if menus else 0
 		tooltip_text = "Open the menu wheel: inventory, quests, map and everything else" + ("\n" + waiting_note if waiting_note != "" else "")
-	queue_redraw()
+		queue_redraw()
+	# The badge pulses while something waits.
+	if _waiting > 0 and Engine.get_process_frames() % 3 == 0:
+		queue_redraw()
+	if _over != _drawn_over:
+		_drawn_over = _over
+		queue_redraw()
 
 
 func _draw() -> void:

@@ -17,6 +17,11 @@ const SANCTUARY_OUTER := 14.0
 const HOME_CLIMATE_RADIUS := 70.0
 ## Tiles of travel away from the start per enemy level.
 const LEVEL_DISTANCE_TILES := 40.0
+
+
+## How far out the land reaches a level (before danger and terrain raise it).
+static func distance_for_level(level: int) -> float:
+	return SANCTUARY_OUTER + (level - 1) * LEVEL_DISTANCE_TILES
 ## The Voidscar only opens up this far out.
 const VOIDSCAR_MIN_DISTANCE := 150.0
 ## Climate bands, coldest first: [upper temperature, [[upper moisture, type], ...]].
@@ -210,7 +215,8 @@ func magic_altar_cell() -> Vector2i:
 ## Where the Sky Shrine stands, the way into Puzzlementson and the Trial of
 ## Panic: far out (about SKY_SHRINE_DISTANCE tiles), in a direction the
 ## seed chooses, on open dry ground. Found, not shown, on the map.
-const SKY_SHRINE_DISTANCE := 900.0
+## Out where the land is about level 925, when flight opens (Unlocks).
+const SKY_SHRINE_DISTANCE := 36974.0
 var _sky_shrine := Vector2i.ZERO
 var _sky_shrine_found := false
 
@@ -241,7 +247,8 @@ var _landmarks: Dictionary = {}
 ## Saint Lull's House (see SaintLull): where it stands and how far its
 ## grounds reach. Its ground is laid here: a dark lawn inside the wall, a
 ## path from the front gate to the door, and withered wheat-land round it.
-const LULL_HOUSE := [7313, 320.0, 15]
+## Saint Lull's House stands where the land is about level 625 (Unlocks).
+const LULL_HOUSE := [7313, 24974.0, 15]
 var _lull_home := Vector2i.MAX
 var _finding_lull := false
 

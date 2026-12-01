@@ -1,0 +1,124 @@
+class_name UnlockCard
+extends CanvasLayer
+## When a level opens new features (Unlocks), a card rises at the top of
+## the screen: "NEW AT LEVEL 25", each feature with its picture, name and
+## what it does. It stays a few seconds; clicking it opens the Progression
+## page at those features.
+
+const SHOW_FOR := 8.0
+
+var _player: Player
+var _panel: PanelContainer
+var _list: VBoxContainer
+var _title: Label
+var _queue: Array = []
+var _left := 0.0
+var _focus := ""
+
+
+func setup(player: Player) -> void:
+	_player = player
+	layer = 60
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_panel = PanelContainer.new()
+	_panel.add_theme_stylebox_override("panel", UITheme.card("card_selected", 14))
+	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_panel.visible = false
+	_panel.gui_input.connect(_on_click)
+	add_child(_panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	_panel.add_child(box)
+	_title = UITheme.heading("", 24)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_title)
+	box.add_child(UITheme.rule())
+	_list = VBoxContainer.new()
+	_list.add_theme_constant_override("separation", 8)
+	box.add_child(_list)
+	var hint := UITheme.label("Click to see it on the Progression page", 13, UITheme.DIM)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(hint)
+	Events.level_up.connect(_on_level_up)
+
+
+var _last_level := -1
+
+
+func _on_level_up(level: int) -> void:
+	# Every milestone passed since the last level seen (several at once
+	# when a lot of experience comes in together).
+	var from := _last_level if _last_level >= 0 else level - 1
+	_last_level = level
+	for milestone: int in Unlocks.milestones():
+		if milestone > from and milestone <= level:
+			_queue.append(milestone)
+	if not _panel.visible and not _queue.is_empty():
+		_show_next.call_deferred()
+
+
+func _show_next() -> void:
+	if _queue.is_empty():
+		return
+	var milestone: int = _queue.pop_front()
+	var features := Unlocks.opening_at(milestone)
+	_title.text = "NEW AT LEVEL %d" % milestone
+	for child in _list.get_children():
+		child.queue_free()
+	_focus = str(features[0]["id"]) if not features.is_empty() else ""
+	for feature: Dictionary in features:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		_list.add_child(row)
+		var picture := TextureRect.new()
+		picture.texture = Unlocks.icon(feature["id"])
+		picture.custom_minimum_size = Vector2(48, 48)
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		row.add_child(picture)
+		var words := VBoxContainer.new()
+		words.add_theme_constant_override("separation", 0)
+		row.add_child(words)
+		words.add_child(UITheme.strong(feature["name"], 18, UITheme.HEADING))
+		words.add_child(UITheme.paragraph(feature["text"], 380.0, 14, UITheme.TEXT))
+	_panel.visible = true
+	_panel.reset_size()
+	var view := _panel.get_viewport_rect().size
+	_panel.position = Vector2((view.x - _panel.size.x) / 2.0, 34.0).round()
+	_panel.modulate.a = 0.0
+	var rise := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_panel.position.y += 16.0
+	rise.tween_property(_panel, "modulate:a", 1.0, 0.35)
+	rise.parallel().tween_property(_panel, "position:y", _panel.position.y - 16.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_left = SHOW_FOR
+	Audio.play("level_up", -6.0)
+
+
+func _process(delta: float) -> void:
+	if not _panel.visible:
+		return
+	_left -= delta
+	if _left <= 0.0:
+		_hide()
+
+
+func _hide() -> void:
+	var fall := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	fall.tween_property(_panel, "modulate:a", 0.0, 0.4)
+	fall.tween_callback(func() -> void:
+		_panel.visible = false
+		if not _queue.is_empty():
+			_show_next())
+	_left = INF
+
+
+func _on_click(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var menus: Node = _player.get_parent().get_node_or_null("Menus")
+		if menus:
+			var page: ProgressionMenu = menus.get_menu("progression")
+			page.focus_id = _focus
+			menus.open("progression")
+		_hide()

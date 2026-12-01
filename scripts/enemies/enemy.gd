@@ -79,9 +79,11 @@ const LATE_HEALTH := 0.002
 const DAMAGE_PER_LEVEL := 0.12
 ## Experience grows with level to this power.
 const XP_LEVEL_EXPONENT := 1.25
-## A boss at your level is worth half a level; an ancient, a sixth or so.
-const BOSS_LEVEL_SHARE := 0.5
-const MINIBOSS_LEVEL_SHARE := 0.15
+## Bosses give a third of the experience they did (they handed out levels
+## too fast): a share of a level at their own level, divided by the
+## slower pace too so the amount itself is a third.
+const BOSS_LEVEL_SHARE := 0.5 / 3.0 / 1.25
+const MINIBOSS_LEVEL_SHARE := 0.15 / 3.0 / 1.25
 const AGGRO_RADIUS := 290.0
 const LEASH_RADIUS := 560.0
 ## Seconds a monster takes, at the least, to heal from nothing to full.
@@ -1215,6 +1217,10 @@ func _blast(radius: float = -1.0) -> void:
 ## Damages the player and applies this enemy's on-hit status. Returns whether
 ## the blow landed (it may have been dodged).
 func _hit_target(amount: float) -> bool:
+	# Land held by the Heartroots: monsters strike softer there.
+	var roots := get_tree().get_first_node_in_group("heartroots") as Heartroots
+	if roots and roots.holds(global_position):
+		amount *= 0.85
 	if not target.take_damage(amount, global_position, level, Elements.attack_element(enemy_id)):
 		return false
 	on_dealt_damage(amount)

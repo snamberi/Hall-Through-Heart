@@ -11,7 +11,7 @@ const BIG := 58.0
 const ZOOM_MIN := 0.25
 const ZOOM_MAX := 1.6
 ## Chapters laid out to the right and left of the Main Story, in order.
-const RIGHT: Array[String] = ["combat", "magic", "classes", "equipment", "raids", "legends", "side"]
+const RIGHT: Array[String] = ["lessons", "combat", "magic", "classes", "equipment", "raids", "legends", "side"]
 const LEFT: Array[String] = ["crafting", "mining", "farming", "fishing", "hunting", "exploration", "dead"]
 ## The colour of the chapter being read (each category has its own).
 var PURPLE := Color("e0b860")
@@ -59,6 +59,9 @@ var _center := Vector2.ZERO
 var _dragging := false
 var _drag_moved := 0.0
 var _textures: Dictionary = {}
+
+
+var _map_button: Button
 
 
 func _build() -> void:
@@ -215,6 +218,12 @@ func _build() -> void:
 			_show_details()
 	, 256.0)
 	_details.add_child(_track)
+	_map_button = UITheme.button("Show on map", func() -> void:
+		if _selected != "" and _book.show_on_map(_selected) != null:
+			Events.announcement.emit("", "Marked on your map")
+	, 256.0)
+	_map_button.tooltip_text = "Set a waypoint to the nearest place for this quest, or the way out to land of its level."
+	_details.add_child(_map_button)
 
 	# The bar along the bottom: where to look, how close, and how far along.
 	var bar := HBoxContainer.new()
@@ -377,6 +386,7 @@ func _fill_page() -> void:
 		return
 	var open: Array[Dictionary] = []
 	var locked: Array[Dictionary] = []
+	var waiting: Array[Dictionary] = []
 	var finished: Array[Dictionary] = []
 	for quest in QuestBookDB.all():
 		if quest["chapter"] != _chapter:
@@ -386,13 +396,22 @@ func _fill_page() -> void:
 				open.append(quest)
 			"done":
 				finished.append(quest)
+			"waiting":
+				waiting.append(quest)
 			_:
 				locked.append(quest)
+	waiting.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["level"]) < int(b["level"]))
 	_list.add_child(_section("Open now  (%d)" % open.size(), ""))
 	if open.is_empty():
 		_list.add_child(UITheme.label("   Nothing open here yet: finish what comes before.", 13, UITheme.DIM))
 	for quest in open:
 		_list.add_child(_quest_row(quest))
+	if not waiting.is_empty():
+		_list.add_child(_section("Opens with your level  (%d)" % waiting.size(), "Ready to go once you reach the level each needs."))
+		for quest in waiting.slice(0, 8):
+			_list.add_child(_small_row(quest, "waiting"))
+		if waiting.size() > 8:
+			_list.add_child(UITheme.label("   ...and %d more further on." % (waiting.size() - 8), 13, UITheme.DIM))
 	if not locked.is_empty():
 		_list.add_child(_section("Still to come  (%d)" % locked.size(), "These open as the quests before them are done."))
 		for quest in locked.slice(0, 6):
@@ -447,6 +466,8 @@ func _fill_story() -> void:
 					_list.add_child(_quest_row(quest))
 				"done":
 					_list.add_child(_small_row(quest, "done"))
+				"waiting":
+					_list.add_child(_small_row(quest, "waiting"))
 				_:
 					_list.add_child(_small_row(quest, "locked"))
 		reached = complete
@@ -477,8 +498,12 @@ func _small_row(quest: Dictionary, state: String) -> PanelContainer:
 	var title := UITheme.strong(("✔  " if state == "done" else "") + str(quest["title"]), 14, UITheme.GOOD if state == "done" else UITheme.DIM)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(title)
-	if state == "locked":
+	if state == "waiting":
+		line.add_child(UITheme.badge("Level %d" % int(quest["level"]), "gold"))
+	elif state == "locked":
 		line.add_child(UITheme.label("after " + ", ".join(quest["requires"].map(func(r: String) -> String: return str(QuestBookDB.find(r).get("title", r)))), 12, UITheme.DIM))
+		if int(quest.get("level", 1)) > player.leveling.level:
+			line.add_child(UITheme.badge("Lv %d" % int(quest["level"]), "plain"))
 	return panel
 
 
@@ -638,6 +663,11 @@ func _quest_row(quest: Dictionary) -> PanelContainer:
 	middle.add_child(top)
 	top.add_child(UITheme.heading(quest["title"], 15))
 	top.add_child(UITheme.label("   " + QuestBookDB.chapter_name(quest["chapter"]), 12, QuestBookDB.chapter_color(quest["chapter"])))
+	if quest.has("hint"):
+		var hint := UITheme.label(str(quest["hint"]), 13, UITheme.DIM)
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD
+		hint.custom_minimum_size = Vector2(360, 0)
+		middle.add_child(hint)
 	for objective: Dictionary in quest["objectives"]:
 		middle.add_child(_progress_line(_book.describe(objective), _book.progress(objective), _book.goal(objective)))
 	var rewards := HFlowContainer.new()
@@ -648,12 +678,19 @@ func _quest_row(quest: Dictionary) -> PanelContainer:
 	rewards.add_child(_reward_chip(ItemDB.icon(17), "+%d" % quest["rewards"]["gold"], UITheme.GOLD))
 	for entry: Array in quest["rewards"].get("items", []):
 		rewards.add_child(_item_chip(entry))
+	var buttons := VBoxContainer.new()
+	buttons.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(buttons)
 	var track := UITheme.button("Untrack" if id in _book.tracked else "Track", func() -> void:
 		_book.toggle_track(id)
 		refresh()
 	, 86.0)
-	track.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(track)
+	buttons.add_child(track)
+	if str(quest.get("place", "")) != "":
+		buttons.add_child(UITheme.button("Map", func() -> void:
+			if _book.show_on_map(id) != null:
+				Events.announcement.emit("", "Marked on your map")
+		, 86.0))
 	return panel
 
 
@@ -1202,6 +1239,9 @@ func _show_details() -> void:
 		"open":
 			_status.text = "Completes by itself when all %d objective%s are met." % [(quest["objectives"] as Array).size(), "" if (quest["objectives"] as Array).size() == 1 else "s"]
 			_status.add_theme_color_override("font_color", PURPLE.lightened(0.3))
+		"waiting":
+			_status.text = "Opens at level %d (%d levels to go)." % [QuestBook.level_of(_selected), QuestBook.level_of(_selected) - player.leveling.level]
+			_status.add_theme_color_override("font_color", UITheme.GOLD)
 		_:
 			var needs: PackedStringArray = []
 			for need: String in quest["requires"]:
@@ -1209,8 +1249,13 @@ func _show_details() -> void:
 					needs.append(QuestBookDB.find(need)["title"])
 			_status.text = "Locked. First finish: " + ", ".join(needs)
 			_status.add_theme_color_override("font_color", UITheme.DIM)
+	# How to go about it, and where.
+	if quest.has("hint") and state != "done":
+		_status.text = "Hint: %s\n\n%s" % [quest["hint"], _status.text]
+	_chapter_label.text = "%s   ·   Level %d" % [QuestBookDB.chapter_name(quest["chapter"]), QuestBook.level_of(_selected)]
 	_track.visible = state == "open"
 	_track.text = "Stop tracking" if _selected in _book.tracked else "Track quest"
+	_map_button.visible = state != "done" and str(quest.get("place", "")) != ""
 
 
 ## A round purple "XP" badge and the amount.

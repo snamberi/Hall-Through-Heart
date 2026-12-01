@@ -173,4 +173,10 @@ static func cost(race: String, path: int, stage: int) -> Dictionary:
 		items["boss_trophy"] = int(pace["trophies"][index]) + int(items.get("boss_trophy", 0))
 	if int(pace["material"][index]) > 0 and ItemDB.ITEMS.has(data["material"]):
 		items[data["material"]] = int(pace["material"][index]) + int(items.get(data["material"], 0))
-	return {"level": pace["levels"][index], "bosses": pace["bosses"][index], "items": items}
+	# No stage before the level evolution opens at, and its stages 100 or
+	# more levels apart (Unlocks: 625, 725, 850, 975).
+	var stage_level: int = maxi(int(pace["levels"][index]), STAGE_LEVELS[mini(index, STAGE_LEVELS.size() - 1)])
+	return {"level": stage_level, "bosses": pace["bosses"][index], "items": items}
+
+
+const STAGE_LEVELS: Array[int] = [625, 725, 850, 975]

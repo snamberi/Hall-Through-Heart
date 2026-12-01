@@ -14,8 +14,8 @@ extends Node
 ##     the grave-ring through the waves of the dead and the Warden of Ashes,
 ##     and you become a Shade Sovereign, who raises the fallen as shadows.
 
-const CHAPEL_LEVEL := 6
-const VIGIL_LEVEL := 30
+const CHAPEL_LEVEL := 725
+const VIGIL_LEVEL := 825
 const PIT_SECONDS := 150.0
 const CHAPEL_TOLLS := 6
 const TOLL_EVERY := 13.0

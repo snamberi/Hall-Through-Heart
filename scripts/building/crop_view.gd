@@ -10,8 +10,19 @@ func _ready() -> void:
 	z_index = 1
 
 
-func _process(_delta: float) -> void:
-	queue_redraw()
+var _left := randf() * 0.15
+
+
+## Crops sway slowly: redrawn a few times a second, and only while on
+## screen (a field of plots redrawn every frame cost real time).
+func _process(delta: float) -> void:
+	_left -= delta
+	if _left > 0.0:
+		return
+	_left = 0.15
+	var view := get_viewport_rect().grow(64.0)
+	if view.has_point(get_global_transform_with_canvas().origin):
+		queue_redraw()
 
 
 func _draw() -> void:

@@ -687,7 +687,31 @@ func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2) -> void:
 
 
 ## Uses a consumable from the bag. Returns "" on success or why it failed.
+## The feature (Unlocks) an item's use belongs to, or "".
+static func item_feature(item: Item) -> String:
+	var definition := item.definition()
+	var use: Dictionary = definition.get("use", {})
+	if use.has("orb"):
+		return "trinkets"
+	if use.has("gate_key"):
+		return "gates"
+	if definition.has("boat"):
+		return "boats"
+	if definition.has("mount"):
+		return "mounts"
+	if item.id == "taming_treat":
+		return "pets"
+	if Crops.by_seed(item.id) != "":
+		return "farming"
+	if definition.has("treasure_map"):
+		return "treasure_maps"
+	return ""
+
+
 func use_item(item: Item) -> String:
+	var feature := item_feature(item)
+	if feature != "" and not Unlocks.is_open(self, feature):
+		return "%s opens at level %d." % [Unlocks.feature(feature)["name"], Unlocks.level_of(feature)]
 	if item.id == "bedroll" and item in inventory.items:
 		return sleep_rough()
 	if item.definition().get("use", {}).has("orb") and item in inventory.items:

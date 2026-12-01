@@ -24,6 +24,7 @@ const ICONS := {
 	"castle": [Color("c8c4d0"), "Castle"], "quest": [Color("ffd060"), "Errand"], "building": [Color("8fd66a"), "Your building"],
 	"battlefield": [Color("c8c4b8"), "Old battlefield"], "hunters_lodge": [Color("c89a6a"), "Hunter's lodge"], "witch_hut": [Color("8ad06a"), "Witch's hut"],
 	"old_mine": [Color("b4b0bd"), "Old mine"], "landmark": [Color("f0c040"), "Landmark"],
+	"heartroot": [Color("e0555a"), "Heartroot"], "oath": [Color("f0c040"), "Oath stone"], "caravan": [Color("d8b070"), "Caravan"],
 }
 
 ## A marker kind's name, for any kind (unknown ones are named from their id).
@@ -34,11 +35,11 @@ static func marker_name(kind: String) -> String:
 ## Marker kinds by group, for the legend and its filters.
 const GROUPS := [
 	["places", "Settlements", ["village", "castle", "temple", "home", "building", "farmstead", "hermit"]],
-	["travel", "Travel", ["waystone", "portal", "checkpoint"]],
+	["travel", "Travel", ["waystone", "portal", "checkpoint", "caravan"]],
 	["quests", "Quests", ["quest", "bounty"]],
 	["danger", "Danger", ["lair", "boss", "gate", "goblin", "dungeon", "graveyard", "battlefield"]],
 	["treasure", "Treasure and trade", ["treasure", "shipwreck", "merchant", "altar"]],
-	["sights", "Ruins and sights", ["ruin", "shrine", "cave", "camp", "obelisk", "watchtower", "henge", "library", "dojo", "sky_shrine", "orphanage", "bunker", "promise_stone", "hunters_lodge", "witch_hut", "old_mine", "landmark"]],
+	["sights", "Ruins and sights", ["ruin", "shrine", "cave", "camp", "obelisk", "watchtower", "henge", "library", "dojo", "sky_shrine", "orphanage", "bunker", "promise_stone", "hunters_lodge", "witch_hut", "old_mine", "landmark", "heartroot", "oath"]],
 	["life", "Creatures and people", ["monster", "animal", "npc", "pet"]],
 ]
 ## The smallest the map's view gets; it grows to fill the window.
@@ -659,6 +660,7 @@ func _draw_view() -> void:
 	_ground.position = offset
 	_ground.size = Vector2(cells) * scale
 	_collect_icons(origin, cells, offset, scale)
+	_draw_veins(origin, offset, scale)
 	for icon: Array in _icons:
 		_draw_icon(icon[0], icon[1])
 	# The player, pointing the way they face.
@@ -766,6 +768,19 @@ func _render(origin: Vector2i, cells: Vector2i, sub: int = 1) -> void:
 
 
 ## Finds villages and structures in view that the player has seen.
+## The Heartroots' veins, red lines between bound roots (grey where gnawed).
+func _draw_veins(origin: Vector2i, offset: Vector2, scale: float) -> void:
+	var roots: Heartroots = player.get_parent().get_node_or_null("Heartroots")
+	if roots == null or hidden_groups.has("sights"):
+		return
+	for link: Dictionary in roots.links:
+		var a := (Vector2(Heartroots.cell_from(link["a"])) / Exploration.CELL - Vector2(origin)) * scale + offset
+		var b := (Vector2(Heartroots.cell_from(link["b"])) / Exploration.CELL - Vector2(origin)) * scale + offset
+		var colour := Color(0.6, 0.6, 0.6, 0.8) if link["cut"] else Color(0.85, 0.15, 0.2, 0.9)
+		_view.draw_line(a, b, Color(0, 0, 0, 0.6), 4.0)
+		_view.draw_line(a, b, colour, 2.0)
+
+
 func _collect_icons(origin: Vector2i, cells: Vector2i, offset: Vector2, scale: float) -> void:
 	_icons.clear()
 	var to_view := func(tile: Vector2i) -> Vector2:
@@ -804,7 +819,23 @@ func _collect_icons(origin: Vector2i, cells: Vector2i, offset: Vector2, scale: f
 					var at: Variant = camps.camp_center(Vector2i(gx, gy)) if pair[1] == "goblin" else camps.hermit_home(Vector2i(gx, gy))
 					if at != null and _exploration.is_tile_seen(at):
 						_add_icon(to_view, at, pair[1])
+	# Heartroots: every root you have found, and the veins binding them.
+	var roots: Heartroots = player.get_parent().get_node_or_null("Heartroots")
+	if roots and scale >= 2.0:
+		var first_r := Vector2i((Vector2(first_tile) / Heartroots.REGION).floor())
+		var last_r := Vector2i((Vector2(last_tile) / Heartroots.REGION).ceil())
+		for gy in range(first_r.y, last_r.y + 1):
+			for gx in range(first_r.x, last_r.x + 1):
+				var root: Variant = roots.root_in(Vector2i(gx, gy))
+				if root != null and _exploration.is_tile_seen(root):
+					_add_icon(to_view, root, "heartroot")
+	# Caravans on the roads near you.
+	var caravans: Caravans = player.get_parent().get_node_or_null("Caravans")
+	if caravans and scale >= 2.0 and not player.indoors:
+		for pair: Array in caravans.caravans_near(_world.world_to_cell(player.global_position)):
+			_add_icon(to_view, _world.world_to_cell(caravans.position_at(pair[0], pair[1])), "caravan")
 	# Gates standing open in the world.
+
 	var gate_book: Gates = player.get_parent().get_node_or_null("Gates")
 	if gate_book:
 		for gate: Dictionary in gate_book.gates:

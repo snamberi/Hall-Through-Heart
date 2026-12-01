@@ -22,7 +22,12 @@ func setup(player: Player) -> void:
 	mouse_exited.connect(func() -> void: _hover = "")
 
 
-func _process(_delta: float) -> void:
+var _redraw_left := 0.0
+var _drawn_hover := ""
+var _drawn_count := -1
+
+
+func _process(delta: float) -> void:
 	if _player == null:
 		return
 	var count := _player.buffs.active.size()
@@ -34,7 +39,14 @@ func _process(_delta: float) -> void:
 		if Rect2(index * (CHIP + GAP), 0, CHIP, CHIP).has_point(mouse):
 			_hover = id
 		index += 1
-	queue_redraw()
+	# The rings of time left move slowly: redrawn ten times a second, or at
+	# once when a buff comes, goes or is pointed at.
+	_redraw_left -= delta
+	if _redraw_left <= 0.0 or _hover != _drawn_hover or count != _drawn_count:
+		_redraw_left = 0.1
+		_drawn_hover = _hover
+		_drawn_count = count
+		queue_redraw()
 
 
 func _draw() -> void:

@@ -245,6 +245,11 @@ func _refresh() -> void:
 	_points_label.visible = false
 	HudMenuButton.waiting_note = "" if notes.is_empty() else "Waiting for you: " + ", ".join(notes) + "."
 	_xp_bar.queue_redraw()
+	# The next unlock, named on the XP bar.
+	var next := Unlocks.next_milestone(_player.leveling.level)
+	if next > 0:
+		var names: Array = Unlocks.opening_at(next).map(func(f: Dictionary) -> String: return str(f["name"]))
+		_xp_bar.tooltip_text = "Next at level %d: %s" % [next, " and ".join(names)]
 	if _xp_text:
 		_xp_text.queue_redraw()
 
@@ -279,11 +284,17 @@ func _process(_delta: float) -> void:
 	_place_bars()
 	if Input.is_action_just_pressed("build_mode") and not get_tree().paused and not _player.is_dead():
 		_palette.toggle()
-	_gather.queue_redraw()
-	_boss_bar.queue_redraw()
-	_health_bar.queue_redraw()
-	_stamina_bar.queue_redraw()
-	_mana_bar.queue_redraw()
+	# The bars' sheen and pulse are redrawn thirty times a second (a change
+	# of value redraws them at once, by the signals in setup); the gather
+	# and boss bars only while shown.
+	if Engine.get_process_frames() % 2 == 0:
+		if _gather.visible:
+			_gather.queue_redraw()
+		if _boss_bar.visible:
+			_boss_bar.queue_redraw()
+		_health_bar.queue_redraw()
+		_stamina_bar.queue_redraw()
+		_mana_bar.queue_redraw()
 
 
 ## The prompt for a gatherable node in reach, and the bar while gathering.

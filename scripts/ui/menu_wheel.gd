@@ -23,6 +23,8 @@ var entries: Array[Dictionary] = []
 var badge_for: Callable
 ## Lines for the hub when nothing is hovered: [title, detail].
 var hub_text: Callable
+## A screen's opening level while it is locked, else 0.
+var locked_level: Callable
 
 var _hovered := -1
 ## How far each wedge has slid out, 0 to 1.
@@ -114,7 +116,16 @@ func _draw() -> void:
 		var lift: float = _lift[index] if index < _lift.size() else 0.0
 		var spot := center + Vector2.from_angle(middle) * SOCKETS - Vector2(0, SOCKET_RISE)
 		var icon_size := 44.0
-		draw_texture_rect(MenuIcons.icon(entries[index]["id"]), Rect2((spot - Vector2(icon_size, icon_size) / 2.0).floor(), Vector2(icon_size, icon_size)), false, Color(1, 1, 1, fade))
+		var locked: int = locked_level.call(entries[index]["id"]) if locked_level.is_valid() else 0
+		var shade := Color(0.42, 0.42, 0.48, fade) if locked > 0 else Color(1, 1, 1, fade)
+		draw_texture_rect(MenuIcons.icon(entries[index]["id"]), Rect2((spot - Vector2(icon_size, icon_size) / 2.0).floor(), Vector2(icon_size, icon_size)), false, shade)
+		if locked > 0:
+			# A padlock over the icon, and the level it opens at.
+			var lock := UITheme.lock_texture()
+			var lock_size := lock.get_size() * 2.0
+			draw_texture_rect(lock, Rect2((spot + Vector2(12, 8) - lock_size / 2.0).floor(), lock_size), false, Color(1, 1, 1, fade))
+			draw_string_outline(UITheme.bold(), spot + Vector2(-70.0, 76.0), "Lv %d" % locked, HORIZONTAL_ALIGNMENT_CENTER, 140.0, 13, 4, Color(0, 0, 0, 0.9 * fade))
+			draw_string(UITheme.bold(), spot + Vector2(-70.0, 76.0), "Lv %d" % locked, HORIZONTAL_ALIGNMENT_CENTER, 140.0, 13, Color(UITheme.ON_WORLD_DIM, fade))
 		var title: String = entries[index]["title"]
 		var title_font: Font = UITheme.bold() if lift > 0.5 else font
 		draw_string_outline(title_font, spot + Vector2(-70.0, 58.0), title, HORIZONTAL_ALIGNMENT_CENTER, 140.0, 16, 4, Color(0, 0, 0, 0.9 * fade))
@@ -141,7 +152,8 @@ func _draw() -> void:
 		draw_rect(Rect2(center + Vector2(-30, -6), Vector2(60, 2)), Color(0.54, 0.41, 0.23, fade))
 		draw_multiline_string(font, center + Vector2(-width / 2.0, 12.0), entry.get("text", ""), HORIZONTAL_ALIGNMENT_CENTER, width, 14, 3, Color(UITheme.ON_WORLD_DIM, fade))
 		var waiting: int = badge_for.call(entry["id"]) if badge_for.is_valid() else 0
-		var hint := "%d waiting" % waiting if waiting > 0 else "Click, Enter or %d" % (_hovered + 1)
+		var locked: int = locked_level.call(entry["id"]) if locked_level.is_valid() else 0
+		var hint := "Opens at level %d" % locked if locked > 0 else "%d waiting" % waiting if waiting > 0 else "Click, Enter or %d" % (_hovered + 1)
 		draw_string(font, center + Vector2(-width / 2.0, 60.0), hint, HORIZONTAL_ALIGNMENT_CENTER, width, 14, Color(Color(1.0, 0.55, 0.45) if waiting > 0 else Color(0.62, 0.64, 0.72), fade))
 	else:
 		var lines: Array = hub_text.call() if hub_text.is_valid() else ["Menu", ""]

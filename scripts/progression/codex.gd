@@ -15,6 +15,9 @@ const HUNTERS_MARK := 1.05
 ##   stat:  the counter it watches      goal: how many
 ##   title: a title it unlocks           skin: a look it unlocks
 const ACHIEVEMENTS: Array[Dictionary] = [
+	{"id": "rootbinder", "name": "Rootbinder", "text": "Wake 5 Heartroots.", "stat": "heartroots", "goal": 5, "gold": 300, "title": "Rootbinder"},
+	{"id": "oathkept", "name": "Oathkept", "text": "Keep 5 oaths sworn at an oath stone.", "stat": "oaths_kept", "goal": 5, "gold": 400, "title": "the Oathkept"},
+	{"id": "wayfarer", "name": "Friend of the Road", "text": "Bring 5 caravans safely in.", "stat": "escorts", "goal": 5, "gold": 400, "title": "Wayfarer"},
 	{"id": "first_blood", "name": "First Blood", "text": "Defeat a monster.", "stat": "kills", "goal": 1, "gold": 10},
 	{"id": "slayer", "name": "Slayer", "text": "Defeat 100 monsters.", "stat": "kills", "goal": 100, "gold": 100, "title": "Slayer"},
 	{"id": "butcher", "name": "The Butcher", "text": "Defeat 1000 monsters.", "stat": "kills", "goal": 1000, "gold": 1000, "title": "the Butcher", "skin": "ashen"},

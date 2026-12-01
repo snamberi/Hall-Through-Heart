@@ -64,6 +64,8 @@ static func random_gem(level: int) -> String:
 
 
 static func insert(player: Player, item: Item, gem: Item) -> String:
+	if not Unlocks.is_open(player, "gems"):
+		return "Gems open at level %d." % Unlocks.level_of("gems")
 	var free := item.sockets.find("")
 	if free == -1:
 		return "No empty socket."

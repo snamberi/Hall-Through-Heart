@@ -100,7 +100,17 @@ func sell_price(item: Item, stock_kind := "general", wandering := false) -> int:
 
 ## A ware's price after the standing discount.
 func buy_price(base: int) -> int:
-	return maxi(roundi(base * (1.0 - float(tier_info()["discount"]) - _merchant("buy"))), 1)
+	var price := base * (1.0 - float(tier_info()["discount"]) - _merchant("buy"))
+	# An Oathbreaker pays more.
+	var holder := get_parent() as Player
+	var oaths: Node = holder.get_parent().get_node_or_null("Oaths") if holder and holder.is_inside_tree() else null
+	if oaths:
+		price *= oaths.price_factor()
+	# Road Standing with this village makes its merchants kinder.
+	var caravans: Node = holder.get_parent().get_node_or_null("Caravans") if holder and holder.is_inside_tree() else null
+	if caravans:
+		price *= 1.0 - caravans.discount_here()
+	return maxi(roundi(price), 1)
 
 
 ## A Merchant's better prices (see Trades).

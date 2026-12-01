@@ -319,7 +319,7 @@ func _square_layout(plan: String) -> Dictionary:
 	var L := {
 		"well": Vector2i(3, -3), "stall": Vector2i(-3, -3), "fire": Vector2i(3, 3), "merchant": Vector2i(-3, -2),
 		"warden": Vector2i(-3, 3), "board": Vector2i(-5, 3), "recruit": Vector2i(5, 4), "waystone": Vector2i(5, -3),
-		"banner": Vector2i(2, -6), "race": Vector2i(-6, -7), "project": Vector2i(6, -6),
+		"banner": Vector2i(2, -6), "race": Vector2i(-6, -7), "project": Vector2i(6, -6), "oath": Vector2i(6, 6),
 		"dressing": [[D.BENCH, Vector2i(5, 2)], [D.BENCH, Vector2i(2, 5)], [D.FLOWER_BED, Vector2i(2, 2), 6.0],
 			[D.FLOWER_BED, Vector2i(-2, -2), 6.0], [D.STONE_PLANTER, Vector2i(2, -2)], [D.HAY_BALE, Vector2i(-6, -4), 10.0],
 			[D.CART, Vector2i(-7, -2), 14.0], [D.ANVIL, Vector2i(-4, 6), 10.0], [D.WEAPON_RACK, Vector2i(-6, 6), 10.0]],
@@ -337,6 +337,7 @@ func _square_layout(plan: String) -> Dictionary:
 			L["project"] = Vector2i(6, -2)
 			L["recruit"] = Vector2i(5, 5)
 			L["waystone"] = Vector2i(-6, 5)
+			L["oath"] = Vector2i(-5, -5)
 			L["dressing"] = [[D.CRATE, Vector2i(-2, -4), 8.0], [D.BARREL, Vector2i(2, -4), 8.0], [D.BARREL, Vector2i(4, -2), 8.0],
 				[D.GRAIN_SACKS, Vector2i(-4, -2), 8.0], [D.BENCH, Vector2i(2, 3)], [D.STONE_PLANTER, Vector2i(4, 4)],
 				[D.STONE_PLANTER, Vector2i(-4, 4)], [D.CART, Vector2i(-6, 7), 14.0], [D.ANVIL, Vector2i(-5, 7), 10.0],
@@ -354,6 +355,7 @@ func _square_layout(plan: String) -> Dictionary:
 			L["project"] = Vector2i(6, -3)
 			L["recruit"] = Vector2i(4, 6)
 			L["waystone"] = Vector2i(3, -4)
+			L["oath"] = Vector2i(6, -6)
 			L["dressing"] = [[D.BENCH, Vector2i(4, 2)], [D.BENCH, Vector2i(2, 4)], [D.FLOWER_BED, Vector2i(-4, -4), 6.0],
 				[D.FLOWER_BED, Vector2i(4, -4), 6.0], [D.FLOWER_BED, Vector2i(-4, 4), 6.0], [D.STONE_PLANTER, Vector2i(5, 5)],
 				[D.HAY_BALE, Vector2i(-6, -4), 10.0], [D.CART, Vector2i(-7, -2), 14.0], [D.ANVIL, Vector2i(-5, 6), 10.0],
@@ -372,6 +374,7 @@ func _square_layout(plan: String) -> Dictionary:
 			L["project"] = Vector2i(-6, -2)
 			L["recruit"] = Vector2i(-2, -6)
 			L["waystone"] = Vector2i(6, -6)
+			L["oath"] = Vector2i(2, 7)
 			L["dressing"] = [[D.FLOWER_BED, Vector2i(2, 2), 6.0], [D.FLOWER_BED, Vector2i(4, 4), 6.0], [D.FLOWER_BED, Vector2i(2, 5), 6.0],
 				[D.BENCH, Vector2i(5, 3)], [D.BENCH, Vector2i(-3, -2)], [D.STANDING_STONE, Vector2i(-5, 5), 10.0],
 				[D.HAY_BALE, Vector2i(6, -3), 10.0], [D.CART, Vector2i(7, -2), 14.0], [D.ANVIL, Vector2i(-5, 7), 10.0],
@@ -549,6 +552,15 @@ func _build(center: Vector2i) -> Array:
 	)
 	project_board.sprite().modulate = Color(0.8, 0.9, 1.0)
 	add.call(project_board)
+	# The oath stone, where promises are sworn before the village.
+	var oath_stone := Prop.create_decor(Prop.Decor.RUNE_STELE, _at(center + (L["oath"] as Vector2i)), 8.0, "Swear at the oath stone", func(player: Player) -> void:
+		var oaths: Node = player.get_parent().get_node_or_null("Oaths")
+		if oaths:
+			oaths.visit(center, player)
+	)
+	oath_stone.sprite().modulate = Color(1.0, 0.93, 0.78)
+	oath_stone.add_light(0.5, 1.0, Color(1.0, 0.85, 0.5))
+	add.call(oath_stone)
 
 	# Houses in each quarter between the roads, each different, in the
 	# people's own way of building; a capital has a second ring of them.

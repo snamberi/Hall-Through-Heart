@@ -10,7 +10,7 @@ const KINDS: Array[String] = ["village", "ruin", "shrine", "cave", "lair", "port
 	"boss", "dungeon", "bounty", "temple", "home", "checkpoint", "player", "animal", "monster", "pet", "npc", "chest", "altar",
 	"watchtower", "graveyard", "henge", "farmstead", "library", "dojo", "orphanage", "bunker", "promise_stone", "colossus", "arches",
 	"gate", "goblin", "hermit", "castle", "quest", "building",
-	"battlefield", "hunters_lodge", "witch_hut", "old_mine", "landmark"]
+	"battlefield", "hunters_lodge", "witch_hut", "old_mine", "landmark", "heartroot", "oath", "caravan"]
 
 static var _textures: Dictionary = {}
 

@@ -616,6 +616,8 @@ func _physics_process(delta: float) -> void:
 	if _player.is_dead():
 		return
 	var pet := current()
+	if pet.is_empty():
+		return
 	var lunging := _lunge != null and _lunge.is_running()
 	var away := global_position.distance_to(_player.global_position)
 	if away > 600.0:

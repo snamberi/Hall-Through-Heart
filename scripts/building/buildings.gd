@@ -134,6 +134,8 @@ func _physics_process(delta: float) -> void:
 func _grow_crops(seconds: float) -> void:
 	var raining := Atmosphere.weather in ["Rain", "Thunderstorm"]
 	var scarecrows: Array = records.filter(func(r: Dictionary) -> bool: return r["kind"] == "scarecrow")
+	# Land held by the Heartroots grows faster.
+	var roots := get_tree().get_first_node_in_group("heartroots") as Heartroots
 	for record in records:
 		if record["kind"] != "plot" or record.get("crop", "") == "":
 			continue
@@ -145,6 +147,8 @@ func _grow_crops(seconds: float) -> void:
 		var at := Vector2(record["x"], record["y"])
 		if scarecrows.any(func(r: Dictionary) -> bool: return Vector2(r["x"], r["y"]).distance_to(at) < Crops.SCARECROW_REACH):
 			rate *= Crops.SCARECROW
+		if roots and roots.holds(at):
+			rate *= 1.5
 		record["growth"] = minf(float(record.get("growth", 0.0)) + seconds / DayNight.DAY_SECONDS * rate, 1.0)
 		var prop: Variant = _props.get(record["id"])
 		if is_instance_valid(prop):
@@ -263,6 +267,10 @@ func _world() -> World:
 
 
 ## The outdoor wall or laid ground record on a cell, if any.
+var _wall_index: Dictionary = {}
+var _wall_index_frame := -1
+
+
 func _cell_record(kind: String, cell: Vector2i) -> Dictionary:
 	for record in records:
 		if record["kind"] == kind and record["where"] == "world" and int(record["x"]) == cell.x and int(record["y"]) == cell.y:
@@ -271,7 +279,26 @@ func _cell_record(kind: String, cell: Vector2i) -> Dictionary:
 
 
 ## Why a kind of building cannot go at a world position, or "".
+## Which feature (Unlocks) a kind of building belongs to; the crafting
+## stations a beginner needs stand open from the first level.
+static func feature_of(kind: String) -> String:
+	if kind in ["table", "furnace", "anvil", "torch"]:
+		return ""
+	if kind in ["plot", "scarecrow"]:
+		return "farming"
+	if kind == "farmhouse":
+		return "animal_farming"
+	if kind.begins_with("root_"):
+		return "root_tech"
+	if kind == "waygate":
+		return "waystones"
+	return "building"
+
+
 func placement_problem(kind: String, at: Vector2) -> String:
+	var feature := feature_of(kind)
+	if feature != "" and _player and not Unlocks.is_open(_player, feature):
+		return "%s opens at level %d" % [Unlocks.feature(feature)["name"], Unlocks.level_of(feature)]
 	if kind in ["ground", "wall"]:
 		if _instances.is_inside():
 			return "This belongs outdoors"
@@ -445,21 +472,31 @@ func _place_tile(kind: String, cell: Vector2i, item_id: String) -> void:
 
 ## Redraws the outdoor wall pieces on and around a cell, each joined to
 ## the walls beside it.
-func _rebuild_walls(cell: Vector2i) -> void:
+##
+## The outdoor walls by cell are looked up from an index made in one pass
+## over the records (it was five passes for each of five cells, which made
+## loading a walled base slow); `fresh` makes it again after a change.
+func _rebuild_walls(cell: Vector2i, fresh := true) -> void:
+	if fresh or _wall_index_frame != Engine.get_process_frames():
+		_wall_index.clear()
+		for record: Dictionary in records:
+			if record["kind"] == "wall" and record["where"] == "world":
+				_wall_index[Vector2i(int(record["x"]), int(record["y"]))] = record
+		_wall_index_frame = Engine.get_process_frames()
 	for offset: Vector2i in [Vector2i.ZERO, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 		var here: Vector2i = cell + offset
 		if is_instance_valid(_wall_nodes.get(here)):
 			(_wall_nodes[here] as Node).queue_free()
 		_wall_nodes.erase(here)
-		var record := _cell_record("wall", here)
+		var record: Dictionary = _wall_index.get(here, {})
 		if record.is_empty():
 			continue
 		var piece := StoneWall.new()
 		piece.style = str(record.get("style", "wood"))
-		piece.north = not _cell_record("wall", here + Vector2i.UP).is_empty()
-		piece.south = not _cell_record("wall", here + Vector2i.DOWN).is_empty()
-		piece.east = not _cell_record("wall", here + Vector2i.RIGHT).is_empty()
-		piece.west = not _cell_record("wall", here + Vector2i.LEFT).is_empty()
+		piece.north = _wall_index.has(here + Vector2i.UP)
+		piece.south = _wall_index.has(here + Vector2i.DOWN)
+		piece.east = _wall_index.has(here + Vector2i.RIGHT)
+		piece.west = _wall_index.has(here + Vector2i.LEFT)
 		piece.variation = absi(hash(here * 31 + Vector2i(7, 3)))
 		piece.position = _world().cell_to_world(here) + Vector2(0, StoneWall.THICK / 2.0)
 		add_child(piece)
@@ -752,7 +789,10 @@ func _spawn(record: Dictionary) -> void:
 	if record["kind"] in ["floor", "ground"]:
 		return
 	if record["kind"] == "wall":
-		_rebuild_walls(Vector2i(int(record["x"]), int(record["y"])))
+		var at := Vector2i(int(record["x"]), int(record["y"]))
+		# The index made this frame serves a whole load; a wall new since
+		# then has it made again.
+		_rebuild_walls(at, _wall_index_frame != Engine.get_process_frames() or _wall_index.get(at) != record)
 		return
 	var in_room: bool = record["where"] != "world"
 	if in_room and (not _instances.is_inside() or current_place() != record["where"]):

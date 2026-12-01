@@ -7,7 +7,8 @@ extends RefCounted
 ## school's four spells instead of the usual abilities. Spells unlock by
 ## character level and rank up with it.
 
-const ALTAR_DISTANCE := 500.0
+## Out where the land is about level 250, when magic opens (Unlocks).
+const ALTAR_DISTANCE := 9974.0
 const SCHOOLS := {
 	"fire": {"role": "Burns over time; fire in rings and from the sky.", "name": "Pyromancy", "short": "Fire", "color": Color("f08a2e"), "icon": 18,
 		"text": "Burning bolts, rings of flame, falling stars and a cloak of fire.",

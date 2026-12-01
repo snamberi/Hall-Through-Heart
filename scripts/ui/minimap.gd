@@ -54,7 +54,36 @@ func _process(delta: float) -> void:
 		_drawn_cell = cell
 		_render(cell)
 		_find_places(cell)
-	queue_redraw()
+	# Redrawn when the player has moved a screen pixel on it, and otherwise
+	# ten times a second for the creatures (it used to be every frame).
+	_redraw_left -= delta
+	var moved := _player.global_position.distance_to(_drawn_from) * SCALE / TerrainTiles.TILE_SIZE >= 1.0
+	if moved or _redraw_left <= 0.0:
+		_redraw_left = 0.1
+		_drawn_from = _player.global_position
+		_gather_dots()
+		queue_redraw()
+
+
+## Resources and loot within the minimap's reach, gathered from the
+## thousands in the world twice a second rather than every draw.
+var _dots_left := 0.0
+var _resources: Array = []
+var _redraw_left := 0.0
+var _drawn_from := Vector2.INF
+
+
+func _gather_dots() -> void:
+	_dots_left -= 0.1
+	if _dots_left > 0.0:
+		return
+	_dots_left = 0.5
+	_resources.clear()
+	var reach := (size.x * 0.75 / SCALE + 4.0) * TerrainTiles.TILE_SIZE
+	var origin := _player.global_position
+	for node in get_tree().get_nodes_in_group("resource_nodes"):
+		if (node as Node2D).global_position.distance_squared_to(origin) < reach * reach:
+			_resources.append(node)
 
 
 func _render(center: Vector2i) -> void:
@@ -93,8 +122,8 @@ func _draw() -> void:
 	var sight := INF
 	if _day_night and _day_night.is_night() and not _player.indoors:
 		sight = lerpf(size.x * 0.5, NIGHT_REACH, clampf(_day_night.darkness() * 1.4, 0.0, 1.0)) * TerrainTiles.TILE_SIZE / SCALE
-	for node in get_tree().get_nodes_in_group("resource_nodes"):
-		if node.global_position.distance_to(origin) < sight:
+	for node: Variant in _resources:
+		if is_instance_valid(node) and node.is_inside_tree() and node.global_position.distance_to(origin) < sight:
 			_dot(inner, middle, node.global_position - origin, DOT[node.kind()], 1.5)
 	for pickup in get_tree().get_nodes_in_group("pickups"):
 		if pickup.global_position.distance_to(origin) < sight:

@@ -25,6 +25,11 @@ static func roll_rarity(magic_find: float = 0.0, bonus: float = 0.0) -> int:
 static func make_equipment(
 	level: int, rarity: int, base_id: String = "", magic_find: float = 0.0
 ) -> Item:
+	# Rarity opens with level (Unlocks): no legendary before its hunts.
+	var cap := Unlocks.rarity_cap(Unlocks.current_level)
+	rarity = mini(rarity, cap)
+	if base_id != "" and (int(ItemDB.ITEMS[base_id].get("min_rarity", 0)) > cap or (ItemDB.ITEMS[base_id].has("unique") and cap < 4)):
+		base_id = ""
 	var item := Item.new()
 	item.id = base_id if base_id != "" else _random_base(rarity)
 	item.level = maxi(level, 1)

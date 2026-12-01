@@ -30,7 +30,10 @@ const NOTES: Array[String] = [
 ## How far an obelisk shows the land around it, in tiles.
 const OBELISK_SIGHT := 90
 ## Lairs and portals only appear where the area is at least this level.
-const MIN_LEVEL := {"battlefield": 3, "old_mine": 2, "lair": 3, "portal": 4, "dungeon": 4, "boss": 6, "watchtower": 2, "graveyard": 2}
+## The land's level each kind needs before it stands there: the places of
+## a feature only appear where the land matches the level it opens at
+## (Unlocks), so the world leads the player outward.
+const MIN_LEVEL := {"battlefield": 3, "old_mine": 2, "lair": 3, "portal": 225, "dungeon": 225, "boss": 575, "watchtower": 2, "graveyard": 2, "dojo": 25}
 ## Nothing but the temple within this many tiles of the origin.
 const CLEAR_RADIUS := 26.0
 ## How far a structure's grounds reach, in tiles: nothing grows inside.
@@ -806,6 +809,11 @@ func _build_boss(cell: Vector2i, key: String, level: int, random: RandomNumberGe
 	var beaten: int = int(boss_days.get(key, -999))
 	var sign := Prop.create_decor(Prop.Decor.SIGNPOST, _at(cell + Vector2i(0, 7)), 0.0, "%s's arena" % data["name"] if day - beaten >= BossDB.RESPAWN_DAYS else "%s returns in %d days" % [data["name"], BossDB.RESPAWN_DAYS - (day - beaten)])
 	placed.append(sign)
+	# The arena lies quiet until world bosses (or the Keeper) open (Unlocks).
+	var feature := "sword_keeper" if boss_id == "sword_keeper" else "world_bosses"
+	if not Unlocks.is_open(_player, feature):
+		sign.prompt_text = "%s's arena lies quiet (opens at level %d)" % [data["name"], Unlocks.level_of(feature)]
+		return
 	if day - beaten < BossDB.RESPAWN_DAYS:
 		# Treasure left behind is still waiting.
 		var left_key := "%s:%d" % [key, beaten]

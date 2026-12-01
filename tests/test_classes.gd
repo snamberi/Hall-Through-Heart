@@ -149,7 +149,7 @@ func test_a_second_class_at_level_75(t: TestContext) -> void:
 	var level := player.leveling.level
 	player.leveling.level = 74
 	t.check(player.choose_second_class("mage") != "", "not before level 75")
-	player.leveling.level = 75
+	player.leveling.level = HeroClasses.SECOND_CLASS_LEVEL
 	t.check(player.choose_second_class("warrior") != "", "not your own class again")
 	var power := player.stats.get_stat("magic_power")
 	t.equal(player.choose_second_class("mage"), "", "at 75 a Warrior can take up the Mage's path")

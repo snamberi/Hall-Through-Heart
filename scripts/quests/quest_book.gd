@@ -33,6 +33,11 @@ func is_done(id: String) -> bool:
 
 
 func is_open(id: String) -> bool:
+	return requirements_met(id) and level_reached(id)
+
+
+## Whether the quests a quest follows are done.
+func requirements_met(id: String) -> bool:
 	if done.has(id):
 		return false
 	for need: String in QuestBookDB.find(id).get("requires", []):
@@ -41,8 +46,22 @@ func is_open(id: String) -> bool:
 	return true
 
 
+## The level a quest opens at (from the features it needs).
+static func level_of(id: String) -> int:
+	return int(QuestBookDB.find(id).get("level", 1))
+
+
+func level_reached(id: String) -> bool:
+	return Unlocks.everything_open or _player == null or _player.leveling.level >= level_of(id)
+
+
+## "done", "open", "waiting" (only the level is missing) or "locked".
 func state(id: String) -> String:
-	return "done" if done.has(id) else "open" if is_open(id) else "locked"
+	if done.has(id):
+		return "done"
+	if requirements_met(id):
+		return "open" if level_reached(id) else "waiting"
+	return "locked"
 
 
 func count_done(chapter: String = "") -> int:
@@ -77,6 +96,8 @@ func _physics_process(delta: float) -> void:
 	if _check_left > 0.0:
 		return
 	_check_left = 1.0
+	_follow_lessons()
+	_note_progress()
 	var finished: Array[Dictionary] = []
 	# Quests can open each other in one pass, so repeat until nothing moves.
 	for pass_index in 4:
@@ -102,6 +123,96 @@ func _physics_process(delta: float) -> void:
 	SaveGame.request_save()
 
 
+## A lesson is tracked as soon as its feature opens, at the front.
+var _lessons_seen: Dictionary = {}
+
+
+func _follow_lessons() -> void:
+	for quest in QuestBookDB.all():
+		if not quest.get("lesson", false) or _lessons_seen.has(quest["id"]) or not is_open(quest["id"]):
+			continue
+		_lessons_seen[quest["id"]] = true
+		if not quest["id"] in tracked:
+			tracked.push_front(quest["id"])
+			while tracked.size() > MAX_TRACKED:
+				tracked.pop_back()
+			changed.emit()
+
+
+## When a tracked quest's step moves on, a line says so (and the tracker
+## lights it up).
+var _last_progress: Dictionary = {}
+var flashed: Dictionary = {}
+
+
+func _note_progress() -> void:
+	for id: String in tracked:
+		var quest := QuestBookDB.find(id)
+		if quest.is_empty():
+			continue
+		for index in (quest["objectives"] as Array).size():
+			var objective: Dictionary = quest["objectives"][index]
+			var key := "%s:%d" % [id, index]
+			var now := progress(objective)
+			var before: int = _last_progress.get(key, -1)
+			_last_progress[key] = now
+			if before >= 0 and now > before:
+				flashed[key] = Time.get_ticks_msec()
+				Events.pickup_noted.emit("%s  %d/%d" % [describe(objective), now, goal(objective)], 0, Color(0.95, 0.82, 0.45))
+
+
+## Where to go for a quest: the nearest place of its kind known to the
+## world, or the way out to land of its level. Returns a world position
+## (and sets the map's waypoint), or null.
+func show_on_map(id: String) -> Variant:
+	var quest := QuestBookDB.find(id)
+	var kind: String = quest.get("place", "")
+	if kind == "" or _player == null:
+		return null
+	var parent := _player.get_parent()
+	var world: World = parent.get_node("World")
+	var generator := world.generator
+	var here := world.world_to_cell(_player.global_position)
+	var target: Variant = null
+	match kind:
+		"altar":
+			target = generator.magic_altar_cell()
+		"sky_shrine":
+			target = generator.sky_shrine_cell()
+		"orphanage":
+			target = generator.lull_house_cell()
+		"village":
+			var best := INF
+			var region := Vector2i((Vector2(here) / WorldGenerator.VILLAGE_REGION).floor())
+			for dy in range(-2, 3):
+				for dx in range(-2, 3):
+					var center: Variant = generator.village_center(region + Vector2i(dx, dy))
+					if center != null and Vector2(center - here).length() < best:
+						best = Vector2(center - here).length()
+						target = center
+		_:
+			var structures: Node = parent.get_node_or_null("Structures")
+			var chunk := Vector2i((Vector2(here) / World.CHUNK_SIZE).floor())
+			for radius in 48:
+				for y in range(-radius, radius + 1):
+					for x in range(-radius, radius + 1):
+						if target == null and maxi(absi(x), absi(y)) == radius and structures:
+							var site: Dictionary = structures.site_for(chunk + Vector2i(x, y))
+							if not site.is_empty() and site["kind"] == kind:
+								target = site["cell"]
+				if target != null:
+					break
+			if target == null:
+				# Not near: point the way out to land of the quest's level.
+				var out := Vector2(here) if Vector2(here).length() > 1.0 else Vector2.RIGHT
+				target = Vector2i(out.normalized() * WorldGenerator.distance_for_level(level_of(id)))
+	if target == null:
+		return null
+	var at := world.cell_to_world(target)
+	MapMenu.waypoint = at
+	return at
+
+
 func objectives_met(quest: Dictionary) -> bool:
 	for objective: Dictionary in quest["objectives"]:
 		if progress(objective) < goal(objective):
@@ -115,8 +226,12 @@ func goal(objective: Dictionary) -> int:
 			return objective["level"]
 		"mastery", "profession", "upgrade", "gear_level":
 			return objective["level"]
-		"biome", "class", "home", "settler", "own", "own_any", "own_set", "equip_slot", "equip_rarity", "style":
+		"biome", "class", "home", "settler", "own", "own_any", "own_set", "equip_slot", "equip_rarity", "style", "second_class", "pact", "flight", "trinket":
 			return 1
+		"ego":
+			return int(objective["value"])
+		"side_trade", "mastery_any":
+			return int(objective["level"])
 	return int(objective.get("count", 1))
 
 
@@ -239,6 +354,29 @@ func _raw(objective: Dictionary) -> int:
 			return _player.quests.completed.filter(func(id: String) -> bool: return not QuestDB.STORY.has(id)).size()
 		"achievements":
 			return codex.done.size()
+		"second_class":
+			return 1 if _player.second_class != "" else 0
+		"ego":
+			return int(_player.ego.value) if _player.ego else 0
+		"pact":
+			var pact: Node = parent.get_node_or_null("ThePact")
+			return 1 if pact and pact.get("awakened") else 0
+		"flight":
+			return 1 if _player.flight_unlocked else 0
+		"trinket":
+			return 1 if _player.trinkets and not _player.trinkets.worn().is_empty() else 0
+		"side_trade":
+			var best := 0
+			if _player.trades:
+				for id: String in _player.trades.sides:
+					best = maxi(best, int(_player.trades.level(id)))
+			return best
+		"mastery_any":
+			var top := 0
+			if _player.mastery:
+				for key: String in _player.mastery.levels:
+					top = maxi(top, int(_player.mastery.levels[key]))
+			return top
 	return 0
 
 
@@ -334,6 +472,20 @@ func describe(objective: Dictionary) -> String:
 			return "Universal abilities known"
 		"achievements":
 			return "Achievements earned"
+		"second_class":
+			return "Choose a second class"
+		"ego":
+			return "Ego"
+		"pact":
+			return "Take the Pact"
+		"flight":
+			return "Win your wings"
+		"trinket":
+			return "Wear a trinket"
+		"side_trade":
+			return "Side profession level"
+		"mastery_any":
+			return "Mastery of one weapon"
 	return objective["type"]
 
 
@@ -369,7 +521,7 @@ func _reward(quest: Dictionary) -> void:
 
 
 func save_data() -> Dictionary:
-	return {"done": done.keys(), "tracked": tracked.duplicate()}
+	return {"done": done.keys(), "tracked": tracked.duplicate(), "lessons_seen": _lessons_seen.keys()}
 
 
 func load_data(data: Dictionary) -> void:
@@ -379,3 +531,6 @@ func load_data(data: Dictionary) -> void:
 	tracked.clear()
 	for id: Variant in data.get("tracked", []):
 		tracked.append(str(id))
+	_lessons_seen.clear()
+	for id: Variant in data.get("lessons_seen", []):
+		_lessons_seen[str(id)] = true
