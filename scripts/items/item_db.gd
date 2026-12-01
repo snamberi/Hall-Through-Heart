@@ -404,24 +404,24 @@ const ITEMS := {
 	"stone": {"name": "Stone", "icon": 42, "tint": Color("9a98a0"), "material_rarity": 0, "text": "Plain rock. Useful in every forge."},
 	"tin_ore": {"name": "Tin Ore", "icon": 42, "tint": Color("c8d0d4"), "material_rarity": 0, "text": "Soft ore, smelted with copper into bronze."},
 	"copper_ore": {"name": "Copper Ore", "icon": 42, "tint": Color("d98a5a"), "material_rarity": 0, "text": "Raw copper, ready for smelting."},
-	"iron_ore": {"name": "Iron Ore", "icon": 42, "tint": Color("8f9aa6"), "material_rarity": 0, "text": "Raw iron, ready for smelting."},
-	"silver_ore": {"name": "Silver Ore", "icon": 42, "tint": Color("eef2f6"), "material_rarity": 1, "text": "Raw silver, ready for smelting."},
-	"gold_ore": {"name": "Gold Ore", "icon": 42, "tint": Color("f0cf6a"), "material_rarity": 1, "text": "Raw gold, ready for smelting."},
-	"mithril_ore": {"name": "Mithril Ore", "icon": 42, "tint": Color("8fe0e8"), "material_rarity": 2, "text": "Raw mithril, ready for smelting."},
-	"obsidian_ore": {"name": "Obsidian Ore", "icon": 42, "tint": Color("5a5470"), "material_rarity": 2, "text": "Raw obsidian, ready for smelting."},
-	"adamantite_ore": {"name": "Adamantite Ore", "icon": 42, "tint": Color("d06a5a"), "material_rarity": 3, "text": "Raw adamantite, ready for smelting."},
-	"void_crystal": {"name": "Void Crystal", "icon": 42, "tint": Color("9a6cf0"), "material_rarity": 3, "text": "Raw void, ready for smelting."},
-	"heartstone": {"name": "Heartstone", "icon": 42, "tint": Color("e0506a"), "material_rarity": 4, "text": "Raw heartstone, ready for smelting."},
+	"iron_ore": {"name": "Iron Ore", "icon": 42, "tint": Color("8f9aa6"), "material_rarity": 1, "text": "Raw iron, ready for smelting."},
+	"silver_ore": {"name": "Silver Ore", "icon": 42, "tint": Color("eef2f6"), "material_rarity": 2, "text": "Raw silver, ready for smelting."},
+	"gold_ore": {"name": "Gold Ore", "icon": 42, "tint": Color("f0cf6a"), "material_rarity": 2, "text": "Raw gold, ready for smelting."},
+	"mithril_ore": {"name": "Mithril Ore", "icon": 42, "tint": Color("8fe0e8"), "material_rarity": 3, "text": "Raw mithril, ready for smelting."},
+	"obsidian_ore": {"name": "Obsidian Ore", "icon": 42, "tint": Color("5a5470"), "material_rarity": 3, "text": "Raw obsidian, ready for smelting."},
+	"adamantite_ore": {"name": "Adamantite Ore", "icon": 42, "tint": Color("d06a5a"), "material_rarity": 4, "text": "Raw adamantite, ready for smelting."},
+	"void_crystal": {"name": "Void Crystal", "icon": 42, "tint": Color("9a6cf0"), "material_rarity": 4, "text": "Raw void, ready for smelting."},
+	"heartstone": {"name": "Heartstone", "icon": 42, "tint": Color("e0506a"), "material_rarity": 5, "text": "Raw heartstone, ready for smelting."},
 	"bronze_ingot": {"name": "Bronze Ingot", "icon": 46, "tint": Color("c9954a"), "material_rarity": 0, "text": "Copper and tin. Makes sturdy tools."},
 	"copper_ingot": {"name": "Copper Ingot", "icon": 46, "tint": Color("d98a5a"), "material_rarity": 0, "text": "A bar of copper for the forge."},
-	"iron_ingot": {"name": "Iron Ingot", "icon": 46, "tint": Color("8f9aa6"), "material_rarity": 0, "text": "A bar of iron for the forge."},
-	"silver_ingot": {"name": "Silver Ingot", "icon": 46, "tint": Color("eef2f6"), "material_rarity": 1, "text": "A bar of silver for the forge."},
-	"gold_ingot": {"name": "Gold Ingot", "icon": 46, "tint": Color("f0cf6a"), "material_rarity": 1, "text": "A bar of gold for the forge."},
-	"mithril_ingot": {"name": "Mithril Ingot", "icon": 46, "tint": Color("8fe0e8"), "material_rarity": 2, "text": "A bar of mithril for the forge."},
-	"obsidian_ingot": {"name": "Obsidian Ingot", "icon": 46, "tint": Color("5a5470"), "material_rarity": 2, "text": "A bar of obsidian for the forge."},
-	"adamantite_ingot": {"name": "Adamantite Ingot", "icon": 46, "tint": Color("d06a5a"), "material_rarity": 3, "text": "A bar of adamantite for the forge."},
-	"void_ingot": {"name": "Void Ingot", "icon": 46, "tint": Color("9a6cf0"), "material_rarity": 3, "text": "A bar of void for the forge."},
-	"heartstone_ingot": {"name": "Heartstone Ingot", "icon": 46, "tint": Color("e0506a"), "material_rarity": 4, "text": "A bar of heartstone for the forge."},
+	"iron_ingot": {"name": "Iron Ingot", "icon": 46, "tint": Color("8f9aa6"), "material_rarity": 1, "text": "A bar of iron for the forge."},
+	"silver_ingot": {"name": "Silver Ingot", "icon": 46, "tint": Color("eef2f6"), "material_rarity": 2, "text": "A bar of silver for the forge."},
+	"gold_ingot": {"name": "Gold Ingot", "icon": 46, "tint": Color("f0cf6a"), "material_rarity": 2, "text": "A bar of gold for the forge."},
+	"mithril_ingot": {"name": "Mithril Ingot", "icon": 46, "tint": Color("8fe0e8"), "material_rarity": 3, "text": "A bar of mithril for the forge."},
+	"obsidian_ingot": {"name": "Obsidian Ingot", "icon": 46, "tint": Color("5a5470"), "material_rarity": 3, "text": "A bar of obsidian for the forge."},
+	"adamantite_ingot": {"name": "Adamantite Ingot", "icon": 46, "tint": Color("d06a5a"), "material_rarity": 4, "text": "A bar of adamantite for the forge."},
+	"void_ingot": {"name": "Void Ingot", "icon": 46, "tint": Color("9a6cf0"), "material_rarity": 4, "text": "A bar of void for the forge."},
+	"heartstone_ingot": {"name": "Heartstone Ingot", "icon": 46, "tint": Color("e0506a"), "material_rarity": 5, "text": "A bar of heartstone for the forge."},
 	"oak_wood": {"name": "Oak Wood", "icon": 43, "tint": Color("b08a5a"), "material_rarity": 0, "text": "Timber for hafts, bows, and staves."},
 	"pine_wood": {"name": "Pine Wood", "icon": 43, "tint": Color("8a6a48"), "material_rarity": 0, "text": "Timber for hafts, bows, and staves."},
 	"ancient_wood": {"name": "Ancient Wood", "icon": 43, "tint": Color("6f7a5a"), "material_rarity": 2, "text": "Timber for hafts, bows, and staves."},
@@ -1054,14 +1054,11 @@ static func is_satchel_material(item_id: String) -> bool:
 	return not (def.has("pet_gear") or def.has("tack") or def.has("blade_piece") or def.has("satchel")) and not item_id in ["dungeon_key", "boss_trophy", "festival_token", "blood_token"]
 
 
-## A material's rarity as found: its usual one, sometimes one or two better
-## and very rarely three.
-## `luck` above 0 makes a finer roll likelier (a better tool, a rich node).
-static func roll_material_rarity(item_id: String, luck := 0.0) -> int:
-	var base := int(ITEMS[item_id].get("material_rarity", 0))
-	var roll := randf() / (1.0 + maxf(luck, 0.0))
-	var step := 3 if roll < 0.008 else 2 if roll < 0.045 else 1 if roll < 0.2 else 0
-	return clampi(base + step, 0, RARITIES.size() - 1)
+## A material's rarity: its own, fixed for each material.
+static func roll_material_rarity(item_id: String, _luck := 0.0) -> int:
+	# A material is always the rarity it is: stone common, iron uncommon,
+	# heartstone mythic. Nothing is rolled.
+	return int(ITEMS[item_id].get("material_rarity", 0))
 
 
 static func tier_start(level: int) -> int:

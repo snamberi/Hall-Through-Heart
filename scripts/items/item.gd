@@ -44,13 +44,10 @@ static var _next_uid := 1
 var fresh := false
 
 
-## A gathered or dropped material, which now and then comes out finer than
-## usual (see ItemDB.roll_material_rarity).
-static func create_rolled(item_id: String, p_count: int = 1, luck := 0.0) -> Item:
-	var item := create(item_id, p_count)
-	if item and ItemDB.is_material(item_id):
-		item.rarity = ItemDB.roll_material_rarity(item_id, luck)
-	return item
+## A gathered or dropped material: always its own rarity (each material
+## has one; nothing is rolled).
+static func create_rolled(item_id: String, p_count: int = 1, _luck := 0.0) -> Item:
+	return create(item_id, p_count)
 
 
 ## This piece's uid, given one first if it had none.
@@ -78,6 +75,9 @@ static func from_dict(data: Dictionary) -> Item:
 	item.id = item_id
 	item.count = maxi(int(data.get("count", 1)), 1)
 	item.rarity = clampi(int(data.get("rarity", ItemDB.ITEMS[item_id].get("material_rarity", 0))), 0, ItemDB.RARITIES.size() - 1)
+	# Materials kept from before are their own rarity again.
+	if ItemDB.is_material(item_id):
+		item.rarity = int(ItemDB.ITEMS[item_id].get("material_rarity", 0))
 	item.level = maxi(int(data.get("level", 1)), 1)
 	item.upgrade = maxi(int(data.get("upgrade", 0)), 0)
 	var saved_enchant: Variant = data.get("enchant", {})

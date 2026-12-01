@@ -89,14 +89,12 @@ func _finish_one() -> void:
 		var items: Array = record["items"]
 		var stacked := false
 		for saved: Dictionary in items:
-			if saved["id"] == ingot and int(saved.get("rarity", ItemDB.ITEMS[ingot].get("material_rarity", 0))) == int(ore["rarity"]):
+			if saved["id"] == ingot:
 				saved["count"] = int(saved["count"]) + 1
 				stacked = true
 				break
 		if not stacked:
-			var made := Item.create(ingot)
-			made.rarity = int(ore["rarity"])
-			items.append(made.to_dict())
+			items.append(Item.create(ingot).to_dict())
 	if int(ore["count"]) <= 0:
 		ore["id"] = ""
 		ore["count"] = 0
