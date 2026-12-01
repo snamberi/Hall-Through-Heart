@@ -123,9 +123,14 @@ def main():
     os.makedirs(os.path.dirname(out), exist_ok=True)
     big = build_sheet(ids)
     big.save(out)
-    # The same pictures at 16, for the world's own pixel size.
-    import icon_small
-    icon_small.sheet(big, SIZE).save(os.path.join(ROOT, "assets", "icons", "items16.png"))
+    # The same pictures at 16, for the world's own pixel size: hand-drawn
+    # where an item has its own, else halved from its 32.
+    half = SIZE // 2
+    small = Image.new("RGBA", (big.width // 2, big.height // 2), (0, 0, 0, 0))
+    for index, item_id in enumerate(ids):
+        x, y = (index % COLUMNS) * SIZE, (index // COLUMNS) * SIZE
+        small.paste(item_icons.small_image(item_id, big.crop((x, y, x + SIZE, y + SIZE))), (x // 2, y // 2))
+    small.save(os.path.join(ROOT, "assets", "icons", "items16.png"))
     lines = ["const INDEX := {"]
     for i, item_id in enumerate(ids):
         lines.append('\t"%s": %d,' % (item_id, i))

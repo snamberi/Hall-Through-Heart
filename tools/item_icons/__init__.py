@@ -18,9 +18,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
-MODULES = ["weapons", "tools", "armour", "gems", "materials", "drops", "food_raw", "food_cooked", "drinks", "plants", "furniture", "blocks", "relics", "gear"]
+MODULES = ["weapons", "tools", "armour", "gems", "materials", "drops", "food_raw", "food_cooked", "drinks", "plants", "furniture", "blocks", "relics", "gear", "small16"]
 DRAWN = {}
 GROUPS = {}
+# Hand-drawn 16x16 versions, for items whose picture loses what makes it
+# itself when the 32 is halved (thin lines, fine patterns). Every other
+# item's 16 is made from its 32 by tools/icon_small.py.
+SMALL = {}
 _current = None
 
 
@@ -30,6 +34,18 @@ def item(item_id):
         GROUPS.setdefault(_current, []).append(item_id)
         return fn
     return wrap
+
+
+def small(item_id):
+    def wrap(fn):
+        SMALL[item_id] = fn
+        return fn
+    return wrap
+
+
+def small_image(item_id, big):
+    import icon_small
+    return SMALL[item_id]().image() if item_id in SMALL else icon_small.reduce(big)
 
 
 def load():
@@ -53,7 +69,7 @@ def preview(path, names):
     d = ImageDraw.Draw(sheet)
     for n, item_id in enumerate(ids):
         big = DRAWN[item_id]().image()
-        small = icon_small.reduce(big)
+        small = small_image(item_id, big)
         x, y = (n % cols) * cw + 4, (n // cols) * ch + 2
         sheet.paste(big.resize((128, 128), Image.NEAREST), (x, y), big.resize((128, 128), Image.NEAREST))
         s4 = small.resize((64, 64), Image.NEAREST)

@@ -55,7 +55,9 @@ def mix(a, b, t):
 
 
 class Icon:
-    def __init__(self):
+    def __init__(self, size=SIZE):
+        # 32 for the item pictures; 16 for the hand-drawn small versions.
+        self.size = size
         self.colour = {}
         self.part = {}
         self.parts = 0
@@ -64,14 +66,15 @@ class Icon:
     # --- placing shaded parts
 
     def _mask(self, draw_fn):
-        mask = Image.new("L", (SIZE, SIZE), 0)
+        n = self.size
+        mask = Image.new("L", (n, n), 0)
         draw_fn(ImageDraw.Draw(mask))
-        return {(x, y) for y in range(SIZE) for x in range(SIZE) if mask.getpixel((x, y))}
+        return {(x, y) for y in range(n) for x in range(n) if mask.getpixel((x, y))}
 
     def shade(self, pixels, tones, flat=False, gradient=1.0, rim=True, under=False):
         """Paints a part. `tones` is a ramp of five. `under` places it behind
         what is already there."""
-        pixels = {p for p in pixels if 0 <= p[0] < SIZE and 0 <= p[1] < SIZE}
+        pixels = {p for p in pixels if 0 <= p[0] < self.size and 0 <= p[1] < self.size}
         if not pixels:
             return set()
         self.parts += 1
@@ -121,7 +124,7 @@ class Icon:
     # --- single pixels and touches
 
     def put(self, x, y, colour, part=True):
-        if 0 <= x < SIZE and 0 <= y < SIZE:
+        if 0 <= x < self.size and 0 <= y < self.size:
             self.colour[(x, y)] = colour if isinstance(colour, tuple) else hex_rgb(colour)
             if part and (x, y) not in self.part:
                 self.parts += 1
@@ -146,7 +149,8 @@ class Icon:
     # --- finishing
 
     def image(self, seams=True):
-        img = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+        n = self.size
+        img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
         colours = dict(self.colour)
         if seams:
             for (x, y), pid in self.part.items():
@@ -157,8 +161,8 @@ class Icon:
         for (x, y), c in colours.items():
             img.putpixel((x, y), c + (255,))
         filled = set(colours)
-        for y in range(SIZE):
-            for x in range(SIZE):
+        for y in range(n):
+            for x in range(n):
                 if (x, y) in filled:
                     continue
                 if any((x + dx, y + dy) in filled and (x + dx, y + dy) not in self.no_outline for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
