@@ -18,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
-MODULES = ["weapons", "tools", "armour", "gems", "materials", "drops"]
+MODULES = ["weapons", "tools", "armour", "gems", "materials", "drops", "food_raw"]
 DRAWN = {}
 GROUPS = {}
 _current = None
