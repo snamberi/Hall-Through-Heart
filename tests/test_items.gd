@@ -507,7 +507,7 @@ func test_bottomless_satchel(t: TestContext) -> void:
 	t.check(not ItemDB.is_satchel_material("leather_collar"), "nor is pet gear")
 	inventory.add(Item.create("health_potion"))
 	t.equal(inventory.materials.keys().filter(func(k: String) -> bool: return k.begins_with("health_potion")).size(), 0, "a potion stays in the bag")
-	var out := inventory.withdraw("iron_ore", 0, 200)
+	var out := inventory.withdraw("iron_ore", int(ItemDB.ITEMS["iron_ore"]["material_rarity"]), 200)
 	t.check(out > 0, "materials can be taken out (%d)" % out)
 	t.check(inventory.items.any(func(i: Item) -> bool: return i.id == "iron_ore"), "into the bag")
 	inventory.satchel = false

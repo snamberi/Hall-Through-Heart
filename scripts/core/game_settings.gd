@@ -49,6 +49,7 @@ const DEFAULTS := {
 	"loot_filter": 0,
 	"dps_meter": false,
 	"quest_arrows": true,
+	"dev_mode": true,
 	"colorblind": "off",
 	"pause_unfocused": true,
 	"enemy_info": true,
@@ -96,10 +97,11 @@ const REBINDABLE: Array[Array] = [
 	["open_chat", "Chat (in a shared game)"],
 	["auto_run", "Auto-run (walk on until you steer or stop)"], ["craft_again", "Craft the last recipe again"],
 	["hotbar_back", "Back to the hotbar slot used before"],
+	["dev_console", "Dev console (when Dev mode is on)"],
 ]
 ## Actions the game adds itself when it starts (not in the project file):
 ## action -> default physical key (KEY_NONE for pad-only actions).
-const EXTRA_ACTIONS := {"toggle_flight": KEY_T, "open_inventory": KEY_I, "open_quests": KEY_J, "open_map": KEY_N, "hotbar_prev": KEY_NONE, "hotbar_next": KEY_NONE, "loadout_next": KEY_L, "photo_mode": KEY_F10, "mark_junk": KEY_DELETE, "lock_item": KEY_K, "release_aura": KEY_U, "open_system": KEY_P, "shadow_swap": KEY_Y, "raise_shadow": KEY_E, "open_chat": KEY_ENTER, "auto_run": KEY_O, "craft_again": KEY_PERIOD, "hotbar_back": KEY_COMMA}
+const EXTRA_ACTIONS := {"toggle_flight": KEY_T, "open_inventory": KEY_I, "open_quests": KEY_J, "open_map": KEY_N, "hotbar_prev": KEY_NONE, "hotbar_next": KEY_NONE, "loadout_next": KEY_L, "photo_mode": KEY_F10, "mark_junk": KEY_DELETE, "lock_item": KEY_K, "release_aura": KEY_U, "open_system": KEY_P, "shadow_swap": KEY_Y, "raise_shadow": KEY_E, "open_chat": KEY_ENTER, "auto_run": KEY_O, "craft_again": KEY_PERIOD, "hotbar_back": KEY_COMMA, "dev_console": KEY_SLASH}
 ## Gamepad layout, kept alongside whatever keys are bound: action ->
 ## [JOY_BUTTON_*] or ["axis", JOY_AXIS_*, direction].
 const PAD := {
@@ -190,6 +192,8 @@ var loot_filter := 0
 var dps_meter := false
 ## Arrows at the edge of the screen toward the tracked quest's goal.
 var quest_arrows := true
+## Dev mode: "/" opens the command console (DevConsole).
+var dev_mode := true
 ## Attack warnings in colours told apart with colour blindness:
 ## "off", "deuteranopia", "protanopia" or "tritanopia".
 var colorblind := "off"

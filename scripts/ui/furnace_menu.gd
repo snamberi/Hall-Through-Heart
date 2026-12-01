@@ -158,7 +158,6 @@ func _take_ore() -> void:
 	if int(ore["count"]) <= 0:
 		return
 	var item := Item.create(ore["id"], int(ore["count"]))
-	item.rarity = int(ore["rarity"])
 	if player.inventory.add(item):
 		ore["count"] = 0
 		ore["id"] = ""

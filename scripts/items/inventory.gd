@@ -344,8 +344,11 @@ func load_data(data: Dictionary) -> void:
 	var stored: Variant = data.get("materials", {})
 	if stored is Dictionary:
 		for key: Variant in stored:
-			if ItemDB.ITEMS.has(str(key).get_slice("|", 0)) and int(stored[key]) > 0:
-				materials[str(key)] = int(stored[key])
+			var id := str(key).get_slice("|", 0)
+			if ItemDB.ITEMS.has(id) and int(stored[key]) > 0:
+				# Every material is one rarity now: old finer stacks join it.
+				var fixed := "%s|%d" % [id, int(ItemDB.ITEMS[id].get("material_rarity", 0))]
+				materials[fixed] = int(materials.get(fixed, 0)) + int(stored[key])
 	items.clear()
 	var saved: Variant = data.get("items", [])
 	if saved is Array:

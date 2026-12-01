@@ -101,6 +101,7 @@ func _ready() -> void:
 		_check(page, "remnants", "Fallen monsters leave remnants to devour")
 		_check(page, "system_window", "The Pact: its messages")
 		_check(page, "dps_meter", "Damage-per-second meter")
+		_check(page, "dev_mode", "Dev mode: \"/\" opens the command console (tp, locate, summon, give...)")
 		_choice(page, "pickup_radius", "Loot pulled in from", [[0.5, "Close"], [1.0, "Normal"], [1.5, "Far"], [2.0, "Very far"]], 112.0)
 		_choice(page, "loot_filter", "Pick gear up by walking over", [[0, "All"], [1, "Uncommon+"], [2, "Rare+"], [3, "Epic+"]], 112.0)
 		_check(page, "auto_junk", "Mark plain common gear as junk when it is picked up")

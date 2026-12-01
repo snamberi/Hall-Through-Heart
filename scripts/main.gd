@@ -351,6 +351,11 @@ func _ready() -> void:
 		add_child(shared)
 	_menus.setup(_player)
 	_debug_hud.setup(_world, _player)
+	# Dev mode's command console ("/").
+	var console := DevConsole.new()
+	console.name = "DevConsole"
+	add_child(console)
+	console.setup(self)
 	_player.died.connect(_on_player_died)
 	# Before a boss fight, a save: dying in it never costs the walk there.
 	Events.boss_engaged.connect(func(_boss: Node) -> void: SaveGame.request_save())

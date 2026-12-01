@@ -3,11 +3,11 @@ extends Node2D
 ## A rock, tree, herb, or fishing spot the player can gather from.
 ##
 ## The tool matters past being good enough: each tier it has over what the
-## node needs works faster, may bring out one more, and makes a finer
-## material likelier. About one node in RICH_ONE_IN (of the better ones) is
+## node needs works faster and may bring out one more (a material is always
+## its own rarity). About one node in RICH_ONE_IN (of the better ones) is
 ## rich: it glints, takes longer, yields far more, and while it is worked a
 ## timing bar (GatherMeter) gives perfect blows for striking on the beat,
-## each worth one more and a finer roll. A rich fishing spot is teeming:
+## each worth one more. A rich fishing spot is teeming:
 ## perfect timing lands better fish.
 
 signal harvested(node: ResourceNode)

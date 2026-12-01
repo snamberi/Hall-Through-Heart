@@ -76,7 +76,7 @@ const UPGRADE_COSTS := {
 ## Whole-number sizes only, so the pixels stay square.
 ## Which human house (row frame) each tier of the player's house is.
 const HOUSE_ART := {1: 0, 2: 2, 3: 14}
-const CHEST_SLOTS := 24
+const CHEST_SLOTS := 250
 ## Seconds between uses of the recall home.
 const RECALL_COOLDOWN := 300.0
 

@@ -467,11 +467,34 @@ const DECOR_FLAMES := {
 }
 
 
+## Props that burn are drawn whole, frame by frame, with their fire in
+## them (tools/generate_fire_props.py): decor frame -> row, and the same
+## for the props sheet. Six frames to a row.
+const FIRE_PROPS: Texture2D = preload("res://assets/sprites/fire_props.png")
+const FIRE_FRAMES := 6
+const FIRE_ROWS := 8
+const DECOR_FIRE_ROWS := {Decor.BRAZIER: 0, Decor.LANTERN: 1, Decor.CANDLES: 2, Decor.TORCH: 3, Decor.WALL_TORCH: 4, Decor.FIREPLACE: 5}
+const ART_FIRE_ROWS := {Art.CAMPFIRE: 6, Art.ALTAR: 7}
+
+
 ## Sets its fire burning, once.
 func _light_flames() -> void:
 	if _sprite == null or has_meta("flames_lit"):
 		return
 	set_meta("flames_lit", true)
+	var rows: Dictionary = DECOR_FIRE_ROWS if _sprite.texture == DECOR else ART_FIRE_ROWS if _sprite.texture == SHEET else {}
+	if rows.has(_sprite.frame):
+		var row: int = rows[_sprite.frame]
+		_sprite.frame = 0
+		_sprite.texture = FIRE_PROPS
+		_sprite.hframes = FIRE_FRAMES
+		_sprite.vframes = FIRE_ROWS
+		_sprite.frame = row * FIRE_FRAMES
+		var loop := FireLoop.new()
+		loop.sprite = _sprite
+		loop.row = row
+		add_child(loop)
+		return
 	var flames: Array = (DECOR_FLAMES if _sprite.texture == DECOR else ART_FLAMES if _sprite.texture == SHEET else {}).get(_sprite.frame, [])
 	for entry: Array in flames:
 		var flame := FlameFX.new()
@@ -534,3 +557,25 @@ static func _make_light() -> Texture2D:
 	texture.width = 128
 	texture.height = 128
 	return texture
+
+
+## Plays a burning prop's frames, each prop at its own pace and phase so a
+## row of torches never flickers in step. In the "fires" group, so the
+## world knows where fires burn.
+class FireLoop:
+	extends Node2D
+	var sprite: Sprite2D
+	var row := 0
+	var _t := randf() * 10.0
+	var _speed := randf_range(7.0, 9.5)
+	var _shown := -1
+
+	func _ready() -> void:
+		add_to_group("fires")
+
+	func _process(delta: float) -> void:
+		_t += delta * _speed
+		var frame := int(_t) % Prop.FIRE_FRAMES
+		if frame != _shown and is_instance_valid(sprite):
+			_shown = frame
+			sprite.frame = row * Prop.FIRE_FRAMES + frame

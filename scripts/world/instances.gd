@@ -34,6 +34,7 @@ const CAVE_THEMES := {
 const VOID_MONSTERS: Array[String] = ["ash_wraith", "rot_cultist", "ember_wisp", "husk", "bone_archer"]
 const ARENA_RADIUS := 8
 
+const TENT_EXIT: Texture2D = preload("res://assets/sprites/tent_exit.png")
 var room: Room
 
 var _player: Player
@@ -778,7 +779,13 @@ func enter_dwelling(kind: String, title: String, level: int, dwelling_seed: int,
 	enter(home)
 	var way_out := home.cell_position(Vector2i(size.x / 2, size.y)) + Vector2(0, 6)
 	if tent:
-		home.add_prop(Prop.create_decor(Prop.Decor.RUG, way_out - Vector2(0, 10), 0.0, "Leave the tent", func(_p: Player) -> void: leave()))
+		# The tent's own way out: its canvas parted and tied back, the day
+		# showing through (tools/generate_tent_exit.py), where a door would be.
+		var flap := Prop.create(Prop.Art.DOOR, way_out, 0.0, "Leave the tent", func(_p: Player) -> void: leave())
+		flap.sprite().frame = 0
+		flap.sprite().texture = TENT_EXIT
+		flap.sprite().hframes = 1
+		home.add_prop(flap)
 	else:
 		home.add_prop(Prop.create(Prop.Art.DOOR, way_out, 0.0, "Leave the house", func(_p: Player) -> void: leave()))
 	var place := func(decor: Prop.Decor, cell: Vector2i, solid: float = 0.0, lit: bool = false) -> void:
