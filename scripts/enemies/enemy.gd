@@ -482,7 +482,7 @@ func _physics_process(delta: float) -> void:
 			velocity = _direction * _speed * 0.4 * _ground_speed
 			_gave_up_left = maxf(_gave_up_left - delta, 0.0)
 			_follow_trail(delta)
-			if has_target and distance < AGGRO_RADIUS * senses and (not Difficulty.monsters_passive() or _since_hurt < 30.0) and not target.buffs.has("night_veil") and not _at_peace() \
+			if has_target and distance < AGGRO_RADIUS * senses * Atmosphere.cover() and (not Difficulty.monsters_passive() or _since_hurt < 30.0) and not target.buffs.has("night_veil") and not _at_peace() \
 					and (_gave_up_left == 0.0 or _since_hurt < 0.5):
 				state = State.CHASE
 				_chase_time = 0.0
@@ -859,6 +859,8 @@ func take_damage(
 		# Elemental damage riding on a blow: its own coloured number, and no
 		# extra shove, dodge, or thorns.
 		amount *= 1.0 - float(wards.get(element, 0.0))
+		# The weather feeds or starves an element (rain and lightning...).
+		amount *= Atmosphere.element_bonus(element)
 		if _glanced:
 			amount *= MASK_GLANCE
 		_learn("elements", element)

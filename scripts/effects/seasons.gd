@@ -71,6 +71,20 @@ static func position(day: int, time: float) -> float:
 	return fmod(float(maxi(day, 1) - 1) + time, float(DAYS * 4)) / float(DAYS)
 
 
+## The season now (0 spring .. 3 winter), kept by TerrainTiles.set_season.
+static var now := 1
+
+
+## Winter: still water freezes over, and can be walked on.
+static func frozen() -> bool:
+	return now == 3
+
+
+## Spring: the snowmelt runs, and fords run high and slow.
+static func flooding() -> bool:
+	return now == 0
+
+
 static func index(day: int, time: float = 0.0) -> int:
 	return int(floorf(position(day, time))) % 4
 

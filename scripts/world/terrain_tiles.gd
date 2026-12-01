@@ -145,6 +145,7 @@ static func set_season(day: int, time: float) -> void:
 		return
 	var looks: Array[Vector3] = [Vector3(1.0, 0.0, 0.0), Vector3.ZERO, Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.3, 1.0)]
 	var now := Seasons.index(day, time)
+	Seasons.now = now
 	var tint := looks[now].lerp(looks[(now + 1) % 4], Seasons.turning(day, time))
 	_ground_material.set_shader_parameter("season_grass", tint)
 

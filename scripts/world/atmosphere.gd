@@ -91,6 +91,41 @@ const WEATHERS := {
 	"Ashfall": {"fog": 0.14, "tint": Color(0.55, 0.52, 0.52), "particles": "ash"},
 	"Ash storm": {"fog": 0.36, "tint": Color(0.5, 0.36, 0.3), "particles": "embers_heavy"},
 }
+## What each weather is good for, told when it turns.
+const USES := {
+	"Rain": "Rain: lightning strikes harder, fire burns low, fish bite.",
+	"Thunderstorm": "Storm: lightning far stronger, fire weak; the storm hides you from all but the nearest eyes.",
+	"Snowfall": "Snow: frost bites deeper, fire weaker; tracks show in it.",
+	"Blizzard": "Blizzard: frost far stronger; the white hides you from distant eyes.",
+	"Dust": "Dust: eyes water - monsters see you a little later.",
+	"Sandstorm": "Sandstorm: the sand hides you from distant eyes.",
+	"Ashfall": "Ash: fire burns hotter, frost weaker.",
+	"Ash storm": "Ash storm: fire far stronger, frost weak; the cinders hide you.",
+}
+## Elemental damage by the weather: {weather: {element: multiplier}}.
+const ELEMENT_WEATHER := {
+	"Rain": {"lightning": 1.25, "fire": 0.8, "frost": 1.1},
+	"Thunderstorm": {"lightning": 1.4, "fire": 0.7, "frost": 1.1},
+	"Snowfall": {"frost": 1.2, "fire": 0.85},
+	"Blizzard": {"frost": 1.35, "fire": 0.8},
+	"Ashfall": {"fire": 1.2, "frost": 0.85},
+	"Ash storm": {"fire": 1.35, "frost": 0.75},
+}
+## How far monsters notice you in each weather, as a share of clear skies.
+const COVER := {"Thunderstorm": 0.7, "Blizzard": 0.6, "Sandstorm": 0.6, "Ash storm": 0.65, "Dust": 0.85}
+var _told_weather := ""
+
+
+## How the weather here bends an element's damage (1.0 in clear skies).
+static func element_bonus(element: String) -> float:
+	return float(ELEMENT_WEATHER.get(weather, {}).get(element, 1.0))
+
+
+## How far monsters notice the player in this weather (1.0 when clear).
+static func cover() -> float:
+	return float(COVER.get(weather, 1.0))
+
+
 ## The weather where the player stands now ("" when clear).
 static var weather := ""
 static var _storminess := 0
@@ -290,6 +325,11 @@ func _read_place() -> void:
 	if _player.indoors:
 		Atmosphere.weather = ""
 		_haze_target = 0.0
+	# Weather you can use: say what it changes when it turns.
+	if Atmosphere.weather != _told_weather:
+		_told_weather = Atmosphere.weather
+		if USES.has(Atmosphere.weather):
+			DamageNumber.spawn_text(_player.get_parent(), _player.global_position + Vector2(0, -64), USES[Atmosphere.weather], Color(0.75, 0.85, 1.0), 13)
 	else:
 		var land := _world.tile_type_at_position(_player.global_position)
 		var dawn := 1.6 if _day_night.time > 0.17 and _day_night.time < 0.32 else 1.0

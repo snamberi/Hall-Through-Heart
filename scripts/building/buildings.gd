@@ -981,8 +981,44 @@ func _use(player: Player, record: Dictionary) -> void:
 			if day_night.is_night():
 				day_night.time = 0.3
 			Events.checkpoint_set.emit(at, "home")
-			Events.announcement.emit("HOME SET", "Press H to recall here")
+			# Home comfort: what is round the bed makes the rest better.
+			var comfort := comfort_of(record)
+			player.buffs.add("well_rested", "Well Rested", 600.0 + 240.0 * comfort, {"xp_gain": {"flat": 0.1}, "health_regen": {"flat": 2.0}})
+			if comfort > 0:
+				player.buffs.add("home_comfort", "Comfort %d" % comfort, 1800.0, {"xp_gain": {"flat": 0.03 * comfort},
+					"health_regen": {"flat": 0.6 * comfort}, "max_health": {"percent": 0.02 * comfort}})
+			Events.announcement.emit("HOME SET", "Comfort %d / %d%s  -  press H to recall here" % [comfort, COMFORT_MAX,
+				"" if comfort >= COMFORT_MAX else "  (furnish round the bed for more)"])
 			SaveGame.request_save()
+
+
+## Home comfort: furnishings near a bed, each kind counted once (two
+## chairs), make a home: two points a level, up to COMFORT_MAX.
+const COMFORT := {"rug": 1.0, "bookshelf": 1.0, "potted_plant": 1.0, "dining_table": 1.0, "chair": 1.0, "candles": 1.0,
+	"wall_banner": 1.0, "stone_statue": 1.0, "brazier": 1.0, "fireplace": 2.0, "cupboard": 1.0, "flower_bed": 1.0, "bench": 1.0,
+	"fountain": 2.0, "trophy_stand": 1.0, "stone_planter": 1.0, "torch": 0.5, "lantern_post": 1.0, "chest": 0.5, "table": 0.5}
+const COMFORT_MAX := 5
+const COMFORT_REACH := 7.0
+
+
+func comfort_of(bed: Dictionary) -> int:
+	var points := 0.0
+	var counted := {}
+	var bed_at := Vector2(float(bed["x"]), float(bed["y"]))
+	# Rooms keep cells; the world keeps positions.
+	var reach := COMFORT_REACH if bed["where"] != "world" else COMFORT_REACH * TerrainTiles.TILE_SIZE
+	for record: Dictionary in records:
+		var kind: String = record["kind"]
+		if record == bed or record["where"] != bed["where"] or not COMFORT.has(kind):
+			continue
+		if Vector2(float(record["x"]), float(record["y"])).distance_to(bed_at) > reach:
+			continue
+		var seen := int(counted.get(kind, 0))
+		if seen >= (2 if kind == "chair" else 1):
+			continue
+		counted[kind] = seen + 1
+		points += float(COMFORT[kind])
+	return mini(floori(points / 2.0), COMFORT_MAX)
 
 
 # --- a shared world (Net): what is built is built for everyone

@@ -7,6 +7,11 @@ extends Node
 const MAX_ACTIVE := 3
 const NAMES_FIRST: Array[String] = ["Grim", "Rot", "Ash", "Bone", "Blood", "Gloom", "Thorn", "Hollow", "Grave", "Mire", "Cinder", "Frost"]
 const NAMES_LAST: Array[String] = ["fang", "maw", "hide", "claw", "eye", "heart", "tooth", "skull", "spine", "veil", "brand", "howl"]
+## What a named mark may be known for (monster modifiers): one trait for a
+## young mark, two from level 15.
+const TRAITS: Array[String] = ["swift", "armored", "vampiric", "poisonous", "berserker", "regenerating", "burning", "evasive", "giant", "thorns", "summoner"]
+## Brought this low, a mark may break off and flee, once.
+const FLEE_AT := 0.3
 ## How close the player must come before the mark shows itself.
 const WAKE_DISTANCE := 900.0
 
@@ -46,6 +51,10 @@ func offers_at(village: Vector2i, day: int) -> Array:
 		if monster == "":
 			monster = "husk"
 		var title := "%s%s" % [NAMES_FIRST[random.randi_range(0, NAMES_FIRST.size() - 1)], NAMES_LAST[random.randi_range(0, NAMES_LAST.size() - 1)]]
+		var pool := TRAITS.duplicate()
+		var traits: Array = []
+		for k in (2 if level >= 15 else 1):
+			traits.append(pool.pop_at(random.randi_range(0, pool.size() - 1)))
 		result.append({
 			"id": "%d,%d:%d:%d" % [village.x, village.y, day, index],
 			"monster": monster,
@@ -54,6 +63,7 @@ func offers_at(village: Vector2i, day: int) -> Array:
 			"cell": [cell.x, cell.y],
 			"gold": roundi(40.0 * pow(level, 1.05)),
 			"xp": roundi(60.0 * pow(level, 1.3)),
+			"traits": traits,
 		})
 	return result
 
@@ -106,6 +116,12 @@ func _physics_process(delta: float) -> void:
 		var at := _world.cell_to_world(cell_of(bounty))
 		var distance := at.distance_to(_player.global_position)
 		if _spawned.has(id) and is_instance_valid(_spawned[id]):
+			var mark: Enemy = _spawned[id]
+			# Brought low, it breaks off and runs, once, and turns up again
+			# further off still carrying its wounds.
+			if not bounty.get("fled", false) and mark.health.current < mark.health.max_health * FLEE_AT and not mark.health.is_dead():
+				_flee(bounty, mark)
+				continue
 			# Too far behind: it goes back to its den, to be found again later.
 			if distance > WAKE_DISTANCE * 2.0:
 				_spawned[id].queue_free()
@@ -120,7 +136,11 @@ func _wake(bounty: Dictionary, at: Vector2) -> void:
 	enemy.custom_name = bounty["name"]
 	enemy.position = at
 	enemy.target = _player
+	enemy.modifiers.assign(bounty.get("traits", []))
 	enemy.configure(int(bounty["level"]), Enemy.Rank.CHAMPION, bounty["monster"])
+	# A mark that fled before comes back still wounded.
+	if bounty.has("health_left"):
+		enemy.health.current = enemy.health.max_health * float(bounty["health_left"])
 	enemy.lair_home = at
 	enemy.wants_minion.connect(func(from: Enemy) -> void:
 		_spawner.spawn_at(from.global_position + Vector2.from_angle(randf() * TAU) * 50.0, from.level, Enemy.Rank.NORMAL, from.enemy_id)
@@ -130,6 +150,35 @@ func _wake(bounty: Dictionary, at: Vector2) -> void:
 	_spawned[bounty["id"]] = enemy
 	enemy.died.connect(func(_e: Enemy) -> void: _collect(bounty))
 	Events.announcement.emit("BOUNTY SIGHTED", bounty["name"])
+
+
+## The mark breaks off: it runs, vanishes into the wilds, and its mark on
+## the map moves some way off, where it licks its wounds.
+func _flee(bounty: Dictionary, mark: Enemy) -> void:
+	bounty["fled"] = true
+	bounty["health_left"] = maxf(mark.health.current / mark.health.max_health, 0.2)
+	var away := (mark.global_position - _player.global_position).normalized()
+	if away == Vector2.ZERO:
+		away = Vector2.RIGHT
+	var from := cell_of(bounty)
+	var cell := _world.generator.find_walkable_near(from + Vector2i(away * randf_range(40.0, 70.0)), 24)
+	bounty["cell"] = [cell.x, cell.y]
+	DamageNumber.spawn_text(mark.get_parent(), mark.global_position + Vector2(0, -40), "Flees!", UITheme.BAD, 15)
+	var tween := mark.create_tween()
+	tween.tween_property(mark, "modulate:a", 0.0, 0.6)
+	tween.tween_callback(mark.queue_free)
+	_spawned.erase(bounty["id"])
+	Events.announcement.emit("%s FLED" % str(bounty["name"]).to_upper(), "Wounded, it ran %s. Its mark has moved on the map." % direction_text(bounty))
+	changed.emit()
+	SaveGame.request_save()
+
+
+## What a mark is known for, as words for the board: "Swift, Armored".
+static func trait_text(bounty: Dictionary) -> String:
+	var names: PackedStringArray = []
+	for t: String in bounty.get("traits", []):
+		names.append(str(Enemy.MODIFIERS.get(t, {}).get("name", t.capitalize())))
+	return ", ".join(names)
 
 
 func _collect(bounty: Dictionary) -> void:

@@ -848,6 +848,15 @@ func _read_ground() -> void:
 		Events.splash.emit(global_position)
 	var was_swimming := swimming
 	swimming = TerrainTiles.is_water(tile)
+	# Winter: the water is ice underfoot, a little slippery-slow.
+	if swimming and Seasons.frozen():
+		swimming = false
+		deep_water = false
+		_ground_speed = 0.9
+		return
+	# Spring: the fords run high with snowmelt.
+	if tile == TerrainTiles.Type.SHALLOW_WATER and Seasons.flooding():
+		_ground_speed *= 0.75
 	# The Tide Charm's Waterwalker: water is ground underfoot.
 	if swimming and trinkets and trinkets.has_power("waterwalker"):
 		swimming = false

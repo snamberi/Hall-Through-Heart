@@ -79,7 +79,7 @@ Order chosen so the most seen things improve first.
 ## Phase 6: the agreed systems
 
 - Small changes — done: trees fall away from whoever cuts them; prints in snow, sand, mud and ash last 45 s and hunters (wolves, hounds, stalkers, lynxes, bears, jackals) follow a fresh trail; rain rings on open water, and fish bite faster and better in the rain; Shift over loot on the ground names it and compares gear with what is worn (chests already compared); a flickering torchlit wash on wall faces near flames; critters already bolt from the player.
-- Medium: named bounty monsters, weather you can use, home comfort, seasonal world (frozen lakes, flooded fords...).
+- Medium — done: named bounty marks carry one or two traits (Swift, Armored, Vampiric...) and may flee once when brought low, moving their mark on the map and keeping their wounds; weather you can use (rain and storms feed lightning and starve fire, snow feeds frost, ash feeds fire; storms, blizzards and sandstorms hide you from distant eyes; each weather says what it changes when it turns); home comfort (furnishings round your bed, each kind counted, give comfort 0-5: a longer Well Rested and a Comfort buff); seasonal world (winter freezes lakes and rivers into walkable ice, spring's snowmelt slows the fords).
 - Big: Heartroots, Oaths, Caravans.
 
 ## Phase 7: performance

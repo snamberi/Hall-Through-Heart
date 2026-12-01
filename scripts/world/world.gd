@@ -201,9 +201,15 @@ func _build_chunk(chunk: Vector2i, announce: bool = true) -> void:
 	layer.material = TerrainTiles.ground_material()
 	# Waves on the shores, the sky in the water and puddles in the rain,
 	# under the fringes so the banks' ragged edges lie over them.
+	var surface: Node2D = null
 	if GameSettings.shader_level() > 0:
 		var origin_cell := chunk * CHUNK_SIZE
-		layer.add_child(WaterSurface.chunk_surface(origin_cell, CHUNK_SIZE, generator.tile_type_at, generator.river_flow))
+		surface = WaterSurface.chunk_surface(origin_cell, CHUNK_SIZE, generator.tile_type_at, generator.river_flow)
+		# In winter the ice lies over the shallows' edges too (it is added
+		# after them, below); otherwise the surface goes first.
+		if not Seasons.frozen():
+			layer.add_child(surface)
+			surface = null
 	# Four more layers hold the ragged strips that blend each terrain over
 	# its neighbours, one layer per side.
 	var fringes: Array[TileMapLayer] = []
@@ -214,6 +220,8 @@ func _build_chunk(chunk: Vector2i, announce: bool = true) -> void:
 		fringe.use_parent_material = true
 		layer.add_child(fringe)
 		fringes.append(fringe)
+	if surface != null:
+		layer.add_child(surface)
 
 	# Terrain for the chunk plus a one-tile border, looked up once.
 	var origin := chunk * CHUNK_SIZE

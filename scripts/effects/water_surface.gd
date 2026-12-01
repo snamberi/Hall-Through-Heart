@@ -53,6 +53,8 @@ uniform float clear_sky = 1.0;
 uniform float wet = 0.0;
 uniform float damp = 0.0;
 uniform float rain = 0.0;
+// Winter: still water frozen over (1.0), drawn as ice.
+uniform float frozen = 0.0;
 uniform vec4 foam_hi : source_color;
 uniform vec4 foam_mid : source_color;
 uniform vec4 swell : source_color;
@@ -130,6 +132,8 @@ float sky_clouds(vec2 px) {
 }
 
 void fragment() {
+	// Set where winter ice covers the water; replaces what is drawn under it.
+	vec4 ice_cover = vec4(-1.0);
 	vec2 cell = floor(world / 2.0);
 	vec2 px = cell * 2.0 + 1.0;
 	vec2 per_world = TEXTURE_PIXEL_SIZE / TILE;
@@ -242,6 +246,19 @@ void fragment() {
 					}
 				}
 			}
+		}
+		// --- winter ice: pale blue-white over the water, cracks running
+		// through it and a frosted rim where it meets the bank.
+		if (frozen > 0.5) {
+			float crack_noise = texture(noise, px / 90.0).r;
+			float crack = abs(fract(crack_noise * 6.0) - 0.5);
+			vec3 ice = mix(vec3(0.70, 0.82, 0.90), vec3(0.86, 0.93, 0.97), step(0.5, texture(noise, px / 40.0).r));
+			if (d < 3.0) {
+				ice = vec3(0.95, 0.98, 1.0);
+			} else if (crack < 0.035) {
+				ice = vec3(0.52, 0.66, 0.78);
+			}
+			ice_cover = vec4(ice, 0.92);
 		}
 		// --- rain on open water: drops land all over it, each a bright
 		// splash that opens into a ring and fades, more of them the harder
@@ -370,6 +387,9 @@ void fragment() {
 			// Dark earth where a puddle was, drying last.
 			col = vec4(0.06, 0.035, 0.02, 0.3);
 		}
+	}
+	if (ice_cover.a >= 0.0) {
+		col = ice_cover;
 	}
 	COLOR = col;
 }
