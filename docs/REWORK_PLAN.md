@@ -65,7 +65,7 @@ Order chosen so the most seen things improve first.
 3. **Structures and houses** — done (three-quarter top-down, like the reference house): human, elf, dwarf houses, shops, castle, tents, graveyards, shrines, towers, ruins, farmsteads, dungeon walls and doors; all three-quarter view with depth.
 4. **Props and decor (94)** — done (top-down like the houses; banners animated): each redrawn with depth and a clear purpose; flags and banners get frame-by-frame cloth animation (no shearing).
 5. **Trees** — done (lobed crowns in the top-down light, like the houses): each grand species drawn by its own routine with its 4 sway frames drawn anew (no shearing); the smaller trees share the same lobed crowns.
-6. **Effects**: hand glows, auras, spells, statuses, gate portals and ego as frame animations with shapes (flames, frost shards, runes, sparks), not circles.
+6. **Effects** — done (frame animations drawn per effect in tools/generate_fx.py): hand glows per school and style, the dark and dread auras, burn/poison/bleed/chill particles with ground crusts and drawn badges, portal swirls, gates per rank and the ego crown and ring. Spell bursts already draw shapes (flames, shards, sigils) in scripts/effects/ability_fx.gd.
 7. **Terrain meeting water** and other tiles: shore transitions drawn per terrain pair.
 
 ## Phase 5: world variety

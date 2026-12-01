@@ -536,42 +536,24 @@ class GateTear:
 		light.texture_scale = 2.2
 		light.position = Vector2(0, -50)
 		add_child(light)
+		# The tear: a rippling rim in the rank's colour round a dark heart
+		# with arms of light winding in, drawn frame by frame.
+		var row := 7
+		if not gate.is_empty():
+			row = 6 if gate["red"] else Gates.ORDER.find(gate["rank"])
+		var tear := FxSheet.make(FxSheet.GATE, 8, maxi(row, 0), 8.0)
+		tear.position = Vector2(0, -52)
+		tear.show_behind_parent = true
+		add_child(tear)
 
 	func _process(_delta: float) -> void:
 		queue_redraw()
 
 	func _draw() -> void:
+		# The tear itself is a frame animation (assets/effects/gate.png);
+		# only the rank's letter is drawn here.
 		var t := Time.get_ticks_msec() / 1000.0
-		# A scorch on the ground under it.
-		draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.4))
-		draw_circle(Vector2.ZERO, 34.0, Color(0, 0, 0, 0.35))
-		draw_set_transform(Vector2.ZERO)
-		# The tear: rows of an upright oval, a ragged rim that ripples.
 		var top := -104.0
-		var height := 100.0
-		for row in int(height):
-			var y := top + row
-			var share := float(row) / height
-			var half := 22.0 * sqrt(maxf(1.0 - pow((share - 0.5) * 2.0, 2.0), 0.0))
-			var wobble := roundf(sin(t * 4.0 + row * 0.35) * 1.5)
-			var left := roundf(-half + wobble)
-			var right := roundf(half + wobble)
-			if right - left < 2.0:
-				continue
-			draw_rect(Rect2(left, y, right - left, 1), Color(0.03, 0.02, 0.06, 0.95))
-			# Swirling bands inside.
-			var band := fmod(row * 0.13 + t * 1.2, 1.0)
-			if band < 0.18:
-				draw_rect(Rect2(left + 3.0, y, maxf(right - left - 6.0, 0.0), 1), Color(_color, 0.22))
-			draw_rect(Rect2(left - 2.0, y, 3, 1), _rim)
-			draw_rect(Rect2(right - 1.0, y, 3, 1), _rim)
-			draw_rect(Rect2(left - 3.0, y, 1, 1), Color(_rim.lightened(0.4), 0.6))
-		# Snow in a red gate; sparks off any gate.
-		for k in 12:
-			var phase := fmod(t * 0.35 + k / 12.0, 1.0)
-			var spot := Vector2(roundf(sin(k * 3.1 + t * 0.7) * 30.0), roundf(top + height - phase * (height + 30.0)))
-			var colour := Color(0.95, 0.97, 1.0) if not gate.is_empty() and gate.get("red", false) else _color.lightened(0.3)
-			draw_rect(Rect2(spot, Vector2(2, 2) if k % 3 == 0 else Vector2(1, 1)), Color(colour, 0.85 * (1.0 - phase)))
 		# The rank's letter over it.
 		var font := UITheme.bold()
 		var bob := roundf(sin(t * 2.0) * 2.0)

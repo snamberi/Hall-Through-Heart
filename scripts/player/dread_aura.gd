@@ -23,8 +23,17 @@ var _t := 0.0
 var _scared: Dictionary = {}
 
 
+var _pall: FxSheet
+
+
 func _ready() -> void:
 	z_index = -1
+	# The pall round your feet and the shadow torn up off you, drawn frame
+	# by frame (assets/effects/aura.png, second row).
+	_pall = FxSheet.make(FxSheet.AURA, 2, 1, 9.0)
+	_pall.position = Vector2(0, -29)
+	_pall.visible = false
+	add_child(_pall)
 	SaveGame.register("dread_aura", self)
 
 
@@ -75,6 +84,7 @@ func toggle() -> void:
 
 func _physics_process(delta: float) -> void:
 	_t += delta
+	_pall.visible = active
 	if not active or _player == null:
 		if not _scared.is_empty():
 			_scared.clear()
@@ -82,6 +92,7 @@ func _physics_process(delta: float) -> void:
 	var cost := (COST + COST_PER_LEVEL * _player.leveling.level) * delta
 	if _player.mana.current < cost or _player.is_dead():
 		active = false
+		queue_redraw()
 		DamageNumber.spawn_text(_player.get_parent(), _player.global_position + Vector2(0, -60), "Your aura fades", Color(0.8, 0.6, 0.9), 13)
 		return
 	_player.mana.current -= cost
@@ -125,14 +136,7 @@ func _draw() -> void:
 		var alpha := 0.32 * (1.0 - phase)
 		PX.arc(self, Vector2.ZERO, radius, 0.0, TAU, 64, Color(0.45, 0.12, 0.32, alpha), 2.0)
 		PX.arc(self, Vector2.ZERO, radius - 3.0, 0.0, TAU, 64, Color(0.08, 0.02, 0.06, alpha * 0.8), 1.0)
-	PX.disc(self, Vector2.ZERO, 26.0, Color(0.1, 0.02, 0.08, 0.25))
 	draw_set_transform(Vector2.ZERO)
-	# Motes of shadow rising off you.
-	for k in 14:
-		var phase := fmod(_t * 0.45 + k / 14.0, 1.0)
-		var spot := Vector2(roundf(sin(k * 2.3 + _t * 0.8) * (10.0 + k % 4 * 3.0)), roundf(-6.0 - phase * 56.0))
-		var colour := Color(0.62, 0.18, 0.42).lerp(Color(0.12, 0.04, 0.1), phase)
-		draw_rect(Rect2(spot, Vector2(2, 2) if k % 3 == 0 else Vector2(1, 2)), Color(colour, 0.85 * (1.0 - phase)))
 
 
 func save_data() -> Dictionary:

@@ -303,6 +303,11 @@ func _ready() -> void:
 		z_index = mini(z_index, -5)
 		if _sprite:
 			_sprite.remove_from_group("occluders")
+	# A portal stone lies flat but its swirl still turns in it.
+	if _sprite and _sprite.texture == SHEET and _sprite.frame == Art.PORTAL:
+		var swirl := PortalFX.new()
+		swirl.position = Vector2(0, -24)
+		add_child(swirl)
 	if z_index < 0 or _sprite == null:
 		return
 	var flat: Array[int] = FLAT_DECOR if _sprite.texture == DECOR else FLAT_ART if _sprite.texture == SHEET else NOT_FLAT
@@ -314,10 +319,7 @@ func _ready() -> void:
 			_sprite.material = Wind.still
 	if _sprite.texture == DECOR and _sprite.frame == Decor.BANNER:
 		_sprite.material = Wind.material
-	elif _sprite.texture == SHEET and _sprite.frame == Art.PORTAL:
-		var swirl := PortalFX.new()
-		swirl.position = Vector2(0, -24)
-		add_child(swirl)
+
 
 
 ## The ruins of the dead god (tools/generate_ruins.py): big pieces, each
