@@ -284,7 +284,12 @@ func _process(delta: float) -> void:
 		_press_flash[index] = maxf(_press_flash[index] - delta * 3.0, 0.0)
 		if Input.is_action_just_pressed("hotbar_%d" % (index + 1)):
 			_press_flash[index] = 1.0
-	queue_redraw()
+	# Cooldowns are redrawn thirty times a second; a flash every frame.
+	var flashing := false
+	for value: float in _ready_flash + _press_flash:
+		flashing = flashing or value > 0.0
+	if flashing or Engine.get_process_frames() % 2 == 0:
+		queue_redraw()
 
 
 func _draw() -> void:

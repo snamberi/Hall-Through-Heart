@@ -84,7 +84,16 @@ Order chosen so the most seen things improve first.
 
 ## Phase 7: performance
 
-- Shadows/summons, occlusion fader, minimap and map rendering, crop views, the player animator's redraw loop, wall rebuilds; measured before and after.
+- Done. Shadows/summons, occlusion fader, minimap and map rendering, crop views, the player animator's redraw loop, wall rebuilds; measured before and after.
+  - Wall rebuilds: walls are looked up in an index made in one pass (it was five passes for each of five cells). Loading a base of 184 walls among 1,684 records: 492 ms -> 9 ms.
+  - Crop views redraw a few times a second and only on screen (every plot redrew every frame).
+  - Occlusion fader: the occluders near the player are gathered a few times a second; the check runs over those, not the thousands in the world.
+  - Minimap: redrawn when the player moves a screen pixel or ten times a second (was every frame); resource dots come from a list gathered twice a second.
+  - Player animator: worn layers follow the body only when its frame changes; the aura ring redraws only while its spark runs.
+  - Sun shadows skip their update while the source shows the same frame in the same place.
+  - HUD: action bar, ego bar, stat bars at 30 Hz (a change of value still redraws at once); buff bar, compass and menu button only when something changed.
+  - Chunks drop empty tile layers once built.
+  - Whole-frame timings in the test container are bound by its software renderer and stay within noise (script work is 10-15 ms a frame either way); the real cost left is drawing (about 1,300 draw calls, full-screen fog and grading passes), which the graphics presets already scale.
 
 ---
 

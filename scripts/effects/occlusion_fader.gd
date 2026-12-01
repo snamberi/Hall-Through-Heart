@@ -9,6 +9,10 @@ const FADED := 0.4
 var _player: Player
 var _faded: Array = []
 var _check_left := 0.0
+const NEAR_REACH := 700.0
+var _near: Array = []
+var _near_from := Vector2.INF
+var _near_left := 0.0
 
 
 func setup(player: Player) -> void:
@@ -28,7 +32,20 @@ func _process(delta: float) -> void:
 	for sprite: Variant in _faded:
 		if is_instance_valid(sprite):
 			sprite.set_meta("fade_to", 1.0)
-	for node in get_tree().get_nodes_in_group("occluders"):
+	# The occluders near the player are gathered a few times a second; the
+	# check itself then looks only at those (there are thousands in all).
+	_near_left -= 0.08
+	if _near_left <= 0.0 or _player.global_position.distance_to(_near_from) > NEAR_REACH * 0.5:
+		_near_left = 0.6
+		_near_from = _player.global_position
+		_near.clear()
+		for node in get_tree().get_nodes_in_group("occluders"):
+			var candidate := node as Node2D
+			if candidate and candidate.global_position.distance_squared_to(_near_from) < NEAR_REACH * NEAR_REACH:
+				_near.append(candidate)
+	for node: Variant in _near:
+		if not is_instance_valid(node):
+			continue
 		var sprite := node as Sprite2D
 		if sprite == null or not sprite.is_visible_in_tree():
 			continue

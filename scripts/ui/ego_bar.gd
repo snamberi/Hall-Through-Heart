@@ -34,7 +34,8 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	_shown = move_toward(_shown, _player.ego.value, delta * 120.0)
-	queue_redraw()
+	if Engine.get_process_frames() % 2 == 0:
+		queue_redraw()
 
 
 func _tier_index(value: float) -> int:

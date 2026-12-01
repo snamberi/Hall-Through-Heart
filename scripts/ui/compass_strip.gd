@@ -36,6 +36,9 @@ func setup(player: Player) -> void:
 	offset_bottom = 6.0 + HEIGHT + 18.0
 
 
+var _drawn_at := Vector2.INF
+
+
 func _process(delta: float) -> void:
 	if _player == null:
 		return
@@ -44,7 +47,9 @@ func _process(delta: float) -> void:
 		_refresh_left = REFRESH
 		_marks = _find_marks()
 	visible = not _player.indoors and not _marks.is_empty()
-	queue_redraw()
+	if visible and (_player.global_position.distance_squared_to(_drawn_at) > 1.0 or _refresh_left == REFRESH):
+		_drawn_at = _player.global_position
+		queue_redraw()
 
 
 ## [world position, colour, name] for each place to mark.
