@@ -18,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
-MODULES = ["weapons", "tools", "armour"]
+MODULES = ["weapons", "tools", "armour", "gems"]
 DRAWN = {}
 GROUPS = {}
 _current = None
@@ -46,7 +46,7 @@ def preview(path, names):
     import icon_small
     load()
     ids = [i for n in names for i in GROUPS.get(n, [])] if names else list(DRAWN)
-    cols = 6
+    cols = 5 if "gems" in names else 6
     cw, ch = 32 * 4 + 16 * 4 + 24, 32 * 4 + 18
     rows = (len(ids) + cols - 1) // cols
     sheet = Image.new("RGB", (cols * cw, rows * ch), (92, 110, 84))
