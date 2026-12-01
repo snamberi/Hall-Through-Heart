@@ -949,6 +949,192 @@ def bones(c):
     c.fill("rect", (13, 41, 17, 42), C("4a3a2a"))
 
 
+# ================================================================ batch 4
+
+def carriage(c):
+    # A covered carriage: its roof seen from above with a luggage rail, the
+    # front with a door and lit window, two big wheels and the driver's
+    # bench.
+    c.shadow(32, 61, 28, 3, 70)
+    paint = ramp("4a5a9a", "34447a", "222c52")
+    top(c, 10, 54, 8, 20, DARK)
+    c.fill("rect", (14, 9, 50, 10), GOLD[1])
+    c.shade("ellipse", (20, 6, 30, 12), ramp("c8a878", "a07a50", "6a4c30"))
+    slab(c, 10, 54, 21, 50, paint)
+    c.fill("rect", (26, 26, 38, 46), shade(paint[1], 0.85))
+    c.fill("rect", (28, 28, 36, 36), C("ffd890"))
+    c.fill("rect", (32, 28, 32, 36), paint[2])
+    c.fill("rect", (10, 21, 54, 22), GOLD[1])
+    for x in (4, 46):
+        c.shade("ellipse", (x, 42, x + 14, 61), DARK)
+        c.fill("ellipse", (x + 2, 44, x + 12, 59), C("2a2020"))
+        for k in range(4):
+            a = k * math.pi / 4
+            c.fill("line", (x + 7 + math.cos(a) * 5, 51 + math.sin(a) * 7, x + 7 - math.cos(a) * 5, 51 - math.sin(a) * 7), GOLD[1])
+
+
+def dwarf_keg(c):
+    # A dwarven ale keg on its cradle: lying on its side, its round end
+    # toward you with a brass tap, iron bands round its belly.
+    c.shadow(32, 61, 24, 3, 70)
+    c.fill("rect", (12, 50, 52, 60), DARK[1])
+    c.fill("rect", (12, 50, 52, 50), DARK[0])
+    for y in range(22, 52):
+        for x in range(8, 57):
+            t = (y - 22) / 30
+            c.put(x, y, shade(WOOD[1] if (x // 5) % 2 else WOOD[2], 1.15 - 0.5 * t))
+    for x in (16, 46):
+        c.fill("rect", (x, 22, x + 2, 51), IRON[1])
+    c.shade("ellipse", (2, 20, 24, 54), PLANK_TOP)
+    c.fill("ellipse", (5, 23, 21, 51), C("a07a4e"))
+    c.fill("rect", (11, 34, 15, 38), GOLD[1])
+    c.fill("rect", (12, 38, 14, 43), GOLD[2])
+    c.put(13, 44, C("e8b040"))
+
+
+def dwarf_table(c):
+    # A heavy stone dwarf table: its slab top seen from above with a tankard
+    # and a plate of meat, thick squared legs.
+    c.shadow(32, 61, 24, 3, 80)
+    for x in (10, 46):
+        slab(c, x, x + 8, 40, 60, GREY)
+    top(c, 6, 58, 20, 36, GREY_TOP, seams=13)
+    slab(c, 6, 58, 37, 42, GREY)
+    c.fill("rect", (14, 23, 22, 32), C("8a8e98"))
+    c.fill("rect", (14, 23, 22, 25), C("f4f0e0"))
+    c.fill("ellipse", (32, 24, 50, 34), C("e8e4dc"))
+    c.fill("ellipse", (36, 26, 46, 32), C("a8502a"))
+
+
+def goblin_bed(c):
+    # A goblin's bed: a heap of straw and furs on the ground seen from
+    # above, a bone pillow, a ragged blanket.
+    c.shadow(32, 58, 26, 3, 50)
+    c.shade("ellipse", (4, 30, 60, 60), ramp("e0c870", "b8a048", "8a7030"))
+    c.shade("ellipse", (12, 34, 54, 56), ramp("9a7a5a", "7a5a3e", "5a4028"))
+    c.fill("poly", [(18, 44), (50, 40), (52, 54), (16, 56)], C("6a7a4a"))
+    for x in range(18, 52, 5):
+        c.fill("line", (x, 55, x + 2, 58), C("6a7a4a"))
+    c.fill("line", (14, 38, 26, 36), C("e8e0c8"), 3)
+
+
+def goblin_scrap(c):
+    # A goblin's scrap pile: broken shields, a bent pot, gears and rope
+    # heaped up, seen from above.
+    c.shadow(32, 60, 26, 3, 60)
+    c.shade("ellipse", (6, 34, 58, 60), ramp("8a7a6a", "6a5a4a", "4a3e34"))
+    c.shade("ellipse", (8, 30, 28, 48), ramp("c84a4a", "8a2a2a", "5a1a1a"))
+    c.fill("line", (10, 39, 26, 39), C("e8c060"))
+    c.shade("ellipse", (32, 28, 52, 44), IRON)
+    c.fill("ellipse", (36, 30, 48, 38), C("2a2a30"))
+    for (x, y) in ((24, 50), (44, 52)):
+        c.fill("ellipse", (x - 4, y - 4, x + 4, y + 4), C("a87a3a"))
+        c.fill("ellipse", (x - 1, y - 1, x + 1, y + 1), C("4a3a2a"))
+    c.fill("line", (14, 54, 34, 46), C("c8b890"), 2)
+
+
+def elf_basin(c):
+    # An elven basin: a pale stone bowl on a slender stem, its water seen
+    # from above glowing faintly, leaves floating on it.
+    c.shadow(32, 61, 14, 3, 70)
+    pale = ramp("f0ece4", "d0ccc4", "9a968e")
+    c.fill("rect", (29, 34, 35, 58), pale[1])
+    c.fill("rect", (29, 34, 29, 58), pale[0])
+    c.shade("ellipse", (22, 54, 42, 61), pale)
+    c.shade("ellipse", (10, 22, 54, 40), pale)
+    c.fill("ellipse", (14, 24, 50, 36), C("6ac8c0"))
+    c.fill("ellipse", (20, 26, 44, 33), C("9ae8e0"))
+    for (x, y) in ((22, 29), (38, 31)):
+        c.fill("ellipse", (x - 2, y - 1, x + 2, y + 1), C("6aa858"))
+    c.put(30, 27, C("ffffff"))
+
+
+def stone_pedestal(c):
+    # A stone pedestal: its square top seen from above, a carved band, a
+    # stepped foot.
+    c.shadow(32, 61, 18, 3, 80)
+    top(c, 16, 48, 14, 22, GREY_TOP)
+    slab(c, 18, 46, 23, 50, GREY)
+    c.fill("rect", (18, 30, 46, 33), GREY[2])
+    top(c, 12, 52, 50, 53, GREY_TOP)
+    slab(c, 12, 52, 54, 60, GREY)
+
+
+def carved_pillar(c):
+    # A carved stone pillar: its round top seen from above, fluting down its
+    # shaft, a square base and capital.
+    c.shadow(32, 61, 14, 3, 80)
+    top(c, 18, 46, 52, 55, GREY_TOP)
+    slab(c, 18, 46, 56, 60, GREY)
+    for x in range(22, 43):
+        t = (x - 22) / 20
+        for y in range(14, 52):
+            col = GREY[1] if (x - 22) % 4 else GREY[2]
+            c.put(x, y, shade(col, 1.12 - 0.4 * t))
+    top(c, 18, 46, 8, 13, GREY_TOP)
+    c.fill("rect", (18, 13, 46, 14), GREY[2])
+
+
+def iron_gate(c):
+    # An iron gate between two stone posts: the posts' caps seen from
+    # above, the bars and their spear tips, a ring handle.
+    c.shadow(32, 61, 28, 3, 70)
+    for x in (4, 50):
+        slab(c, x, x + 10, 14, 60, GREY)
+        top(c, x - 1, x + 11, 8, 13, GREY_TOP)
+    for x in range(17, 49, 4):
+        c.fill("rect", (x, 18, x + 1, 60), IRON[1])
+        c.fill("poly", [(x - 1, 18), (x + 0.5, 13), (x + 2, 18)], IRON[0])
+    for y in (24, 54):
+        c.fill("rect", (15, y, 49, y + 1), IRON[1])
+    c.fill("ellipse", (29, 36, 35, 42), GOLD[1])
+
+
+def hatch(c):
+    # A trapdoor in the ground seen from above: a frame of boards, two
+    # leaves bound with iron, a ring to lift them.
+    c.shadow(32, 58, 24, 3, 40)
+    top(c, 8, 56, 34, 58, DARK)
+    for x0 in (11, 33):
+        top(c, x0, x0 + 20, 37, 55, PLANK_TOP, seams=5)
+        for y in (40, 51):
+            c.fill("rect", (x0, y, x0 + 20, y + 1), IRON[1])
+    c.fill("ellipse", (28, 43, 36, 49), IRON[0])
+    c.fill("ellipse", (30, 45, 34, 47), DARK[2])
+
+
+def root_hollow(c):
+    # A rootling hollow: a stump whose cut top you see with its rings, a
+    # doorway at its foot glowing warm, roots spreading.
+    c.shadow(32, 61, 24, 3, 70)
+    bark = ramp("8a6a48", "6a4a30", "4a3220")
+    for x in range(12, 53):
+        for y in range(22, 60):
+            c.put(x, y, shade(bark[1] if (x // 4) % 2 else bark[2], 1.12 - 0.4 * (x - 12) / 40))
+    c.shade("ellipse", (10, 14, 54, 30), PLANK_TOP)
+    c.fill("ellipse", (18, 18, 46, 26), C("c89a64"))
+    c.fill("ellipse", (26, 20, 38, 24), C("b08850"))
+    c.fill("rect", (24, 40, 40, 59), C("2a1a10"))
+    c.fill("ellipse", (24, 34, 40, 46), C("2a1a10"))
+    c.fill("ellipse", (28, 46, 36, 56), C("f0b040"))
+    for (a, b) in (((12, 56), (2, 61)), ((52, 56), (62, 61)), ((20, 59), (16, 63))):
+        c.fill("line", (a[0], a[1], b[0], b[1]), bark[1], 3)
+
+
+def standing_stone(c):
+    # A great standing stone: rough grey, its top seen a little from above,
+    # lichen and a carved spiral glowing faintly.
+    c.shadow(32, 61, 16, 3, 80)
+    c.shade("poly", [(18, 60), (46, 60), (44, 14), (36, 6), (24, 8), (20, 16)], GREY)
+    c.fill("poly", [(24, 8), (36, 6), (44, 14), (34, 12), (22, 14)], GREY_TOP[0])
+    for k in range(18):
+        a = k * 0.6
+        r = 1 + k * 0.45
+        c.put(round(32 + math.cos(a) * r), round(34 + math.sin(a) * r), C("8ad0ff"))
+    for (x, y) in ((22, 50), (24, 48), (40, 44), (42, 46), (26, 22)):
+        c.put(x, y, MOSS[0])
+
+
 PROPS = {
     "crate": crate, "barrel": barrel, "well": well, "table": table, "shelf": shelf, "cupboard": cupboard,
     "hay_bale": hay_bale, "cart": cart, "anvil": anvil, "brazier": brazier, "signpost": signpost,
@@ -961,4 +1147,7 @@ PROPS = {
     "spinning_wheel": spinning_wheel, "grain_sacks": grain_sacks, "tool_rack": tool_rack, "dresser": dresser,
     "cradle": cradle, "pots_rack": pots_rack, "yarn_basket": yarn_basket, "firewood": firewood, "stool": stool,
     "bones": bones,
+    "carriage": carriage, "dwarf_keg": dwarf_keg, "dwarf_table": dwarf_table, "goblin_bed": goblin_bed,
+    "goblin_scrap": goblin_scrap, "elf_basin": elf_basin, "stone_pedestal": stone_pedestal, "carved_pillar": carved_pillar,
+    "iron_gate": iron_gate, "hatch": hatch, "root_hollow": root_hollow, "standing_stone": standing_stone,
 }
