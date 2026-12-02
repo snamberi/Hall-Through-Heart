@@ -25,6 +25,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from palette import INK, rgb  # noqa: E402
 
 # kind: (frame w, frame h, colour budget, outline required, ground row or None)
+# Kinds that must fit one 44 x 44 tile (docs/STYLE_GUIDE.md, section 2).
+ONE_TILE = {"decor", "critter", "item", "item16", "icon"}
 KINDS = {
     "item":     (32, 32, 16, True, None),
     "item16":   (16, 16, 10, True, None),
@@ -47,7 +49,7 @@ def frames(img, fw, fh):
             yield left // fw, top // fh, img.crop((left, top, left + fw, top + fh))
 
 
-def check(frame, budget, need_outline, ground):
+def check(frame, budget, need_outline, ground, one_tile=False):
     px = frame.load()
     w, h = frame.size
     solid = lambda x, y: 0 <= x < w and 0 <= y < h and px[x, y][3] >= 200
@@ -85,6 +87,10 @@ def check(frame, budget, need_outline, ground):
         hard.append("outline")
     if len(colours) > budget:
         hard.append("colours")
+    if one_tile:
+        a = frame.split()[3].point(lambda v: 255 if v >= 200 else 0).getbbox()
+        if a and (a[2] - a[0] > 44 or a[3] - a[1] > 44):
+            hard.append("tile")
     warn = []
     if noise > 4:
         warn.append("noise")
@@ -112,7 +118,7 @@ def main():
     for n, (col, row, fr) in enumerate(frames(img, fw, fh)):
         if args.first and n >= args.first:
             break
-        r = check(fr, budget, need_outline, ground)
+        r = check(fr, budget, need_outline, ground, (args.kind or "decor") in ONE_TILE)
         if r is None:
             continue
         checked += 1

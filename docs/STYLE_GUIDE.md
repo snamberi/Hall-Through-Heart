@@ -24,6 +24,16 @@ it is never noise.
   2x (more on large screens, always whole). Nothing is stretched in the
   engine; a bigger thing is drawn bigger.
 * The tile is 44 x 44 px.
+* **One tile at most.** Every decoration, piece of furniture, prop, fence,
+  chest, banner and farm plot fits inside one tile: at most 44 x 44 px,
+  centred on its tile. Standing things keep their foot near the tile's
+  bottom and may rise above the tile behind them up to that height; flat
+  things (soil, rugs, rubble, traps, floors) cover their own tile and no
+  more, and farm plots and floors fill it exactly so neighbours join.
+  Only trees, houses and structures are larger (the manor, farmhouse,
+  market stall, tents, ruined tower, carriage, ballista, waygate, iron
+  gate, caves and portals). `tools/fit_one_tile.py` enforces this after
+  every art run.
 * **The player is the measuring stick: 32 px tall** (the body sheet is 19 x 31
   now). Everything else is sized against the player standing next to it:
 
@@ -35,9 +45,11 @@ it is never noise.
 | Animals and mounts | 20-40 px tall, up to 60 long | 96 x 96 |
 | Door of a house | 34-38 px | in the house |
 | House wall, one storey | 46-56 px, roof above | 256 x 256 |
-| Crate, barrel, chest, chair, pot | 14-22 px | 64 x 64 |
-| Table, bed, anvil, cart | 16-28 px | 64 x 64 |
-| Statue, banner, signpost, lamp post | 32-48 px | 64 x 64 |
+| Crate, barrel, chest, chair, pot | 14-22 px (44 at most) | 64 x 64 |
+| Table, bed, anvil, cart | 16-28 px (44 at most) | 64 x 64 |
+| Statue, banner, signpost, lamp post | 32-44 px | 64 x 64 |
+| Fence piece | one tile wide (44 px), posts at both ends | 64 x 64 |
+| Farm plot, floor | exactly 44 x 44 | 64 x 64 |
 | Bush | 20-30 px | 64 x 96 |
 | Tree | 55-75 px | 64 x 96 |
 | Great tree | 85-120 px | 96 x 128 |
@@ -181,8 +193,10 @@ Snow stays light and tar stays dark, but both get visible internal shapes.
 
 Measured with `check_style.py` on 2 December 2026; fix in this order.
 
-1. **Scale.** The player is 31 px tall; a crate is 43, a chest 48: props are
-   drawn half again too big. Redraw props and furniture to the scale table.
+1. **Scale.** The player is 31 px tall. Since 2 December every prop fits one
+   tile (44 x 44; 85 of 94 decorations were larger), but many are still at
+   the top of that range (a crate 41 x 43): redraw props and furniture
+   toward the scale table.
 2. **Outline.** Nine different near-blacks are used as outlines
    (`0c0a10`, `1a1420`, `140406`, `16120e`, `1d120b`, `08080c`, `1e1a20`,
    `120e18`, `0c0805`); items, icons, monsters and the UI each have their

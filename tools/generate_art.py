@@ -3714,6 +3714,9 @@ def main():
                          (7, generate_flora.ladder()), (13, generate_flora.house())):
         props.paste(image, (index * NODE, 0))
     props.save(os.path.join(ROOT, "sprites", "props.png"))
+    # Everything but trees, houses and structures fits one tile.
+    import fit_one_tile
+    fit_one_tile.main()
 
 
 if __name__ == "__main__":

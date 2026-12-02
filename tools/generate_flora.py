@@ -3632,6 +3632,9 @@ def write_decor_sheet():
     generate_props.LIT = True
     sheet([decor(k) if k in LIT_ICONS else Image.new("RGBA", (64, 64)) for k in DECOR], 64, 64).save(os.path.join(ROOT, "decor_lit.png"))
     generate_props.LIT = False
+    # Everything but trees, houses and structures fits one tile.
+    import fit_one_tile
+    fit_one_tile.main()
 
 
 LIT_ICONS = ["brazier", "lantern", "candles", "torch", "fireplace", "wall_torch"]
