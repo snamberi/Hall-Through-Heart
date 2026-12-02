@@ -42,7 +42,7 @@ side with the old art, tests and a commit.
 - Roads and paths like the road-tile references: cobble, flagstone, packed dirt and gravel, with worn edges that blend into the grass.
 - Transitions between grounds: blob/Wang edges with dithered seams.
 
-## Phase 5: Rocks, cliffs and stone
+## Phase 5: Rocks, cliffs and stone (done)
 - Boulder and rock sets in grey and earthy stone: rounded light, cracks, moss caps.
 - Cliff faces and raised-ground edges with strata, overhangs and roots.
 - Gravestones, standing stones and rubble.

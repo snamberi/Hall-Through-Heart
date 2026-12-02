@@ -826,14 +826,24 @@ def paint_rock(tile, field, variant, peak=False):
             for dx, dy in ((0, 0), (1, 0), (0, 1), (2, 1)):
                 tile.put(x + dx, y + dy, lichen)
     else:
-        # Snow lying in the hollows, in broad patches with a blue rim.
-        drifts = Field(tile.r.randrange(10 ** 6), variant)
-        drifts.shared = Field(4242, 0).shared
-        for y in range(N):
-            for x in range(N):
-                v = drifts.at(x, y)
-                if v < 0.38:
-                    tile.put(x, y, (236, 242, 248, 255) if v < 0.35 else (190, 204, 224, 255), margin=0)
+        # Snow lying in the hollows: a few drifts of the tile's own, kept off
+        # its edges so they never line up from tile to tile, each with a
+        # dithered rim and a cool shade along its lower edge.
+        for _ in range(r.randrange(1, 4)):
+            cx, cy = r.randrange(10, N - 10), r.randrange(10, N - 10)
+            rx, ry = r.uniform(4, 8), r.uniform(3, 5.5)
+            wob = [r.uniform(0.75, 1.15) for _ in range(8)]
+            for y in range(N):
+                for x in range(N):
+                    a_ = math.atan2(y - cy, x - cx)
+                    k = int((a_ + math.pi) / math.tau * 8) % 8
+                    q = ((x - cx) / (rx * wob[k])) ** 2 + ((y - cy) / (ry * wob[k])) ** 2
+                    d = BAYER4[y % 4][x % 4] / 16.0
+                    if q < 0.8:
+                        lower = ((x - cx) / (rx * wob[k])) ** 2 + ((y + 2 - cy) / (ry * wob[k])) ** 2 >= 0.8
+                        tile.put(x, y, (214, 224, 238, 255) if lower else (238, 242, 248, 255), margin=2)
+                    elif q < 1.15 and d < (1.15 - q) / 0.35:
+                        tile.put(x, y, (196, 208, 226, 255), margin=2)
     for _ in range(r.randrange(2, 4)):
         x, y = tile.spot(4, N - 6)
         stone(tile, x, y, 3, 2, t)
