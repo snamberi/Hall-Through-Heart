@@ -143,6 +143,9 @@ class Tile:
         return self.r.randrange(lo, hi), self.r.randrange(lo, hi)
 
 
+BAYER4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+
+
 def base_fill(tile, field, levels=(0.38, 0.62), grain=0.0, seed=0, soft=True):
     """Fills the tile from its field in three tones (dark, base, light),
     with the odd grain of a fourth, and no lone pixels. Soft ground keeps
@@ -152,9 +155,11 @@ def base_fill(tile, field, levels=(0.38, 0.62), grain=0.0, seed=0, soft=True):
     if soft:
         t = [t[0], mix(t[1], t[2], 0.55), t[2], mix(t[2], t[3], 0.45), t[4]]
     q = [[0] * N for _ in range(N)]
+    vals = [[0.0] * N for _ in range(N)]
     for y in range(N):
         for x in range(N):
             v = field.at(x, y) + (hash2(x, y, seed) - 0.5) * 0.06
+            vals[y][x] = v
             q[y][x] = 1 if v < levels[0] else 2 if v < levels[1] else 3
     # Tidy: a pixel unlike all four neighbours takes their tone.
     for y in range(N):
@@ -162,6 +167,15 @@ def base_fill(tile, field, levels=(0.38, 0.62), grain=0.0, seed=0, soft=True):
             n = [q[(y - 1) % N][x], q[(y + 1) % N][x], q[y][(x - 1) % N], q[y][(x + 1) % N]]
             if q[y][x] not in n and n.count(n[0]) >= 3:
                 q[y][x] = n[0]
+    # Where patches meet, a narrow ordered dither instead of a hard step.
+    band = 0.03
+    for y in range(N):
+        for x in range(N):
+            v = vals[y][x]
+            d = BAYER4[y % 4][x % 4] / 16.0 - 0.5
+            for k, level in enumerate(levels):
+                if abs(v - level) < band:
+                    q[y][x] = (k + 1) if (v - level) / band * 0.5 < d else (k + 2)
     for y in range(N):
         for x in range(N):
             c = t[q[y][x]]
@@ -169,6 +183,57 @@ def base_fill(tile, field, levels=(0.38, 0.62), grain=0.0, seed=0, soft=True):
                 c = t[max(0, q[y][x] - 1)] if hash2(x, y, seed + 4) < 0.6 else t[min(4, q[y][x] + 1)]
             tile.img.putpixel((x, y), c)
     return q
+
+
+
+
+def lawn_fill(tile, field, levels=(0.36, 0.64), seed=0):
+    """Calm ground for grass: broad patches only a half-step apart in tone,
+    whose borders are an ordered dither two or three pixels wide rather than
+    a hard step, so the lawn reads as one soft surface (like turf seen from
+    above) and leaves contrast for the tufts on it."""
+    t = tile.t
+    tones = [mix(t[1], t[2], 0.45), mix(t[1], t[2], 0.78), t[2], mix(t[2], t[3], 0.4), mix(t[2], t[3], 0.7)]
+    band = 0.045
+    for y in range(N):
+        for x in range(N):
+            v = field.at(x, y) + (hash2(x, y, seed) - 0.5) * 0.02
+            d = BAYER4[y % 4][x % 4] / 16.0 - 0.5
+            if v < levels[0] - band:
+                k = 0
+            elif v < levels[0] + band:
+                k = 0 if (v - levels[0]) / band * 0.5 < d else 1
+            elif v < levels[1] - band:
+                k = 2 if hash2(x // 3, y // 3, seed + 3) < 0.5 else 1 if v < (levels[0] + levels[1]) / 2 else 2
+            elif v < levels[1] + band:
+                k = 2 if (v - levels[1]) / band * 0.5 < d else 3
+            else:
+                k = 3 if v < levels[1] + 0.12 else 4
+            tile.img.putpixel((x, y), tones[k])
+
+
+def tick(tile, x, y, low, tip):
+    """The smallest mark of grass: a two-pixel blade with a lit tip."""
+    tile.put(x, y, low)
+    tile.put(x, y - 1, tip)
+
+
+def clump(tile, cx, cy, tones, r, spread=5, count=6):
+    """A clump of grass: tufts gathered round a point, short at the edges
+    and tall in the middle, drawn back to front, with a soft shadow pool
+    under it (two pixels below, offset to the bottom-right)."""
+    for dy in range(-1, 3):
+        for dx in range(-spread, spread + 2):
+            if (dx / (spread + 1.0)) ** 2 + (dy / 2.5) ** 2 <= 1.0 and r.random() < 0.8:
+                tile.darken(cx + dx + 1, cy + dy + 1, 0.86)
+    spots = []
+    for _ in range(count):
+        a = r.uniform(0, math.tau)
+        d = r.uniform(0, 1) ** 0.7
+        spots.append((cx + int(round(math.cos(a) * d * spread)), cy + int(round(math.sin(a) * d * spread * 0.55)), d))
+    spots.sort(key=lambda p: p[1])
+    for x, y, d in spots:
+        tuft(tile, x, y, tones, 4 if d < 0.35 else 3 if d < 0.75 else 2)
 
 
 def stone(tile, x, y, w, h, tones=None, moss=None):
@@ -282,7 +347,7 @@ def puddle(tile, x, y, w, h, water, deep, rim, sky):
 
 def paint_grass(tile, field, kind, variant):
     t = tile.t
-    base_fill(tile, field, (0.34, 0.68), seed=variant)
+    lawn_fill(tile, field, seed=variant)
     r = tile.r
     # Kinds: the grass's own touches.
     flower_colours = {
@@ -292,22 +357,25 @@ def paint_grass(tile, field, kind, variant):
         "thorn": [((150, 40, 52, 255), (214, 80, 90, 255))],
         "crimson": [((200, 70, 80, 255), (250, 170, 170, 255))],
     }[kind]
-    # Little ground shading under the grass: darker clumps of soil peeking.
-    for _ in range(10):
+    # Scattered short blades: the lawn's fine grain, lit at the tip, kept
+    # sparse so the ground stays calm between clumps.
+    for _ in range({"dead_grass": 16, "dark_grass": 20, "frostpine": 12, "thorn": 10, "crimson": 14}[kind]):
         x, y = tile.spot(3)
-        tile.put(x, y, t[1])
-        tile.put(x + 1, y, t[1])
+        tick(tile, x, y, t[1], t[3] if r.random() < 0.7 else t[4])
     # Clover patches (not on frost or thorn).
     if kind in ("dead_grass", "dark_grass", "crimson"):
-        for _ in range(r.randrange(1, 4)):
+        for _ in range(r.randrange(0, 3)):
             x, y = tile.spot(4, N - 6)
             clover(tile, x, y, t[3], t[4])
-    # Tufts in layers: back rows small, front rows tall.
-    count = {"dead_grass": 20, "dark_grass": 26, "frostpine": 18, "thorn": 16, "crimson": 20}[kind]
-    spots = sorted((r.randrange(3, N - 5), r.randrange(7, N - 3)) for _ in range(count))
-    spots.sort(key=lambda p: p[1])
-    for x, y in spots:
-        tuft(tile, x, y, t, r.choice((2, 3, 3, 4)))
+    # Grass grows in clumps with open lawn between them, never evenly.
+    clumps = {"dead_grass": (2, 4), "dark_grass": (2, 5), "frostpine": (2, 4), "thorn": (1, 3), "crimson": (2, 4)}[kind]
+    for _ in range(r.randrange(*clumps)):
+        cx, cy = r.randrange(9, N - 10), r.randrange(10, N - 6)
+        clump(tile, cx, cy, t, r, spread=r.randrange(3, 7), count=r.randrange(4, 9))
+    # And the odd tuft on its own.
+    for _ in range(r.randrange(2, 5)):
+        x, y = r.randrange(3, N - 5), r.randrange(7, N - 3)
+        tuft(tile, x, y, t, r.choice((2, 3)))
     if kind == "frostpine":
         # Frost on the tips and fallen needles.
         for _ in range(26):
@@ -774,56 +842,119 @@ def paint_rock(tile, field, variant, peak=False):
         stone(tile, x, y, 7, 5, t, moss=None if peak else (120, 136, 80, 255))
 
 
+def cells(variant, seed, grid=4, edge_jitter=2.0, inner_jitter=3.0):
+    """Stone centres on a jittered grid that wraps around the tile. The ring
+    of cells along the edges is the same for every variant (so neighbours
+    meet), the cells inside are the variant's own."""
+    step = N / grid
+    points = []
+    for j in range(grid):
+        for i in range(grid):
+            border = i in (0, grid - 1) or j in (0, grid - 1)
+            key = 0 if border else variant + 1
+            jit = edge_jitter if border else inner_jitter
+            px = (i + 0.5) * step + (hash2(i, j, seed + key * 7) - 0.5) * 2 * jit
+            py = (j + 0.5) * step + (hash2(j, i, seed + 50 + key * 7) - 0.5) * 2 * jit
+            points.append((px, py, i, j, key))
+    return points
+
+
+def nearest(points, x, y):
+    """(index of the nearest point, distance to it, distance to the next),
+    measured around the wrap."""
+    best, second, which = 1e9, 1e9, -1
+    for k, (px, py, *_rest) in enumerate(points):
+        dx = abs(x + 0.5 - px)
+        dy = abs(y + 0.5 - py)
+        dx, dy = min(dx, N - dx), min(dy, N - dy)
+        d = math.hypot(dx, dy * 1.12)
+        if d < best:
+            best, second, which = d, best, k
+        elif d < second:
+            second = d
+    return which, best, second
+
+
 def paint_path(tile, field, variant):
-    """A village road: rounded cobbles set in packed earth, worn smooth
-    along the middle."""
-    t = tile.t
-    earth = [(54, 42, 30, 255), (72, 56, 40, 255), (92, 74, 54, 255), (110, 90, 66, 255), (130, 108, 80, 255)]
+    """A village road: rounded cobbles of grey and warm stone, each with a
+    lit rim on its top-left and a shaded rim on its bottom-right, set in
+    dark packed joints with grit and the odd weed."""
+    earth = [(40, 32, 26, 255), (56, 44, 34, 255), (74, 60, 46, 255), (96, 80, 60, 255), (120, 102, 78, 255)]
+    grey = [(52, 52, 62, 255), (76, 76, 88, 255), (102, 100, 112, 255), (128, 126, 136, 255), (158, 156, 162, 255)]
+    warm = [(64, 52, 46, 255), (90, 76, 64, 255), (116, 100, 84, 255), (142, 124, 104, 255), (170, 154, 132, 255)]
+    points = cells(variant, 41, grid=4, edge_jitter=1.6, inner_jitter=2.6)
+    owner = [[0] * N for _ in range(N)]
+    joint = [[False] * N for _ in range(N)]
     for y in range(N):
         for x in range(N):
-            tile.img.putpixel((x, y), earth[1] if hash2(x, y, 7) < 0.5 else earth[2])
-    stones = [(68, 64, 70, 255), (96, 92, 98, 255), (124, 120, 126, 255), (150, 146, 150, 255), (180, 176, 178, 255)]
-    # Cobbles in staggered courses that repeat each tile, so roads run on.
-    for row in range(4):
-        y0 = row * 11 + 1
-        offset = 5 if row % 2 else 0
-        x = -offset
-        k = 0
-        while x < N:
-            w = 6 + int(hash2(row, k, 3) * 6)
-            if x + w > N - offset + 1 and x + 4 < N:
-                w = max(4, N - offset - x - 1) if offset else w
-            h = 7 + int(hash2(row, k, 8) * 3)
-            yo = int(hash2(row, k, 9) * 2)
-            warm = hash2(row, k, 6) < 0.3
-            tones = [hsv_shift(c, k=0.88 + hash2(row, k, 5) * 0.24) for c in stones]
-            if warm:
-                tones = [toward(hsv_shift(c, ds=0.12), 0.1, 0.9) for c in tones]
-            for dy in range(h):
-                for dx in range(w):
-                    u = (dx + 0.5 - w / 2) / (w / 2)
-                    v = (dy + 0.5 - h / 2) / (h / 2)
-                    if abs(u) ** 2.4 + abs(v) ** 2.4 > 1.0:
-                        continue
-                    lit = -u - v
-                    c = tones[4] if lit > 1.0 else tones[3] if lit > 0.2 else tones[2] if lit > -0.8 else tones[1]
-                    tile.img.putpixel(((x + dx) % N, (y0 + yo + dy) % N), c)
-            # A shadow along the bottom of each cobble.
-            for dx in range(1, w - 1):
-                tile.img.putpixel(((x + dx) % N, (y0 + yo + h) % N), earth[0])
-            x += w + 2
-            k += 1
+            k, d1, d2 = nearest(points, x, y)
+            owner[y][x] = k
+            joint[y][x] = d2 - d1 < 2.0 or d1 > 6.6
+    for y in range(N):
+        for x in range(N):
+            k = owner[y][x]
+            px_, py_, i, j, key = points[k]
+            if joint[y][x]:
+                c = earth[1] if hash2(x, y, 3) < 0.7 else earth[2]
+                if joint[(y - 1) % N][x] is False and owner[(y - 1) % N][x] != k:
+                    c = earth[0]
+                tile.img.putpixel((x, y), c)
+                continue
+            # The stone's own look: a hash of its cell (shared at the edges).
+            h = hash2(i, j, 90 + key * 13)
+            tones = warm if h < 0.35 else grey
+            tones = [hsv_shift(c, k=0.9 + hash2(j, i, 91 + key) * 0.2) for c in tones]
+            # A rounded crown lit from the top-left, a bright lip where the
+            # stone rises from the joint there, a dark one where it sinks.
+            dx = (x + 0.5 - px_ + N / 2) % N - N / 2
+            dy = (y + 0.5 - py_ + N / 2) % N - N / 2
+            lit = -(dx + dy * 1.1) / 6.0 + (BAYER4[y % 4][x % 4] / 16.0 - 0.5) * 0.25
+            up = joint[(y - 1) % N][x] or joint[y][(x - 1) % N]
+            down = joint[(y + 1) % N][x] or joint[y][(x + 1) % N]
+            if down and not up:
+                c = tones[0] if joint[(y + 1) % N][x] else tones[1]
+            elif up and not down and lit > -0.2:
+                c = tones[4] if lit > 0.35 else tones[3]
+            else:
+                c = tones[3] if lit > 0.45 else tones[2] if lit > -0.35 else tones[1]
+            tile.img.putpixel((x, y), c)
     r = tile.r
-    # Dirt and grit in the joints; a missing cobble on featured tiles.
-    for _ in range(10):
+    # Wear: a few chips and pits on the stones, grit and seeds in the joints.
+    for _ in range(14):
         x, y = tile.spot(2)
-        tile.put(x, y, earth[3])
+        if not joint[y][x]:
+            tile.put(x, y, hsv_shift(tile.get(x, y), k=0.78))
+    for _ in range(12):
+        x, y = tile.spot(2)
+        if joint[y][x]:
+            tile.put(x, y, earth[4] if r.random() < 0.5 else earth[3])
+    weed = [(30, 44, 30, 255), (44, 64, 40, 255), (60, 86, 52, 255), (84, 112, 66, 255), (120, 144, 86, 255)]
+    for _ in range(r.randrange(0, 3)):
+        x, y = tile.spot(4)
+        if joint[y][x]:
+            tick(tile, x, y, weed[2], weed[4])
     if variant >= 6:
-        x, y = tile.spot(8, N - 14)
-        for dy in range(6):
-            for dx in range(7):
-                tile.put(x + dx, y + dy, earth[2] if (dx + dy) % 3 else earth[1])
-        tuft(tile, x + 2, y + 5, [(30, 44, 30, 255), (44, 64, 40, 255), (60, 86, 52, 255), (84, 112, 66, 255), (120, 144, 86, 255)], 2)
+        feature = variant % 3
+        if feature == 0:
+            # A cobble gone missing: a hollow of earth with a weed in it.
+            x, y = tile.spot(12, N - 18)
+            for dy in range(6):
+                for dx in range(8):
+                    if ((dx - 3.5) / 4.2) ** 2 + ((dy - 2.5) / 3.2) ** 2 <= 1.0:
+                        tile.put(x + dx, y + dy, earth[1] if dy < 2 else earth[2] if (dx + dy) % 3 else earth[3])
+            tuft(tile, x + 3, y + 5, weed, 3)
+        elif feature == 1:
+            # Moss creeping along the joints.
+            cx, cy = tile.spot(12, N - 12)
+            for y in range(cy - 7, cy + 8):
+                for x in range(cx - 9, cx + 10):
+                    if 1 <= x < N - 1 and 1 <= y < N - 1 and ((x - cx) / 9) ** 2 + ((y - cy) / 7) ** 2 <= 1.0:
+                        if joint[y][x] or (joint[(y + 1) % N][x] and r.random() < 0.5):
+                            tile.put(x, y, weed[3] if r.random() < 0.4 else weed[2])
+        else:
+            # A cracked cobble.
+            x, y = tile.spot(10, N - 12)
+            crack(tile, x, y, 6, (52, 50, 60, 255))
 
 
 def paint_track(tile, field, variant):
@@ -832,6 +963,18 @@ def paint_track(tile, field, variant):
     t = tile.t
     base_fill(tile, field, (0.3, 0.72), grain=0.03, seed=variant)
     r = tile.r
+    # Dried earth: faint plates parted by fine cracks, lit on the plate's
+    # upper lip, the cracks broken off here and there so they never form a
+    # full grid.
+    points = cells(variant, 77, grid=4, edge_jitter=2.0, inner_jitter=3.5)
+    for y in range(1, N - 1):
+        for x in range(1, N - 1):
+            k, d1, d2 = nearest(points, x, y)
+            if d2 - d1 < 1.0 and hash2(x // 4, y // 4, 12 + k) < 0.62:
+                tile.img.putpixel((x, y), t[1] if hash2(x, y, 4) < 0.8 else t[0])
+                if y + 1 < N - 1:
+                    below = tile.img.getpixel((x, y + 1))
+                    tile.img.putpixel((x, y + 1), mix(below, t[3], 0.6))
     # Prints: little dark ovals where feet and hooves have pressed in.
     for _ in range(r.randrange(3, 7)):
         x, y = tile.spot(4, N - 6)

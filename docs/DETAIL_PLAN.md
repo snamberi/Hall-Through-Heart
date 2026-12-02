@@ -37,7 +37,7 @@ skills (pixel-art fundamentals, palettes, seamless textures, tile design,
 environment design, character design, VFX) and ends with captures side by
 side with the old art, tests and a commit.
 
-## Phase 4: Ground, grass and paths
+## Phase 4: Ground, grass and paths (done)
 - Grass, dirt, sand, snow and the other ground tiles: 5-tone hue-shifted ramps, tufts and pebbles placed by hand, no visible repeat.
 - Roads and paths like the road-tile references: cobble, flagstone, packed dirt and gravel, with worn edges that blend into the grass.
 - Transitions between grounds: blob/Wang edges with dithered seams.
