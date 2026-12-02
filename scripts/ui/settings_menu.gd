@@ -9,6 +9,6 @@ func _build() -> void:
 		while node and not node.has_method("open"):
 			node = node.get_parent()
 		if node:
-			node.open("pause")
+			node._go_back()
 	)
 	content.add_child(panel)

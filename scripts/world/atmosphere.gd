@@ -277,7 +277,8 @@ func _process(delta: float) -> void:
 	if camera:
 		var view := get_viewport().get_visible_rect().size / camera.zoom
 		_material.set_shader_parameter("anchor", camera.get_screen_center_position() / view)
-	_material.set_shader_parameter("vignette", 0.4 if _player.indoors else 0.14 + 0.2 * _day_night.darkness())
+	# Clear daylight has no dark screen border. Night and interiors keep theirs.
+	_material.set_shader_parameter("vignette", 0.4 if _player.indoors else 0.34 * _day_night.darkness())
 	# The depth layers: thicker at dawn, in storms, on marshy and blighted
 	# land; none indoors.
 	_haze_density = lerpf(_haze_density, _haze_target, 0.5 * delta)

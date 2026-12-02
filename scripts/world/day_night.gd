@@ -193,7 +193,9 @@ func _apply() -> void:
 	# The land's own light, softer at night, except on snow, which holds
 	# the moonlight.
 	var snowy := _biome_tile in [TerrainTiles.Type.SNOW, TerrainTiles.Type.FROSTPINE, TerrainTiles.Type.PEAK]
-	var biome := Color.WHITE.lerp(_biome, 1.0 - darkness() * (0.0 if snowy else 0.45))
+	# In daylight, use the biome as a subtle tint rather than a dark filter.
+	# Snow keeps its reflected light; night retains its existing tint.
+	var biome := Color.WHITE.lerp(_biome, 1.0 if snowy else lerpf(0.35, 0.55, darkness()))
 	sky = Color(sky.r * biome.r, sky.g * biome.g, sky.b * biome.b)
 	color = Color(0.82, 0.8, 0.78).lerp(Color(0.07, 0.075, 0.12), cave_dark) if indoors else sky.lerp(Color(0.95, 0.97, 1.0), _lightning)
 	SunShadow.update(time, darkness(), indoors, _lightning)

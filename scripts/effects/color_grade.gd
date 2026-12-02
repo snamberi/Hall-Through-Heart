@@ -14,6 +14,7 @@ uniform vec3 shadow_tint = vec3(0.0);
 uniform vec3 high_tint = vec3(0.0);
 uniform float saturation = 1.0;
 uniform float contrast = 1.0;
+uniform float daylight_lift = 0.0;
 uniform float strength = 0.0;
 
 void fragment() {
@@ -24,6 +25,9 @@ void fragment() {
 	float shadows = 1.0 - smoothstep(0.0, 0.55, l);
 	float highs = smoothstep(0.35, 1.0, l);
 	g += shadow_tint * shadows + high_tint * highs;
+	// Lift daytime midtones while preserving black outlines and white highlights.
+	g = clamp(g, 0.0, 1.0);
+	g += daylight_lift * g * (vec3(1.0) - g);
 	COLOR = vec4(mix(c, clamp(g, 0.0, 1.0), strength), 1.0);
 }
 """
@@ -47,12 +51,20 @@ var _material: ShaderMaterial
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	# This control lives directly under a CanvasLayer, not a sized Control.
+	# Explicitly cover the viewport, including after a window resize.
+	_fit_viewport()
+	get_viewport().size_changed.connect(_fit_viewport)
 	var shader := Shader.new()
 	shader.code = SHADER
 	_material = ShaderMaterial.new()
 	_material.shader = shader
 	material = _material
+
+
+func _fit_viewport() -> void:
+	size = get_viewport().get_visible_rect().size
 
 
 ## The grade for a time of day, as [saturation, contrast, shadow tint,
@@ -83,6 +95,8 @@ func apply(time: float, amount: float, weather: String, blood_moon: bool) -> voi
 		shadow += Vector3(0.06, -0.02, -0.03)
 	_material.set_shader_parameter("saturation", saturation)
 	_material.set_shader_parameter("contrast", grade[1])
+	var daylight := smoothstep(0.27, 0.36, time) * (1.0 - smoothstep(0.66, 0.82, time))
+	_material.set_shader_parameter("daylight_lift", daylight * 0.35)
 	_material.set_shader_parameter("shadow_tint", shadow)
 	_material.set_shader_parameter("high_tint", grade[3])
 	_material.set_shader_parameter("strength", amount)
