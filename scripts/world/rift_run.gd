@@ -88,6 +88,7 @@ func _finish() -> void:
 		items.append(LootGenerator.make_equipment(level, rarity).to_dict())
 	_player.inventory.add_gold(int(40 * level * (1.0 + 0.1 * _rifts.depth) * (1.0 if timed else 0.5)))
 	var chest := Prop.create(Prop.Art.CHEST, center + Vector2(0, -40), 12.0, "Open the rift's hoard")
+	chest.set_chest_grade(3)
 	chest.on_interact = func(_p: Player) -> void:
 		chest.set_art(Prop.Art.CHEST_OPEN)
 		Events.loot_opened.emit({"items": items, "title": "Rift hoard", "take_only": true})

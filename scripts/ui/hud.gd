@@ -458,6 +458,16 @@ func _draw_boss_bar() -> void:
 	for quarter in [0.25, 0.5, 0.75]:
 		var x: float = bar.position.x + bar.size.x * quarter
 		_boss_bar.draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(0, 0, 0, 0.6), 2.0)
+	# The stagger meter under the bar: blows fill it; full, the boss breaks.
+	var poise := Rect2(bar.position + Vector2(0, bar.size.y + 5.0), Vector2(bar.size.x * 0.5, 6.0))
+	_boss_bar.draw_rect(poise.grow(1.0), Color(0.02, 0.02, 0.04, 0.9))
+	if boss.broken_left > 0.0:
+		var blink := 0.6 + 0.4 * sin(Time.get_ticks_msec() / 80.0)
+		_boss_bar.draw_rect(Rect2(poise.position, Vector2(poise.size.x * boss.broken_left / Enemy.BROKEN_SECONDS, poise.size.y)), Color(1.0, 0.85, 0.3, blink))
+		_boss_bar.draw_string_outline(font, poise.position + Vector2(poise.size.x + 8.0, 7.0), "BROKEN  +25% damage", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color.BLACK)
+		_boss_bar.draw_string(font, poise.position + Vector2(poise.size.x + 8.0, 7.0), "BROKEN  +25% damage", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.85, 0.3, blink))
+	else:
+		_boss_bar.draw_rect(Rect2(poise.position, Vector2(poise.size.x * clampf(boss.stagger_meter / boss.stagger_need, 0.0, 1.0), poise.size.y)), Color(0.95, 0.75, 0.3))
 	_boss_bar.draw_rect(bar.grow(3.0), Color(UITheme.EDGE), false, 3.0)
 	_boss_bar.draw_rect(bar.grow(1.0), Color("d9b26a"), false, 1.0)
 	# Spikes on the right end.

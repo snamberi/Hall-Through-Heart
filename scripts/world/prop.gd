@@ -9,6 +9,10 @@ const REACH := 70.0
 const DECOR: Texture2D = preload("res://assets/sprites/decor.png")
 const DECOR_FRAMES := 94
 const DECOR_LIT: Texture2D = preload("res://assets/sprites/decor_lit.png")
+## Treasure chests by grade, closed and open (tools/generate_chests.py):
+## weathered, iron-bound, gilded, voidbound.
+const CHESTS: Texture2D = preload("res://assets/sprites/chests.png")
+const CHEST_GRADES := 4
 ## Other views of pieces that can be turned (tools/generate_turned.py).
 const TURNED: Texture2D = preload("res://assets/sprites/decor_turned.png")
 enum Turned { FENCE_NS, FENCE_POST, PALISADE_NS, PALISADE_POST, BENCH_N, BENCH_E, CHAIR_N, CHAIR_E }
@@ -527,7 +531,38 @@ func add_light(strength: float = 0.9, reach: float = 1.6, tint := Color(1.0, 0.8
 
 
 func set_art(art: Art) -> void:
+	if chest_grade >= 0 and art in [Art.CHEST, Art.CHEST_OPEN]:
+		_sprite.frame = chest_grade * 2 + (1 if art == Art.CHEST_OPEN else 0)
+		return
 	_sprite.frame = art
+
+
+## Which grade of treasure chest this is (-1: the plain storage chest).
+var chest_grade := -1
+
+
+## Shows this chest as a treasure chest of `grade` (0 weathered .. 3
+## voidbound), keeping whether it is open.
+func set_chest_grade(grade: int) -> void:
+	var opened := _sprite.texture == SHEET and _sprite.frame == Art.CHEST_OPEN
+	if chest_grade >= 0:
+		opened = _sprite.frame % 2 == 1
+	chest_grade = clampi(grade, 0, CHEST_GRADES - 1)
+	_sprite.texture = CHESTS
+	_sprite.hframes = CHEST_GRADES * 2
+	set_art(Art.CHEST_OPEN if opened else Art.CHEST)
+
+
+## The grade of chest that suits loot this rich: the better the hoard, the
+## grander the box it is kept in.
+static func grade_for(richness: float) -> int:
+	if richness < 1.0:
+		return 0
+	if richness < 2.0:
+		return 1
+	if richness < 3.0:
+		return 2
+	return 3
 
 
 func sprite() -> Sprite2D:

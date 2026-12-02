@@ -64,6 +64,7 @@ func _finish() -> void:
 	Events.codex_event.emit("dungeons", 1)
 	var items := BossDB.drops(boss_id, level)
 	var chest := Prop.create(Prop.Art.CHEST, center + Vector2(0, -40), 12.0, "Open the boss's hoard")
+	chest.set_chest_grade(2)
 	chest.on_interact = func(_p: Player) -> void:
 		chest.set_art(Prop.Art.CHEST_OPEN)
 		Events.loot_opened.emit({"items": items, "title": "Hoard", "take_only": true})

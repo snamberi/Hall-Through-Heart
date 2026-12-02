@@ -292,7 +292,7 @@ func enter(gate: Dictionary) -> void:
 		while at != b:
 			at += Vector2i(0, signi(b.y - at.y)) if at.y != b.y else Vector2i(signi(b.x - at.x), 0)
 			for k in range(-1, 2):
-				floor_cells[at + Vector2i(k, 0)] = TerrainTiles.Type.PATH if not red else floor_type
+				floor_cells[at + Vector2i(k, 0)] = TerrainTiles.Type.FLAGSTONE if not red else floor_type
 	# The chambers between the first and the master's each take a shape.
 	for index in range(1, count - 1):
 		RoomEvents.shape(floor_cells, rects[index], random, floor_type)
@@ -336,7 +336,11 @@ func enter(gate: Dictionary) -> void:
 	for k in random.randi_range(4, 8):
 		var rect := rects[random.randi_range(0, count - 1)]
 		var piece: int = [Prop.Decor.BONES, Prop.Decor.RUBBLE, Prop.Decor.STONE_SHARD, Prop.Decor.CANDLES][random.randi_range(0, 3)]
-		room.add_prop(Prop.create_decor(piece, room.cell_position(rect.position + Vector2i(random.randi_range(1, rect.size.x - 2), random.randi_range(1, rect.size.y - 2))), 0.0))
+		var cell := rect.position + Vector2i(random.randi_range(1, rect.size.x - 2), random.randi_range(1, rect.size.y - 2))
+		# Only on open floor with nothing on it (not on a brazier, a wall the
+		# chamber's shape put there, or another heap).
+		if room.is_free(cell):
+			room.add_prop(Prop.create_decor(piece, room.cell_position(cell), 0.0))
 	if not red:
 		room.add_prop(Prop.create(Prop.Art.PORTAL, room.cell_position(room.entry) + Vector2(0, 30), 0.0, "Leave the gate", func(_p: Player) -> void: _instances.leave()))
 	if red:

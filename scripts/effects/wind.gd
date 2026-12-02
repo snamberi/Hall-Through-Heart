@@ -73,13 +73,25 @@ int sway_frame(vec2 at, bool flipped) {
 		return (right != flipped) ? 1 : 3;
 	}
 	// Otherwise each tree rocks to and fro in its own time, quicker as the
-	// wind rises; in a near calm only the leaves stir.
-	float t = TIME * (0.9 + strength * 0.55) + tree * 4.0;
-	int step = int(mod(floor(t), 4.0));
+	// wind rises: it rests, its leaves stir, it leans and holds the lean,
+	// comes back through the stir to rest, and leans the other way. (It
+	// used to step rest, right, rest, left twice a second, so every tree
+	// twitched.) In a near calm only the leaves stir, slowly.
+	float t = TIME * (0.45 + strength * 0.3) + tree * 8.0;
+	int slot = int(mod(floor(t), 8.0));
 	if (strength < 1.2) {
-		return step % 2 == 0 ? 0 : 2;
+		return slot % 4 == 1 ? 2 : 0;
 	}
-	return step;
+	if (slot == 1 || slot == 4) {
+		return 2;
+	}
+	if (slot == 2 || slot == 3) {
+		return 1;
+	}
+	if (slot == 6 || slot == 7) {
+		return 3;
+	}
+	return 0;
 }
 
 // The picture's coordinates moved down to the frame shown now.

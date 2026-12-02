@@ -31,21 +31,30 @@ static func make(what: String, at: Vector2, how_far: int, wide: float = 30.0, ta
 
 
 ## Spreads growth over an abandoned camp at `center`: ivy on the given
-## things ([position, width, height] each), weeds about, and saplings once
-## it has been empty long enough.
-static func cover(placed: Array, center: Vector2, things: Array, how_far: int, random: RandomNumberGenerator) -> void:
+## things ([the node it grows on, width, height] each), weeds about, and
+## saplings once it has been empty long enough. Ivy is put on the thing
+## itself, so it is always on it, wherever the thing was settled. Weeds and
+## saplings only take ground `free_ground` allows (dry, nothing on it).
+static func cover(placed: Array, center: Vector2, things: Array, how_far: int, random: RandomNumberGenerator, free_ground: Callable = Callable()) -> void:
 	for thing: Array in things:
-		var ivy := make("ivy", thing[0], how_far, thing[1], thing[2])
-		placed.append(ivy)
+		var host := thing[0] as Node2D
+		if host == null:
+			continue
+		var ivy := make("ivy", host.position, how_far, thing[1], thing[2])
+		# Just in front of its foot, drawn over it.
+		ivy.position = Vector2(0, 1)
+		host.add_child(ivy)
 	for i in 6 + how_far * 6:
 		var at := center + Vector2(random.randf_range(-170, 170), random.randf_range(-120, 130))
-		var weeds := make("weeds", at, how_far)
-		placed.append(weeds)
+		if free_ground.is_valid() and not bool(free_ground.call(at)):
+			continue
+		placed.append(make("weeds", at, how_far))
 	if how_far >= 2:
 		for i in random.randi_range(1, 3):
 			var at := center + Vector2(random.randf_range(-150, 150), random.randf_range(-110, 120))
-			var sapling := make("sapling", at, how_far)
-			placed.append(sapling)
+			if free_ground.is_valid() and not bool(free_ground.call(at)):
+				continue
+			placed.append(make("sapling", at, how_far))
 
 
 func _draw() -> void:

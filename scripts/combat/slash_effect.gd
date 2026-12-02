@@ -76,7 +76,7 @@ func _particles(amount: int, lifetime: float, speed_min: float, speed_max: float
 
 ## A basic attack with the weapon in hand: its type sets the swing's shape
 ## and the element (if any) its particles.
-func play_weapon(type: String, element: String, direction: Vector2, radius: float, arc_radians: float, duration: float, color: Color) -> void:
+func play_weapon(type: String, element: String, direction: Vector2, radius: float, arc_radians: float, duration: float, color: Color, rarity: int = 0) -> void:
 	var style: Array = STYLES.get(type, STYLES["swords"])
 	radius *= style[1]
 	duration *= style[3]
@@ -96,6 +96,11 @@ func play_weapon(type: String, element: String, direction: Vector2, radius: floa
 		var look: Array = ELEMENTS[element]
 		_element.emission_sphere_radius = radius * 0.35
 		_burst(_element, _dir * radius * 0.7, look[0], Vector2(0, look[1]), look[2])
+	# Finer weapons glitter along the edge of the swing in their rarity's
+	# colour: a few motes for rare, a shower for legendary and mythic.
+	if rarity >= 2:
+		var glitter: Color = ItemDB.RARITIES[clampi(rarity, 0, 5)]["color"]
+		_burst(_sparks, _dir * radius * 0.9, glitter.lightened(0.25), Vector2(0, -30), 3 + (rarity - 2) * 3)
 
 
 func _burst(particles: CPUParticles2D, at: Vector2, color: Color, gravity: Vector2, amount: int) -> void:

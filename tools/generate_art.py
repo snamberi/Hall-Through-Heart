@@ -1976,7 +1976,7 @@ TILES = [
     ("mountain", "mountain", "5a5560", "77727e", "3a3640", "8f8a96"),
     ("snow", "snow", "c8d0d8", "e6ecf2", "9aa6b4", "ffffff"),
     ("frostpine", "grass", "3d5a58", "5a7c78", "2a4040", "e6ecf2"),
-    ("salt", "cracked", "8c8a84", "a8a69e", "6a6862", "c8c6be"),
+    ("salt", "cracked", "c4beb0", "dcd8cc", "9c9688", "f2f0e8"),
     ("thorn", "grass", "4a4030", "665a40", "332b20", "8a2c37"),
     ("crimson", "grass", "4a2830", "6a3a44", "321a20", "c0555a"),
     ("fungal", "spots", "3a2c4a", "523e66", "281e34", "c05a8a"),
@@ -1990,6 +1990,7 @@ TILES = [
     ("peak", "peak", "7c7986", "a4a2ae", "55525e", "eef2f6"),
     ("path", "path", "7a6448", "8e7656", "5c4a34", "a6a2b0"),
     ("track", "track", "6a5a40", "806c4e", "4e4030", "9a8a6a"),
+    ("flagstone", "flagstone", "7e7a76", "9c9892", "5c5854", "b8b4ac"),
 ]
 VARIANTS = 12
 # Variants below this are plain ground; the rest each carry one feature.
@@ -2040,19 +2041,48 @@ def draw_tile(row, variant, frame=0):
     if name in SPECIAL_TILES:
         return SPECIAL_TILES[name](img, d, r, variant, base, light, dark, accent)
     if style == "rock":
-        # The top of a wall seen from above: rough, dark rock, lit faintly
-        # from the top-left, with cracks. Its front face is drawn in game.
-        img.paste(base, (0, 0, N, N))
-        for _ in range(7):
-            x, y, w, h = r.randrange(-6, N), r.randrange(-6, N), r.randrange(8, 18), r.randrange(6, 14)
-            d.ellipse((x, y, x + w, y + h), fill=dark)
-            d.arc((x, y, x + w, y + h), 180, 270, fill=light)
-        for _ in range(140):
-            put(r.randrange(N), r.randrange(N), light if r.random() < 0.3 else dark)
-        for _ in range(3):
-            crack(dark)
-        for _ in range(6):
-            put(r.randrange(N), r.randrange(N), accent)
+        # The top of a wall seen from above: dressed stone blocks in four
+        # courses, bonded (each course's joints between the ones below),
+        # each block its own tone of the wall's stone, lit along its top and
+        # left edge and shaded along its bottom and right, in dark mortar.
+        # The joints are the same on every variant and blocks run on over
+        # the tile's sides, so walls tile without seams; the variant only
+        # chips, cracks and stains blocks away from the edges. (It used to
+        # be random dark blots cut off at the tile's edge.)
+        mortar = _mix(dark, base, 0.35)
+        joints = [(0, 14, 30), (7, 22, 37), (3, 18, 33), (10, 26, 40)]
+        course_h = N // 4
+        bevel_hi = _mix(base, light, 0.85)
+        bevel_lo = _mix(base, dark, 0.45)
+        img.paste(mortar, (0, 0, N, N))
+        for course, xs in enumerate(joints):
+            y0 = course * course_h
+            for i, x0 in enumerate(xs):
+                x1 = xs[(i + 1) % len(xs)] + (N if i + 1 == len(xs) else 0)
+                tone_pick = random.Random(course * 13 + i * 7 + 1).random()
+                tone = _mix(base, light if tone_pick < 0.5 else dark, 0.12 + 0.25 * abs(tone_pick - 0.5))
+                for y in range(y0 + 1, y0 + course_h):
+                    for x in range(x0 + 1, x1):
+                        top, left = y == y0 + 1, x == x0 + 1
+                        bottom, right = y == y0 + course_h - 1, x == x1 - 1
+                        c = bevel_hi if (top or left) and not (bottom or right) else bevel_lo if (bottom or right) else tone
+                        # A faint grain in the stone, the same on every tile.
+                        g = (x * 7 + y * 13 + course * 5) % 17
+                        if c == tone and g == 0:
+                            c = _mix(tone, dark, 0.2)
+                        elif c == tone and g == 9:
+                            c = _mix(tone, light, 0.2)
+                        put(x, y, c)
+        # Per variant, inside the tile only: a crack, a chipped corner, a
+        # stain of lichen.
+        for _ in range(1 + variant % 2):
+            x, y = r.randrange(6, N - 10), r.randrange(6, N - 8)
+            for k in range(r.randrange(4, 8)):
+                put(x + k, y + (k // 3) * (1 if variant % 3 else -1), mortar)
+        if variant >= 6:
+            x, y = r.randrange(6, N - 10), r.randrange(6, N - 10)
+            for k in range(9):
+                put(x + r.randrange(0, 5), y + r.randrange(0, 4), _mix(accent, (110, 130, 80, 255), 0.5))
         return img
     if style in ("mountain", "peak"):
         # Broken rock in tilted strata, with scree and, up high, snow.
@@ -2509,7 +2539,7 @@ def _fringe_family(row):
         return "grass"
     if style in ("ash", "sand", "snow", "cracked", "cinder", "track"):
         return "powder"
-    if style in ("rock", "mountain", "peak") or name in ("cave_floor", "path"):
+    if style in ("rock", "mountain", "peak") or name in ("cave_floor", "path", "flagstone"):
         return "stone"
     if style == "water":
         return "water"

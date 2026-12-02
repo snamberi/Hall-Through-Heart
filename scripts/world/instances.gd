@@ -748,7 +748,7 @@ static func household_for(dwelling_seed: int) -> String:
 const PEOPLE_HOMES := {
 	"elf": {"walls": "wood", "floor": TerrainTiles.Type.PLANK, "swap": {Prop.Decor.CANDLES: Prop.Decor.ELF_LAMP, Prop.Decor.PLANT_POT: Prop.Decor.ELF_BASIN},
 		"wall_piece": Prop.Decor.ELF_HANGING},
-	"dwarf": {"walls": "stone", "floor": TerrainTiles.Type.PATH, "swap": {Prop.Decor.TABLE: Prop.Decor.DWARF_TABLE, Prop.Decor.BARREL: Prop.Decor.DWARF_KEG},
+	"dwarf": {"walls": "stone", "floor": TerrainTiles.Type.FLAGSTONE, "swap": {Prop.Decor.TABLE: Prop.Decor.DWARF_TABLE, Prop.Decor.BARREL: Prop.Decor.DWARF_KEG},
 		"wall_piece": Prop.Decor.DWARF_TROPHY},
 	"goblin": {"walls": "rock", "floor": TerrainTiles.Type.CAVE_FLOOR, "swap": {Prop.Decor.RUG: Prop.Decor.PELT_RUG, Prop.Decor.CRATE: Prop.Decor.GOBLIN_SCRAP,
 		Prop.Decor.CHAIR: Prop.Decor.STOOL, Prop.Decor.PLANT_POT: Prop.Decor.GOBLIN_TOTEM}, "wall_piece": Prop.Decor.GOBLIN_TOTEM, "bed": Prop.Decor.GOBLIN_BED},
@@ -854,6 +854,7 @@ func _add_chest(in_room: Room, cell: Vector2i, level: int, richness: float, on_o
 	# Made first, then given its action: a lambda captures variables when it
 	# is made, so one written inside create() would only ever see null.
 	var chest := Prop.create(Prop.Art.CHEST, in_room.cell_position(cell), 12.0, "Open the chest")
+	chest.set_chest_grade(Prop.grade_for(richness))
 	chest.on_interact = func(_p: Player) -> void:
 		if not chest.get_meta("rolled", false):
 			contents.append_array(Structures.roll_chest(level, richness))

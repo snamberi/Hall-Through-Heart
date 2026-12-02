@@ -111,6 +111,19 @@ func floor_by_distance() -> Array[Vector2i]:
 	return result
 
 
+## Whether a cell is open floor with nothing standing on it yet.
+func is_free(cell: Vector2i) -> bool:
+	if not is_floor(cell) or TerrainTiles.is_water(cells[cell]):
+		return false
+	for child: Node in get_children():
+		if child is Prop:
+			var local := (child as Node2D).position + position - ORIGIN
+			var at := Vector2i((local / TerrainTiles.TILE_SIZE).floor())
+			if at == cell:
+				return false
+	return true
+
+
 ## Adds something placed at a world position (as cell_position gives).
 func add_prop(node: Node2D) -> Node2D:
 	node.position -= position

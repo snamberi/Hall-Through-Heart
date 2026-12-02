@@ -87,7 +87,7 @@ func ground_at(at: Vector2) -> String:
 		return "ash"
 	if tile in [T.SAND, T.SALT]:
 		return "sand"
-	if tile in [T.ROCK, T.PATH, T.CAVE_FLOOR, T.PLANK, T.CINDER, T.VOIDSCAR]:
+	if tile in [T.ROCK, T.PATH, T.FLAGSTONE, T.CAVE_FLOOR, T.PLANK, T.CINDER, T.VOIDSCAR]:
 		return "stone"
 	return "grass"
 

@@ -345,6 +345,8 @@ func _on_chunk_built(chunk: Vector2i) -> void:
 		call("_build_" + site["kind"], site["cell"], site["key"], site["level"], random, placed)
 		_layout = 0
 		_mirror = false
+	# One thing to a tile, the Sanctuary at the start included.
+	if not placed.is_empty():
 		PropSpacing.untangle(placed, {}, func(c: Vector2i) -> bool: return _world.generator.is_dry_land(c))
 		Prop.join_runs(placed)
 	for node: Node in placed:
@@ -436,8 +438,9 @@ func _build_temple(placed: Array) -> void:
 		# Leave the south side open as the way out.
 		if absf(angle_difference(angle, PI / 2.0)) > 0.5:
 			placed.append(Prop.create(Prop.Art.PILLAR, _at(Vector2i(Vector2.from_angle(angle) * 6.5)), 9.0))
-	_decor(placed, Prop.Decor.STATUE, Vector2i(-3, -5), 12.0)
-	_decor(placed, Prop.Decor.STATUE, Vector2i(3, -5), 12.0)
+	# Inside the ring of pillars (at (-3, -5) and (3, -5) they stood on two of them).
+	_decor(placed, Prop.Decor.STATUE, Vector2i(-4, -4), 12.0)
+	_decor(placed, Prop.Decor.STATUE, Vector2i(4, -4), 12.0)
 	_decor(placed, Prop.Decor.BRAZIER, Vector2i(-2, -3), 8.0, true)
 	_decor(placed, Prop.Decor.BRAZIER, Vector2i(2, -3), 8.0, true)
 	_decor(placed, Prop.Decor.BANNER, Vector2i(-5, 1), 4.0)
@@ -475,7 +478,7 @@ func _build_ruin(cell: Vector2i, key: String, level: int, random: RandomNumberGe
 	# Walls in runs with gaps where they have fallen, and a doorway to the south.
 	var wall_cells: Array = []
 	var fallen: Array[Vector2i] = []
-	for dx in range(-4, 5):
+	for dx in range(-3, 4):
 		for dy: int in [-4, 4]:
 			if absi(dx) <= 1 and dy == 4:
 				continue
@@ -499,8 +502,9 @@ func _build_ruin(cell: Vector2i, key: String, level: int, random: RandomNumberGe
 	for gap: Vector2i in fallen:
 		if random.randf() < 0.7:
 			_decor(placed, Prop.Decor.RUBBLE, gap, 0.0, false, Vector2(random.randf_range(-6.0, 6.0), random.randf_range(-4.0, 6.0)))
+	# The corners are pillars, not wall: each stands on its own corner tile.
 	for corner: Vector2i in [Vector2i(-4, -4), Vector2i(4, -4), Vector2i(-4, 4), Vector2i(4, 4)]:
-		placed.append(Prop.create(Prop.Art.PILLAR, _at(cell + corner + Vector2i(0, 1)), 9.0))
+		placed.append(Prop.create(Prop.Art.PILLAR, _at(cell + corner, Vector2(0, 18)), 9.0))
 	for i in 3:
 		_decor(placed, Prop.Decor.RUBBLE, cell + Vector2i(random.randi_range(-3, 3), random.randi_range(-3, 3)))
 	_decor(placed, Prop.Decor.STATUE, cell + Vector2i(0, -3), 12.0)
@@ -851,25 +855,34 @@ func _waystones() -> Waystones:
 
 ## An abandoned camp: a cold fire, a torn tent, crates, and a note.
 func _build_camp(cell: Vector2i, key: String, level: int, random: RandomNumberGenerator, placed: Array) -> void:
+	# What ivy may climb once the camp is left: [thing, width, height].
+	var climbable: Array = []
 	match _layout:
 		1:
 			# Two tents facing over the fire, a cart left behind.
-			placed.append(_tent(cell + Vector2i(-3, -1), key, level, "Abandoned tent"))
-			_decor(placed, Prop.Decor.TENT, cell + Vector2i(4, -1), 22.0)
-			_decor(placed, Prop.Decor.CART, cell + Vector2i(-4, 2), 14.0)
+			var tent := _tent(cell + Vector2i(-3, -1), key, level, "Abandoned tent")
+			placed.append(tent)
+			climbable.append([tent, 58.0, 48.0])
+			climbable.append([_decor(placed, Prop.Decor.TENT, cell + Vector2i(4, -1), 22.0), 58.0, 48.0])
+			climbable.append([_decor(placed, Prop.Decor.CART, cell + Vector2i(-4, 2), 14.0), 40.0, 22.0])
 		2:
 			# A lean-to by a cart, hay and firewood stacked.
-			placed.append(_tent(cell + Vector2i(-1, -2), key, level, "Abandoned tent"))
-			_decor(placed, Prop.Decor.CART, cell + Vector2i(-4, -1), 14.0)
-			_decor(placed, Prop.Decor.HAY_BALE, cell + Vector2i(-4, 1), 10.0)
+			var tent := _tent(cell + Vector2i(-1, -2), key, level, "Abandoned tent")
+			placed.append(tent)
+			climbable.append([tent, 58.0, 48.0])
+			climbable.append([_decor(placed, Prop.Decor.CART, cell + Vector2i(-4, -1), 14.0), 40.0, 22.0])
+			climbable.append([_decor(placed, Prop.Decor.HAY_BALE, cell + Vector2i(-4, 1), 10.0), 30.0, 18.0])
 			_decor(placed, Prop.Decor.FIREWOOD, cell + Vector2i(3, 2), 6.0)
 		_:
-			placed.append(_tent(cell + Vector2i(-2, -1), key, level, "Abandoned tent"))
+			var tent := _tent(cell + Vector2i(-2, -1), key, level, "Abandoned tent")
+			placed.append(tent)
+			climbable.append([tent, 58.0, 48.0])
 	var fire := Prop.create(Prop.Art.CAMPFIRE, _at(cell + Vector2i(1, 1)), 11.0)
 	fire.sprite().modulate = Color(0.55, 0.5, 0.5)
 	placed.append(fire)
-	_decor(placed, Prop.Decor.CRATE, cell + Vector2i(2, -1), 10.0)
-	_decor(placed, Prop.Decor.BARREL, cell + Vector2i(3, 0), 10.0)
+	climbable.append([_decor(placed, Prop.Decor.CRATE, cell + Vector2i(2, -1), 10.0), 34.0, 28.0])
+	climbable.append([_decor(placed, Prop.Decor.BARREL, cell + Vector2i(3, 0), 10.0), 30.0, 28.0])
+	climbable.append([fire, 36.0, 10.0])
 	_decor(placed, Prop.Decor.BONES, cell + Vector2i(-1, 2))
 	var note: String = NOTES[random.randi_range(0, NOTES.size() - 1)]
 	placed.append(Prop.create_decor(Prop.Decor.SIGNPOST, _at(cell + Vector2i(0, 2)), 0.0, "Read the note", func(_p: Player) -> void:
@@ -889,8 +902,15 @@ func _build_camp(cell: Vector2i, key: String, level: int, random: RandomNumberGe
 		if since >= 2:
 			var stage := 2 if since >= 5 else 1
 			fire.sprite().modulate = Color(0.45, 0.5, 0.42)
-			Overgrowth.cover(placed, _at(cell), [[_at(cell + Vector2i(-2, -1)), 58.0, 48.0], [_at(cell + Vector2i(2, -1)), 34.0, 28.0],
-					[_at(cell + Vector2i(3, 0)), 30.0, 28.0], [_at(cell + Vector2i(1, 1)), 36.0, 10.0]], stage, random)
+			# Weeds and saplings only on dry ground nothing of the camp stands on.
+			var held := {}
+			for node: Variant in placed:
+				if node is Prop and (node as Prop).z_index >= 0:
+					held[Vector2i(((node as Node2D).position / TerrainTiles.TILE_SIZE).floor())] = true
+			var free_ground := func(at: Vector2) -> bool:
+				var c := Vector2i((at / TerrainTiles.TILE_SIZE).floor())
+				return not held.has(c) and _world.generator.is_dry_land(c)
+			Overgrowth.cover(placed, _at(cell), climbable, stage, random, free_ground)
 
 
 ## A waystone in the wilds.
@@ -1464,6 +1484,7 @@ func _tent(cell: Vector2i, key: String, level: int, title: String) -> Prop:
 func _chest(cell: Vector2i, key: String, level: int, richness: float, contents: Array = []) -> Prop:
 	var emptied := chests.has(key) and (chests[key] as Array).is_empty()
 	var chest := Prop.create(Prop.Art.CHEST_OPEN if emptied else Prop.Art.CHEST, _at(cell), 12.0, "Open the chest")
+	chest.set_chest_grade(Prop.grade_for(richness))
 	chest.on_interact = func(_player: Player) -> void:
 		if not chests.has(key):
 			chests[key] = contents if not contents.is_empty() else roll_chest(level, richness)

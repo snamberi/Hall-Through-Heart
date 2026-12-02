@@ -10,6 +10,7 @@ seasons' greens, so they still turn through the year).
 """
 import math
 import random
+import zlib
 
 from generate_flora import Canvas, C, _outline_tinted
 from generate_trees import cluster, SUMMER, finish as tree_finish
@@ -149,7 +150,9 @@ def bloom(c, kind, x, y, p, centre):
 
 def flower(kind, petals, centre=None, seed=0):
     c = Canvas(32, 32)
-    r = random.Random(seed * 7 + hash(kind) % 97)
+    # zlib.crc32, not hash(): Python salts the hash of text per run, so the
+    # flowers came out different every time the tool ran.
+    r = random.Random(seed * 7 + zlib.crc32(kind.encode()) % 97)
     ground_shadow(c, 16, 29, 9)
     rosette(c, 16, 29, n=5 if kind in ("sun", "spike", "bell") else 4, size=7, seed=seed)
     p = tones(*petals)

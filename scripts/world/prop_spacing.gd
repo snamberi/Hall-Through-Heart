@@ -16,6 +16,11 @@ const TILE := 44.0
 ## such as house walls or the paths of a village. `free_land` says whether
 ## a cell may hold a prop at all (dry, not a road).
 static func untangle(placed: Array, taken: Dictionary = {}, free_land: Callable = Callable()) -> void:
+	# Walls are not props, but they hold their tiles all the same: claim
+	# them first so no pillar, chest or heap of rubble is set on a wall.
+	for node: Variant in placed:
+		if node is StoneWall:
+			taken[Vector2i(((node as Node2D).position / TILE).floor())] = true
 	var order: Array = []
 	for index in placed.size():
 		var prop := placed[index] as Prop

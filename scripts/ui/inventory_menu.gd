@@ -423,8 +423,8 @@ func _build() -> void:
 	var smith := HBoxContainer.new()
 	smith.add_theme_constant_override("separation", 4)
 	right.add_child(smith)
-	_upgrade = UITheme.button("Upgrade", func() -> void: _act(Crafting.upgrade), 82.0)
-	_enchant = UITheme.button("Enchant", func() -> void: _act(Crafting.enchant), 82.0)
+	_upgrade = UITheme.button("Upgrade", func() -> void: _act(Crafting.upgrade, "upgrade"), 82.0)
+	_enchant = UITheme.button("Enchant", func() -> void: _act(Crafting.enchant, "enchant"), 82.0)
 	_infuse = UITheme.button("Infuse", _open_infusions, 82.0)
 	_infuse.tooltip_text = "Work monster and animal parts into this piece for a lasting bonus."
 	_socket = UITheme.button("Gems", _open_gems, 82.0)
@@ -833,9 +833,29 @@ func _use_selected() -> void:
 
 
 ## Runs a crafting action (upgrade, enchant, salvage) on the selected item.
-func _act(action: Callable) -> void:
+func _act(action: Callable, work: String = "") -> void:
 	if _selected:
-		_report(action.call(player, _selected))
+		var result: String = action.call(player, _selected)
+		_report(result)
+		if result == "" and work != "":
+			_forged(work)
+
+
+## The forge answers good work on a piece: a flash, a ring of sparks over
+## its picture and the ring of the hammer (a chime for enchanting).
+func _forged(work: String) -> void:
+	var tint := Color(1.0, 0.7, 0.3)
+	match work:
+		"enchant":
+			tint = Color(0.75, 0.55, 1.0)
+		"infuse":
+			tint = Color(0.45, 0.95, 0.7)
+		"gem":
+			tint = _selected.color() if _selected else Color(0.5, 0.8, 1.0)
+	UiSparks.forge(_detail_frame, tint)
+	Audio.play_note("mine", 1.35, -6.0)
+	if work in ["enchant", "gem"]:
+		Audio.play_note("level_up", 1.25, -10.0)
 
 
 func _report(result: String) -> void:
@@ -877,7 +897,10 @@ func _open_infusions() -> void:
 		seen[material.id] = true
 		var have := player.inventory.count_of(material.id)
 		var button := UITheme.button("%s (%d)  ->  %s: %s" % [material.display_name(), have, Infusions.MATERIALS[material.id]["name"], Infusions.describe(material.id, item.level)], func() -> void:
-			_report(Infusions.infuse(player, item, material.id))
+			var result := Infusions.infuse(player, item, material.id)
+			_report(result)
+			if result == "":
+				_forged("infuse")
 			popup.hide()
 		, 400.0)
 		button.icon = material.icon()
@@ -911,7 +934,10 @@ func _open_gems() -> void:
 			continue
 		seen[gem.id] = true
 		var button := UITheme.button("%s  ->  %s" % [gem.display_name(), ItemDB.describe_modifier(Gems.modifier(gem.id, item.slot()))], func() -> void:
-			_report(Gems.insert(player, item, gem))
+			var result := Gems.insert(player, item, gem)
+			_report(result)
+			if result == "":
+				_forged("gem")
 			popup.hide()
 		, 360.0)
 		button.icon = gem.icon()

@@ -3200,6 +3200,12 @@ CHEST_WOOD = ramp("b88a58", "8e6640", "61442a")
 CHEST_SIDE = ramp("7a5636", "61442a", "45301c")
 IRON = ramp("b0b4be", "767a86", "464a54")
 BRASS = ramp("f6d886", "cc9c40", "8a6424")
+# The lid, its top, the lining and the band highlight: swapped per chest
+# grade by tools/generate_chests.py.
+CHEST_LID = ramp("cc9c66", "a47a4c", "70502e")
+CHEST_LID_TOP = ramp("dcb07a", "b88a58", "8e6640")
+CHEST_LINING = ramp("c0444c", "8a2c37", "5c1c28")
+CHEST_SHINE = "d8dce2"
 
 
 def _chest_box(c):
@@ -3218,7 +3224,7 @@ def _chest_box(c):
         c.fill("line", (x, y, x + r.randrange(2, 5), y), C("6e4e30"))
     for x in (16, 39):
         c.shade("rect", (x, 36, x + 3, 58), IRON, dither=False)
-        c.fill("line", (x, 36, x, 58), C("d8dce2"))
+        c.fill("line", (x, 36, x, 58), C(CHEST_SHINE))
         for y in (39, 47, 55):
             c.put(x + 1, y, BRASS[0])
             c.put(x + 2, y, BRASS[2])
@@ -3463,17 +3469,17 @@ def chest(open_lid):
         _chest_box(c)
         # A rounded lid of curved planks, banded in iron, a brass lock.
         c.shade("poly", [(46, 36), (46, 27), (44, 23), (49, 19), (52, 21), (54, 25), (54, 31)], CHEST_SIDE, dither=False)
-        c.shade("poly", [(11, 36), (11, 27), (13, 23), (17, 21), (41, 21), (44, 23), (46, 27), (46, 36)], ramp("cc9c66", "a47a4c", "70502e"), dither=False)
-        c.shade("poly", [(17, 21), (22, 17), (46, 17), (49, 19), (44, 23), (41, 21)], ramp("dcb07a", "b88a58", "8e6640"), dither=False)
+        c.shade("poly", [(11, 36), (11, 27), (13, 23), (17, 21), (41, 21), (44, 23), (46, 27), (46, 36)], CHEST_LID, dither=False)
+        c.shade("poly", [(17, 21), (22, 17), (46, 17), (49, 19), (44, 23), (41, 21)], CHEST_LID_TOP, dither=False)
         for y in (26, 31):
             c.fill("line", (12, y, 45, y), C("4a3220"))
             c.fill("line", (12, y + 1, 45, y + 1), C("d8b080"))
         c.shade("rect", (11, 34, 46, 37), IRON, dither=False)
-        c.fill("line", (11, 34, 46, 34), C("d8dce2"))
+        c.fill("line", (11, 34, 46, 34), C(CHEST_SHINE))
         c.shade("poly", [(46, 34), (54, 29), (54, 32), (46, 37)], IRON, dither=False)
         for x in (16, 39):
             c.shade("rect", (x, 21, x + 3, 34), IRON, dither=False)
-            c.fill("line", (x, 21, x, 34), C("d8dce2"))
+            c.fill("line", (x, 21, x, 34), C(CHEST_SHINE))
             c.fill("line", (x + 2, 21, x + 8, 17), IRON[1])
         # The lock plate: a brass shield with a keyhole and two bolts.
         c.shade("poly", [(25, 31), (33, 31), (33, 39), (29, 43), (25, 39)], BRASS, dither=False)
@@ -3487,11 +3493,11 @@ def chest(open_lid):
     else:
         # The lid thrown back on its hinges, lined in red cloth; inside, a
         # heap of coins with gems and a cup, catching the light.
-        c.shade("poly", [(11, 30), (13, 9), (46, 9), (46, 30)], ramp("cc9c66", "a47a4c", "70502e"), dither=False)
-        c.shade("rect", (16, 12, 42, 28), ramp("c0444c", "8a2c37", "5c1c28"), dither=False)
+        c.shade("poly", [(11, 30), (13, 9), (46, 9), (46, 30)], CHEST_LID, dither=False)
+        c.shade("rect", (16, 12, 42, 28), CHEST_LINING, dither=False)
         for x in (16, 39):
             c.shade("rect", (x, 9, x + 3, 30), IRON, dither=False)
-        c.fill("line", (13, 9, 46, 9), C("d8dce2"))
+        c.fill("line", (13, 9, 46, 9), C(CHEST_SHINE))
         c.shade("poly", [(46, 9), (53, 6), (53, 27), (46, 30)], CHEST_SIDE, dither=False)
         _chest_box(c)
         c.shade("poly", [(11, 36), (46, 36), (54, 31), (46, 31), (11, 31)], ramp("2a1a10", "22140c", "160c06"), dither=False)
@@ -3600,6 +3606,11 @@ def write_flora_sheets():
     # Four sway frames down each column (tools/sway.py).
     sway.stacked(TALL, 64, 96, tall_sway).save(os.path.join(ROOT, "flora_tall.png"))
     sheet(SMALL, 32, 32).save(os.path.join(ROOT, "flora_small.png"))
+    # The bushes, redrawn in the grand trees' lobed style with drawn sway.
+    import bushes_topdown
+    import small_flora_topdown
+    bushes_topdown.main()
+    small_flora_topdown.main()
 
 
 def write_decor_sheet():

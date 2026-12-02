@@ -56,8 +56,41 @@ func set_items(items: Array, capacity: int) -> void:
 		var item: Item = items[index] if index < items.size() else null
 		style_slot(button, item, item != null and item == selected, skin)
 		_counts[index].text = str(item.count) if item and item.count > 1 else ""
+		# Something new in a slot glints gold; a stack that grew flashes its count.
+		var before: Item = _was[index] if index < _was.size() else null
+		var before_count: int = _was_count[index] if index < _was_count.size() else 0
+		if _seen_once and button.visible and item != null:
+			if before != item:
+				UiSparks.glint(button, Color(item.color().lightened(0.35), 0.95))
+			elif item.count > before_count:
+				_pop_count(_counts[index])
 		_marks[index].visible = item != null and item in marked
 		_locks[index].visible = item != null and item.locked
+	_remember()
+
+
+## What each slot held last time, to notice what is new.
+var _was: Array = []
+var _was_count: Array = []
+var _seen_once := false
+
+
+func _remember() -> void:
+	_was.clear()
+	_was_count.clear()
+	for index in _buttons.size():
+		var item: Item = _items[index] if index < _items.size() else null
+		_was.append(item)
+		_was_count.append(item.count if item else 0)
+	_seen_once = true
+
+
+## A stack that grew: its count flashes gold and settles.
+func _pop_count(label: Label) -> void:
+	label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	var tween := label.create_tween()
+	tween.tween_interval(0.25)
+	tween.tween_callback(func() -> void: label.remove_theme_color_override("font_color"))
 
 
 func _add_slot() -> void:
@@ -85,6 +118,8 @@ func _add_slot() -> void:
 		if item and tooltip:
 			tooltip.show_item(item, player, note_for.call(item) if note_for.is_valid() else "")
 			Audio.play("ui_hover", -18.0, 0.03)
+		if item:
+			UiSparks.glint(button)
 	)
 	button.mouse_exited.connect(func() -> void:
 		hovered.emit(null)

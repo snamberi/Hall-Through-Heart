@@ -27,6 +27,12 @@ const IMPACT_SECONDS := 0.14
 var _blooms: Array[Dictionary] = []
 var _pillars: Array[Dictionary] = []
 var _last_health := -1.0
+## A foe's last blow: a white burst, a broken ring and shards.
+var _pops: Array[Dictionary] = []
+const POP_SECONDS := 0.32
+## A glint over a foe that is about to strike.
+var _glints: Array[Dictionary] = []
+const GLINT_SECONDS := 0.3
 
 
 func setup(player: Player) -> void:
@@ -76,9 +82,29 @@ static func impact(at: Vector2, away: Vector2, tint: Color = Color(1.0, 0.82, 0.
 		instance._impacts.append({"pos": at.floor(), "away": away.normalized() if away != Vector2.ZERO else Vector2.RIGHT, "age": 0.0, "tint": tint})
 
 
+## The pop of a felled foe, bigger for stronger ranks.
+static func kill_pop(at: Vector2, rank: String = "normal", away: Vector2 = Vector2.RIGHT) -> void:
+	if instance:
+		var big: float = {"normal": 1.0, "elite": 1.3, "champion": 1.5, "miniboss": 1.9, "boss": 2.4}.get(rank, 1.0)
+		instance._pops.append({"pos": (at + Vector2(0, -16)).floor(), "age": 0.0, "big": big, "away": away.normalized() if away != Vector2.ZERO else Vector2.RIGHT,
+			"color": RANK_COLOR.get(rank, RANK_COLOR["normal"])})
+
+
+## A glint over a foe winding up a blow: a sharp warning that reads at a glance.
+static func glint(at: Vector2, tint: Color = Color(1.0, 0.9, 0.5)) -> void:
+	if instance:
+		instance._glints.append({"pos": at.floor(), "age": 0.0, "tint": tint})
+
+
 func _process(delta: float) -> void:
 	if _player == null:
 		return
+	for pop in _pops:
+		pop["age"] += delta
+	_pops = _pops.filter(func(pop: Dictionary) -> bool: return pop["age"] < POP_SECONDS)
+	for glint_mark in _glints:
+		glint_mark["age"] += delta
+	_glints = _glints.filter(func(glint_mark: Dictionary) -> bool: return glint_mark["age"] < GLINT_SECONDS)
 	for spark in _impacts:
 		spark["age"] += delta
 	_impacts = _impacts.filter(func(spark: Dictionary) -> bool: return spark["age"] < IMPACT_SECONDS)
@@ -154,6 +180,10 @@ func _draw() -> void:
 		draw_rect(Rect2(at + Vector2(-1, -3), Vector2(2, 6)), color)
 	for spark in _impacts:
 		_draw_impact(spark)
+	for pop in _pops:
+		_draw_pop(pop)
+	for glint_mark in _glints:
+		_draw_glint(glint_mark)
 	for star in _stars:
 		var t: float = star["age"] / 0.28
 		var size := 10.0 + 22.0 * t
@@ -199,3 +229,39 @@ func _draw_impact(spark: Dictionary) -> void:
 				var p := (c + spread * (6.0 + (k % 2) * 2.0)).floor()
 				draw_rect(Rect2(p, Vector2.ONE), Color(tint, 0.7))
 
+
+
+## A kill pop: a white flash, a ring that opens and breaks, and shards
+## flung on past the blow, all in whole pixels.
+func _draw_pop(pop: Dictionary) -> void:
+	var t: float = pop["age"] / POP_SECONDS
+	var c: Vector2 = pop["pos"]
+	var big: float = pop["big"]
+	var color: Color = pop["color"]
+	if t < 0.25:
+		var r := roundf((4.0 + 8.0 * t / 0.25) * big)
+		PX.disc(self, c, r, Color(1.0, 1.0, 0.95, 0.9 - t * 2.0))
+	var ring := roundf((8.0 + 26.0 * t) * big)
+	var gaps := 10
+	for k in gaps:
+		if k % 3 == 2:
+			continue
+		var a := k * TAU / gaps + t
+		PX.arc(self, c, ring, a, a + TAU / gaps * 0.7, 6, Color(color.lightened(0.3), 1.0 - t), 2.0)
+	var away: Vector2 = pop["away"]
+	for k in 8:
+		var dir := away.rotated((k - 3.5) * 0.42)
+		var p := (c + dir * (6.0 + 30.0 * t * big) + Vector2(0, 40.0 * t * t)).floor()
+		draw_rect(Rect2(p, Vector2(2, 2)), Color(color, 1.0 - t))
+
+
+## A glint: a four-point star that snaps open and shuts, over the head.
+func _draw_glint(mark: Dictionary) -> void:
+	var t: float = mark["age"] / GLINT_SECONDS
+	var c: Vector2 = mark["pos"]
+	var size := roundf(2.0 + 8.0 * sin(t * PI))
+	var tint: Color = mark["tint"]
+	for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		for k in int(size):
+			draw_rect(Rect2(c + way * k, Vector2.ONE), Color(1, 1, 1) if k < 2 else tint)
+	draw_rect(Rect2(c - Vector2(1, 1), Vector2(3, 3)), Color(1, 1, 1))

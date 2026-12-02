@@ -180,6 +180,14 @@ var _blink_left := 3.0
 var _aura_left := 0.0
 ## Seconds until a hit can interrupt this enemy again.
 var _stagger_cooldown := 0.0
+## Bosses and minibosses: blows fill a stagger meter; full, the foe is
+## broken for a few seconds (still, and it takes more damage), and the next
+## break needs more. It drains when the foe is left alone.
+var stagger_meter := 0.0
+var stagger_need := 100.0
+var broken_left := 0.0
+const BROKEN_SECONDS := 2.5
+const BROKEN_DAMAGE := 1.25
 ## Walkers slow down in water; the ground is checked a few times a second.
 var _ground_speed := 1.0
 var _ground_left := 0.0
@@ -434,6 +442,10 @@ func _physics_process(delta: float) -> void:
 	revive_shield = maxf(revive_shield - delta, 0.0)
 	_since_hurt += delta
 	_stagger_cooldown = maxf(_stagger_cooldown - delta, 0.0)
+	if broken_left > 0.0:
+		broken_left = maxf(broken_left - delta, 0.0)
+	elif _since_hurt > 2.0 and stagger_meter > 0.0:
+		stagger_meter = maxf(stagger_meter - 12.0 * delta, 0.0)
 	_plate_check -= delta
 	if _plate_check <= 0.0 and _nameplate:
 		_plate_check = 0.15
@@ -510,6 +522,8 @@ func _physics_process(delta: float) -> void:
 				_enter(State.WINDUP, windup_time)
 				velocity = Vector2.ZERO
 				_visual.modulate = Color(1.8, 0.5, 0.5)
+				# A glint over its head: the blow is coming.
+				FeelFX.glint(global_position + Vector2(0, -34.0 * float(RANK_DATA[rank]["size"])), Color(1.0, 0.45, 0.35) if rank >= Rank.CHAMPION else Color(1.0, 0.9, 0.5))
 			elif _tired_of_chasing(delta):
 				# Run long enough and it gives up, unless struck again.
 				_pick_wander()
@@ -918,6 +932,8 @@ func take_damage(
 		if amount <= 0.0:
 			DamageNumber.spawn(get_parent(), global_position, absorbed, MODIFIERS["shielded"]["color"])
 			return 0.0
+	if broken_left > 0.0:
+		amount *= BROKEN_DAMAGE
 	var color := Color(1.0, 0.8, 0.25) if critical else Color(0.95, 0.9, 0.75)
 	DamageNumber.spawn(get_parent(), global_position, amount, color, critical)
 	_last_weapon_type = weapon_type
@@ -929,6 +945,7 @@ func take_damage(
 	_animator.flinch(knockback)
 	if health.is_dead():
 		return dealt
+	_build_stagger(critical, weapon_type)
 	_maybe_flee()
 	if _hurt_quiet <= 0.0:
 		_hurt_quiet = 0.18
@@ -949,6 +966,30 @@ func take_damage(
 		velocity += shove * 0.15
 	_flash()
 	return dealt
+
+
+## A blow on a boss or miniboss fills its stagger meter: heavy weapons and
+## critical hits more. Full, the foe breaks.
+func _build_stagger(critical: bool, weapon_type: String) -> void:
+	if rank < Rank.MINIBOSS or broken_left > 0.0:
+		return
+	var heavy: float = {"greatswords": 1.6, "axes": 1.4, "spears": 1.1, "daggers": 0.7, "bows": 0.6, "staves": 0.7}.get(weapon_type, 1.0)
+	stagger_meter += 7.0 * float(heavy) * (2.2 if critical else 1.0)
+	if stagger_meter < stagger_need:
+		return
+	stagger_meter = 0.0
+	stagger_need *= 1.3
+	broken_left = BROKEN_SECONDS
+	_enter(State.STAGGER, BROKEN_SECONDS)
+	velocity = Vector2.ZERO
+	_visual.modulate = _tint
+	DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -60), "BROKEN!", Color(1.0, 0.85, 0.3), 18)
+	RingBurst.spawn(get_parent(), global_position + Vector2(0, -20), Color(1.0, 0.85, 0.3), 90.0)
+	Audio.play_note("hit", 0.5, 0.0)
+	if target and target.has_method("shake_camera_toward"):
+		target.shake_camera_toward(target.global_position.direction_to(global_position), 6.0)
+		target.hit_stop(0.14, true)
+	queue_redraw()
 
 
 ## Inflicts a status (see ItemDB.STATUSES), or refreshes it if stronger.

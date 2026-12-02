@@ -91,6 +91,10 @@ func root_in(region: Vector2i) -> Variant:
 		return null
 	if generator.tile_type_at(cell) in [T.PATH, T.TRACK] or generator.on_road(cell):
 		return null
+	# Not inside a structure's grounds, where it stood on ruins and shrines.
+	var structures: Structures = get_parent().get_node_or_null("Structures") if is_inside_tree() else null
+	if structures != null and structures.is_reserved(cell):
+		return null
 	return cell
 
 

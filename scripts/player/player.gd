@@ -347,8 +347,12 @@ func _physics_process(delta: float) -> void:
 		health.heal((health.max_health * (0.04 if undying else 0.02) + stats.get_stat("health_regen")) * delta)
 	if state == State.MOVE or state == State.ATTACK:
 		# Whole-number zoom only, so every art pixel is a square of screen
-		# pixels (2x in the world, 1x in build mode).
-		var zoom := roundf(_height_zoom * view_zoom)
+		# pixels (2x in the world, 1x in build mode). The window itself
+		# stretches the 1280 x 720 view by its own size (1.25 at 1600 x 900,
+		# 1.2 at 1536 x 864), so the camera makes up the difference: art
+		# pixels land on a whole number of screen pixels at any window
+		# size, not 2.4 or 2.5, which smeared and shimmered as things moved.
+		var zoom := pixel_zoom(_height_zoom * view_zoom)
 		camera.zoom = camera.zoom.lerp(Vector2(zoom, zoom), 1.5 * delta)
 		# Settle exactly on the target: at these zooms tile and chunk edges
 		# land on whole pixels, so no seams show between chunks.
@@ -430,7 +434,8 @@ func attack(direction: Vector2) -> void:
 		return
 	# Each kind of weapon swings in its own way, trailing its element.
 	_slash.play_weapon(str(weapon["type"]), SlashEffect.element_of(equipment.weapon()), direction, reach,
-		deg_to_rad(weapon["arc"] * (1.2 if multiplier > 1.0 else 1.0)), 0.24, weapon_color())
+		deg_to_rad(weapon["arc"] * (1.2 if multiplier > 1.0 else 1.0)), 0.24, weapon_color(),
+		equipment.weapon().rarity if equipment.weapon() else 0)
 	strike_arc(direction, reach, weapon["arc"], multiplier, weapon["knockback"])
 
 
@@ -660,17 +665,33 @@ func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2) -> void:
 		extra *= multiplier * (stats.get_stat("critical_damage") if critical else 1.0) * Elements.multiplier(enemy.enemy_id, element)
 		dealt += enemy.take_damage(extra, Vector2.ZERO, critical, type, element)
 	Uniques.on_hit(self, enemy, damage)
-	# Hit-stop: a blink of stillness on solid blows gives them weight.
+	# The weight of the blow: hit-stop, a shove of the camera along the
+	# blow, dust where it lands and a deeper sound, all scaled by how heavy
+	# the weapon is, how hard the blow was, and whether it was the last.
+	var weight: float = WEAPON_WEIGHT.get(type, 1.0)
+	var away := global_position.direction_to(enemy.global_position)
+	var killed := enemy.health.is_dead()
+	var big_foe := enemy.rank >= Enemy.Rank.MINIBOSS
 	if critical:
 		FeelFX.crit(enemy.global_position)
 	else:
 		# Sparks on the side it was struck from, at chest height.
-		var from := enemy.global_position.direction_to(global_position)
-		FeelFX.impact(enemy.global_position + from * 6.0 + Vector2(0, -16), -from)
-	if critical or multiplier >= 1.5:
-		hit_stop(0.06)
+		FeelFX.impact(enemy.global_position - away * 6.0 + Vector2(0, -16), away)
+	if killed:
+		FeelFX.kill_pop(enemy.global_position, str(Enemy.RANK_DATA[enemy.rank]["id"]), away)
+		hit_stop(0.09 + (0.06 if big_foe else 0.0), true)
+		shake_camera_toward(away, 2.5 * weight + (4.0 if big_foe else 0.0))
+		Audio.play_note("hit", randf_range(0.58, 0.66), -2.0)
+	elif critical or multiplier >= 1.5:
+		hit_stop(0.065 * weight)
+		shake_camera_toward(away, 2.0 * weight)
+		Audio.play_note("hit", randf_range(0.74, 0.82), -3.0)
 	elif state == State.ATTACK:
-		hit_stop(0.025)
+		hit_stop(0.028 * weight)
+		if weight >= 1.3:
+			shake_camera_toward(away, 1.2)
+	if weight >= 1.3 or critical or killed:
+		Gore.spray(get_parent(), enemy.global_position + Vector2(0, 10), "_dust", away, 4 if killed else 3, false)
 	Events.damage_dealt.emit(mastery_key(), dealt)
 	var weapon := equipment.get_item("main_hand")
 	var def: Dictionary = weapon.definition() if weapon else {}
@@ -1788,15 +1809,33 @@ func _parried(source_position: Vector2) -> void:
 
 
 var _hit_stop_ready := 0.0
+## How heavy each kind of weapon feels when it lands (hit-stop and shake).
+const WEAPON_WEIGHT := {"greatswords": 1.45, "axes": 1.3, "spears": 1.1, "swords": 1.0, "unarmed": 0.85, "daggers": 0.75, "bows": 0.6, "staves": 0.6}
 
 
-## A very short freeze of the whole game when a blow lands.
-func hit_stop(seconds: float) -> void:
+## A very short freeze of the whole game when a blow lands. Light blows
+## wait their turn; `force` (a kill) always lands.
+func hit_stop(seconds: float, force: bool = false) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
-	if now < _hit_stop_ready or Engine.time_scale < 1.0:
+	if (now < _hit_stop_ready and not force) or Engine.time_scale < 1.0:
 		return
-	_hit_stop_ready = now + 0.12
-	slow_motion(0.08, seconds)
+	_hit_stop_ready = now + 0.08
+	slow_motion(0.06, clampf(seconds, 0.015, 0.16))
+
+
+## The camera shoved along a blow and settling back, sharply then softly
+## (quadratic decay), with a little sideways jitter.
+func shake_camera_toward(direction: Vector2, strength: float) -> void:
+	if not GameSettings.screen_shake or GameSettings.shake_strength <= 0.01 or direction == Vector2.ZERO:
+		return
+	strength = minf(strength * GameSettings.shake_strength, 8.0)
+	var tween := create_tween().set_ignore_time_scale(true)
+	var side := direction.orthogonal()
+	for i in 6:
+		var fall := pow(1.0 - i / 6.0, 2.0)
+		var push := direction * strength * fall * (1.0 if i % 2 == 0 else -0.45) + side * randf_range(-0.4, 0.4) * strength * fall
+		tween.tween_property(camera, "offset", push.round(), 0.03)
+	tween.tween_property(camera, "offset", Vector2.ZERO, 0.04)
 
 
 ## Briefly slows the whole game for weight on a big moment.
@@ -2352,3 +2391,14 @@ func _on_leveled_up(_level: int) -> void:
 func _face_visual(x: float) -> void:
 	if absf(x) > 0.1:
 		_visual.scale.x = signf(x)
+
+
+## The camera zoom nearest `wanted` at which one art pixel covers a whole
+## number of screen pixels, given how far the window stretches the view.
+func pixel_zoom(wanted: float) -> float:
+	var base := Vector2(ProjectSettings.get_setting("display/window/size/viewport_width", 1280), ProjectSettings.get_setting("display/window/size/viewport_height", 720))
+	var size := Vector2(get_window().size)
+	var stretch := minf(size.x / base.x, size.y / base.y) if base.x > 0.0 and base.y > 0.0 else 1.0
+	if stretch <= 0.0:
+		return roundf(wanted)
+	return maxf(1.0, roundf(wanted * stretch)) / stretch

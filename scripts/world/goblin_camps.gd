@@ -72,12 +72,26 @@ func _site(region: Vector2i, size: int, chance: float, salt: int) -> Variant:
 			var village: Variant = generator.village_center(village_region + Vector2i(x, y))
 			if village != null and Vector2(center - (village as Vector2i)).length() < KEEP_AWAY:
 				return null
+	# Never on or against a structure's grounds (it was built over ruins
+	# and shrines that stood in the same chunk).
+	var structures: Structures = get_parent().get_node_or_null("Structures") if is_inside_tree() else null
 	for y in range(-6, 7, 3):
 		for x in range(-7, 8, 3):
 			var cell := center + Vector2i(x, y)
 			if not generator.is_dry_land(cell) or generator.tile_type_at(cell) in [T.PATH, T.TRACK, T.VOIDSCAR]:
 				return null
+			if structures != null and structures.is_reserved(cell):
+				return null
 	return center
+
+
+## Moves anything that came down on another thing's tile, then adds them.
+func _settle(placed: Array) -> void:
+	PropSpacing.untangle(placed, {}, func(c: Vector2i) -> bool:
+		return _world.generator.is_dry_land(c) and not _world.generator.tile_type_at(c) in [T.PATH, T.TRACK])
+	for node: Node in placed:
+		if node.get_parent() == null:
+			add_child(node)
 
 
 func _at(cell: Vector2i) -> Vector2:
@@ -114,25 +128,22 @@ func _build_camp(center: Vector2i, key: String) -> Array:
 	var random := RandomNumberGenerator.new()
 	random.seed = hash(key + str(_world.generator.world_seed))
 	var leader := Prop.create_building(Prop.People.GOBLIN, LEADER_TENT, _at(center), 40.0)
-	add_child(leader)
 	placed.append(leader)
 	for tent: Array in TENTS:
 		var offset: Vector2i = tent[0] + Vector2i(random.randi_range(-1, 1), random.randi_range(-1, 1))
 		var hut := Prop.create_building(Prop.People.GOBLIN, int(tent[1]), _at(center + offset), 26.0)
-		add_child(hut)
 		placed.append(hut)
 	var fire := Prop.create(Prop.Art.CAMPFIRE, _at(center + Vector2i(0, 3)), 11.0)
 	fire.add_light(1.0, 2.0)
-	add_child(fire)
 	placed.append(fire)
 	for spot: Vector2i in [Vector2i(-2, 5), Vector2i(3, 6), Vector2i(-7, 0), Vector2i(7, 1)]:
 		var junk := Prop.create_decor([Prop.Decor.CRATE, Prop.Decor.BARREL, Prop.Decor.BONES, Prop.Decor.HAY_BALE][random.randi() % 4], _at(center + spot), 8.0)
-		add_child(junk)
 		placed.append(junk)
 	var banner := Prop.create_decor(Prop.Decor.BANNER, _at(center + Vector2i(-2, -6)), 5.0)
 	banner.sprite().modulate = Color(0.55, 0.85, 0.45)
-	add_child(banner)
 	placed.append(banner)
+	# One thing to a tile: a hut shifted a step can come down on the junk.
+	_settle(placed)
 	# The goblins, if the camp is empty (a camp wiped out fills again).
 	var alive: Array = (_goblins.get(key, []) as Array).filter(func(g: Variant) -> bool: return is_instance_valid(g) and (g as Enemy).state != Enemy.State.DEAD)
 	if alive.is_empty():
@@ -160,16 +171,14 @@ func _build_hermit(center: Vector2i, key: String) -> Array:
 	var lesson: Dictionary = LESSONS[random.randi() % LESSONS.size()]
 	var house := Prop.create_building(Prop.People.HUMAN, random.randi() % Prop.HOUSE_VARIANTS, _at(center), 34.0)
 	house.sprite().material = Wind.roof
-	add_child(house)
 	placed.append(house)
 	for spot: Vector2i in [Vector2i(-3, 1), Vector2i(3, 1)]:
 		var pot := Prop.create_decor(Prop.Decor.PLANT_POT if spot.x < 0 else Prop.Decor.CRATE, _at(center + spot), 8.0)
-		add_child(pot)
 		placed.append(pot)
 	var lamp := Prop.create_decor(Prop.Decor.LANTERN, _at(center + Vector2i(1, 2)), 5.0)
 	lamp.add_light(0.8, 1.4)
-	add_child(lamp)
 	placed.append(lamp)
+	_settle(placed)
 	var hermit := Npc.create("story", _at(center + Vector2i(-1, 2)))
 	var look := Appearance.for_race("goblin")
 	look["hat"] = 4
