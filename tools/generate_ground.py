@@ -470,6 +470,58 @@ def paint_mud(tile, field, variant, cave=False):
                 stone(tile, x + 3, y + 5, 4, 3, [hsv_shift(c, k=1.2) for c in t])
 
 
+def paint_cave_floor(tile, field, variant):
+    """A cavern's floor: bare bedrock, not soil. Flat planes of rock
+    broken by angular fractures (a dark line, lit on its upper lip), loose
+    gravel and chips of fallen rock, and now and then a pool where water
+    drips from the roof, the stump of a stalagmite, a seam of glinting
+    mineral, or old bones. No roots, worm tracks or wet mud: nothing grows
+    down here. (It used to be drawn with the mud painter.)"""
+    t = tile.t
+    r = tile.r
+    base_fill(tile, field, (0.4, 0.6), grain=0.02, seed=variant + 70)
+    # Fractures: long cracks across the rock, lit on their upper lip.
+    for _ in range(1 + variant % 2):
+        x, y = tile.spot(4, N - 18)
+        crack(tile, x, y, r.randrange(10, 16), t[0], t[3])
+    # Gravel: chips of rock, each lit on its top-left and shaded under.
+    for _ in range(r.randrange(4, 7)):
+        x, y = tile.spot(3, N - 4)
+        tile.put(x, y, t[4] if r.random() < 0.4 else t[3])
+        tile.put(x + 1, y, t[2])
+        tile.darken(x, y + 1, 0.65)
+        tile.darken(x + 1, y + 1, 0.65)
+    for _ in range(r.randrange(1, 3)):
+        x, y = tile.spot(5, N - 8)
+        stone(tile, x, y, r.choice((3, 4)), r.choice((2, 3)), [hsv_shift(c, k=1.18) for c in t])
+    if variant >= 6:
+        feature = variant % 4
+        x, y = tile.spot(10, N - 16)
+        if feature == 0:
+            # A drip pool: still, dark water in a hollow of the rock.
+            puddle(tile, x, y, 9, 5, (40, 52, 66, 255), (28, 36, 48, 255), t[0], (96, 116, 136, 255))
+        elif feature == 1:
+            # The stump of a stalagmite, ringed by its own drip lines.
+            for dy in range(-2, 3):
+                for dx in range(-3, 4):
+                    if (dx / 3.5) ** 2 + (dy / 2.5) ** 2 <= 1.0:
+                        tile.put(x + dx, y + dy, t[3] if dx + dy < 0 else t[2])
+            tile.put(x - 1, y - 1, t[4])
+            for dx in range(-3, 4):
+                tile.darken(x + dx, y + 3, 0.6)
+            for dx in (-5, 5):
+                tile.put(x + dx, y, t[1])
+        elif feature == 2:
+            # A seam of mineral catching the light.
+            for k in range(9):
+                tile.put(x + k, y + k // 3, (120, 112, 150, 255))
+                if k % 3 == 0:
+                    tile.put(x + k, y + k // 3 - 1, (214, 204, 240, 255))
+        else:
+            bone(tile, x, y, 6, (214, 206, 186, 255), (170, 160, 140, 255))
+            stone(tile, x + 9, y - 3, 4, 3, [hsv_shift(c, k=1.2) for c in t])
+
+
 def paint_ash(tile, field, variant):
     t = tile.t
     base_fill(tile, field, (0.42, 0.62), seed=variant)
@@ -1127,7 +1179,7 @@ PAINTERS = {
     "thorn": lambda tl, f, v: paint_grass(tl, f, "thorn", v),
     "crimson": lambda tl, f, v: paint_grass(tl, f, "crimson", v),
     "mud": paint_mud,
-    "cave_floor": lambda tl, f, v: paint_mud(tl, f, v, cave=True),
+    "cave_floor": paint_cave_floor,
     "ash": paint_ash,
     "bog": paint_bog,
     "snow": paint_snow,
