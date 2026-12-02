@@ -347,8 +347,12 @@ func _physics_process(delta: float) -> void:
 		health.heal((health.max_health * (0.04 if undying else 0.02) + stats.get_stat("health_regen")) * delta)
 	if state == State.MOVE or state == State.ATTACK:
 		# Whole-number zoom only, so every art pixel is a square of screen
-		# pixels (2x in the world, 1x in build mode).
-		var zoom := roundf(_height_zoom * view_zoom)
+		# pixels (2x in the world, 1x in build mode). The window itself
+		# stretches the 1280 x 720 view by its own size (1.25 at 1600 x 900,
+		# 1.2 at 1536 x 864), so the camera makes up the difference: art
+		# pixels land on a whole number of screen pixels at any window
+		# size, not 2.4 or 2.5, which smeared and shimmered as things moved.
+		var zoom := pixel_zoom(_height_zoom * view_zoom)
 		camera.zoom = camera.zoom.lerp(Vector2(zoom, zoom), 1.5 * delta)
 		# Settle exactly on the target: at these zooms tile and chunk edges
 		# land on whole pixels, so no seams show between chunks.
@@ -2387,3 +2391,14 @@ func _on_leveled_up(_level: int) -> void:
 func _face_visual(x: float) -> void:
 	if absf(x) > 0.1:
 		_visual.scale.x = signf(x)
+
+
+## The camera zoom nearest `wanted` at which one art pixel covers a whole
+## number of screen pixels, given how far the window stretches the view.
+func pixel_zoom(wanted: float) -> float:
+	var base := Vector2(ProjectSettings.get_setting("display/window/size/viewport_width", 1280), ProjectSettings.get_setting("display/window/size/viewport_height", 720))
+	var size := Vector2(get_window().size)
+	var stretch := minf(size.x / base.x, size.y / base.y) if base.x > 0.0 and base.y > 0.0 else 1.0
+	if stretch <= 0.0:
+		return roundf(wanted)
+	return maxf(1.0, roundf(wanted * stretch)) / stretch
