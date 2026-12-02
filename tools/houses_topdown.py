@@ -71,10 +71,18 @@ def skin(kind, colours, seed):
         base = shade(base, 1.04 - 0.08 * min(1.0, v / max(run, 1)))
         if r > 0.992:
             base = shade(C("8a9a5a"), 1.0 if side < 0 else 0.8)
+        # Each tile's lower edge is rounded, so the courses read as rows of
+        # curved clay tiles: a dark lip along the curve, the tile below lit
+        # where it shows, and the course above casting a soft shadow.
+        curve = ((du - tw / 2) / (tw / 2)) ** 2 * 2.2
+        if dv > th - 1 - curve:
+            return shade(tones[2], 0.62)
+        if dv > th - 2.2 - curve:
+            return shade(base, 0.86)
         if dv < 1:
-            return shade(tones[2], 0.7)
-        if dv < 2.2:
-            return shade(base, 1.12)
+            return shade(base, 0.8)
+        if dv < 2.4:
+            return shade(base, 1.14)
         if (side < 0 and du > tw - 1.2) or (side > 0 and du < 1):
             return shade(tones[2], 0.78)
         if _r(seed, int(u), int(v)).random() < 0.03:
@@ -257,15 +265,43 @@ def timber_frame(c, x0, x1, y0, y1, storeys, timber=TIMBER, posts=(), beam=5):
 
 
 def foundation(c, x0, x1, y1, stone, h=7, seed=0):
+    """A footing of rounded fieldstones set in dark mortar: each stone lit
+    along its top and left, shaded on its lower right, its corners worn
+    round, in two courses when the footing is tall enough."""
     r = random.Random(seed)
-    x = x0 - 2
-    while x <= x1 + 2:
-        w = r.randint(7, 12)
-        tone = r.choice([stone[0], stone[1], stone[1]])
-        c.fill("rect", (x, y1 - h + 1, min(x + w - 1, x1 + 2), y1), tone)
-        c.fill("rect", (x, y1 - h + 1, min(x + w - 1, x1 + 2), y1 - h + 1), shade(tone, 1.12))
-        c.fill("rect", (min(x + w - 1, x1 + 2), y1 - h + 1, min(x + w - 1, x1 + 2), y1), shade(stone[2], 0.8))
-        x += w
+    mortar = shade(stone[2], 0.62)
+    c.fill("rect", (x0 - 2, y1 - h + 1, x1 + 2, y1), mortar)
+    courses = [(y1 - h + 1, y1)] if h < 8 else [(y1 - h + 1, y1 - h // 2), (y1 - h // 2 + 1, y1)]
+    for ci, (ya, yb) in enumerate(courses):
+        x = x0 - 2 - (r.randint(0, 4) if ci else 0)
+        while x <= x1 + 2:
+            w = r.randint(6, 11)
+            xa, xb = max(x, x0 - 2), min(x + w - 2, x1 + 2)
+            tone = r.choice([stone[0], stone[1], stone[1], shade(stone[1], 0.92)])
+            for yy in range(ya, yb + 1):
+                for xx in range(xa, xb + 1):
+                    corner = (xx in (xa, xb)) and (yy in (ya, yb))
+                    if corner and xb - xa > 2:
+                        continue
+                    col = tone
+                    if yy == ya or xx == xa:
+                        col = shade(tone, 1.16)
+                    if yy == yb or xx == xb:
+                        col = shade(tone, 0.74)
+                    c.put(xx, yy, col)
+            x += w
+
+
+def eave_shadow(c, x0, x1, y, depth=4):
+    """The shade the roof's overhang throws on the top of the wall: darkest
+    right under the eave, thinning out in an ordered dither."""
+    for k in range(depth):
+        for x in range(x0, x1 + 1):
+            if k >= 2 and (x + k) % 2:
+                continue
+            px = c.img.getpixel((x, y + k))
+            if px[3]:
+                c.img.putpixel((x, y + k), shade(px, 0.72 if k < 2 else 0.86))
 
 
 def quoins(c, x0, x1, y0, y1, stone):
@@ -382,13 +418,14 @@ def human_house(spec, seed):
 
     # The front wall, its skin, frame and footing.
     wall(c, x0, x1, beam_y, GROUND - 1, face_tex)
-    foundation(c, x0, x1, GROUND - 1, HUMAN_STONE, 7, seed)
+    foundation(c, x0, x1, GROUND - 1, HUMAN_STONE, 12, seed)
     mid_posts = ()
     if ww >= 140:
         mid_posts = (CX - 2,) if storeys == 1 else (x0 + ww // 3, x1 - ww // 3 - 3)
     timber_frame(c, x0, x1, beam_y, GROUND - 8, storeys, posts=mid_posts)
     if stone_wall:
         quoins(c, x0, x1, beam_y + 5, GROUND - 8, HUMAN_STONE)
+    eave_shadow(c, x0, x1, beam_y + 5, 5)
 
     # The roof and the gable end beneath its front.
     roof = Roof(apex, half, k, run)

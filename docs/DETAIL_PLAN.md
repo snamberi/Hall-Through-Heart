@@ -52,7 +52,7 @@ side with the old art, tests and a commit.
 - Trees with layered crowns and clear light, per biome (oak, pine, birch, palm, dead, autumn).
 - Ferns, grasses, flowers and crops redrawn to match.
 
-## Phase 7: Buildings
+## Phase 7: Buildings (roofs, footings and eaves done; interiors still to do)
 - Cottages with stone bases, timber frames and tiled or thatched roofs; towers, wells and market stalls, like the WorldDesign references.
 - Roofs with shingles and moss, chimneys, window light at night, ivy.
 - Interiors: wooden and stone floors, walls with trim, rugs.
