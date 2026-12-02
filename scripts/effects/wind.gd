@@ -106,11 +106,14 @@ uniform float reach = 48.0;
 """ + DUSTING + GUSTS + """
 varying float lift;
 varying vec2 place;
+// Fragment COLOR already includes the texture; retain only the vertex tint.
+varying vec4 sprite_tint;
 
 void vertex() {
 	// The foot stays planted; the higher up, the further it moves.
 	lift = clamp(0.5 - VERTEX.y / (reach * 2.0), 0.0, 1.0);
 	place = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xy;
+	sprite_tint = COLOR;
 }
 
 // How many whole pixels this row leans.
@@ -127,7 +130,7 @@ float lean_px() {
 
 void fragment() {
 	vec2 uv = sway_frames > 0 ? swayed(UV, place, dFdx(UV.x) < 0.0) : UV - vec2(lean_px() * TEXTURE_PIXEL_SIZE.x, 0.0);
-	vec4 c = texture(TEXTURE, uv) * COLOR;
+	vec4 c = texture(TEXTURE, uv) * sprite_tint;
 	COLOR = dusted(c, texture(TEXTURE, uv).a, texture(TEXTURE, uv - vec2(0.0, TEXTURE_PIXEL_SIZE.y)).a, texture(TEXTURE, uv - vec2(0.0, TEXTURE_PIXEL_SIZE.y * 2.0)).a, texture(TEXTURE, uv - vec2(0.0, TEXTURE_PIXEL_SIZE.y * 3.0)).a);
 }
 """
@@ -222,10 +225,13 @@ uniform vec4 twig_0 : source_color; uniform vec4 twig_1 : source_color; uniform 
 uniform vec4 blossom_0 : source_color; uniform vec4 blossom_1 : source_color;
 varying float lift;
 varying vec2 place;
+// Fragment COLOR already includes the texture; retain only the vertex tint.
+varying vec4 sprite_tint;
 
 void vertex() {
 	lift = clamp(0.5 - VERTEX.y / (reach * 2.0), 0.0, 1.0);
 	place = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xy;
+	sprite_tint = COLOR;
 }
 
 float lean_px() {
@@ -260,7 +266,10 @@ vec4 turned(int mode, int i, vec4 original, float tree, vec2 texel) {
 		if (b > 0.94 && i >= 2) {
 			return vec4(b > 0.975 ? blossom_1.rgb : blossom_0.rgb, original.a);
 		}
-		return vec4(pick(i, spring_0, spring_1, spring_2, spring_3, spring_4), original.a);
+		// Green-leaf art already has its own detailed shading. Spring adds
+		// a gentle tint instead of replacing it with five flat colour bands.
+		vec3 spring = pick(i, spring_0, spring_1, spring_2, spring_3, spring_4);
+		return vec4(mix(original.rgb, spring, green_only ? 0.25 : 1.0), original.a);
 	}
 	if (mode == 2) {
 		return vec4(pick(i, summer_0, summer_1, summer_2, summer_3, summer_4), original.a);
@@ -303,7 +312,7 @@ int mode_for(int season) {
 void fragment() {
 	vec2 uv = sway_frames > 0 ? swayed(UV, place, dFdx(UV.x) < 0.0) : UV - vec2(lean_px() * TEXTURE_PIXEL_SIZE.x, 0.0);
 	vec4 picture = texture(TEXTURE, uv);
-	vec4 c = picture * COLOR;
+	vec4 c = picture * sprite_tint;
 	vec2 texel = floor(UV / TEXTURE_PIXEL_SIZE);
 	// How far down its own frame this pixel is (0 top, 1 foot).
 	float in_frame = fract(UV.y * float(max(sway_frames, 1)));
@@ -331,7 +340,7 @@ void fragment() {
 			int mode = mode_for(next ? season_b : season_a);
 			if (!outline || mode == 7) {
 				vec4 leaf = turned(mode, outline ? 0 : i, picture, tree, texel);
-				c = vec4(leaf.rgb * COLOR.rgb, leaf.a * COLOR.a);
+				c = vec4(leaf.rgb * sprite_tint.rgb, leaf.a * sprite_tint.a);
 			}
 		}
 	}
