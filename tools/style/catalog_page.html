@@ -1,0 +1,274 @@
+<title>Hall Through Heart Textures</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* Layout: a sticky search and category bar over a dense grid of texture cards; one detail panel. */
+:root {
+  --bg: #eef1ec;
+  --panel: #ffffff;
+  --sunk: #dfe5dc;
+  --fg: #18201b;
+  --muted: #5b685f;
+  --line: #c9d2c5;
+  --accent: #b23a46;
+  --accent-fg: #ffffff;
+  --checker-a: #c9d3c6;
+  --checker-b: #b9c5b6;
+  --display: "Pixelify Sans", "Courier New", monospace;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111613; --panel: #1a211c; --sunk: #232c26; --fg: #e4ebe5; --muted: #9aa89e; --line: #2f3a33;
+    --accent: #e2606b; --accent-fg: #1a0b0d; --checker-a: #2b352e; --checker-b: #232c26; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111613; --panel: #1a211c; --sunk: #232c26; --fg: #e4ebe5; --muted: #9aa89e; --line: #2f3a33;
+  --accent: #e2606b; --accent-fg: #1a0b0d; --checker-a: #2b352e; --checker-b: #232c26; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 14px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 48px;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+header.intro { max-width: 1200px; margin: 0 auto; padding-block: 28px 12px; display: grid; gap: 8px; }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(26px, 4vw, 38px); line-height: 1.1; margin: 0; text-wrap: balance; letter-spacing: 0.01em; }
+.lede { margin: 0; color: var(--muted); max-width: 68ch; }
+.lede strong { color: var(--fg); font-weight: 600; }
+.bar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg);
+  max-width: 1200px; margin: 0 auto; padding-block: 10px; display: grid; gap: 10px; border-bottom: 1px solid var(--line);
+}
+.searchrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+#q {
+  flex: 1 1 240px; min-width: 0; font: inherit; color: var(--fg); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 9px 12px;
+}
+#q:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.count { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+button.copy {
+  font: inherit; font-weight: 600; color: var(--accent-fg); background: var(--accent); border: 0;
+  border-radius: 6px; padding: 9px 14px; cursor: pointer;
+}
+.chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.chip {
+  flex: none; font: inherit; font-size: 13px; color: var(--fg); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 999px; padding: 5px 12px; cursor: pointer; white-space: nowrap;
+}
+.chip span { color: var(--muted); font-variant-numeric: tabular-nums; margin-left: 4px; }
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.chip[aria-pressed="true"] span { color: var(--bg); opacity: 0.75; }
+main { max-width: 1200px; margin: 0 auto; }
+section.group { padding-top: 18px; }
+section.group h2 {
+  font-family: var(--display); font-weight: 500; font-size: 17px; margin: 0 0 10px; display: flex; gap: 8px; align-items: baseline;
+}
+section.group h2 small { font-family: var(--body); font-size: 12px; color: var(--muted); font-weight: 400; letter-spacing: 0.04em; text-transform: uppercase; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+.card {
+  display: grid; gap: 6px; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  text-align: left; font: inherit; color: inherit; cursor: pointer; min-width: 0;
+}
+.card:hover { border-color: var(--muted); }
+.card.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.thumb {
+  width: 100%; aspect-ratio: 1; border-radius: 4px; max-width: 100%;
+  background-color: var(--checker-b);
+  background-image: conic-gradient(var(--checker-a) 25%, transparent 0 50%, var(--checker-a) 0 75%, transparent 0);
+  background-size: 16px 16px; display: grid; place-items: center; overflow: hidden;
+}
+.sprite { width: 96px; height: 96px; image-rendering: pixelated; background-repeat: no-repeat; transform-origin: center; }
+.num { font-family: var(--mono); font-size: 12px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.name { font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
+.detail {
+  position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--line);
+  box-shadow: 0 -8px 24px rgba(0,0,0,0.12);
+  padding: 14px max(16px, env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.detail-inner { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; }
+.detail .thumb { width: 96px; }
+.detail dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; min-width: 0; }
+.detail dt { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; padding-top: 2px; }
+.detail dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.detail .path { font-family: var(--mono); font-size: 12px; }
+.detail .actions { display: grid; gap: 6px; }
+.ghost { font: inherit; background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+.toast { color: var(--muted); font-size: 12px; min-height: 1em; }
+.empty { padding: 40px 0; color: var(--muted); text-align: center; }
+@media (max-width: 560px) {
+  .grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+  .detail-inner { grid-template-columns: auto 1fr; }
+  .detail .actions { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
+}
+@media (prefers-reduced-motion: no-preference) { .card { transition: border-color 0.12s; } }
+</style>
+
+<header class="intro">
+  <h1>Hall Through Heart Textures</h1>
+  <p class="lede">Every picture in the game: ground, plants, creatures, characters, items, decorations, buildings, effects and interface. Each has a number. When you send a reference image, say which number it is for, like <strong>“#214 for Iron Ingot”</strong>. Clothes, hair and interface pieces show pale here because the game colours them in.</p>
+</header>
+
+<div class="bar">
+  <div class="searchrow">
+    <input id="q" type="search" placeholder="Search by name, number or file" autocomplete="off" aria-label="Search textures">
+    <span class="count" id="count">Loading textures…</span>
+    <button class="copy" id="copyList" type="button">Copy this list</button>
+  </div>
+  <div class="chips" id="chips" role="toolbar" aria-label="Categories"></div>
+</div>
+
+<main id="main"><p class="empty">Loading the list of textures…</p></main>
+
+<div class="detail" id="detail" hidden>
+  <div class="detail-inner">
+    <div class="thumb" id="dThumb"></div>
+    <dl>
+      <dt>Number</dt><dd><span class="num" id="dNum"></span></dd>
+      <dt>Name</dt><dd id="dName"></dd>
+      <dt>Group</dt><dd id="dGroup"></dd>
+      <dt>File</dt><dd class="path" id="dFile"></dd>
+    </dl>
+    <div class="actions">
+      <button class="copy" id="copyOne" type="button">Copy reference line</button>
+      <button class="ghost" id="close" type="button">Close</button>
+      <div class="toast" id="toast" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const CELL = 96, COLS = 16;
+  let all = [], cat = "All", query = "", selected = null;
+  const $ = (id) => document.getElementById(id);
+  const ORDER = ["Ground and blocks", "Trees and plants", "Creatures and monsters", "Characters", "Items", "Decorations and furniture", "Buildings", "Effects", "Interface"];
+
+  function sprite(e, size) {
+    const d = document.createElement("div");
+    d.className = "sprite";
+    d.style.backgroundImage = "url(atlas" + e.s + ".png)";
+    d.style.backgroundPosition = -(e.k % COLS) * CELL + "px " + -Math.floor(e.k / COLS) * CELL + "px";
+    d.style.transform = "scale(" + (size / CELL) + ")";
+    return d;
+  }
+
+  function line(e) {
+    return "#" + e.id + "  " + e.name + "  (" + e.group + ")  " + e.file + (e.where ? ", " + e.where : "");
+  }
+
+  function matches(e) {
+    if (cat !== "All" && e.cat !== cat) return false;
+    if (!query) return true;
+    const q = query.toLowerCase().replace(/^#/, "");
+    if (/^\d+$/.test(q)) return String(e.id) === q || e.name.toLowerCase().includes(q);
+    return (e.name + " " + e.group + " " + e.file + " " + e.where).toLowerCase().includes(q);
+  }
+
+  function chips() {
+    const counts = {};
+    all.forEach((e) => counts[e.cat] = (counts[e.cat] || 0) + 1);
+    const box = $("chips");
+    box.innerHTML = "";
+    ["All"].concat(ORDER.filter((c) => counts[c])).forEach((c) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "chip";
+      b.setAttribute("aria-pressed", c === cat ? "true" : "false");
+      b.innerHTML = c + "<span>" + (c === "All" ? all.length : counts[c]) + "</span>";
+      b.addEventListener("click", () => { cat = c; try { localStorage.setItem("hth-cat", c); } catch (err) {} chips(); render(); });
+      box.appendChild(b);
+    });
+  }
+
+  function render() {
+    const shown = all.filter(matches);
+    $("count").textContent = shown.length + " of " + all.length + " textures";
+    const main = $("main");
+    main.innerHTML = "";
+    if (!shown.length) { main.innerHTML = '<p class="empty">Nothing matches. Try another word, or a number like 214.</p>'; return; }
+    const groups = new Map();
+    shown.forEach((e) => { const key = e.cat + " · " + e.group; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(e); });
+    const thumbSize = window.innerWidth < 560 ? 72 : 96;
+    groups.forEach((list, key) => {
+      const sec = document.createElement("section");
+      sec.className = "group";
+      const [c, g] = key.split(" · ");
+      sec.innerHTML = "<h2>" + g + " <small>" + c + " · " + list.length + "</small></h2>";
+      const grid = document.createElement("div");
+      grid.className = "grid";
+      list.forEach((e) => {
+        const card = document.createElement("button");
+        card.type = "button"; card.className = "card" + (selected === e ? " sel" : "");
+        const t = document.createElement("div"); t.className = "thumb"; t.appendChild(sprite(e, thumbSize));
+        const n = document.createElement("div"); n.className = "num"; n.textContent = "#" + e.id;
+        const nm = document.createElement("div"); nm.className = "name"; nm.textContent = e.name;
+        card.append(t, n, nm);
+        card.title = e.file + (e.where ? " (" + e.where + ")" : "");
+        card.addEventListener("click", () => select(e, card));
+        grid.appendChild(card);
+      });
+      sec.appendChild(grid);
+      main.appendChild(sec);
+    });
+  }
+
+  function select(e, card) {
+    selected = e;
+    document.querySelectorAll(".card.sel").forEach((c) => c.classList.remove("sel"));
+    if (card) card.classList.add("sel");
+    const t = $("dThumb"); t.innerHTML = ""; t.appendChild(sprite(e, 96));
+    $("dNum").textContent = "#" + e.id;
+    $("dName").textContent = e.name;
+    $("dGroup").textContent = e.cat + " · " + e.group;
+    $("dFile").textContent = e.file + (e.where ? " · " + e.where : "");
+    $("toast").textContent = "";
+    $("detail").hidden = false;
+    document.body.style.paddingBottom = $("detail").offsetHeight + 24 + "px";
+  }
+
+  function copy(text, done) {
+    const ok = () => { $("toast").textContent = done; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(ok, () => fallback(text, done));
+    } else fallback(text, done);
+  }
+  function fallback(text, done) {
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch (err) {}
+    ta.remove();
+    $("toast").textContent = ok ? done : "Copy is blocked here. Long-press the text to select it.";
+  }
+
+  $("q").addEventListener("input", (ev) => { query = ev.target.value.trim(); render(); });
+  $("copyOne").addEventListener("click", () => selected && copy(line(selected), "Copied #" + selected.id + "."));
+  $("copyList").addEventListener("click", () => {
+    const shown = all.filter(matches);
+    const text = shown.map(line).join("\n");
+    if ($("detail").hidden) {
+      // Show the toast somewhere visible: use the count line.
+      const before = $("count").textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => { $("count").textContent = "Copied " + shown.length + " lines"; setTimeout(() => $("count").textContent = before, 1800); },
+          () => { $("count").textContent = "Copy is blocked here"; setTimeout(() => $("count").textContent = before, 1800); });
+      }
+    } else copy(text, "Copied " + shown.length + " lines.");
+  });
+  $("close").addEventListener("click", () => { $("detail").hidden = true; document.body.style.paddingBottom = ""; selected = null; document.querySelectorAll(".card.sel").forEach((c) => c.classList.remove("sel")); });
+
+  try { const saved = localStorage.getItem("hth-cat"); if (saved) cat = saved; } catch (err) {}
+
+  fetch("textures.json").then((r) => r.json()).then((data) => {
+    all = data;
+    if (cat !== "All" && !all.some((e) => e.cat === cat)) cat = "All";
+    chips(); render();
+  }).catch(() => {
+    $("main").innerHTML = '<p class="empty">The list did not load. Reload the page to try again.</p>';
+    $("count").textContent = "";
+  });
+})();
+</script>
