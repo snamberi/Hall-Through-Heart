@@ -46,10 +46,15 @@ OUTLINE = (20, 16, 20, 255)
 
 
 def _tree(look):
-    """(picture, foot x, foot y) of a tree on its sheet."""
+    """(picture, foot x, foot y) of a tree, read from its sheet as the game
+    shows it (frame 0), so the felled tree is always the tree that stood:
+    the trees are redrawn after the generators (tools/trees_reference.py)."""
     if look >= FIRST_GRAND:
-        return generate_trees.TREES[look - FIRST_GRAND].convert("RGBA"), 48, generate_trees.FOOT
-    return TALL[look].convert("RGBA"), 32, generate_trees_small.FOOT
+        k = look - FIRST_GRAND
+        sheet = Image.open(os.path.join(SPRITES, "flora_grand.png")).convert("RGBA")
+        return sheet.crop((k * 96, 0, k * 96 + 96, 128)), 48, generate_trees.FOOT
+    sheet = Image.open(os.path.join(SPRITES, "flora_tall.png")).convert("RGBA")
+    return sheet.crop((look * 64, 0, look * 64 + 64, 96)), 32, generate_trees_small.FOOT
 
 
 def _rgba(img):

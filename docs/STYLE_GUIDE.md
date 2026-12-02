@@ -39,8 +39,9 @@ it is never noise.
 | Table, bed, anvil, cart | 16-28 px | 64 x 64 |
 | Statue, banner, signpost, lamp post | 32-48 px | 64 x 64 |
 | Bush | 20-30 px | 64 x 96 |
-| Tree | 70-90 px | 64 x 96 |
-| Great tree | 100-120 px | 96 x 128 |
+| Tree | 55-75 px | 64 x 96 |
+| Great tree | 85-120 px | 96 x 128 |
+| Flower, ground plant | 14-26 px | 32 x 32 |
 | Item icon (inventory) | fills 26-30 of 32 px | 32 x 32 |
 | Item in the world / held | 12-16 px | 16 x 16 |
 | Ability and status icons | fills 20-22 of 24 px | 24 x 24 |
@@ -79,9 +80,9 @@ it is never noise.
   by the darker material's deep tone (a sleeve over a body, a roof over a
   wall). Group the outline around overlapping parts instead of outlining
   each.
-* Exceptions: foliage is outlined in its own deepest green (`3e6a30` for
-  summer leaves) so the season shader can recolour it; ground tiles,
-  effects, glows and the UI's inner fills have no outline.
+* Exceptions: ground tiles, effects, glows and the UI's inner fills have
+  no outline. Trees and plants use ink too (the season shader leaves
+  near-black pixels alone and drops them in bare winter crowns).
 * Light sides may soften the outline to the material's deep tone for a few
   pixels; the dark side never does.
 
@@ -131,7 +132,7 @@ it is never noise.
 | Kind | Rules beyond the above | Owning tool |
 | --- | --- | --- |
 | Ground | 12 variants per terrain (6 plain, 6 with one feature); quiet midtone; 4-7 colours; features rare. | `tools/generate_ground.py`, `tools/ground_v2.py` |
-| Trees, bushes | Overlapping leaf masses, shade under the crown, trunk lit on the left; 4 sway frames moving the whole crown. | `tools/trees_topdown.py`, `tools/generate_trees.py`, `tools/generate_flora.py` |
+| Trees, bushes | The user's reference (`tools/reference/trees.png`): round, chunky leaf clusters with bright tops, a dark ink outline, grass at the foot; 4 sway frames moving the whole crown. | `tools/trees_reference.py` (last step of `generate_flora.write_flora_sheets()` and `generate_trees.main()`) |
 | Houses, structures | Front wall square to the camera, roof slopes seen from above, eave shadow on the wall, door and windows readable over a quiet roof. | `tools/houses_topdown.py`, `tools/generate_structures.py` |
 | Actors | Silhouette first; eyes 1-2 px, hands and held items legible; ground line on the frame's row 72 (row 88 in 128 frames). | `tools/monsters/`, `tools/generate_animals.py`, `tools/generate_people.py`, `tools/generate_mounts.py` |
 | Items | Centred, filling 26-30 of 32 px; the brightest pixels on a blade's working edge; one item, no background. | `tools/generate_item_icons.py`, `tools/item_icons/` |
