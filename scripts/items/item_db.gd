@@ -544,7 +544,7 @@ const ITEMS := {
 	"fence": {"name": "Fence", "decor": Prop.Decor.FENCE, "icon": 54, "material_rarity": 0, "place": "fence", "value": 6, "text": "A short length of fence. Use it to set it down."},
 	"lantern_post": {"name": "Lantern Post", "decor": Prop.Decor.LANTERN, "icon": 54, "material_rarity": 0, "place": "lantern_post", "value": 30, "text": "A lantern on a post. Gives light. Use it to set it down."},
 	"floor_plank": {"name": "Plank Floor", "icon": 42, "tint": Color("b08a5a"), "floor": TerrainTiles.Type.PLANK, "material_rarity": 0, "place": "floor", "value": 3, "text": "Lays one tile of floor inside a house. Use it, then click a tile."},
-	"floor_stone": {"name": "Stone Floor", "icon": 42, "tint": Color("8f8a90"), "floor": TerrainTiles.Type.CAVE_FLOOR, "material_rarity": 0, "place": "floor", "value": 3, "text": "Lays one tile of floor inside a house. Use it, then click a tile."},
+	"floor_stone": {"name": "Stone Floor", "icon": 42, "tint": Color("8f8a90"), "floor": TerrainTiles.Type.FLAGSTONE, "material_rarity": 0, "place": "floor", "value": 3, "text": "Lays one tile of floor inside a house. Use it, then click a tile."},
 	"floor_cobble": {"name": "Cobble Floor", "icon": 42, "tint": Color("a39478"), "floor": TerrainTiles.Type.PATH, "material_rarity": 0, "place": "floor", "value": 3, "text": "Lays one tile of floor inside a house. Use it, then click a tile."},
 	"floor_moss": {"name": "Moss Floor", "icon": 42, "tint": Color("4f7a46"), "floor": TerrainTiles.Type.DARK_GRASS, "material_rarity": 0, "place": "floor", "value": 3, "text": "Lays one tile of floor inside a house. Use it, then click a tile."},
 	"floor_sand": {"name": "Sandstone Floor", "icon": 42, "tint": Color("d8c08a"), "floor": TerrainTiles.Type.SAND, "material_rarity": 0, "place": "floor", "value": 3, "text": "Lays one tile of floor inside a house. Use it, then click a tile."},
@@ -759,7 +759,7 @@ const ITEMS := {
 	# again, the land returns to what it was)
 	"stone_path": {"name": "Path Stones", "icon": 42, "tint": Color("a39478"), "ground": TerrainTiles.Type.PATH, "material_rarity": 0, "place": "ground", "value": 2, "text": "Lays a tile of stone path outdoors."},
 	"wooden_decking": {"name": "Wooden Decking", "icon": 43, "tint": Color("b08a5a"), "ground": TerrainTiles.Type.PLANK, "material_rarity": 0, "place": "ground", "value": 3, "text": "Lays a tile of plank decking outdoors."},
-	"flagstones": {"name": "Flagstones", "icon": 42, "tint": Color("8f8a90"), "ground": TerrainTiles.Type.CAVE_FLOOR, "material_rarity": 0, "place": "ground", "value": 3, "text": "Lays a tile of flat grey stone outdoors."},
+	"flagstones": {"name": "Flagstones", "icon": 42, "tint": Color("8f8a90"), "ground": TerrainTiles.Type.FLAGSTONE, "material_rarity": 0, "place": "ground", "value": 3, "text": "Lays a tile of flagstones outdoors."},
 	"grass_turf": {"name": "Grass Turf", "icon": 44, "tint": Color("4e8a4a"), "ground": TerrainTiles.Type.DARK_GRASS, "material_rarity": 0, "place": "ground", "value": 2, "text": "Lays a tile of green grass, even on ash or sand."},
 	"sand_sack": {"name": "Sack of Sand", "icon": 42, "tint": Color("c8b080"), "ground": TerrainTiles.Type.SAND, "material_rarity": 0, "place": "ground", "value": 2, "text": "Spreads a tile of sand."},
 	"water_bucket": {"name": "Bucket of Water", "icon": 47, "tint": Color("5a8ac8"), "ground": TerrainTiles.Type.SHALLOW_WATER, "material_rarity": 0, "place": "ground", "value": 4, "text": "Digs a tile of shallow pond. Lay several for a pond."},

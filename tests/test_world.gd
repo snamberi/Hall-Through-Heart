@@ -715,3 +715,44 @@ func test_caravans_roll_the_roads_and_pay_their_sponsors(t: TestContext) -> void
 	caravans._arrived()
 	t.equal(caravans.standing_of(caravan["to"]), 1, "an escort earns Road Standing")
 	t.close_game()
+
+
+## Nothing stands on another thing's tile: no prop on a wall, no two props
+## on one tile, at the Sanctuary and in every site near the start.
+func test_one_thing_to_a_tile(t: TestContext) -> void:
+	var main: Node = await t.game()
+	var player: Player = main.get_node("Player")
+	var world: World = main.get_node("World")
+	var structures: Structures = main.get_node("Structures")
+	var chunks: Array[Vector2i] = [Vector2i.ZERO]
+	for cy in range(-6, 7):
+		for cx in range(-6, 7):
+			if not structures.site_for(Vector2i(cx, cy)).is_empty():
+				chunks.append(Vector2i(cx, cy))
+	for chunk: Vector2i in chunks:
+		player.global_position = world.cell_to_world(chunk * World.CHUNK_SIZE + Vector2i.ONE * (World.CHUNK_SIZE / 2))
+		world.load_around_now(player.global_position)
+		await t.frames(2)
+		var holder := {}
+		for node: Variant in structures._by_chunk.get(chunk, []):
+			if not is_instance_valid(node):
+				continue
+			var blocks: bool = node is StoneWall or (node is Prop and (node as Prop).z_index >= 0 and not (node as Prop).is_wall_dressing())
+			if not blocks:
+				continue
+			var cell := Vector2i(((node as Node2D).position / PropSpacing.TILE).floor())
+			t.check(not holder.has(cell), "chunk %s: %s and %s share tile %s" % [chunk, holder.get(cell, ""), (node as Node).name, cell])
+			holder[cell] = (node as Node).name
+	player.global_position = Vector2.ZERO
+	world.load_around_now(Vector2.ZERO)
+	await t.frames(2)
+
+
+## Every terrain has its own row in each tile sheet, a name and a map colour.
+func test_every_terrain_has_its_own_tiles(t: TestContext) -> void:
+	var count := TerrainTiles.Type.size()
+	t.equal(TerrainTiles.NAMES.size(), count, "terrain names")
+	t.equal(TerrainTiles.COLORS.size(), count, "terrain map colours")
+	t.equal(TerrainTiles.OVERLAP_ORDER.size(), count, "terrain overlap order")
+	for sheet: Texture2D in [TerrainTiles.ATLAS, TerrainTiles.FRINGES, TerrainTiles.SHORES]:
+		t.equal(sheet.get_height(), count * TerrainTiles.TILE_SIZE, "rows in %s" % sheet.resource_path)

@@ -605,7 +605,96 @@ def paint_snow(tile, field, variant):
 
 
 def paint_salt(tile, field, variant):
-    """Pale flats: bevelled plates of crust between dark cracks."""
+    """Pale flats: a dry salt pan. Flat, pale crust in soft patches, with
+    low white ridges where the crust has buckled into a loose net (lit on
+    top, a faint shadow under), glinting grains, and now and then a crystal
+    cluster, a crust of brine, or a lifted, curling plate. Nothing here is
+    laid stone: no dark joints, no slabs, so it never reads as a road."""
+    t = tile.t
+    r = tile.r
+    # The crust: pale and flat, its patches only a half-step apart.
+    tones = [mix(t[2], t[3], 0.35), mix(t[2], t[3], 0.7), t[3], mix(t[3], t[4], 0.3)]
+    for y in range(N):
+        for x in range(N):
+            v = field.at(x, y)
+            d = BAYER4[y % 4][x % 4] / 16.0 - 0.5
+            k = 0 if v < 0.36 + d * 0.08 else 1 if v < 0.5 + d * 0.08 else 2 if v < 0.64 + d * 0.08 else 3
+            tile.img.putpixel((x, y), tones[k])
+    # The buckled ridges: a net of polygons (Voronoi on a torus, so it runs
+    # on across tiles), each a raised white line with a cool shadow under
+    # it. Every variant shares the net; inside the tile each variant lets
+    # some ridges fade out, so no two tiles look alike.
+    ridge = (248, 247, 240, 255)
+    under = mix(t[1], t[2], 0.6)
+    pts = []
+    net = random.Random(3131)
+    for gy in range(2):
+        for gx in range(2):
+            pts.append(((gx + 0.5 + net.uniform(-0.28, 0.28)) * N / 2, (gy + 0.5 + net.uniform(-0.28, 0.28)) * N / 2))
+    # Smaller cells tucked between the big ones.
+    pts.append((N * 0.5 + net.uniform(-3, 3), N * 0.5 + net.uniform(-3, 3)))
+    pts.append((net.uniform(0, 4), net.uniform(0, 4)))
+    def owner(x, y):
+        best = []
+        for i, (px, py) in enumerate(pts):
+            dx = min(abs(x - px), N - abs(x - px))
+            dy = min(abs(y - py), N - abs(y - py))
+            best.append((dx * dx + dy * dy, i))
+        best.sort()
+        return best[0][1], math.sqrt(best[1][0]) - math.sqrt(best[0][0]), best[1][1]
+    fade = random.Random(4040 + variant)
+    dropped = {tuple(sorted(pair)) for pair in [(fade.randrange(6), fade.randrange(6)) for _ in range(2 + variant % 3)]}
+    lines = set()
+    for y in range(N):
+        for x in range(N):
+            a, gap, b = owner(x + 0.5, y + 0.5)
+            if gap < 1.1:
+                inner = min(x, y, N - 1 - x, N - 1 - y) > 6
+                if inner and tuple(sorted((a, b))) in dropped:
+                    continue
+                lines.add((x, y))
+    for (x, y) in lines:
+        tile.img.putpixel((x, y), ridge)
+    for (x, y) in lines:
+        if (x, (y + 1) % N) not in lines:
+            tile.img.putpixel((x, (y + 1) % N), under)
+    # Glinting grains.
+    for _ in range(14):
+        x, y = tile.spot(2)
+        tile.put(x, y, (255, 255, 252, 255))
+    if variant >= 6:
+        feature = variant % 3
+        x, y = tile.spot(12, N - 12)
+        if feature == 0:
+            # A crystal cluster, cubes catching the light.
+            for k, h in ((0, 3), (1, 5), (2, 4), (3, 2), (5, 3)):
+                for j in range(h):
+                    tile.put(x + k, y - j, (252, 252, 248, 255) if k % 2 == 0 else (206, 210, 212, 255))
+            for k in range(6):
+                tile.darken(x + k, y + 1, k=0.85)
+        elif feature == 1:
+            # A crust of brine: a damp, darker patch with a pale rim.
+            for j in range(-3, 4):
+                for i in range(-6, 7):
+                    e = (i / 6.5) ** 2 + (j / 3.5) ** 2
+                    if e <= 1.0 and (e < 0.6 or BAYER4[(y + j) % 4][(x + i) % 4] < 8):
+                        tile.put(x + i, y + j, mix(t[2], (176, 198, 206, 255), 0.3))
+                    elif (i / 7.5) ** 2 + (j / 4.5) ** 2 <= 1.0:
+                        tile.put(x + i, y + j, ridge)
+        else:
+            # A plate of crust lifted and curling at its edge.
+            for i in range(9):
+                tile.put(x + i, y, ridge)
+                tile.put(x + i, y + 1, under)
+                tile.put(x + i, y + 2, hsv_shift(under, k=0.85))
+            tile.put(x - 1, y + 1, ridge)
+            tile.put(x + 9, y + 1, ridge)
+
+
+def paint_flagstone(tile, field, variant):
+    """Flagstones: laid stone slabs between dark joints, bevelled, as a
+    paved floor (dwarf halls, stone floors, the flagstones players lay).
+    Once this drew the Pale Flats, which then looked like a road."""
     t = tile.t
     r = tile.r
     # Plates from a shared tiling set of points (Voronoi on a torus); the
@@ -647,12 +736,14 @@ def paint_salt(tile, field, variant):
         tile.put(x, y, (240, 238, 228, 255))
     if variant >= 6:
         x, y = tile.spot(12, N - 12)
-        # A crystal cluster.
-        for k, h in ((0, 3), (1, 5), (2, 4), (3, 2)):
-            for j in range(h):
-                tile.put(x + k, y - j, (250, 250, 246, 255) if k < 2 else (200, 200, 196, 255))
-        tile.darken(x + 4, y + 1)
-        tile.darken(x + 3, y + 1)
+        # A weed come up through a joint, or a chipped corner.
+        if variant % 2:
+            for k, (dx, dy) in enumerate(((0, 0), (-1, -1), (1, -1), (-2, -2), (2, -3), (0, -2))):
+                tile.put(x + dx, y + dy, (74, 98, 52, 255) if k < 3 else (112, 140, 70, 255))
+        else:
+            for dx in range(4):
+                for dy in range(3 - dx // 2):
+                    tile.darken(x + dx, y + dy, k=0.7)
 
 
 def paint_fungal(tile, field, variant):
@@ -1041,6 +1132,7 @@ PAINTERS = {
     "bog": paint_bog,
     "snow": paint_snow,
     "salt": paint_salt,
+    "flagstone": paint_flagstone,
     "fungal": paint_fungal,
     "tar": paint_tar,
     "sand": paint_sand,

@@ -345,6 +345,8 @@ func _on_chunk_built(chunk: Vector2i) -> void:
 		call("_build_" + site["kind"], site["cell"], site["key"], site["level"], random, placed)
 		_layout = 0
 		_mirror = false
+	# One thing to a tile, the Sanctuary at the start included.
+	if not placed.is_empty():
 		PropSpacing.untangle(placed, {}, func(c: Vector2i) -> bool: return _world.generator.is_dry_land(c))
 		Prop.join_runs(placed)
 	for node: Node in placed:
@@ -436,8 +438,9 @@ func _build_temple(placed: Array) -> void:
 		# Leave the south side open as the way out.
 		if absf(angle_difference(angle, PI / 2.0)) > 0.5:
 			placed.append(Prop.create(Prop.Art.PILLAR, _at(Vector2i(Vector2.from_angle(angle) * 6.5)), 9.0))
-	_decor(placed, Prop.Decor.STATUE, Vector2i(-3, -5), 12.0)
-	_decor(placed, Prop.Decor.STATUE, Vector2i(3, -5), 12.0)
+	# Inside the ring of pillars (at (-3, -5) and (3, -5) they stood on two of them).
+	_decor(placed, Prop.Decor.STATUE, Vector2i(-4, -4), 12.0)
+	_decor(placed, Prop.Decor.STATUE, Vector2i(4, -4), 12.0)
 	_decor(placed, Prop.Decor.BRAZIER, Vector2i(-2, -3), 8.0, true)
 	_decor(placed, Prop.Decor.BRAZIER, Vector2i(2, -3), 8.0, true)
 	_decor(placed, Prop.Decor.BANNER, Vector2i(-5, 1), 4.0)
@@ -475,7 +478,7 @@ func _build_ruin(cell: Vector2i, key: String, level: int, random: RandomNumberGe
 	# Walls in runs with gaps where they have fallen, and a doorway to the south.
 	var wall_cells: Array = []
 	var fallen: Array[Vector2i] = []
-	for dx in range(-4, 5):
+	for dx in range(-3, 4):
 		for dy: int in [-4, 4]:
 			if absi(dx) <= 1 and dy == 4:
 				continue
@@ -499,8 +502,9 @@ func _build_ruin(cell: Vector2i, key: String, level: int, random: RandomNumberGe
 	for gap: Vector2i in fallen:
 		if random.randf() < 0.7:
 			_decor(placed, Prop.Decor.RUBBLE, gap, 0.0, false, Vector2(random.randf_range(-6.0, 6.0), random.randf_range(-4.0, 6.0)))
+	# The corners are pillars, not wall: each stands on its own corner tile.
 	for corner: Vector2i in [Vector2i(-4, -4), Vector2i(4, -4), Vector2i(-4, 4), Vector2i(4, 4)]:
-		placed.append(Prop.create(Prop.Art.PILLAR, _at(cell + corner + Vector2i(0, 1)), 9.0))
+		placed.append(Prop.create(Prop.Art.PILLAR, _at(cell + corner, Vector2(0, 18)), 9.0))
 	for i in 3:
 		_decor(placed, Prop.Decor.RUBBLE, cell + Vector2i(random.randi_range(-3, 3), random.randi_range(-3, 3)))
 	_decor(placed, Prop.Decor.STATUE, cell + Vector2i(0, -3), 12.0)

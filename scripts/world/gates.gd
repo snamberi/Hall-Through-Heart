@@ -292,7 +292,7 @@ func enter(gate: Dictionary) -> void:
 		while at != b:
 			at += Vector2i(0, signi(b.y - at.y)) if at.y != b.y else Vector2i(signi(b.x - at.x), 0)
 			for k in range(-1, 2):
-				floor_cells[at + Vector2i(k, 0)] = TerrainTiles.Type.PATH if not red else floor_type
+				floor_cells[at + Vector2i(k, 0)] = TerrainTiles.Type.FLAGSTONE if not red else floor_type
 	# The chambers between the first and the master's each take a shape.
 	for index in range(1, count - 1):
 		RoomEvents.shape(floor_cells, rects[index], random, floor_type)

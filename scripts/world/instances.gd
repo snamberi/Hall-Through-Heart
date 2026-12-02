@@ -748,7 +748,7 @@ static func household_for(dwelling_seed: int) -> String:
 const PEOPLE_HOMES := {
 	"elf": {"walls": "wood", "floor": TerrainTiles.Type.PLANK, "swap": {Prop.Decor.CANDLES: Prop.Decor.ELF_LAMP, Prop.Decor.PLANT_POT: Prop.Decor.ELF_BASIN},
 		"wall_piece": Prop.Decor.ELF_HANGING},
-	"dwarf": {"walls": "stone", "floor": TerrainTiles.Type.PATH, "swap": {Prop.Decor.TABLE: Prop.Decor.DWARF_TABLE, Prop.Decor.BARREL: Prop.Decor.DWARF_KEG},
+	"dwarf": {"walls": "stone", "floor": TerrainTiles.Type.FLAGSTONE, "swap": {Prop.Decor.TABLE: Prop.Decor.DWARF_TABLE, Prop.Decor.BARREL: Prop.Decor.DWARF_KEG},
 		"wall_piece": Prop.Decor.DWARF_TROPHY},
 	"goblin": {"walls": "rock", "floor": TerrainTiles.Type.CAVE_FLOOR, "swap": {Prop.Decor.RUG: Prop.Decor.PELT_RUG, Prop.Decor.CRATE: Prop.Decor.GOBLIN_SCRAP,
 		Prop.Decor.CHAIR: Prop.Decor.STOOL, Prop.Decor.PLANT_POT: Prop.Decor.GOBLIN_TOTEM}, "wall_piece": Prop.Decor.GOBLIN_TOTEM, "bed": Prop.Decor.GOBLIN_BED},

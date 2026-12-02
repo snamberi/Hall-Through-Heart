@@ -43,7 +43,7 @@ N = 44
 D0 = 8          # how far land reaches into the tile at the tile's sides
 TYPES = ["deep_water", "shallow_water", "mud", "ash", "dead_grass", "dark_grass", "bog", "rock",
          "snow", "frostpine", "salt", "thorn", "crimson", "fungal", "tar", "sand", "cinder", "voidscar",
-         "plank", "wall", "cave_floor", "peak", "path", "track"]
+         "plank", "wall", "cave_floor", "peak", "path", "track", "flagstone"]
 
 
 def C(h, a=255):
@@ -89,6 +89,7 @@ BANKS = {
     "peak":       dict(kind="stone", face=["8a8794", "6e6b78", "55525e", "3e3c46"], h=6, bed="8a8794"),
     "path":       dict(kind="grass", face=["7a6448", "604e38", "4a3c2a", "362c1e"], h=5, bed="7a6a50", blades=False),
     "track":      dict(kind="grass", face=["6a5a40", "544732", "403626", "30281c"], h=5, bed="6a5c44", blades=False),
+    "flagstone":  dict(kind="stone", face=["7e7a76", "64605c", "4c4844", "36332f"], h=5, bed="7e7a76"),
 }
 RIM = 2          # how much of the face shows on a bank seen from the side
 SHELF = 6        # how far the shallow shelf reaches from the waterline
