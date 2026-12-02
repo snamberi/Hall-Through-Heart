@@ -39,7 +39,7 @@ const SCREENS: Array[Dictionary] = [
 	{"id": "relics", "title": "Relics", "icon": 102, "text": "Boss relics and powers", "side": true, "group": "Collection"},
 	{"id": "wardrobe", "title": "Wardrobe", "icon": 7, "text": "Looks and colours", "side": true, "group": "Collection"},
 	{"id": "log", "title": "Log", "icon": 41, "text": "What was said and seen", "side": true, "group": "System"},
-	{"id": "pause", "title": "Settings", "icon": 5, "text": "Options and saving", "side": true, "group": "System"},
+	{"id": "settings", "title": "Settings", "icon": 5, "text": "Audio, display and controls", "side": true, "group": "System"},
 ]
 ## Screens that open with a feature (Unlocks): screen id -> feature id.
 ## A locked one shows the Progression page at that feature instead.
@@ -50,11 +50,13 @@ const SCREEN_FEATURES := {"magic": "magic", "build": "building", "talents": "tal
 ## Screens with a key of their own (rebindable): action -> screen id.
 const SHORTCUTS := {"open_inventory": "inventory", "open_quests": "journal", "open_map": "map", "open_system": "pact"}
 ## Where a screen's Back button leads, when not to the wheel. "" closes.
-const BACK := {"dialogue": "", "cipher": "", "settings": "pause", "teacher": "", "villager": "", "furnace": "", "shop": "", "quest_board": "", "bounty_board": "", "waystones": "", "recruit": "", "storage": "", "trophies": "", "projects": "", "rift": "", "festival": "", "trade_board": "shop"}
+const BACK := {"dialogue": "", "cipher": "", "teacher": "", "villager": "", "furnace": "", "shop": "", "quest_board": "", "bounty_board": "", "waystones": "", "recruit": "", "storage": "", "trophies": "", "projects": "", "rift": "", "festival": "", "trade_board": "shop"}
 
 var _menus: Dictionary[String, GameMenu] = {}
 ## "" when closed, "wheel", or a screen id.
 var _open_id := ""
+## Settings returns to the screen it was opened from.
+var _settings_back := "wheel"
 var _player: Player
 var _root: Control
 var _wheel: MenuWheel
@@ -258,6 +260,8 @@ func get_menu(id: String) -> GameMenu:
 func open(id: String) -> void:
 	if _player.is_dead() or not _menus.has(id):
 		return
+	if id == "settings" and _open_id != "settings":
+		_settings_back = "pause" if _open_id == "pause" else "wheel"
 	# A screen not open yet shows where it opens on the Progression page.
 	if locked_level(id) > 0:
 		var page: ProgressionMenu = _menus["progression"]
@@ -291,7 +295,8 @@ func _show(id: String) -> void:
 		_menus[other].visible = other == id
 	_back.visible = id != "wheel"
 	_close.visible = id != "wheel"
-	_back.text = "<  Menu" if BACK.get(id, "wheel") == "wheel" else "<  Back" if BACK[id] != "" else "x  Close"
+	var back_target: String = _settings_back if id == "settings" else BACK.get(id, "wheel")
+	_back.text = "<  Menu" if back_target == "wheel" else "<  Back" if back_target != "" else "x  Close"
 	_hint.text = "%s  Close      1-0  Open a screen" % GameSettings.describe("toggle_menu").split(" / ")[0] if id == "wheel" else "Esc  Close"
 	visible = true
 	get_tree().paused = true
@@ -358,7 +363,7 @@ func _process(_delta: float) -> void:
 
 ## Where the Back button leads from the open screen.
 func _go_back() -> void:
-	var target: String = BACK.get(_open_id, "wheel")
+	var target: String = _settings_back if _open_id == "settings" else BACK.get(_open_id, "wheel")
 	if target == "wheel":
 		open_wheel()
 	elif target == "":

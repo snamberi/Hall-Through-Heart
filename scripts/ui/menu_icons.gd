@@ -19,6 +19,8 @@ const HUB := {"titles": "icon_titles", "clans": "icon_clans", "party": "icon_par
 
 
 static func icon(screen_id: String) -> Texture2D:
+	if screen_id == "settings":
+		screen_id = "pause"
 	if HUB.has(screen_id):
 		return load("res://assets/ui/hub/%s.png" % HUB[screen_id])
 	if FROM_ITEMS.has(screen_id):

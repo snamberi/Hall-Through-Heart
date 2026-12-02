@@ -17,9 +17,9 @@ const DESIGN := Vector2(1240.0, 668.0)
 const FRAME := Rect2(92.0, 56.0, 1056.0, 548.0)
 const BORDER := 24.0
 const BUTTON := 68.0
-const LEFT: Array[String] = ["inventory", "abilities", "class", "journal", "pause"]
+const LEFT: Array[String] = ["inventory", "abilities", "class", "journal", "settings"]
 const RIGHT: Array[String] = ["magic", "professions", "build", "map", "exit"]
-const TITLES := {"inventory": "Inventory", "abilities": "Abilities", "class": "Class", "journal": "Quests", "pause": "Settings",
+const TITLES := {"inventory": "Inventory", "abilities": "Abilities", "class": "Class", "journal": "Quests", "settings": "Settings",
 	"magic": "Magic", "professions": "Professions", "build": "Build", "map": "Map", "exit": "Close"}
 ## The smaller screens along the strip under the stats.
 const STRIP: Array[String] = ["titles", "clans", "party", "progression", "talents", "mastery", "evolution", "runes", "echoes", "pact",
