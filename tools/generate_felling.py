@@ -94,8 +94,36 @@ def _above_cut(img, foot):
     a = _solid_only(img)
     fx, fy = foot
     cut = fy - CUT
-    a[cut - 1:] = 0
     run = _cut_run(img, foot)
+    # Below the cut only the trunk stays (with the roots and the grass at
+    # ground level): leaves that hang lower than the axe's bite, like a
+    # pine's lowest boughs or a broad crown, fall with the tree. Cutting the
+    # whole width sliced those trees straight through their foliage.
+    _, _rows, bark = _bark(img, foot)
+    low = a[cut - 1:].copy()
+    a[cut - 1:] = 0
+    ground = fy - 4
+    keep = np.zeros(low.shape[:2], dtype=bool)
+    for y in range(cut - 1, ground):
+        for x in range(low.shape[1]):
+            p = tuple(int(v) for v in low[y - (cut - 1), x])
+            if p[3] < 128 or run[0] - 1 <= x <= run[1] + 1:
+                continue
+            if p in bark or sum(p[:3]) < 60:
+                continue
+            keep[y - (cut - 1), x] = True
+    # Their outline goes with them.
+    near = np.zeros_like(keep)
+    near[1:] |= keep[:-1]
+    near[:-1] |= keep[1:]
+    near[:, 1:] |= keep[:, :-1]
+    near[:, :-1] |= keep[:, 1:]
+    dark = (low[..., 3] >= 128) & (low[..., :3].astype(int).sum(axis=2) < 60)
+    keep |= near & dark
+    for y in range(low.shape[0]):
+        for x in range(low.shape[1]):
+            if keep[y, x] and y + cut - 1 < ground:
+                a[y + cut - 1, x] = low[y, x]
     for x in range(run[0], run[1] + 1):
         if a[cut - 2, x, 3] >= 128:
             a[cut - 2, x] = WOOD[1] if run[0] < x < run[1] else WOOD[3]
