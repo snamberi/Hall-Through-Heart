@@ -1,0 +1,64 @@
+---
+name: hth-art-pipeline
+description: Regenerate or change Hall Through Heart's art safely. Knows which Python tool writes which sheet, the order they overwrite each other, which runs are slow or random, and how to verify a regenerated sheet before committing. Use whenever editing anything in tools/ that draws art or any file in assets/.
+---
+
+# Hall Through Heart art pipeline
+
+All art is drawn by Python tools in `tools/` (PIL, numpy) into `assets/`.
+Change the tool, run only the part you need, check the result, and commit the
+tool and the sheet together. Never hand-edit a generated PNG without also
+changing its tool, or the next run undoes it.
+
+## Who writes what
+
+| Sheet | Tool (run from repo root) |
+| --- | --- |
+| `assets/tiles/terrain.png`, `fringes.png` | `python3 tools/generate_art.py tiles` (painters in `tools/generate_ground.py`, second pass `tools/ground_v2.py`) |
+| `assets/tiles/shores.png` | `python3 tools/generate_shores.py`, always **after** terrain (it copies terrain pixels) |
+| `assets/tiles/floors.png`, `cliffs.png` | `tools/generate_floors.py`, `tools/generate_cliffs.py` |
+| Hand-drawn monsters `assets/sprites/enemies/<name>.png` | `python3 tools/monsters/__init__.py NAME` (preview: `--preview DIR NAME`) |
+| Rig monsters, wildlife | `tools/generate_animals.py` (`monsters()`, `main()`); the four in `NOT_WRITTEN` in `tools/monsters/__init__.py` belong to it |
+| Beasts, birds, predators | `tools/generate_beasts.py`, `generate_birds.py`, `generate_predators.py` |
+| Mounts | `python3 tools/generate_mounts.py` |
+| People, layers, looks | `tools/generate_people.py` (**very slow**, over 25 min) |
+| Minions (`bound_archer`, `familiar`, `risen_dead`) | `tools/generate_minions.py`: its output has 9 rows, the committed sheets 11. Do not regenerate without fixing that. |
+| Trees, bushes, first five flowers | `python3 tools/trees_reference.py`: converts the user's reference `tools/reference/trees.png` (in `Flora.Tall` order) to native art; runs last inside `generate_trees.main()` and `write_flora_sheets()`. Then run `tools/generate_felling.py` (it reads the sheets). Season data for autumn oak, cherry and red maple in `scripts/effects/seasons.gd` is measured from the pictures |
+| Tall and small flora, bushes | `generate_flora.write_flora_sheets()` (import with `tools/` on `sys.path`) |
+| Houses, castle | `python3 tools/generate_houses.py` (also writes `scripts/world/house_art.gd`: check it did not change unexpectedly) |
+| Structures | `python3 tools/generate_structures.py` (writes `scripts/world/structure_art.gd`) |
+| Decor | `generate_flora.write_decor_sheet()` (props from `generate_props*.py`, `props_topdown.py`) |
+| Item icons | `tools/generate_item_icons.py`, small versions `tools/icon_small.py` |
+| One-tile-wide fitting of `decor.png`, `decor_lit.png`, `props.png`, `chests.png`, `decor_turned.png`, `banners.png`, `fire_props.png` | `python3 tools/fit_one_tile.py`, called at the end of every tool that writes one of them. A fitted sheet carries a PNG text mark (`hth_fitted`) and is never fitted twice; the change made to each prop is kept in `tools/style/fit_plans.json` so its lit and burning frames match. To change which things may be bigger than a tile, edit `BIG_DECOR` / `BIG_ART` there |
+| `nodes.png` | Owned by the newer rock kit; the full `generate_art.py` run writes older art over it. Restore it if a full run touches it. |
+
+`python3 tools/generate_art.py` with no argument runs nearly everything and
+takes over 30 minutes; do not use it to change one thing.
+
+## Known traps
+
+* **Randomness.** Some tools seeded with Python `hash()` of text give different
+  art on every run. Seed with integers or `zlib.crc32`. After any run,
+  `git status` and look at every changed sheet: a sheet you did not mean to
+  touch has either random noise (restore it with `git checkout`) or was out
+  of date with its tool (look at old and new and decide).
+* **Order.** Shores depend on terrain; trees_topdown overwrites
+  generate_trees; generate_animals overwrites the hand-drawn creatures it
+  shares names with.
+* **Frame clipping.** After drawing a creature, check that no frame touches the
+  frame's sides or top: `python3 tools/style/check_style.py SHEET --kind creature`.
+* **Sizes.** The game reads sheets by fixed frame sizes and row counts
+  (`scripts/enemies/enemy_db.gd`, `scripts/world/flora.gd`, `prop.gd`,
+  `house_art.gd`, `structure_art.gd`, `drawn_sizes.gd`). A sheet that
+  changes size breaks the game.
+* **In-place pixel passes** (outline greening, recolours) must collect the
+  pixels first and change them after, or the change floods from pixel to pixel.
+
+## Verify before committing
+
+1. `git status`: only the sheets you meant to change, plus their tools.
+2. `python3 tools/style/preview.py compare PATH out.png --frame WxH` and look at it.
+3. `python3 tools/style/check_style.py PATH --kind KIND`.
+4. Every GDScript you touched parses: `gdparse FILE` (`pip install "gdtoolkit==4.*"`).
+5. Commit the tool change and the regenerated sheet together, with a
+   message saying what was wrong and what it looks like now.

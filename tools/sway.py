@@ -41,6 +41,16 @@ def _crown_rows(solid, w, h):
     # the ground shadow are wide, so a middle value took them for trunk).
     near = [width[y] for y in range(base - 16, base - 1) if y in width]
     trunk_w = min(near) if near else 4
+    # Up from the foot: the trunk, roots and the grass round them make a
+    # base of about one width; the crown's bottom is the first row clearly
+    # wider than that base. (Scanning down from the top, a pine's narrow
+    # upper tiers looked like the trunk and only its tip swayed.)
+    base_rows = [width[y] for y in range(base - 7, base + 1) if y in width]
+    if base_rows:
+        foot_w = sorted(base_rows)[len(base_rows) // 2]
+        for y in range(base - 1, top, -1):
+            if width.get(y, 0) > max(foot_w * 1.5, foot_w + 8):
+                return top, y
     # The crown ends where, having been wide, the picture narrows to the
     # trunk for three rows. The rounded tip at the very top is narrow too,
     # so narrow rows only count once the crown has been wide: before, the

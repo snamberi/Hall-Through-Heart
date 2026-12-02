@@ -34,16 +34,22 @@ GA.PALETTE.update({
     "blanket_blue": ["4a6ab0", "33508a", "223660"],
     "blanket_sand": ["40a0a0", "2a7a7a", "1c5454"],
     "blanket_black": ["5a2a3a", "3e1c28", "28121a"],
+    "elk": ["e6ecf2", "bcc8d4", "86929e"],
+    "elk_mane": ["ffffff", "e0e8f0", "b0bccc"],
+    "blanket_frost": ["5a86b8", "3e6494", "28446c"],
     # The rider's trousers in the body sheet's own colours, which the game
     # recolours to the rider's (Appearance.SOURCE): never change these.
     "rider_trousers": ["4c4a5e", "383648", "272633"],
 })
-for material in ("bay", "cream", "dune", "night"):
-    GA.TEXTURES["fur"].append(material)
-GA.TEXTURE_OF.update({m: "fur" for m in ("bay", "cream", "dune", "night")})
+# Their own groomed coat texture (generate_art._textured "coat"), not the
+# wild beasts' fur, whose dark stipple read as specks all over a horse.
+GA.TEXTURES.setdefault("coat", [])
+for material in ("bay", "cream", "dune", "night", "elk"):
+    GA.TEXTURES["coat"].append(material)
+GA.TEXTURE_OF.update({m: "coat" for m in ("bay", "cream", "dune", "night", "elk")})
 
 
-def horse(coat, mane, blanket, stripes=None, eyes="void", flames=False, horn=None):
+def horse(coat, mane, blanket, stripes=None, eyes="void", flames=False, horn=None, antlers=False):
     def leg(x):
         parts = [(coat, [(x, 28), (x + 3.2, 28), (x + 3, 33.5), (x + 2.7, 38), (x + 0.5, 38), (x + 0.2, 33.5)]),
                  (mane if flames else "hair", R(x + 0.2, 36.4, x + 2.9, 38.2)),
@@ -73,6 +79,11 @@ def horse(coat, mane, blanket, stripes=None, eyes="void", flames=False, horn=Non
         head += [(mane, [(33, 6), (35, 1), (36, 6.5)]), (mane, [(30.5, 12), (28.5, 8), (32, 11)])]
     if horn:
         head.append((horn, [(37.6, 6), (39.6, -1), (39.6, 6.4)]))
+    if antlers:
+        # The elk's antlers, branching back and up, frost crystals at the tips.
+        head += [("bone", [(35.6, 7.4), (33, 1), (30.6, -4), (32.4, -3.4), (34.2, 0.6), (35, -3.6), (36.4, -2.8), (36.6, 1.4), (37.4, 7)]),
+                 ("bone", [(38.4, 6.6), (40, 0.4), (42.6, -4.6), (43.4, -3), (41.8, 0.8), (45, -1.4), (45.4, 0.2), (41, 3.4), (39.8, 7)]),
+                 ("crystal", [(30.6, -4), (29.6, -6.6), (32.4, -3.4)]), ("crystal", [(42.6, -4.6), (43.6, -7.2), (43.4, -3)])]
     tail = [(mane, [(5.6, 19), (1.6, 21.6), (0, 29), (1.2, 35.6), (3.6, 32.6), (4.8, 26.4), (7, 22)])]
     if flames:
         tail.append((mane, [(1.2, 34), (-1, 38), (2.6, 36)]))
@@ -106,7 +117,9 @@ MOUNTS = {
     "horse": (scaled(horse("bay", "bay_mane", "blanket_red"), 1.3), 1.3),
     "sand_strider": (scaled(horse("dune", "dune_mane", "blanket_sand", stripes="dune_stripe"), 1.3), 1.3),
     "nightmare": (scaled(horse("night", "night_mane", "blanket_black", eyes="glow_red", flames=True), 1.38), 1.38),
-    "frost_elk": (scaled(GA.FROST_ELK, 1.3), 1.3),
+    # On the horses' barrel body (it was one great oval of fur on thin legs,
+    # which read as a white disc), in a frost-white coat, with its antlers.
+    "frost_elk": (scaled(horse("elk", "elk_mane", "blanket_frost", antlers=True), 1.3), 1.3),
 }
 
 

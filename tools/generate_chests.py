@@ -103,3 +103,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+    # Everything but trees, houses and structures fits one tile.
+    import fit_one_tile
+    fit_one_tile.main()

@@ -679,6 +679,16 @@ def _hash2(u, v):
 
 def _textured(material, colour, u, v):
     kind = TEXTURE_OF.get(material)
+    if kind == "coat":
+        # A groomed coat (the mounts): short strands running down, sparse
+        # and soft, a faint sheen on a few, so the hide reads as smooth
+        # hair rather than speckled.
+        h = _hash2(u, v // 3) % 7
+        if (u + v // 3) % 4 == 0 and h < 2 and v % 3 != 2:
+            return _shift(colour, -0.08)
+        if (u + v // 3) % 4 == 2 and h == 3 and v % 3 == 0:
+            return _shift(colour, 0.06)
+        return colour
     if kind == "fur":
         # Short strands running down and back, with lit tips.
         k = (u * 2 + v) % 6
@@ -3704,6 +3714,9 @@ def main():
                          (7, generate_flora.ladder()), (13, generate_flora.house())):
         props.paste(image, (index * NODE, 0))
     props.save(os.path.join(ROOT, "sprites", "props.png"))
+    # Everything but trees, houses and structures fits one tile.
+    import fit_one_tile
+    fit_one_tile.main()
 
 
 if __name__ == "__main__":

@@ -28,7 +28,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var crop: String = record.get("crop", "")
 	if record.get("watered", false):
-		draw_rect(Rect2(-24, -12, 48, 30), Color(0.1, 0.06, 0.04, 0.35))
+		# Over the plot's own tile, no further (its soil fills the tile).
+		draw_rect(Rect2(-21, -21, 42, 42), Color(0.1, 0.06, 0.04, 0.35))
 	if crop == "":
 		return
 	var data: Dictionary = Crops.CROPS[crop]
@@ -39,7 +40,8 @@ func _draw() -> void:
 	var sway := sin(Time.get_ticks_msec() / 600.0 + position.x) * 1.0
 	for row in 3:
 		for column in 3:
-			var base := Vector2(-16 + column * 16, -6 + row * 9)
+			# Three rows of three across the plot's tile.
+			var base := Vector2(-14 + column * 14, -8 + row * 12)
 			match stage:
 				0:
 					draw_line(base, base + Vector2(0, -3), stalk, 1.0)

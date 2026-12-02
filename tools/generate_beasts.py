@@ -699,8 +699,12 @@ def sheet(spec):
 
 def main(only=None):
     os.makedirs(ROOT, exist_ok=True)
+    import monsters
     for name, spec in SPECIES.items():
         if only and name not in only:
+            continue
+        # Drawn one by one by hand now (tools/monsters/): not overwritten here.
+        if name in monsters.NAMES:
             continue
         sheet(spec).save(os.path.join(ROOT, name + ".png"))
     print("beasts drawn:", ", ".join(n for n in SPECIES if not only or n in only))

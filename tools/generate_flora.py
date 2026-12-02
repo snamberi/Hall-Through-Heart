@@ -3611,6 +3611,9 @@ def write_flora_sheets():
     import small_flora_topdown
     bushes_topdown.main()
     small_flora_topdown.main()
+    # Trees, bushes and the first flowers as the user's reference draws them.
+    import trees_reference
+    trees_reference.main([])
 
 
 def write_decor_sheet():
@@ -3629,6 +3632,9 @@ def write_decor_sheet():
     generate_props.LIT = True
     sheet([decor(k) if k in LIT_ICONS else Image.new("RGBA", (64, 64)) for k in DECOR], 64, 64).save(os.path.join(ROOT, "decor_lit.png"))
     generate_props.LIT = False
+    # Everything but trees, houses and structures fits one tile.
+    import fit_one_tile
+    fit_one_tile.main()
 
 
 LIT_ICONS = ["brazier", "lantern", "candles", "torch", "fireplace", "wall_torch"]

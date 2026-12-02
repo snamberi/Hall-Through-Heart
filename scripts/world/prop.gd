@@ -366,6 +366,11 @@ static func create_decor(index: int, at: Vector2, solid: float = 0.0, prompt: St
 	prop._sprite.hframes = DECOR_FRAMES
 	prop._sprite.frame = index
 	prop.set_meta("decor", index)
+	# Flat things (soil, rugs, rubble, traps) are drawn centred on their
+	# own tile and cover it, no more (tools/fit_one_tile.py); standing
+	# things keep their foot near the tile's bottom as every prop does.
+	if index in FLAT_DECOR:
+		prop._sprite.position.y = 0.0
 	# Banners and hangings stir in the wind, frame by frame.
 	if index == Decor.BANNER or index == Decor.ELF_HANGING:
 		prop._sprite.texture = BANNERS
