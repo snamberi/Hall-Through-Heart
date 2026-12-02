@@ -109,6 +109,13 @@ func _build() -> void:
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 12)
 	content.add_child(columns)
+	_columns = columns
+	# The professions' own page: perks by level and today's work orders.
+	_trade_page = PanelContainer.new()
+	_trade_page.theme_type_variation = "InsetPanel"
+	_trade_page.custom_minimum_size = Vector2(1100.0, 470.0)
+	_trade_page.visible = false
+	content.add_child(_trade_page)
 
 	# --- left: every profession
 	var left_panel := UITheme.inset_panel()
@@ -335,6 +342,11 @@ func _build() -> void:
 
 ## Your three professions as cards (level, progress, what they give), or,
 ## for a character from before professions, the choice of them.
+var _columns: Control
+var _trade_page: PanelContainer
+var _showing_trades := false
+
+
 func _refresh_trades() -> void:
 	for child in _trade_strip.get_children():
 		child.queue_free()
@@ -394,6 +406,92 @@ func _refresh_trades() -> void:
 		words.add_child(bar)
 		words.add_child(UITheme.label(("Main" if id == trades.main else "Side") + ("  ·  mastered" if level >= top else ""), 13, UITheme.DIM))
 		card.tooltip_text = "%s\n%s" % [TRADES.LIST[id]["name"], TRADES.LIST[id]["text"]]
+	var day_night: Node = player.get_parent().get_node_or_null("DayNight")
+	if day_night:
+		trades.new_orders(int(day_night.day))
+	var waiting := 0
+	for index in trades.orders.size():
+		if trades.can_fill(index):
+			waiting += 1
+	var toggle := UITheme.primary_button(("Back to skills" if _showing_trades else "Perks & work orders") + ("  (%d ready)" % waiting if waiting > 0 and not _showing_trades else ""), func() -> void:
+		_showing_trades = not _showing_trades
+		_refresh_trades(), 200.0)
+	toggle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_trade_strip.add_child(toggle)
+	_columns.visible = not _showing_trades
+	_trade_page.visible = _showing_trades
+	if _showing_trades:
+		_fill_trade_page(trades)
+
+
+## Perks (learned and still to come) for each profession followed, and
+## today's work orders with what they pay.
+func _fill_trade_page(trades: Node) -> void:
+	for child in _trade_page.get_children():
+		child.queue_free()
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	_trade_page.add_child(row)
+	var perks := VBoxContainer.new()
+	perks.add_theme_constant_override("separation", 6)
+	perks.custom_minimum_size.x = 640.0
+	row.add_child(perks)
+	perks.add_child(UITheme.heading("Perks", 20))
+	perks.add_child(UITheme.label("Each profession learns a perk at levels 10, 20 and 30 (side professions stop at 20).", 13, UITheme.DIM))
+	for id: String in trades.chosen():
+		var top: int = trades.max_level(id)
+		perks.add_child(UITheme.strong("%s  ·  level %d / %d" % [TRADES.LIST[id]["name"], trades.level(id), top], 16, UITheme.GOLD if id == trades.main else UITheme.HEADING))
+		for perk: Dictionary in TRADES.PERKS.get(id, []):
+			var have: bool = trades.level(id) >= int(perk["level"])
+			var reachable: bool = int(perk["level"]) <= top
+			var line := HBoxContainer.new()
+			line.add_theme_constant_override("separation", 8)
+			perks.add_child(line)
+			var mark := UITheme.label("✔" if have else "Lv %d" % perk["level"], 13, UITheme.GOOD if have else UITheme.DIM)
+			mark.custom_minimum_size.x = 48.0
+			line.add_child(mark)
+			var words := UITheme.label("%s: %s%s" % [perk["name"], perk["text"], "" if reachable else "  (main profession only)"], 14, UITheme.TEXT if have else UITheme.DIM)
+			words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			words.custom_minimum_size.x = 570.0
+			line.add_child(words)
+	var work := VBoxContainer.new()
+	work.add_theme_constant_override("separation", 8)
+	work.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(work)
+	work.add_child(UITheme.heading("Work orders", 20))
+	work.add_child(UITheme.paragraph("Each day, every profession you follow asks for a load of its work. Bring it in for profession experience and gold. New orders come at dawn.", 400.0, 13, UITheme.DIM))
+	if trades.orders.is_empty():
+		work.add_child(UITheme.label("No orders today.", 15, UITheme.DIM))
+	for index in trades.orders.size():
+		var order: Dictionary = trades.orders[index]
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", UITheme.card("card_dim" if order["done"] else "card", 8))
+		work.add_child(card)
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 10)
+		card.add_child(line)
+		var gold_order: bool = order["item"] == "gold"
+		var icon := TextureRect.new()
+		icon.texture = Item.create("gold_coins" if gold_order else order["item"]).icon()
+		icon.custom_minimum_size = Vector2(36.0, 36.0)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		line.add_child(icon)
+		var words := VBoxContainer.new()
+		words.add_theme_constant_override("separation", 0)
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(words)
+		var have := player.inventory.gold if gold_order else player.inventory.count_of(order["item"])
+		var what := "Invest %d gold" % int(order["count"]) if gold_order else "%d %s" % [int(order["count"]), ItemDB.ITEMS[order["item"]]["name"]]
+		words.add_child(UITheme.strong("%s  ·  %s" % [TRADES.LIST[order["trade"]]["name"], what], 15))
+		words.add_child(UITheme.label("Done" if order["done"] else "You have %d  ·  pays %d XP%s" % [have, int(order["xp"]), ("" if gold_order else ", %d gold" % int(order["gold"]))], 13, UITheme.DIM))
+		if not order["done"]:
+			var hand := UITheme.button("Hand in", func() -> void:
+				if trades.fill(index):
+					Audio.play("level_up", -10.0)
+				_refresh_trades(), 100.0)
+			hand.disabled = not trades.can_fill(index)
+			line.add_child(hand)
 
 
 func refresh() -> void:

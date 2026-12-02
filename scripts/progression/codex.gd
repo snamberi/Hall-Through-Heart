@@ -325,6 +325,8 @@ func load_data(data: Dictionary) -> void:
 	for id: Variant in data.get("done", []):
 		done[str(id)] = true
 	title = str(data.get("title", ""))
+	if _player:
+		TitleBook.apply.call_deferred(_player)
 
 
 var _place_left := 0.0

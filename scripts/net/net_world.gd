@@ -393,6 +393,9 @@ func _granted(id: int) -> void:
 func strike_rival(rival: RemotePlayer, damage: float, critical: bool, _weapon_type: String) -> void:
 	if not Net.rules.get("pvp", false) or damage <= 0.0:
 		return
+	# Never one's own party.
+	if Clans.current and Clans.current.same_party(Net.name_of(rival.peer)):
+		return
 	DamageNumber.spawn(rival.get_parent(), rival.global_position, damage * PVP_SHARE, Color(1.0, 0.8, 0.25) if critical else Color(0.95, 0.9, 0.75), critical)
 	HitSpark.spawn(rival.get_parent(), rival.global_position + Vector2(0, -16), Color(1.0, 0.9, 0.8), critical)
 	Net.sync_to(rival.peer, "pvp", {"d": damage, "c": critical, "lv": _player.leveling.level, "p": _player.global_position})
@@ -585,7 +588,7 @@ func _on_msg(kind: String, data: Variant, from: int) -> void:
 		"fact":
 			_apply_fact(message)
 		"pvp":
-			if Net.rules.get("pvp", false) and not _player.is_dead():
+			if Net.rules.get("pvp", false) and not _player.is_dead() and not (Clans.current and Clans.current.same_party(Net.name_of(from))):
 				_player.take_damage(float(message.get("d", 0.0)) * PVP_SHARE, message.get("p", _player.global_position), int(message.get("lv", 1)))
 
 

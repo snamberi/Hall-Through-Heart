@@ -30,6 +30,9 @@ const SCREENS: Array[Dictionary] = [
 	{"id": "runes", "title": "Runes", "icon": 156, "text": "Bind runes into gear", "side": true, "group": "Character"},
 	{"id": "echoes", "title": "Echoes", "icon": 123, "text": "What you have devoured", "side": true, "group": "Character"},
 	{"id": "pact", "title": "The Pact", "icon": 41, "text": "Trials, shadows, gates", "side": true, "group": "Character"},
+	{"id": "titles", "title": "Titles", "icon": 0, "text": "Titles you have earned", "side": true, "group": "Character"},
+	{"id": "clans", "title": "Clan", "icon": 0, "text": "Your clan and the rankings", "side": true, "group": "Character"},
+	{"id": "party", "title": "Party", "icon": 0, "text": "Who you fight beside", "side": true, "group": "Character"},
 	{"id": "codex", "title": "Codex", "icon": 53, "text": "Bestiary and feats", "side": true, "group": "Collection"},
 	{"id": "pets", "title": "Pets", "icon": 95, "text": "Companions, mounts", "side": true, "group": "Collection"},
 	{"id": "town", "title": "Town", "icon": 56, "text": "Your monster citizens", "side": true, "group": "Collection"},
@@ -187,6 +190,9 @@ func setup(player: Player) -> void:
 	_add("festival", FestivalMenu.new())
 	_add("trade_board", TradeBoardMenu.new())
 	_add("runes", RuneMenu.new())
+	_add("titles", TitlesMenu.new())
+	_add("clans", ClansMenu.new())
+	_add("party", PartyMenu.new())
 	Events.project_board_opened.connect(func(center: Vector2i) -> void:
 		(_menus["projects"] as ProjectsMenu).center = center
 		open("projects")

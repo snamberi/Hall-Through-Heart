@@ -343,6 +343,11 @@ func _ready() -> void:
 	party.name = "Party"
 	add_child(party)
 	party.setup(_player, _day_night, _instances)
+	# Clans and parties (their keeper runs here unless this is a guest).
+	var clans := Clans.new()
+	clans.name = "Clans"
+	add_child(clans)
+	clans.setup(_player, _day_night)
 	if Net.online():
 		# The shared world: monsters, drops, chests and gathering in step.
 		var shared := SharedWorld.new()

@@ -22,7 +22,7 @@ const RIGHT: Array[String] = ["magic", "professions", "build", "map", "exit"]
 const TITLES := {"inventory": "Inventory", "abilities": "Abilities", "class": "Class", "journal": "Quests", "pause": "Settings",
 	"magic": "Magic", "professions": "Professions", "build": "Build", "map": "Map", "exit": "Close"}
 ## The smaller screens along the strip under the stats.
-const STRIP: Array[String] = ["progression", "talents", "mastery", "evolution", "runes", "echoes", "pact",
+const STRIP: Array[String] = ["titles", "clans", "party", "progression", "talents", "mastery", "evolution", "runes", "echoes", "pact",
 	"codex", "pets", "town", "relics", "wardrobe", "log"]
 const STAT_ORDER: Array[String] = ["vitality", "strength", "endurance", "agility", "luck", "intelligence"]
 
@@ -47,6 +47,8 @@ var _level: Label
 var _xp_fill: NinePatchRect
 var _xp_text: Label
 var _points: Label
+var _title: Label
+var _power: Label
 var _rows: Dictionary = {}
 var _buttons: Dictionary = {}
 var _strip_buttons: Dictionary = {}
@@ -191,10 +193,15 @@ func _build_header() -> void:
 	_class.position = words + Vector2(0.0, 38.0)
 	_race = _text("", 21, Color("c8a050"))
 	_race.position = words + Vector2(0.0, 66.0)
+	_title = _text("", 18, Color("f4d890"), false)
+	_title.position = words + Vector2(0.0, 10.0)
 	# The level plaque.
 	var badge := art("badge")
 	var badge_at := Vector2(top.x + 430.0, top.y + 22.0)
 	_picture(badge, badge_at)
+	_power = _text("", 16, LIGHT_TEXT)
+	_power.position = badge_at + Vector2(-20.0, badge.get_height() + 8.0)
+	_power.mouse_filter = Control.MOUSE_FILTER_PASS
 	_level = _text("", 22, NAME_GOLD)
 	_level.position = badge_at
 	_level.size = badge.get_size()
@@ -396,6 +403,17 @@ func refresh() -> void:
 	var race := str(_player.appearance.get("race", "human"))
 	_race.text = str(Appearance.RACES.get(race, {}).get("name", race.capitalize()))
 	_level.text = "Lv. %d" % leveling.level
+	var codex: Node = _player.get_parent().get_node_or_null("Codex")
+	var worn: String = str(codex.title) if codex else ""
+	_title.text = worn
+	_title.position.x = _name.position.x + _name.get_combined_minimum_size().x + 14.0
+	_title.add_theme_color_override("font_color", TitleBook.tier_color(int(TitleBook.find(worn).get("tier", 0))).lerp(Color.WHITE, 0.25))
+	var power := PowerRating.of(_player)
+	_power.text = "Power %s  ·  %s" % [TitleBook._thousands(int(power["total"])), PowerRating.grade(int(power["total"]))]
+	var lines: PackedStringArray = []
+	for part: Array in power["parts"]:
+		lines.append("%s: %s" % [part[0], TitleBook._thousands(int(part[1]))])
+	_power.tooltip_text = "Power rating\n" + "\n".join(lines)
 	var full: float = _xp_fill.get_meta("full")
 	if leveling.is_max_level():
 		_xp_fill.size.x = full

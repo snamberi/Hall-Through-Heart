@@ -599,7 +599,98 @@ def door_icon():
     save(img, "door")
 
 
+def small_icons():
+    """24 x 24 icons for the new screens: a laurel crown (titles), a clan
+    banner on its pole, and two figures side by side (the party)."""
+    pics = {
+        "icon_titles": ([
+            "........................",
+            "........................",
+            "........................",
+            "..........o..o..........",
+            ".....o...oYooYo...o.....",
+            "....oYo..oYYYYo..oYo....",
+            "....oYYo.oYYYYo.oYYo....",
+            "....oYYYooYrrYooYYYo....",
+            "....oYYYYYYrrYYYYYYo....",
+            "....oHYYYYYYYYYYYYdo....",
+            "....oHYYYYYYYYYYYYdo....",
+            "....oHHYYYYYYYYYYddo....",
+            "....oooooooooooooooo....",
+            "..gg................gg..",
+            "..ogg..............ggo..",
+            "...ogg............ggo...",
+            "....ogg..........ggo....",
+            ".....oggg......gggo.....",
+            ".......ogggggggggo......",
+            ".........ooooooo........",
+            "........................",
+            "........................",
+            "........................",
+            "........................"], {"o": "2a1a06", "Y": "f2c14e", "H": "fff0b0", "d": "b88a3e", "r": "c83a3a", "g": "5a9a3c"}),
+        "icon_clans": ([
+            "........................",
+            "....oo..................",
+            "....oHo.................",
+            "....oPoooooooooooo......",
+            "....oPoRRRRRRRRRRRo.....",
+            "....oPoRhRRRRRRRRdo.....",
+            "....oPoRhRRYYRRRRdo.....",
+            "....oPoRhRYYYYRRRdo.....",
+            "....oPoRhRRYYRRRRdo.....",
+            "....oPoRhRRYYRRRRdo.....",
+            "....oPoRhRRRRRRRRdo.....",
+            "....oPoRRRRRRRRRRdo.....",
+            "....oPoRRRRddRRRRdo.....",
+            "....oPoRRRdoodRRRdo.....",
+            "....oPoRRdo..odRRdo.....",
+            "....oPooo......oooo.....",
+            "....oPo.................",
+            "....oPo.................",
+            "....oPo.................",
+            "....oPo.................",
+            "...oPPPo................",
+            "...ooooo................",
+            "........................",
+            "........................"], {"o": "200608", "P": "8a6234", "H": "f0d088", "R": "b83a3a", "h": "e06a6a", "d": "7a1a20", "Y": "f2c14e"}),
+        "icon_party": ([
+            "........................",
+            "........................",
+            "........................",
+            "......ooo......ooo......",
+            ".....oHssoo..ooHsso.....",
+            ".....osssso..ossssso....",
+            ".....osssso..ossssso....",
+            "......osso....ossso.....",
+            ".......oo......ooo......",
+            ".....ooBBoo..ooGGoo.....",
+            "....oBBBBBBooGGGGGGo....",
+            "...oLBBBBBBBoGGGGGGGo...",
+            "...oLBBBBBBBoGGGGGGdo...",
+            "...oLBBBBBBBoGGGGGGdo...",
+            "...oLBBBBBBBoGGGGGGdo...",
+            "...ooBBBBBBooGGGGGGoo...",
+            ".....oBBBBo..oGGGGo.....",
+            ".....oBBBBo..oGGGGo.....",
+            ".....oBooBo..oGooGo.....",
+            ".....oBooBo..oGooGo.....",
+            ".....oo..oo..oo..oo.....",
+            "........................",
+            "........................",
+            "........................"], {"o": "1a1008", "H": "f8d0a8", "s": "e0a070", "B": "4a86c0", "L": "9ac8f0", "G": "5a9a3c", "d": "2a6a22"}),
+    }
+    for name, (rows, pal) in pics.items():
+        img = Image.new("RGBA", (24, 24))
+        for y, line in enumerate(rows):
+            for x, ch in enumerate(line):
+                if ch != ".":
+                    img.putpixel((x, y), C(pal[ch]))
+        os.makedirs(OUT, exist_ok=True)
+        img.save(os.path.join(OUT, name + ".png"))
+
+
 def main():
+    small_icons()
     frame()
     sprig()
     vine()

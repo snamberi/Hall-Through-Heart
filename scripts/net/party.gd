@@ -230,7 +230,9 @@ func _on_local_kill(info: Dictionary) -> void:
 func _on_kill_shared(peer: int, xp: int, at: Vector2) -> void:
 	if _player.is_dead() or _instances.is_inside() or _player.global_position.distance_to(at) > SHARE_RANGE:
 		return
-	var share := maxi(1, int(xp * SHARE))
+	# A party member's share is half as much again.
+	var in_party := Clans.current != null and Clans.current.same_party(Net.name_of(peer))
+	var share := maxi(1, int(xp * SHARE * (1.5 if in_party else 1.0)))
 	_player.leveling.add_xp(share, "party")
 	DamageNumber.spawn_text(_player.get_parent(), _player.global_position + Vector2(0, -58), "+%d XP  (%s)" % [share, Net.name_of(peer)], Color(0.45, 0.7, 1.0), 12)
 

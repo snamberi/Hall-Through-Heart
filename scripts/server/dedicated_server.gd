@@ -28,6 +28,7 @@ const FRONT_SECONDS := Vector2(150.0, 320.0)
 var id := ""
 var config: Dictionary = {}
 var world: Dictionary = {}
+var society: SocietyHost
 
 var _day := 1
 var _time := 0.3
@@ -93,6 +94,12 @@ func start(server_id: String) -> void:
 	# joins next.
 	Net.referee.fact_heard.connect(_on_fact)
 	Net.world_ready(world_now)
+	# The server's clans (kept with the world) and its parties.
+	society = SocietyHost.new()
+	society.name = "Society"
+	add_child(society)
+	society.clans.load_data(world.get("clans", {}) if world.get("clans") is Dictionary else {})
+	society.day_of = func() -> int: return _day
 	Net.roster_changed.connect(_on_roster)
 	Net.state_received.connect(_on_state)
 	Net.op_requested.connect(_on_op)
@@ -295,6 +302,8 @@ func save() -> void:
 	world["world"] = {"seed": int(world.get("world", {}).get("seed", config["seed"])), "day": _day, "time": _time}
 	for peer: int in _players:
 		_keep_player(peer)
+	if society:
+		world["clans"] = society.clans.save_data()
 	if ServerStore.save_world(id, world):
 		_last_save = Time.get_unix_time_from_system()
 	else:

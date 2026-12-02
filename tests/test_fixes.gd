@@ -223,15 +223,26 @@ func test_professions_main_and_side(t: TestContext) -> void:
 	t.equal(trades.LIST.size(), 12, "twelve professions to choose from")
 	t.check(not trades.choose("miner", ["miner", "cook"] as Array[String]), "the main can't also be a side")
 	t.check(trades.choose("miner", ["guard", "merchant"] as Array[String]), "one main and two sides")
-	t.equal(trades.max_level("miner"), 15, "the main goes to 15")
-	t.equal(trades.max_level("guard"), 10, "a side goes to 10")
+	t.equal(trades.max_level("miner"), 30, "the main goes to 30")
+	t.equal(trades.max_level("guard"), 20, "a side goes to 20")
 	t.equal(trades.level("cook"), 0, "a profession not taken has no level")
 	var speed_before := player.professions.speed_multiplier("mining")
-	player.professions.add_xp("mining", 100000.0)
-	t.equal(trades.level("miner"), 15, "mining levels the Miner, to the main's cap")
+	for i in 20:
+		player.professions.add_xp("mining", 100000.0)
+	t.equal(trades.level("miner"), 30, "mining levels the Miner, to the main's cap")
+	t.equal(trades.perks_of("miner").size(), 3, "and teaches it its three perks")
 	t.check(player.professions.speed_multiplier("mining") > speed_before + 0.3, "a Miner mines faster")
 	trades._on_kill({"id": "husk", "xp": 100000})
-	t.equal(trades.level("guard"), 10, "putting monsters down levels the Guard, to the side cap")
+	t.equal(trades.level("guard"), 20, "putting monsters down levels the Guard, to the side cap")
+	trades.new_orders(77)
+	t.equal(trades.orders.size(), 3, "a work order a day from each profession")
+	var order: Dictionary = trades.orders[0]
+	var given := Item.create(order["item"], int(order["count"])) if order["item"] != "gold" else null
+	if given:
+		player.inventory.add(given)
+	else:
+		player.inventory.add_gold(int(order["count"]))
+	t.check(trades.fill(0) and trades.orders[0]["done"], "an order is handed in")
 	t.check(player.stats.sources_of("armor").any(func(s: Array) -> bool: return s[0] == "Professions"), "a Guard is tougher, and the ledger says why")
 	var item := Item.create("iron_ingot")
 	var plain: int = maxi(roundi(item.value() * float(player.trade.tier_info()["share"])), 1)
