@@ -57,7 +57,7 @@ side with the old art, tests and a commit.
 - Roofs with shingles and moss, chimneys, window light at night, ivy.
 - Interiors: wooden and stone floors, walls with trim, rugs.
 
-## Phase 8: Props and furniture
+## Phase 8: Props and furniture (done: treasure-chest grades)
 - Barrels, crates and chests (several treasure-chest grades), carts, signposts, fences, tables and benches.
 - Dungeon doors, portals, banners, fire and braziers.
 

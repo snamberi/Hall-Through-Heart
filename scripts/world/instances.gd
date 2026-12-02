@@ -854,6 +854,7 @@ func _add_chest(in_room: Room, cell: Vector2i, level: int, richness: float, on_o
 	# Made first, then given its action: a lambda captures variables when it
 	# is made, so one written inside create() would only ever see null.
 	var chest := Prop.create(Prop.Art.CHEST, in_room.cell_position(cell), 12.0, "Open the chest")
+	chest.set_chest_grade(Prop.grade_for(richness))
 	chest.on_interact = func(_p: Player) -> void:
 		if not chest.get_meta("rolled", false):
 			contents.append_array(Structures.roll_chest(level, richness))

@@ -1464,6 +1464,7 @@ func _tent(cell: Vector2i, key: String, level: int, title: String) -> Prop:
 func _chest(cell: Vector2i, key: String, level: int, richness: float, contents: Array = []) -> Prop:
 	var emptied := chests.has(key) and (chests[key] as Array).is_empty()
 	var chest := Prop.create(Prop.Art.CHEST_OPEN if emptied else Prop.Art.CHEST, _at(cell), 12.0, "Open the chest")
+	chest.set_chest_grade(Prop.grade_for(richness))
 	chest.on_interact = func(_player: Player) -> void:
 		if not chests.has(key):
 			chests[key] = contents if not contents.is_empty() else roll_chest(level, richness)
