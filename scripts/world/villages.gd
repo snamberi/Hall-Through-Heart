@@ -577,12 +577,26 @@ func _build(center: Vector2i) -> Array:
 			spots.append(Vector2i(quarter.x * random.randi_range(4, 6), quarter.y * random.randi_range(16, 19)))
 			if quarter.y > 0 or not castle:
 				spots.append(Vector2i(quarter.x * random.randi_range(14, 17), quarter.y * random.randi_range(13, 16)))
+	# Ground each house's walls hold, so no two houses stand in each other
+	# (a capital's outer ring could come down across an inner house).
+	var house_ground := {}
 	for spot: Vector2i in spots:
 		if true:
 			if absi(spot.x) <= 2 or absi(spot.y) <= 2:
 				continue
 			if castle and spot.x < -3 and spot.y < -13:
 				continue
+			# The walls and the rows the roof rises over (as `used` below).
+			var clash := false
+			for dy in range(-3, 1):
+				for dx in range(-2, 3):
+					if house_ground.has(spot + Vector2i(dx, dy)):
+						clash = true
+			if clash:
+				continue
+			for dy in range(-3, 1):
+				for dx in range(-2, 3):
+					house_ground[spot + Vector2i(dx, dy)] = true
 			var house_key := "house:%d,%d" % [center.x + spot.x, center.y + spot.y]
 			var variant: int = variants[doors.size() % variants.size()]
 			var house := Prop.create_building(building, variant, _at(center + spot), 34.0, "Enter the house", func(_player: Player) -> void:
@@ -595,11 +609,12 @@ func _build(center: Vector2i) -> Array:
 					SaveGame.request_save()
 				, "", people)
 			)
-			doors.append(house.door_spot())
 			if people == "human":
 				HouseStyles.dress(house, tile)
 			else:
 				house.sprite().material = Wind.roof
+			# After the style: an igloo's door is not the house's.
+			doors.append(house.door_spot())
 			add.call(house)
 			# Someone is home: smoke from the chimney.
 			var chimney: Variant = HOUSE_ART.CHIMNEYS.get("%d,%d" % [building, variant])
