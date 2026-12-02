@@ -190,18 +190,21 @@ func party_near() -> Array:
 ## (or a note saying why not).
 func ask(kind: String, op: Dictionary) -> void:
 	if host:
+		# (The name can change after the keeper started: a renamed hero.)
+		host.local_name = my_name()
 		host.request(kind, op, my_name(), Net.my_id() if Net.online() else 0)
 	elif Net.online():
 		Net.sync_ask(kind, op)
 
 
-func found(name: String, tag: String, motto: String, colour: String) -> String:
+func found(name: String, tag: String, motto: String, banner: Variant = {}) -> String:
 	if not my_clan().is_empty():
 		return "You already belong to a clan."
 	if _player and _player.inventory.gold < FOUND_COST:
 		return "Founding a clan costs %d gold." % FOUND_COST
 	_pending_found = true
-	ask("clan", _with_me({"op": "create", "name": name, "tag": tag, "motto": motto, "colour": colour}))
+	var design := ClanBanner.normalize(banner if banner is Dictionary else {"colour": str(banner)})
+	ask("clan", _with_me({"op": "create", "name": name, "tag": tag, "motto": motto, "colour": ClanBanner.COLOURS[design["field"]], "banner": design}))
 	return ""
 
 
@@ -218,6 +221,10 @@ func leave_clan() -> void:
 
 func kick(who: String) -> void:
 	ask("clan", {"op": "kick", "name": who})
+
+
+func set_banner(spec: Dictionary) -> void:
+	ask("clan", {"op": "banner", "banner": ClanBanner.normalize(spec)})
 
 
 func upgrade(id: String) -> void:
@@ -277,9 +284,11 @@ func _on_note(kind: String, data: Dictionary) -> void:
 					_player.inventory.add_gold(-FOUND_COST)
 					_player.inventory.changed.emit()
 				_count("clans_founded")
-				Events.announcement.emit("CLAN FOUNDED", "[%s] %s" % [my_clan().get("tag", ""), my_clan().get("name", "")])
+				fanfare("CLAN FOUNDED", "[%s] %s" % [my_clan().get("tag", ""), my_clan().get("name", "")])
 			elif str(data.get("op", "")) == "join":
-				Events.announcement.emit("YOU JOINED A CLAN", "[%s] %s" % [my_clan().get("tag", ""), my_clan().get("name", "")])
+				fanfare("YOU JOINED A CLAN", "[%s] %s" % [my_clan().get("tag", ""), my_clan().get("name", "")])
+			elif str(data.get("op", "")) == "banner":
+				fanfare("A NEW BANNER", "[%s] %s raises its colours" % [my_clan().get("tag", ""), my_clan().get("name", "")])
 		"invite":
 			var from := str(data.get("from", ""))
 			invites[from] = Time.get_ticks_msec() / 1000.0
@@ -291,10 +300,17 @@ func _on_note(kind: String, data: Dictionary) -> void:
 
 func _take(snapshot: Dictionary) -> void:
 	var level_before := my_clan_level()
+	var id_before := my_clan_id()
+	var members_before: Array = (my_clan().get("members", {}) as Dictionary).keys()
 	clans = (snapshot.get("clans", {}) as Dictionary).duplicate(true) if snapshot.get("clans") is Dictionary else {}
 	parties = (snapshot.get("parties", {}) as Dictionary).duplicate(true) if snapshot.get("parties") is Dictionary else {}
 	if level_before > 0 and my_clan_level() > level_before:
-		Events.announcement.emit("CLAN LEVEL %d" % my_clan_level(), "[%s] %s grows stronger" % [my_clan().get("tag", ""), my_clan().get("name", "")])
+		fanfare("CLAN LEVEL %d" % my_clan_level(), "[%s] %s grows stronger: a new upgrade point" % [my_clan().get("tag", ""), my_clan().get("name", "")])
+	# Someone new under the banner.
+	if id_before != "" and id_before == my_clan_id():
+		for who: String in my_clan().get("members", {}):
+			if not who in members_before and who != my_name():
+				Events.announcement.emit("", "%s joined [%s] %s" % [who, my_clan()["tag"], my_clan()["name"]])
 	_apply()
 	changed.emit()
 
@@ -359,6 +375,58 @@ func _count(stat: String) -> void:
 func _codex_stat(stat: String) -> int:
 	var codex: Codex = _player.get_parent().get_node_or_null("Codex") if _player else null
 	return int(codex.stats.get(stat, 0)) if codex else 0
+
+
+# --- the clan's big moments
+
+## The clan's banner drops in, large, with a heading and a line under it.
+func fanfare(heading: String, line: String) -> void:
+	var clan := my_clan()
+	if clan.is_empty() or not is_inside_tree() or DisplayServer.get_name() == "headless":
+		Events.announcement.emit(heading, line)
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 128
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+	# The world dims for a moment behind it.
+	var dim := ColorRect.new()
+	dim.color = Color(0.03, 0.02, 0.01, 0.0)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(dim)
+	var shade := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	shade.tween_property(dim, "color:a", 0.5, 0.25)
+	shade.tween_interval(3.3)
+	shade.tween_property(dim, "color:a", 0.0, 0.6)
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 6)
+	layer.add_child(box)
+	var banner := BannerView.new(ClanBanner.normalize(clan), 4)
+	banner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(banner)
+	var title := UITheme.heading(heading, 30)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_color_override("font_color", Color("f2c14e"))
+	title.add_theme_constant_override("outline_size", 8)
+	title.add_theme_color_override("font_outline_color", Color(0.06, 0.03, 0.02, 0.95))
+	box.add_child(title)
+	var words := UITheme.label(line, 17, Color("f4ece0"))
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.add_theme_constant_override("outline_size", 6)
+	words.add_theme_color_override("font_outline_color", Color(0.06, 0.03, 0.02, 0.95))
+	box.add_child(words)
+	box.reset_size()
+	var view := box.get_viewport_rect().size
+	var rest := Vector2((view.x - box.size.x) / 2.0, view.y * 0.12).round()
+	box.position = rest - Vector2(0.0, 260.0)
+	Audio.play("level_up", -4.0)
+	var drop := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	drop.tween_property(box, "position", rest, 0.55).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	drop.tween_interval(3.2)
+	drop.tween_property(box, "modulate:a", 0.0, 0.6)
+	drop.tween_callback(layer.queue_free)
 
 
 # --- the invitation card

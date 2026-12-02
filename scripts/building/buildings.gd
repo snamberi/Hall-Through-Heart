@@ -19,6 +19,7 @@ const KINDS := {
 	"chair": {"item": "chair", "decor": Prop.Decor.CHAIR, "solid": 0.0},
 	"candles": {"item": "candles", "decor": Prop.Decor.CANDLES, "solid": 0.0, "light": true},
 	"wall_banner": {"item": "wall_banner", "decor": Prop.Decor.BANNER, "solid": 6.0},
+	"clan_banner": {"item": "clan_banner", "decor": Prop.Decor.BANNER, "solid": 6.0},
 	"barrel": {"item": "barrel", "decor": Prop.Decor.BARREL, "solid": 10.0},
 	"crate": {"item": "crate", "decor": Prop.Decor.CRATE, "solid": 10.0},
 	"stone_statue": {"item": "stone_statue", "decor": Prop.Decor.STATUE, "solid": 14.0},
@@ -853,6 +854,8 @@ func _spawn(record: Dictionary) -> void:
 			view.changed.connect(func() -> void: prop.prompt_text = name_of.call())
 		if record["kind"] == "waygate" and not in_room:
 			_spawn_waygate(prop, record)
+		if record["kind"] == "clan_banner":
+			_spawn_clan_banner(prop, record)
 		if record["kind"] == "root_hollow":
 			prop.prompt_text = "Open the root hollow"
 			prop.on_interact = func(_player: Player) -> void: Events.storage_opened.emit(record)
@@ -924,6 +927,31 @@ func rejoin_runs() -> void:
 
 ## A waygate joins the waystones as a stone already awake, named for the
 ## player's base, and travels like one.
+## A clan banner on its pole: raised with the placer's clan's design.
+func _spawn_clan_banner(prop: Prop, record: Dictionary) -> void:
+	if not record.has("banner") and Clans.current and not Clans.current.my_clan().is_empty():
+		record["banner"] = ClanBanner.normalize(Clans.current.my_clan())
+		record["tag"] = Clans.current.my_clan()["tag"]
+	prop.sprite().visible = false
+	var stand := ClanBannerStand.new()
+	stand.record = record
+	prop.add_child(stand)
+	var prompt := func() -> String:
+		return "Raise your clan's banner here" + ((" ([%s] now)" % record["tag"]) if record.has("tag") else "")
+	prop.prompt_text = prompt.call()
+	prop.on_interact = func(_player: Player) -> void:
+		var clan: Dictionary = Clans.current.my_clan() if Clans.current else {}
+		if clan.is_empty():
+			Events.announcement.emit("", "Join or found a clan to raise its banner.")
+			return
+		record["banner"] = ClanBanner.normalize(clan)
+		record["tag"] = clan["tag"]
+		stand.show_design()
+		prop.prompt_text = prompt.call()
+		Audio.play("level_up", -12.0)
+		SaveGame.request_save()
+
+
 func _spawn_waygate(prop: Prop, record: Dictionary) -> void:
 	var stones: Waystones = get_parent().get_node_or_null("Waystones")
 	if stones == null:
@@ -1035,7 +1063,7 @@ func _use(player: Player, record: Dictionary) -> void:
 ## Home comfort: furnishings near a bed, each kind counted once (two
 ## chairs), make a home: two points a level, up to COMFORT_MAX.
 const COMFORT := {"rug": 1.0, "bookshelf": 1.0, "potted_plant": 1.0, "dining_table": 1.0, "chair": 1.0, "candles": 1.0,
-	"wall_banner": 1.0, "stone_statue": 1.0, "brazier": 1.0, "fireplace": 2.0, "cupboard": 1.0, "flower_bed": 1.0, "bench": 1.0,
+	"wall_banner": 1.0, "clan_banner": 1.0, "stone_statue": 1.0, "brazier": 1.0, "fireplace": 2.0, "cupboard": 1.0, "flower_bed": 1.0, "bench": 1.0,
 	"fountain": 2.0, "trophy_stand": 1.0, "stone_planter": 1.0, "torch": 0.5, "lantern_post": 1.0, "chest": 0.5, "table": 0.5}
 const COMFORT_MAX := 5
 const COMFORT_REACH := 7.0

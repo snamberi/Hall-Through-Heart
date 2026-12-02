@@ -48,6 +48,7 @@ var _xp_fill: NinePatchRect
 var _xp_text: Label
 var _points: Label
 var _title: Label
+var _clan_banner: BannerView
 var _power: Label
 var _rows: Dictionary = {}
 var _buttons: Dictionary = {}
@@ -208,7 +209,8 @@ func _build_header() -> void:
 	_level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_level.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	# The experience bar.
-	var bar := Rect2(badge_at + Vector2(badge.get_width() + 18.0, 10.0), Vector2(inner.end.x - badge_at.x - badge.get_width() - 34.0, 20.0))
+	# (Room is left at the right end for the clan's banner.)
+	var bar := Rect2(badge_at + Vector2(badge.get_width() + 18.0, 10.0), Vector2(inner.end.x - badge_at.x - badge.get_width() - 34.0 - ClanBanner.W * 2 - 12.0, 20.0))
 	_patch("xp_back", bar, 6)
 	_xp_fill = _patch("xp_fill", Rect2(bar.position + Vector2(4.0, 4.0), Vector2(0.0, bar.size.y - 8.0)), 4)
 	_xp_fill.set_meta("full", bar.size.x - 8.0)
@@ -218,6 +220,12 @@ func _build_header() -> void:
 	_xp_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_points = _text("", 15, NAME_GOLD)
 	_points.position = bar.position + Vector2(0.0, 24.0)
+	# The clan's banner hangs at the right end of the header.
+	_clan_banner = BannerView.new({}, 2)
+	_clan_banner.position = Vector2(inner.end.x - ClanBanner.W * 2 - 8.0, top.y - 6.0)
+	_clan_banner.size = Vector2(ClanBanner.W, ClanBanner.H) * 2
+	_clan_banner.visible = false
+	_body.add_child(_clan_banner)
 	# A gold rule under the header.
 	var rule := ColorRect.new()
 	rule.color = Color("b88a3e")
@@ -408,6 +416,11 @@ func refresh() -> void:
 	_title.text = worn
 	_title.position.x = _name.position.x + _name.get_combined_minimum_size().x + 14.0
 	_title.add_theme_color_override("font_color", TitleBook.tier_color(int(TitleBook.find(worn).get("tier", 0))).lerp(Color.WHITE, 0.25))
+	var clan: Dictionary = Clans.current.my_clan() if Clans.current else {}
+	_clan_banner.visible = not clan.is_empty()
+	if not clan.is_empty():
+		_clan_banner.spec = ClanBanner.normalize(clan)
+		_clan_banner.tooltip_text = "[%s] %s  ·  clan level %d" % [clan["tag"], clan["name"], int(clan["level"])]
 	var power := PowerRating.of(_player)
 	_power.text = "Power %s  ·  %s" % [TitleBook._thousands(int(power["total"])), PowerRating.grade(int(power["total"]))]
 	var lines: PackedStringArray = []

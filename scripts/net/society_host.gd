@@ -57,16 +57,17 @@ func request(kind: String, op: Dictionary, who: String, peer: int = 0) -> String
 				_send_invite(str(op.get("to", "")), who)
 		_:
 			return ""
-	if problem != "":
-		_tell(peer, who, "refused", {"text": problem})
-	elif str(op.get("op", "")) in ["create", "join", "leave", "kick", "upgrade", "accept"]:
-		_tell(peer, who, "done", {"kind": kind, "op": op.get("op", "")})
+	# How things stand goes out first, so a "done" lands on the new state.
 	# Small, frequent things (experience given, power) do not need telling
 	# everyone at once; the next change carries them.
-	if not str(op.get("op", "")) in ["xp", "power"] or kind == "clan" and _level_changed():
+	if problem == "" and (not str(op.get("op", "")) in ["xp", "power"] or kind == "clan" and _level_changed()):
 		_broadcast()
 	else:
 		changed.emit()
+	if problem != "":
+		_tell(peer, who, "refused", {"text": problem})
+	elif str(op.get("op", "")) in ["create", "join", "leave", "kick", "upgrade", "accept", "banner"]:
+		_tell(peer, who, "done", {"kind": kind, "op": op.get("op", "")})
 	return problem
 
 

@@ -113,6 +113,7 @@ func handle(op: Dictionary, who: String, day: int = 1) -> String:
 			var id := str(_next)
 			_next += 1
 			clans[id] = {"id": id, "name": name, "tag": tag, "motto": str(op.get("motto", "")).left(60), "colour": colour,
+				"banner": ClanBanner.normalize(op.get("banner", {"colour": colour})),
 				"leader": who, "founded": day, "level": 1, "xp": 0, "upgrades": {}, "members": {}}
 			_add_member(id, who, op, day)
 			return ""
@@ -173,6 +174,12 @@ func handle(op: Dictionary, who: String, day: int = 1) -> String:
 			if rank >= int(UPGRADES[up]["max"]):
 				return "%s is at its highest rank." % UPGRADES[up]["name"]
 			clan["upgrades"][up] = rank + 1
+			return ""
+		"banner":
+			if mine == "" or clans[mine]["leader"] != who:
+				return "Only the founder can change the banner."
+			clans[mine]["banner"] = ClanBanner.normalize(op.get("banner", {}))
+			clans[mine]["colour"] = ClanBanner.COLOURS[clans[mine]["banner"]["field"]]
 			return ""
 		"motto":
 			if mine == "" or clans[mine]["leader"] != who:

@@ -84,3 +84,24 @@ func test_clans_in_game(t: TestContext) -> void:
 	menus.open("party")
 	await main.get_tree().process_frame
 	t.check(menus.open_id() == "party", "the party screen opens")
+
+
+func test_clan_banners(t: TestContext) -> void:
+	var old := ClanBanner.normalize({"colour": "4a86c0"})
+	t.equal(old["field"], "sky", "an old clan's colour becomes its banner's cloth")
+	var random := RandomNumberGenerator.new()
+	random.seed = 7
+	for i in 12:
+		var spec := ClanBanner.random_spec(random)
+		var frames := ClanBanner.frames(spec)
+		t.check(frames.size() == ClanBanner.FRAMES and (frames[0] as Texture2D).get_size() == Vector2(ClanBanner.W, ClanBanner.H), "banner %d is drawn in %d frames" % [i, ClanBanner.FRAMES])
+	var image := ClanBanner.draw(ClanBanner.normalize({"field": "crimson", "emblem": "skull", "emblem_colour": "snow"}))
+	t.check(image.get_pixel(18, 23).a > 0.0, "the cloth is there")
+	var ledger := ClanLedger.new()
+	ledger.handle({"op": "create", "name": "Banner Test", "tag": "BT", "banner": {"shape": "point", "field": "navy", "emblem": "wolf"}}, "Ada")
+	var id := ledger.clan_of("Ada")
+	t.equal(ledger.clans[id]["banner"]["emblem"], "wolf", "a clan keeps the banner it was founded with")
+	ledger.handle({"op": "join", "id": id}, "Bo")
+	t.check(ledger.handle({"op": "banner", "banner": {"emblem": "crown"}}, "Bo") != "", "only the founder changes it")
+	t.equal(ledger.handle({"op": "banner", "banner": {"emblem": "crown", "field": "plum"}}, "Ada"), "", "the founder does")
+	t.equal(ledger.clans[id]["banner"]["emblem"], "crown", "and it changes")

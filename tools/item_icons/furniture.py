@@ -284,6 +284,25 @@ def wall_banner():
     return icon
 
 
+@item("clan_banner")
+def clan_banner():
+    # A clan's standard: a tall pole with a spear tip, a red banner with a
+    # gold trim and a pale crossed-swords mark, and an iron foot.
+    icon = Icon()
+    icon.rect((15, 1, 17, 30), ramp(DARK_WOOD))
+    icon.poly([(14, 3), (16, 0), (18, 3)], ramp(STEEL))
+    icon.rect((5, 4, 27, 6), ramp(DARK_WOOD))
+    icon.poly([(7, 6), (25, 6), (25, 22), (16, 26), (7, 22)], ramp(CLOTH_RED))
+    icon.line([(8, 7), (8, 22)], 1, ramp(GOLD))
+    icon.line([(24, 7), (24, 22)], 1, ramp(GOLD))
+    icon.line([(8, 22), (16, 25)], 1, ramp(GOLD))
+    icon.line([(16, 25), (24, 22)], 1, ramp(GOLD))
+    icon.line([(11, 10), (21, 19)], 1, ramp(WHITE))
+    icon.line([(21, 10), (11, 19)], 1, ramp(WHITE))
+    icon.rect((12, 28, 21, 30), ramp(DARK_IRON))
+    return icon
+
+
 @item("weapon_rack")
 def weapon_rack():
     # A wooden rack holding a sword, a spear and an axe upright.

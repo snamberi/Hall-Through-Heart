@@ -12,7 +12,7 @@ var _leave_armed := false
 var _name_edit: LineEdit
 var _tag_edit: LineEdit
 var _motto_edit: LineEdit
-var _colour := ClanLedger.COLOURS[0]
+var _banner: Dictionary = ClanBanner.random_spec()
 ## What has been typed in the form, kept while the screen redraws.
 var _typed := {"name": "", "tag": "", "motto": ""}
 
@@ -68,7 +68,7 @@ func _outside(clans: Clans) -> void:
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_body.add_child(columns)
 	# Every clan, strongest first.
-	var list_panel := _panel(columns, Vector2(560.0, 470.0))
+	var list_panel := _panel(columns, Vector2(470.0, 470.0))
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 8)
 	list_panel.add_child(list)
@@ -85,12 +85,17 @@ func _outside(clans: Clans) -> void:
 		var clan: Dictionary = clans.clans[ranked[index]["id"]]
 		rows.add_child(_clan_row(clan, index + 1, true))
 	# Founding a clan.
-	var form_panel := _panel(columns, Vector2(380.0, 470.0))
+	var form_panel := _panel(columns, Vector2(600.0, 470.0))
+	var form_scroll := ScrollContainer.new()
+	form_scroll.custom_minimum_size = Vector2(580.0, 470.0)
+	form_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	form_panel.add_child(form_scroll)
 	var form := VBoxContainer.new()
-	form.add_theme_constant_override("separation", 8)
-	form_panel.add_child(form)
+	form.add_theme_constant_override("separation", 6)
+	form.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	form_scroll.add_child(form)
 	form.add_child(UITheme.strong("Found a clan", 18, UITheme.HEADING))
-	form.add_child(UITheme.paragraph("You lead it: you spend its upgrade points and can cast members out. Costs %d gold." % Clans.FOUND_COST, 340.0, 14))
+	form.add_child(UITheme.paragraph("You lead it: you spend its upgrade points, design its banner and can cast members out. Costs %d gold." % Clans.FOUND_COST, 540.0, 14))
 	form.add_child(UITheme.label("Name", 13, UITheme.DIM))
 	_name_edit = _field("The Ember Oath", 24, "name")
 	form.add_child(_name_edit)
@@ -100,30 +105,15 @@ func _outside(clans: Clans) -> void:
 	form.add_child(UITheme.label("Motto", 13, UITheme.DIM))
 	_motto_edit = _field("We burn together.", 60, "motto")
 	form.add_child(_motto_edit)
-	form.add_child(UITheme.label("Banner colour", 13, UITheme.DIM))
-	var swatches := HBoxContainer.new()
-	swatches.add_theme_constant_override("separation", 6)
-	form.add_child(swatches)
-	for colour: String in ClanLedger.COLOURS:
-		var swatch := Button.new()
-		swatch.custom_minimum_size = Vector2(32.0, 32.0)
-		swatch.toggle_mode = true
-		swatch.button_pressed = colour == _colour
-		var face := StyleBoxFlat.new()
-		face.bg_color = Color(colour)
-		face.border_color = Color("f2c14e") if colour == _colour else Color("1a1008")
-		face.set_border_width_all(3 if colour == _colour else 1)
-		for state in ["normal", "hover", "pressed", "focus"]:
-			swatch.add_theme_stylebox_override(state, face)
-		swatch.pressed.connect(func() -> void:
-			_colour = colour
-			refresh())
-		swatches.add_child(swatch)
+	form.add_child(UITheme.label("Banner", 13, UITheme.DIM))
+	var editor := BannerEditor.new(_banner)
+	editor.changed.connect(func(spec: Dictionary) -> void: _banner = spec)
+	form.add_child(editor)
 	var note := UITheme.label(clans.last_note, 13, UITheme.BAD)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	form.add_child(note)
 	var found := UITheme.primary_button("Found clan  ·  %d gold" % Clans.FOUND_COST, func() -> void:
-		var problem := clans.found(_name_edit.text, _tag_edit.text, _motto_edit.text, _colour)
+		var problem := clans.found(_name_edit.text, _tag_edit.text, _motto_edit.text, _banner)
 		if problem != "":
 			clans.last_note = problem
 			refresh(), 260.0)
@@ -136,11 +126,14 @@ func _outside(clans: Clans) -> void:
 
 func _inside(clans: Clans) -> void:
 	var clan := clans.my_clan()
-	_body.add_child(_banner(clan, clans))
+	_body.add_child(_clan_header(clan, clans))
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
 	_body.add_child(tabs)
-	for pair: Array in [["members", "Members"], ["upgrades", "Upgrades"], ["rankings", "Power rankings"], ["others", "Other clans"]]:
+	var pages: Array = [["members", "Members"], ["upgrades", "Upgrades"], ["rankings", "Power rankings"], ["others", "Other clans"]]
+	if clans.is_leader():
+		pages.append(["banner", "Banner"])
+	for pair: Array in pages:
 		var id: String = pair[0]
 		var tab := UITheme.tab(pair[1], func() -> void:
 			_tab = id
@@ -173,9 +166,11 @@ func _inside(clans: Clans) -> void:
 			_rankings(holder, clans, clans.my_clan_id())
 		"others":
 			_others(holder, clans)
+		"banner":
+			_banner_page(holder, clan, clans)
 
 
-func _banner(clan: Dictionary, clans: Clans) -> PanelContainer:
+func _clan_header(clan: Dictionary, clans: Clans) -> PanelContainer:
 	var banner := PanelContainer.new()
 	banner.add_theme_stylebox_override("panel", UITheme.card("card_selected", 12))
 	var row := HBoxContainer.new()
@@ -294,6 +289,22 @@ func _others(holder: VBoxContainer, clans: Clans) -> void:
 		rows.add_child(UITheme.label("No other clans yet.", 15, UITheme.DIM))
 
 
+func _banner_page(holder: VBoxContainer, clan: Dictionary, clans: Clans) -> void:
+	var editing := ClanBanner.normalize(clan)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	holder.add_child(row)
+	var editor := BannerEditor.new(editing)
+	editor.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	editor.changed.connect(func(spec: Dictionary) -> void: editing = spec)
+	row.add_child(editor)
+	var save := UITheme.primary_button("Raise this banner", func() -> void:
+		clans.set_banner(editing)
+		Audio.play("level_up", -10.0), 180.0)
+	save.size_flags_vertical = Control.SIZE_SHRINK_END
+	row.add_child(save)
+
+
 # --- pieces
 
 func _clan_row(clan: Dictionary, rank: int, joinable: bool, mine: bool = false) -> PanelContainer:
@@ -325,29 +336,11 @@ func _clan_row(clan: Dictionary, rank: int, joinable: bool, mine: bool = false) 
 	return card
 
 
-## A clan's banner: a pennant in its colour with its tag.
+## A clan's banner, waving, at a whole-number zoom.
 func _flag(clan: Dictionary, side: float) -> Control:
-	var flag := Panel.new()
-	flag.custom_minimum_size = Vector2(side, side)
-	var face := StyleBoxFlat.new()
-	face.bg_color = Color(str(clan.get("colour", "b83a3a")))
-	face.border_color = Color("e0b060")
-	face.set_border_width_all(2)
-	face.corner_radius_bottom_left = int(side / 3.0)
-	face.corner_radius_bottom_right = int(side / 3.0)
-	flag.add_theme_stylebox_override("panel", face)
-	var tag := Label.new()
-	tag.text = str(clan.get("tag", ""))
-	tag.set_anchors_preset(Control.PRESET_FULL_RECT)
-	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	tag.add_theme_font_override("font", UITheme.bold())
-	tag.add_theme_font_size_override("font_size", int(side * 0.32))
-	tag.add_theme_color_override("font_color", Color("fff4e0"))
-	tag.add_theme_constant_override("outline_size", 4)
-	tag.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
-	flag.add_child(tag)
-	return flag
+	var view := BannerView.new(ClanBanner.normalize(clan), 1 if side < 50.0 else 2)
+	view.tooltip_text = "[%s] %s" % [clan.get("tag", ""), clan.get("name", "")]
+	return view
 
 
 func _panel(parent: Control, minimum: Vector2) -> PanelContainer:
@@ -375,7 +368,7 @@ func _field(hint: String, longest: int, key: String = "") -> LineEdit:
 		edit.text_changed.connect(func(text: String) -> void: _typed[key] = text)
 	edit.placeholder_text = hint
 	edit.max_length = longest
-	edit.custom_minimum_size = Vector2(320.0, 34.0)
+	edit.custom_minimum_size = Vector2(300.0, 32.0)
 	return edit
 
 
