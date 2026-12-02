@@ -1,0 +1,136 @@
+# Hall Through Heart: what the game has
+
+A list of every system in the game as it stands, grouped by area. When a
+feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
+
+## Character
+- **Character creation:**
+  - 9 classes: Adventurer, Warrior, Guardian, Ranger, Assassin, Mage, Spellblade, Necromancer, Spellcaster. Each has a starter kit, a class tree, class XP and class abilities.
+  - 14 races: Human, Elf, Dwarf, Orc, Goblin, Slime, Undead, Demonkin, Beastkin, Lizardfolk, Fairy, Stoneborn, Vampire, Merfolk. Each has strong buffs, drawbacks and a unique mechanic.
+  - 10 designs per race, plus clothes, hair, wear, body, face and real skin tones.
+  - You also pick your professions here.
+- **Levels 1 to 1200:**
+  - 5 attribute points per level (Strength, Vitality, Agility, Luck, Intelligence, Endurance).
+  - A talent point every 2 levels; points can be reset at the Sanctuary for gold.
+  - Death costs a share of your XP.
+- **Progression:** five Acts with features opening at milestones from level 25 to 1200 (two per milestone). The Progression page shows every unlock, and an "unlock card" pops up when you reach one.
+- **Passive talent tree:** a large web around the Awakened Heart (opens at 75).
+- **Second class:** opens at 425.
+- **Race evolution:** opens at 625. Stages per race path, each with new looks, powers and passives.
+- **Weapon mastery:** every weapon item has its own mastery track up to 600, with milestone passives. Weapon awakening opens at 1025.
+- **Power rating:** one number built from level, attributes, talents, gear, combat stats, mastery, class rank and evolution. It has a breakdown and a grade (Fledgling to Mythic).
+- **Titles:** 69 titles from achievements, levels, power, professions, clans and parties.
+  - Each title has a tier (common to mythic) and a small bonus while worn.
+  - It has its own Titles screen, and the worn title shows on the hub and HUD.
+- **Ego:** the gauge, the crown, the aura and its dread (375).
+- **Echoes:** devour what you defeat, name it, wear its echo (775).
+- **The Pact:** the chapel, the System window, Trials of the Pact, Gates with hunter ranks E to S (725).
+- **Shadows:** the Vigil, Shade Sovereigns raising shadows (825).
+- **Flight Awakening:** Puzzlementson's 10 puzzles, the Trial of Panic, wings and flight (925).
+
+## Combat
+- **Real-time action combat:**
+  - 8-direction movement, dash, sprint, parry, finishers.
+  - Shield blocking, combos, hit squash.
+  - Damage numbers, crits, status effects (burn, poison, bleed, chill).
+- **Weapons:** swords, katana, greatswords, axes, daggers, spears, halberds, bows, staves (which shoot magic) and many legendary uniques. Each weapon type has its own animations and its own ability set.
+- **Abilities:**
+  - Per-weapon ability sets; Tab switches to universal abilities unlocked by level.
+  - A third tab for class abilities.
+  - Relic powers and belts.
+- **Combat styles:** 6 styles taught by rare teachers, fists by default (25).
+- **Magic:** 5 schools (Pyromancy, Stormcalling, Shadowcraft, Radiance, Cryomancy) with 4 spells each, taken up at the Altar of Magic (250).
+- **Enemies:**
+  - 75 kinds of monsters and animals.
+  - Ranks: normal, elite, champion, miniboss, boss.
+  - Modifiers, factions that learn how you fight and adapt, wolf packs with alphas, named marks.
+- **Bosses:**
+  - 22 bosses with two-phase fights and world boss arenas (575).
+  - The Sword Keeper and the mythic sword (975).
+  - Wave bosses, minibosses, the Corpse of Roots.
+- **PvP:** server option; never against your own party.
+- **Hardcore mode** and difficulty levels.
+
+## Items and gear
+- **523 items,** each with its own drawn icon.
+- **Rarity:** common to mythic gear, with rarity drops opening by level. Every material has one fixed rarity: stone and wood are common, iron uncommon, up to mythic heartstone.
+- **Equipment:** armour that shows on the character by tier and rarity, and item sets with set bonuses.
+- **Improving gear:** gems and sockets (275), runes and infusions (675), enchanting, gold upgrades, salvaging.
+- **Trinkets and artifacts:** accessory slots, and artifacts that grow through 3 levels (675).
+- **Relics:** the relic bag (425). Legendary drops open at 475; mythic gear drops and can be crafted from 1025.
+- **Inventory:**
+  - 100+ slots, backpacks, and the material satchel.
+  - Junk marking, locking, bulk sell and delete, sorting, loadouts.
+  - Chests with 250 slots.
+- **Crafting and cooking:**
+  - A furnace with coal, smelting, and crafted gear made at your level.
+  - Cooking with food buffs and potions.
+
+## Professions and skills
+- **10 skills to level 100:** mining, woodcutting, herbalism, fishing, building, blacksmithing, alchemy, cooking, enchanting, salvaging.
+- **12 professions:** Miner, Woodcutter, Herbalist, Fisher, Cook, Smith, Craftsman, Alchemist, Guard, Hunter, Merchant, Farmer.
+  - One main profession (to level 30) and two side professions (to level 20; sides wake at 175).
+  - Each levels by doing its work and gives bonuses every level.
+  - **Perks:** 3 named perks per profession, at levels 10, 20 and 30.
+  - **Daily work orders:** one order a day per profession, for its goods, paying profession XP and gold.
+
+## World
+- **Endless world:**
+  - Generated land with biomes, raised ground, cliffs, rivers, lakes and islands.
+  - Weather fronts: rain, thunder, snow, blizzards, sandstorms, ash.
+  - A day and night cycle with blood moons, and seasons that turn the leaves.
+- **Land level:** monsters get stronger the further out you go (distance by level).
+- **Places:**
+  - Villages: human, elf and dwarf, with 15 house types each, plus castles with kings, guards and capitals.
+  - Goblin camps, ruins, shrines, caves, lairs, void portals, sealed crypts and dungeons (225), boss arenas.
+  - Watchtowers, graveyards, standing stones, farmsteads, libraries, dojos, shipwrecks.
+  - Fallen colossi, broken arches, the Altar of Magic, the Sky Shrine, and Saint Lull's House (625).
+- **Travel:** roads with signposts, waystones (125), boats and islands (325), mounts (275).
+- **Living world:**
+  - Treasure maps (125), bounties and named marks (175), festivals and the blood-moon bazaar (375).
+  - Caravans to escort (775), Heartroots to wake and bind (875), oaths at village stones (875).
+  - The Heart Rift (925).
+- **Story:** written lore for every monster and place, a quest book of about 400 quests in chapters, and lesson quests that teach each feature as it opens.
+
+## Building and home
+- **Build mode (25):** walls, floors and furniture, beds and a home to recall to, chests, enterable houses and manors.
+- **Farming (75):** plots, seeds and scarecrows. Animal farming (325): lures, pens, breeding and young.
+- **Settlements:**
+  - Settlers recruited to your base, with raids against it (475).
+  - Village projects (525) and root-tech machines (525).
+- **Pets** that level and fight beside you (225); a monster town for named monsters (825).
+
+## Playing together
+- **LAN and online play:** host or join, discovery, a shared world and clock, chat, and shared loot, chests, monsters and bosses.
+- **Dedicated servers:** a server manager with backups, auto-restart, a tray manager, logs and passwords.
+- **Clans:**
+  - Every clan on the server in power rankings. Found one for 500 gold or join one.
+  - You stay a member until you leave or the founder casts you out, even while offline.
+  - 5% of your kill XP goes to the clan. Clans level to 50 and buy 8 kinds of upgrades for all members (damage, HP, gold, XP, armour, magic find, speed, magic).
+  - Members list with power and XP given. You can browse other clans.
+- **Parties:**
+  - Quick-invite anyone on the server, up to 5 per party.
+  - Each member fighting near you gives +10% XP (up to +40%), and members share more of each other's kills.
+  - Party members cannot hurt each other. Clan tags and green party names show on name plates.
+
+## Interface
+- **Heartwood style:** a dark carved-wood and gold look used on every screen. The six older styles can still be picked in Settings.
+- **Menu hub:**
+  - Portrait, name, title, class, race, level, XP and power.
+  - The six attributes with + buttons.
+  - Ten big buttons for the main screens, and a strip for every other screen.
+- **Quest book:** chapters, lessons, a tree view and a tracker. Also a map with waypoints and pins, the codex, bestiary and achievements, a log, and the wardrobe.
+- **Controls and access:**
+  - Phone and touch controls, gamepad support and rebindable keys.
+  - Accessibility: text scale, high contrast, reduced flashes.
+- **Settings:** graphics presets, performance options and photo mode.
+- **Dev mode:** "/" opens a command console with tp, locate, summon, boss, give, gold, xp, level, heal, god, speed, kill, time, weather, unlock and pos. Tab completes and Up/Down recalls earlier commands.
+
+## Art and feel
+- **Pixel art:** hand-drawn monsters, animals, items, props, trees and buildings at whole-pixel scale.
+- **Effects:**
+  - Animated fire props and water with reflections, waves and shore foam.
+  - Wind and tree sway, falling leaves, weather particles.
+  - Light and shadows, fight marks, loot beams.
+- **Sound:** creature sounds and footsteps.
+- **Platforms:** Windows and Android export presets.
