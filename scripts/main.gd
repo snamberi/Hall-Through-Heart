@@ -214,6 +214,11 @@ func _ready() -> void:
 	var feel := FeelFX.new()
 	add_child(feel)
 	feel.setup(_player)
+	# The hit streak, on the right of the screen.
+	var combo := ComboMeter.new()
+	combo.name = "ComboMeter"
+	add_child(combo)
+	combo.setup(_player)
 	ambience.setup(_player, _world, _day_night)
 	var life := AmbientLife.new()
 	life.name = "AmbientLife"

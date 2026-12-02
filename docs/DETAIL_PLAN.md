@@ -5,7 +5,7 @@ phase takes one area of the game, adds detail and adds "juice" (feedback that
 makes actions feel good). Each phase ends with tests, in-game captures and a
 commit.
 
-## Phase 1: Clans and banners
+## Phase 1: Clans and banners (done)
 - **Pixel banners** (32 x 44, drawn at whole-pixel scale):
   - 6 shapes, 16 cloth colours, 12 divisions (per pale, chevron, quartered, checky, ...) with a second colour.
   - 28 hand-drawn emblems in any colour, 4 trims, 5 pole tops.
@@ -14,7 +14,7 @@ commit.
 - **Banners everywhere:** clan lists, the clan page, rankings, the hub, and a placeable clan banner in the world (craftable).
 - **Clan moments:** a level-up fanfare with the banner, and a member joining announced to the clan.
 
-## Phase 2: Combat feel
+## Phase 2: Combat feel (done)
 - Hit stop on heavy blows, impact frames and white flashes, directional knockback dust, screen shake tuned per weapon.
 - Weapon trails per weapon type and rarity. Crit and kill sounds stacked with pitch variety.
 - Combo counter with escalating feedback, finisher slow-motion, boss stagger bars.
