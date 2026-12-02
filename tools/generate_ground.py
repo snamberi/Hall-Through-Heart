@@ -431,6 +431,221 @@ def paint_grass(tile, field, kind, variant):
                 tile.darken(x + 1, y + 2)
 
 
+def _scatter_leaf(tile, x, y, colours, lit):
+    """A fallen leaf, 3 px long, lying at one of four angles."""
+    r = tile.r
+    shape = r.choice((((0, 0), (1, 0), (2, 0)), ((0, 0), (1, 1), (2, 1)), ((0, 1), (1, 0), (2, 0)), ((0, 0), (0, 1), (1, 1))))
+    c = r.choice(colours)
+    for k, (dx, dy) in enumerate(shape):
+        tile.put(x + dx, y + dy, lit if k == 0 else c)
+    tile.darken(x + shape[-1][0], y + shape[-1][1] + 1, 0.75)
+
+
+def paint_forest_floor(tile, field, variant):
+    """Gloomwood: the floor of a dark wood, not a lawn. Leaf litter in
+    browns and dull greens over dark soil, cushions of moss, the odd twig;
+    featured tiles add a fern, a toadstool cluster, a mossy root or a
+    rotting log end."""
+    t = tile.t
+    r = tile.r
+    lawn_fill(tile, field, seed=variant + 11)
+    leaves = [(74, 60, 38, 255), (92, 72, 44, 255), (58, 70, 44, 255), (104, 84, 50, 255)]
+    for _ in range(26):
+        x, y = tile.spot(2, N - 4)
+        _scatter_leaf(tile, x, y, leaves, (132, 108, 66, 255))
+    # Moss cushions: soft rounded mounds, brighter than the ground.
+    for _ in range(r.randrange(0, 2)):
+        cx, cy = tile.spot(7, N - 8)
+        for dy in range(-3, 4):
+            for dx in range(-4, 5):
+                e = (dx / 4.5) ** 2 + (dy / 3.5) ** 2
+                # A soft, ragged edge, not a disc.
+                if e <= 1.0 and (e < 0.55 or BAYER4[(cy + dy) % 4][(cx + dx) % 4] < 7):
+                    tile.put(cx + dx, cy + dy, mix(t[3], t[4], 0.5) if dx + dy < -2 else mix(t[2], t[3], 0.6))
+        for dx in range(-2, 3):
+            tile.darken(cx + dx, cy + 4, 0.8)
+    for _ in range(2):
+        x, y = tile.spot(4, N - 10)
+        for k in range(r.randrange(4, 7)):
+            tile.put(x + k, y + (k // 3), (70, 52, 36, 255))
+    if variant >= 6:
+        feature = variant % 4
+        x, y = tile.spot(12, N - 12)
+        if feature == 0:
+            # A fern: fronds fanning out from one point.
+            for a in range(5):
+                ang = math.pi * (1.1 + a * 0.2)
+                for k in range(1, 8):
+                    fx, fy = x + int(round(math.cos(ang) * k)), y + int(round(math.sin(ang) * k * 0.7))
+                    tile.put(fx, fy, t[4] if k > 5 else t[3])
+                    if k % 2 == 0:
+                        tile.put(fx, fy + 1, t[3])
+        elif feature == 1:
+            for dx, dy in ((0, 0), (4, 1), (2, 3)):
+                tile.put(x + dx, y + dy, (182, 150, 110, 255))
+                tile.put(x + dx + 1, y + dy, (150, 118, 84, 255))
+                tile.put(x + dx, y + dy + 1, (224, 212, 190, 255))
+        elif feature == 2:
+            root(tile, x - 6, y, 16, [(40, 30, 22, 255), (64, 46, 32, 255), (60, 84, 48, 255), (90, 116, 62, 255), (120, 146, 80, 255)])
+        else:
+            # The cut end of a rotting log: rings, bark, moss on top.
+            for dy in range(-4, 5):
+                for dx in range(-4, 5):
+                    d = math.hypot(dx, dy * 1.2)
+                    if d <= 4.6:
+                        tile.put(x + dx, y + dy, (66, 48, 32, 255) if d > 3.6 else (150, 120, 84, 255) if int(d) % 2 == 0 else (124, 96, 64, 255))
+            for dx in range(-3, 3):
+                tile.put(x + dx, y - 5, t[4])
+
+
+def paint_needles(tile, field, variant):
+    """Frostpine: the floor under pines. A carpet of fallen needles (short
+    strokes in rust and dark teal, every way), rime on the light patches,
+    few blades; featured tiles add pine cones, a drift of snow, a patch of
+    frosted moss or a stone with an icy cap."""
+    t = tile.t
+    r = tile.r
+    lawn_fill(tile, field, seed=variant + 23)
+    needles = [(112, 72, 46, 255), (90, 60, 40, 255), (46, 76, 72, 255), (134, 92, 58, 255)]
+    for _ in range(70):
+        x, y = tile.spot(2, N - 3)
+        c = r.choice(needles)
+        dx, dy = r.choice(((1, 0), (1, 1), (0, 1), (1, -1)))
+        tile.put(x, y, c)
+        tile.put(x + dx, y + dy, c)
+    for _ in range(30):
+        x, y = tile.spot(2)
+        if tile.get(x, y) in (t[3], t[4]):
+            tile.put(x, y, (222, 234, 240, 255))
+    for _ in range(r.randrange(1, 3)):
+        x, y = tile.spot(4, N - 6)
+        tuft(tile, x, y, t, 2)
+    if variant >= 6:
+        feature = variant % 4
+        x, y = tile.spot(12, N - 12)
+        if feature == 0:
+            for cx, cy in ((x, y), (x + 6, y + 3)):
+                for k, w in enumerate((1, 2, 2, 1)):
+                    for j in range(w):
+                        tile.put(cx + j - (w - 1) // 2 + (1 if w == 1 else 0), cy + k, (124, 82, 48, 255) if (k + j) % 2 else (92, 58, 34, 255))
+                tile.darken(cx, cy + 4, 0.6)
+                tile.darken(cx + 1, cy + 4, 0.6)
+        elif feature == 1:
+            for dy in range(-2, 3):
+                for dx in range(-7, 8):
+                    e = (dx / 7.5) ** 2 + (dy / 2.5) ** 2
+                    if e <= 1.0 and (e < 0.5 or BAYER4[(y + dy) % 4][(x + dx) % 4] < 8):
+                        tile.put(x + dx, y + dy, (232, 240, 246, 255) if dy < 1 else (200, 214, 228, 255))
+        elif feature == 2:
+            for _ in range(14):
+                tile.put(x + r.randrange(-4, 5), y + r.randrange(-3, 4), (150, 186, 176, 255))
+        else:
+            stone(tile, x, y, 7, 5, [(50, 52, 60, 255), (78, 80, 90, 255), (104, 106, 116, 255), (180, 200, 214, 255), (236, 244, 250, 255)])
+
+
+def paint_heath(tile, field, variant):
+    """Thornheath: dry heath. Short, wiry grass in sparse tufts over bare
+    brown patches, and bramble runs: arching dark canes set with pale
+    thorns, a few blood-red berries. Featured tiles add a thicket, a
+    bleached skull of a small beast, a gorse bush in flower, or a thorn
+    snag holding a tuft of wool."""
+    t = tile.t
+    r = tile.r
+    lawn_fill(tile, field, seed=variant + 37)
+    for _ in range(4):
+        x, y = tile.spot(4, N - 6)
+        for k in range(r.randrange(3, 6)):
+            tile.put(x + k, y, mix(t[1], (96, 74, 52, 255), 0.5))
+    for _ in range(r.randrange(3, 6)):
+        x, y = tile.spot(3, N - 5)
+        tuft(tile, x, y, t, 2)
+    cane = (62, 42, 30, 255)
+    thorn = (196, 176, 140, 255)
+    berry = (150, 30, 44, 255)
+    for _ in range(r.randrange(2, 4)):
+        x, y = tile.spot(4, N - 16)
+        length = r.randrange(9, 15)
+        for k in range(length):
+            yy = y - int(round(math.sin(k / length * math.pi) * 3))
+            tile.put(x + k, yy, cane)
+            tile.darken(x + k, yy + 1, 0.7)
+            if k % 3 == 1:
+                tile.put(x + k, yy - 1, thorn)
+            if k % 5 == 3 and r.random() < 0.6:
+                tile.put(x + k, yy + 1, berry)
+    if variant >= 6:
+        feature = variant % 4
+        x, y = tile.spot(12, N - 12)
+        if feature == 0:
+            for _ in range(5):
+                sx, sy = x + r.randrange(-5, 3), y + r.randrange(-3, 4)
+                for k in range(8):
+                    tile.put(sx + k, sy - int(round(math.sin(k / 8 * math.pi) * 3)), cane)
+                    if k % 2:
+                        tile.put(sx + k, sy - int(round(math.sin(k / 8 * math.pi) * 3)) - 1, thorn)
+        elif feature == 1:
+            for dx, dy in ((0, 0), (1, 0), (2, 0), (3, 0), (0, 1), (3, 1), (1, 2), (2, 2), (4, 1)):
+                tile.put(x + dx, y + dy, (222, 214, 194, 255))
+            tile.put(x + 1, y + 1, (40, 34, 30, 255))
+            tile.darken(x + 1, y + 3, 0.7)
+            tile.darken(x + 2, y + 3, 0.7)
+        elif feature == 2:
+            for _ in range(22):
+                dx, dy = r.randrange(-4, 5), r.randrange(-3, 3)
+                tile.put(x + dx, y + dy, (66, 82, 40, 255) if r.random() < 0.6 else (226, 190, 60, 255))
+            for dx in range(-4, 5):
+                tile.darken(x + dx, y + 3, 0.7)
+        else:
+            tile.put(x, y, cane)
+            tile.put(x + 1, y - 1, cane)
+            tile.put(x + 1, y - 2, thorn)
+            for dx, dy in ((2, -2), (3, -2), (2, -3), (3, -1)):
+                tile.put(x + dx, y + dy, (232, 228, 216, 255))
+
+
+def paint_moor(tile, field, variant):
+    """Crimson Moor: heather moorland. Low heather in cushions of tiny red
+    and magenta bells on dark stems, between bare patches of peat and a
+    little coarse grass. Featured tiles add a bog pool of peat water, a
+    grey moor stone, cotton grass, or a heather patch in full bloom."""
+    t = tile.t
+    r = tile.r
+    lawn_fill(tile, field, seed=variant + 53)
+    peat = (52, 34, 32, 255)
+    for _ in range(3):
+        cx, cy = tile.spot(6, N - 6)
+        for _ in range(12):
+            tile.put(cx + r.randrange(-3, 4), cy + r.randrange(-2, 3), peat)
+    bells = [(172, 52, 78, 255), (200, 76, 110, 255), (140, 40, 70, 255)]
+    for _ in range(r.randrange(4, 7)):
+        cx, cy = tile.spot(5, N - 6)
+        for _ in range(10):
+            x, y = cx + r.randrange(-3, 4), cy + r.randrange(-2, 3)
+            tile.put(x, y + 1, (58, 30, 34, 255))
+            tile.put(x, y, r.choice(bells))
+        for dx in range(-2, 3):
+            tile.darken(cx + dx, cy + 3, 0.75)
+    for _ in range(r.randrange(1, 3)):
+        x, y = tile.spot(4, N - 6)
+        tuft(tile, x, y, t, 2)
+    if variant >= 6:
+        feature = variant % 4
+        x, y = tile.spot(12, N - 12)
+        if feature == 0:
+            puddle(tile, x, y, 10, 5, (48, 30, 26, 255), (30, 18, 16, 255), peat, (120, 90, 84, 255))
+        elif feature == 1:
+            stone(tile, x, y, 8, 6, [(50, 48, 56, 255), (78, 76, 86, 255), (104, 102, 112, 255), (136, 134, 144, 255), (170, 168, 176, 255)], moss=(90, 110, 70, 255))
+        elif feature == 2:
+            for _ in range(6):
+                cx, cy = x + r.randrange(-5, 6), y + r.randrange(-4, 4)
+                tile.put(cx, cy + 1, (90, 80, 60, 255))
+                tile.put(cx, cy, (244, 242, 236, 255))
+                tile.put(cx + 1, cy, (220, 218, 212, 255))
+        else:
+            for _ in range(34):
+                tile.put(x + r.randrange(-6, 7), y + r.randrange(-4, 5), r.choice(bells + [(226, 120, 150, 255)]))
+
+
 def paint_mud(tile, field, variant, cave=False):
     t = tile.t
     base_fill(tile, field, (0.42, 0.6), grain=0.04, seed=variant)
@@ -1174,10 +1389,11 @@ def paint_floor(tile, field, variant):
 
 PAINTERS = {
     "dead_grass": lambda tl, f, v: paint_grass(tl, f, "dead_grass", v),
-    "dark_grass": lambda tl, f, v: paint_grass(tl, f, "dark_grass", v),
-    "frostpine": lambda tl, f, v: paint_grass(tl, f, "frostpine", v),
-    "thorn": lambda tl, f, v: paint_grass(tl, f, "thorn", v),
-    "crimson": lambda tl, f, v: paint_grass(tl, f, "crimson", v),
+    # Each its own ground, not one lawn in four colours.
+    "dark_grass": paint_forest_floor,
+    "frostpine": paint_needles,
+    "thorn": paint_heath,
+    "crimson": paint_moor,
     "mud": paint_mud,
     "cave_floor": paint_cave_floor,
     "ash": paint_ash,
