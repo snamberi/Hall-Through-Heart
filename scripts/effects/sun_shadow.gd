@@ -119,7 +119,8 @@ static func update(time: float, darkness: float, indoors: bool, lightning: float
 		return
 	var skew := 0.45
 	var squash := 0.45
-	var strength := 0.16 + (1.0 - darkness) * 0.36
+	# Keep overlapping tree and prop shadows readable in full daylight.
+	var strength := lerpf(0.28, 0.16, darkness)
 	if time > 0.24 and time < 0.78:
 		# The sun crosses from east to west: long shadows at either end of the day.
 		var sun := clampf((time - 0.24) / 0.54, 0.0, 1.0)
