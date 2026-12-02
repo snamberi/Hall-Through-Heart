@@ -40,6 +40,9 @@ signal kill_shared(peer: int, xp: int, at: Vector2)
 ## A friend did something worth showing (a swing, a dash, a level up).
 signal deed_received(peer: int, kind: String, data: Dictionary)
 signal left_game(reason: String)
+## A player asked the world's keeper for something (clans, parties): heard
+## only where the world is kept (the host or a dedicated server).
+signal asked(kind: String, data: Variant, from: int)
 ## The shared world (monsters, loot, chests, gathering): a message for this
 ## game. `from` is the peer it came from.
 signal world_msg(kind: String, data: Variant, from: int)
@@ -560,6 +563,7 @@ func sync_ask(kind: String, data: Variant, reliable: bool = true) -> void:
 	if not online():
 		return
 	if is_host():
+		asked.emit(kind, data, my_id())
 		if referee:
 			referee.handle(kind, data, my_id())
 	elif reliable:
@@ -620,6 +624,8 @@ func _up_to(peer: int, kind: String, data: Variant) -> void:
 
 @rpc("any_peer", "reliable")
 func _up_ask_r(kind: String, data: Variant) -> void:
+	if is_host():
+		asked.emit(kind, data, multiplayer.get_remote_sender_id())
 	if is_host() and referee:
 		referee.handle(kind, data, multiplayer.get_remote_sender_id())
 

@@ -12,9 +12,84 @@ extends Node
 
 signal changed
 
-const MAIN_MAX := 15
-const SIDE_MAX := 10
+const MAIN_MAX := 30
+const SIDE_MAX := 20
 const SIDES := 2
+## Each level gives this share of a profession's per-level bonuses (the
+## caps were doubled, so a mastered profession gives what it did before,
+## plus its perks).
+const PER_LEVEL := 0.5
+
+## Perks: at levels 10, 20 and 30 each profession learns something. A perk
+## may add stat modifiers ("mods") and work bonuses (the same keys as a
+## profession's per-level ones, added once).
+const PERKS := {
+	"miner": [
+		{"level": 10, "name": "Vein Sense", "text": "+15% chance of a double haul from ore and stone.", "double": 0.15},
+		{"level": 20, "name": "Iron Lungs", "text": "+20 stamina; mining is 15% faster.", "speed": 0.15, "mods": {"max_stamina": {"flat": 20.0}}},
+		{"level": 30, "name": "Heart of the Mountain", "text": "+10% armour, and ore breaks 25% faster.", "speed": 0.25, "mods": {"armor": {"percent": 0.1}}}],
+	"woodcutter": [
+		{"level": 10, "name": "Clean Cuts", "text": "+15% chance of double timber.", "double": 0.15},
+		{"level": 20, "name": "Heavy Swing", "text": "+5% damage; felling is 15% faster.", "speed": 0.15, "mods": {"physical_damage": {"percent": 0.05}}},
+		{"level": 30, "name": "Old Growth", "text": "+25% felling speed and +10% maximum HP.", "speed": 0.25, "mods": {"max_health": {"percent": 0.1}}}],
+	"herbalist": [
+		{"level": 10, "name": "Keen Nose", "text": "+20% chance of double herbs.", "double": 0.2},
+		{"level": 20, "name": "Green Blood", "text": "+1.5 health regained each second.", "mods": {"health_regen": {"flat": 1.5}}},
+		{"level": 30, "name": "Root and Remedy", "text": "Potions last 30% longer; +8% maximum HP.", "potion": 0.3, "mods": {"max_health": {"percent": 0.08}}}],
+	"fisher": [
+		{"level": 10, "name": "Patient Line", "text": "Fish bite 20% sooner.", "speed": 0.2},
+		{"level": 20, "name": "Lucky Catch", "text": "+20% chance of a double catch; +5% magic find.", "double": 0.2, "mods": {"magic_find": {"flat": 0.05}}},
+		{"level": 30, "name": "Tide-Reader", "text": "+12% magic find and +8% gold found.", "mods": {"magic_find": {"flat": 0.12}, "gold_find": {"flat": 0.08}}}],
+	"cook": [
+		{"level": 10, "name": "Seasoned", "text": "Meals do 15% more.", "potency": 0.15},
+		{"level": 20, "name": "Hearty Fare", "text": "Meals do 15% more again; +6% maximum HP.", "potency": 0.15, "mods": {"max_health": {"percent": 0.06}}},
+		{"level": 30, "name": "Feast-Maker", "text": "Meals do 25% more; +1 health regained each second.", "potency": 0.25, "mods": {"health_regen": {"flat": 1.0}}}],
+	"smith": [
+		{"level": 10, "name": "Tempered", "text": "+8% armour.", "mods": {"armor": {"percent": 0.08}}},
+		{"level": 20, "name": "Edge-Keeper", "text": "+6% damage and +3% critical chance.", "mods": {"physical_damage": {"percent": 0.06}, "critical_chance": {"flat": 0.03}}},
+		{"level": 30, "name": "Master of the Forge", "text": "+15% armour and +8% damage.", "mods": {"armor": {"percent": 0.15}, "physical_damage": {"percent": 0.08}}}],
+	"craftsman": [
+		{"level": 10, "name": "Spare Parts", "text": "+15% chance of double when building and salvaging.", "double": 0.15},
+		{"level": 20, "name": "Sure Footing", "text": "+5% dodge efficiency and +15 stamina.", "mods": {"dodge_efficiency": {"flat": 0.05}, "max_stamina": {"flat": 15.0}}},
+		{"level": 30, "name": "Builder's Eye", "text": "+20% double chance and +10% gold found.", "double": 0.2, "mods": {"gold_find": {"flat": 0.1}}}],
+	"alchemist": [
+		{"level": 10, "name": "Steady Hands", "text": "Potions last 20% longer.", "potion": 0.2},
+		{"level": 20, "name": "Wellspring", "text": "+15% maximum mana and +6% magic power.", "mods": {"max_mana": {"percent": 0.15}, "magic_power": {"percent": 0.06}}},
+		{"level": 30, "name": "Philosopher's Fire", "text": "+12% magic power; potions last 30% longer.", "potion": 0.3, "mods": {"magic_power": {"percent": 0.12}}}],
+	"guard": [
+		{"level": 10, "name": "Shield Wall", "text": "+8% armour.", "mods": {"armor": {"percent": 0.08}}},
+		{"level": 20, "name": "Unyielding", "text": "Take 5% less damage; +8% maximum HP.", "mods": {"damage_taken": {"percent": -0.05}, "max_health": {"percent": 0.08}}},
+		{"level": 30, "name": "Warden's Oath", "text": "+15% armour and take 5% less damage again.", "mods": {"armor": {"percent": 0.15}, "damage_taken": {"percent": -0.05}}}],
+	"hunter": [
+		{"level": 10, "name": "Tracker", "text": "+15% chance of extra drops from beasts.", "loot": 0.15},
+		{"level": 20, "name": "Predator", "text": "+4% critical chance and +5% movement speed.", "mods": {"critical_chance": {"flat": 0.04}, "move_speed": {"percent": 0.05}}},
+		{"level": 30, "name": "Apex", "text": "+25% extra beast drops and +15% critical damage.", "loot": 0.25, "mods": {"critical_damage": {"flat": 0.15}}}],
+	"merchant": [
+		{"level": 10, "name": "Silver Tongue", "text": "Sell for 10% more.", "sell": 0.1},
+		{"level": 20, "name": "Friend of Guilds", "text": "Buy for 10% less; +10% gold found.", "buy": 0.1, "mods": {"gold_find": {"flat": 0.1}}},
+		{"level": 30, "name": "Merchant Prince", "text": "Sell for 15% more; +20% gold found.", "sell": 0.15, "mods": {"gold_find": {"flat": 0.2}}}],
+	"farmer": [
+		{"level": 10, "name": "Good Soil", "text": "+20% bigger harvests.", "harvest": 0.2},
+		{"level": 20, "name": "Sun-Hardened", "text": "+10% maximum HP and +1 health regained each second.", "mods": {"max_health": {"percent": 0.1}, "health_regen": {"flat": 1.0}}},
+		{"level": 30, "name": "Bountiful", "text": "+30% bigger harvests and +10% gold found.", "harvest": 0.3, "mods": {"gold_find": {"flat": 0.1}}}],
+}
+
+## Work orders: what each profession may be asked to bring in, [item, least, most].
+## "gold" asks for a payment instead (the Merchant's investments).
+const ORDERS := {
+	"miner": [["stone", 20, 40], ["copper_ore", 10, 20], ["iron_ore", 8, 16], ["coal", 10, 20]],
+	"woodcutter": [["oak_wood", 20, 40], ["pine_wood", 15, 30]],
+	"herbalist": [["healing_herb", 6, 12], ["mana_flower", 4, 8], ["wild_berries", 8, 16]],
+	"fisher": [["minnow", 4, 8], ["trout", 3, 6], ["perch", 3, 6]],
+	"cook": [["bread", 3, 6], ["grilled_minnow", 3, 6], ["roast_chicken", 2, 4]],
+	"smith": [["copper_ingot", 5, 10], ["bronze_ingot", 4, 8], ["iron_ingot", 3, 6]],
+	"craftsman": [["floor_plank", 6, 12], ["wooden_wall", 6, 12], ["crate", 2, 4]],
+	"alchemist": [["health_potion", 3, 6], ["mana_potion", 2, 4], ["enchanted_dust", 2, 5]],
+	"guard": [["bone", 6, 12], ["claw", 4, 8], ["husk_fragment", 6, 12]],
+	"hunter": [["leather", 3, 6], ["deer_hide", 2, 4], ["venison", 3, 6]],
+	"merchant": [["gold", 150, 400]],
+	"farmer": [["wheat", 10, 20], ["carrot", 8, 16], ["potato", 8, 16]],
+}
 
 ## id -> name, what it is, the item whose picture it shows, what earns it experience
 ## ("skills": the skills it practises; "earns": other deeds), and what each
@@ -54,12 +129,18 @@ var main := ""
 var sides: Array[String] = []
 var levels: Dictionary = {}
 var xp: Dictionary = {}
+## Today's work orders: [{"trade", "item", "count", "xp", "gold", "done"}], and the day they came.
+var orders: Array = []
+var orders_day := -1
 var _player: Player
 
 
 func setup(player: Player) -> void:
 	Events.level_up.connect(func(_l: int) -> void: _apply())
 	_player = player
+	var day_night: Node = player.get_parent().get_node_or_null("DayNight") if player.get_parent() else null
+	if day_night and day_night.has_signal("day_changed"):
+		day_night.day_changed.connect(func(day: int) -> void: new_orders(day))
 	Events.enemy_killed.connect(_on_kill)
 	Events.codex_event.connect(func(stat: String, amount: int) -> void:
 		if stat == "harvests":
@@ -144,7 +225,11 @@ func practice(id: String, amount: float) -> void:
 		xp[id] = 0.0
 	if gained:
 		_apply()
-		Events.announcement.emit("%s %d" % [str(LIST[id]["name"]).to_upper(), level(id)], "Your profession grows" if level(id) < max_level(id) else "Mastered")
+		var learned := ""
+		for perk: Dictionary in PERKS.get(id, []):
+			if int(perk["level"]) == level(id):
+				learned = "New perk: %s. %s" % [perk["name"], perk["text"]]
+		Events.announcement.emit("%s %d" % [str(LIST[id]["name"]).to_upper(), level(id)], learned if learned != "" else "Your profession grows" if level(id) < max_level(id) else "Mastered")
 		Audio.play("level_up", -6.0)
 	changed.emit()
 
@@ -154,8 +239,15 @@ func practice(id: String, amount: float) -> void:
 func bonus(key: String) -> float:
 	var total := 0.0
 	for id: String in chosen():
-		total += float(LIST[id].get(key, 0.0)) * level(id)
+		total += float(LIST[id].get(key, 0.0)) * level(id) * PER_LEVEL
+		for perk: Dictionary in perks_of(id):
+			total += float(perk.get(key, 0.0))
 	return total
+
+
+## The perks a profession has learned (by its level).
+func perks_of(id: String) -> Array:
+	return (PERKS.get(id, []) as Array).filter(func(perk: Dictionary) -> bool: return level(id) >= int(perk["level"]))
 
 
 ## Gathering or crafting a skill: how much faster, and the extra chance of
@@ -164,7 +256,9 @@ func skill_bonus(skill: String, key: String) -> float:
 	var total := 0.0
 	for id: String in chosen():
 		if skill in LIST[id].get("skills", []):
-			total += float(LIST[id].get(key, 0.0)) * level(id)
+			total += float(LIST[id].get(key, 0.0)) * level(id) * PER_LEVEL
+			for perk: Dictionary in perks_of(id):
+				total += float(perk.get(key, 0.0))
 	return total
 
 
@@ -173,7 +267,7 @@ func skill_learning(skill: String) -> float:
 	var total := 0.0
 	for id: String in chosen():
 		if skill in LIST[id].get("skills", []):
-			total += 0.04 * level(id)
+			total += 0.02 * level(id)
 	return total
 
 
@@ -188,7 +282,14 @@ func _apply() -> void:
 			if not mods.has(stat):
 				mods[stat] = {}
 			for kind: String in per[stat]:
-				mods[stat][kind] = float(mods[stat].get(kind, 0.0)) + float(per[stat][kind]) * level(id)
+				mods[stat][kind] = float(mods[stat].get(kind, 0.0)) + float(per[stat][kind]) * level(id) * PER_LEVEL
+		for perk: Dictionary in perks_of(id):
+			var adds: Dictionary = perk.get("mods", {})
+			for stat: String in adds:
+				if not mods.has(stat):
+					mods[stat] = {}
+				for kind: String in adds[stat]:
+					mods[stat][kind] = float(mods[stat].get(kind, 0.0)) + float(adds[stat][kind])
 	_player.stats.set_modifiers("professions", mods)
 
 
@@ -201,8 +302,64 @@ func _on_kill(info: Dictionary) -> void:
 		practice("guard", amount)
 
 
+# --- work orders
+
+## A new day: each profession followed offers one work order.
+func new_orders(day: int) -> void:
+	if day == orders_day or not has_chosen():
+		return
+	orders_day = day
+	orders.clear()
+	var random := RandomNumberGenerator.new()
+	random.seed = hash([day, main])
+	for id: String in chosen():
+		if id in sides and not sides_open():
+			continue
+		var pool: Array = ORDERS.get(id, [])
+		if pool.is_empty():
+			continue
+		var pick: Array = pool[random.randi() % pool.size()]
+		var grow := 1.0 + level(id) / 30.0
+		var count := roundi(random.randi_range(int(pick[1]), int(pick[2])) * grow)
+		orders.append({"trade": id, "item": pick[0], "count": count,
+			"xp": roundf(xp_required(maxi(level(id), 1)) * 0.5), "gold": 40 + 15 * level(id), "done": false})
+	changed.emit()
+	SaveGame.request_save()
+
+
+## Whether this player could hand an order in now.
+func can_fill(index: int) -> bool:
+	if index < 0 or index >= orders.size() or bool(orders[index]["done"]) or _player == null:
+		return false
+	var order: Dictionary = orders[index]
+	if order["item"] == "gold":
+		return _player.inventory.gold >= int(order["count"])
+	return _player.inventory.count_of(order["item"]) >= int(order["count"])
+
+
+## Hands an order in: the goods go, experience and gold come.
+func fill(index: int) -> bool:
+	if not can_fill(index):
+		return false
+	var order: Dictionary = orders[index]
+	if order["item"] == "gold":
+		_player.inventory.add_gold(-int(order["count"]))
+	elif not _player.inventory.take(order["item"], int(order["count"])):
+		return false
+	order["done"] = true
+	if order["item"] != "gold":
+		_player.inventory.add_gold(int(order["gold"]))
+	practice(order["trade"], float(order["xp"]))
+	_player.inventory.changed.emit()
+	Events.codex_event.emit("work_orders", 1)
+	Events.announcement.emit("WORK ORDER DONE", "+%d %s XP%s" % [int(order["xp"]), LIST[order["trade"]]["name"], ("  ·  +%d gold" % int(order["gold"])) if order["item"] != "gold" else ""])
+	changed.emit()
+	SaveGame.request_save()
+	return true
+
+
 func save_data() -> Dictionary:
-	return {"main": main, "sides": sides.duplicate(), "levels": levels.duplicate(), "xp": xp.duplicate()}
+	return {"main": main, "sides": sides.duplicate(), "levels": levels.duplicate(), "xp": xp.duplicate(), "orders": orders.duplicate(true), "orders_day": orders_day}
 
 
 func load_data(data: Dictionary) -> void:
@@ -212,6 +369,8 @@ func load_data(data: Dictionary) -> void:
 		sides.append(str(id))
 	levels = (data.get("levels", {}) as Dictionary).duplicate()
 	xp = (data.get("xp", {}) as Dictionary).duplicate()
+	orders = (data.get("orders", []) as Array).duplicate(true) if data.get("orders") is Array else []
+	orders_day = int(data.get("orders_day", -1))
 	_apply()
 	changed.emit()
 

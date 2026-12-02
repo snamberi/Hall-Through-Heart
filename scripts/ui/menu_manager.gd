@@ -30,6 +30,9 @@ const SCREENS: Array[Dictionary] = [
 	{"id": "runes", "title": "Runes", "icon": 156, "text": "Bind runes into gear", "side": true, "group": "Character"},
 	{"id": "echoes", "title": "Echoes", "icon": 123, "text": "What you have devoured", "side": true, "group": "Character"},
 	{"id": "pact", "title": "The Pact", "icon": 41, "text": "Trials, shadows, gates", "side": true, "group": "Character"},
+	{"id": "titles", "title": "Titles", "icon": 0, "text": "Titles you have earned", "side": true, "group": "Character"},
+	{"id": "clans", "title": "Clan", "icon": 0, "text": "Your clan and the rankings", "side": true, "group": "Character"},
+	{"id": "party", "title": "Party", "icon": 0, "text": "Who you fight beside", "side": true, "group": "Character"},
 	{"id": "codex", "title": "Codex", "icon": 53, "text": "Bestiary and feats", "side": true, "group": "Collection"},
 	{"id": "pets", "title": "Pets", "icon": 95, "text": "Companions, mounts", "side": true, "group": "Collection"},
 	{"id": "town", "title": "Town", "icon": 56, "text": "Your monster citizens", "side": true, "group": "Collection"},
@@ -58,6 +61,7 @@ var _wheel: MenuWheel
 ## The panel left of the wheel, listing the other screens.
 var _side: PanelContainer
 var _side_badges: Dictionary = {}
+var _hub: MenuHub
 var _holder: CenterContainer
 var _hint: Label
 var _back: Button
@@ -109,6 +113,18 @@ func setup(player: Player) -> void:
 	_root.add_child(_wheel)
 	_side = _make_side_panel()
 	_root.add_child(_side)
+	# The hub (the hero's page) is what the menu key opens now; the wheel
+	# and its side list stay built but hidden.
+	_hub = MenuHub.new()
+	_hub.badge_for = badge_for
+	_hub.locked_level = locked_level
+	for screen in SCREENS:
+		_hub.titles[screen["id"]] = screen["title"]
+	_root.add_child(_hub)
+	_hub.setup(_player)
+	_hub.visible = false
+	_hub.chosen.connect(open)
+	_hub.closing.connect(close)
 
 	_holder = CenterContainer.new()
 	_holder.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -174,6 +190,9 @@ func setup(player: Player) -> void:
 	_add("festival", FestivalMenu.new())
 	_add("trade_board", TradeBoardMenu.new())
 	_add("runes", RuneMenu.new())
+	_add("titles", TitlesMenu.new())
+	_add("clans", ClansMenu.new())
+	_add("party", PartyMenu.new())
 	Events.project_board_opened.connect(func(center: Vector2i) -> void:
 		(_menus["projects"] as ProjectsMenu).center = center
 		open("projects")
@@ -265,15 +284,15 @@ func close() -> void:
 func _show(id: String) -> void:
 	var changed := id != _open_id
 	_open_id = id
-	_wheel.visible = id == "wheel"
-	_side.visible = id == "wheel"
-	if _side.visible:
-		_refresh_side()
+	_wheel.visible = false
+	_side.visible = false
+	_hub.visible = id == "wheel"
 	for other in _menus:
 		_menus[other].visible = other == id
 	_back.visible = id != "wheel"
+	_close.visible = id != "wheel"
 	_back.text = "<  Menu" if BACK.get(id, "wheel") == "wheel" else "<  Back" if BACK[id] != "" else "x  Close"
-	_hint.text = "%s  Close      Tab  More list" % GameSettings.describe("toggle_menu").split(" / ")[0] if id == "wheel" else "Esc  Close"
+	_hint.text = "%s  Close      1-0  Open a screen" % GameSettings.describe("toggle_menu").split(" / ")[0] if id == "wheel" else "Esc  Close"
 	visible = true
 	get_tree().paused = true
 	if id != "wheel" and changed:
@@ -335,8 +354,6 @@ func _process(_delta: float) -> void:
 	# Screens can change size as they fill in; keep them inside the window.
 	if is_open() and _open_id != "wheel":
 		_fit()
-	elif _open_id == "wheel":
-		_refresh_side()
 
 
 ## Where the Back button leads from the open screen.
@@ -438,15 +455,8 @@ func _refresh_side() -> void:
 ## The wheel and its list beside it shrink together on a short screen (a
 ## phone, or a large interface size), so neither runs off the bottom.
 func _fit_wheel() -> void:
-	var room := _root.size
-	var wheel_need := (MenuWheel.OUTER + 44.0) * 2.0
-	var side_need := _side.get_combined_minimum_size().y
-	var fit := minf(1.0, minf((room.y - 70.0) / wheel_need, (room.y - 40.0) / maxf(side_need, 1.0)))
-	_wheel.pivot_offset = _wheel.size / 2.0
-	_wheel.scale = Vector2(fit, fit)
-	_side.scale = Vector2(fit, fit)
-	var side := _side.size * fit
-	_side.position = Vector2(maxf(16.0, room.x / 2.0 - (MenuWheel.OUTER + 40.0) * fit - side.x), (room.y - side.y) / 2.0).round()
+	# The hub fits itself to the window (MenuHub._fit).
+	pass
 
 
 ## The level a screen opens at while it is still locked, else 0.
@@ -574,7 +584,7 @@ func _input(event: InputEvent) -> void:
 		# so every screen can be worked from the keyboard.
 		for action: String in ["ui_focus_next", "ui_focus_prev", "ui_up", "ui_down", "ui_left", "ui_right"]:
 			if event.is_action_pressed(action, true):
-				var root: Control = _side if _open_id == "wheel" else _menus[_open_id]
+				var root: Control = _hub if _open_id == "wheel" else _menus[_open_id]
 				if UITheme.focus_first(root):
 					get_viewport().set_input_as_handled()
 				break
@@ -600,17 +610,10 @@ func _wheel_key(event: InputEvent) -> bool:
 	if get_viewport().gui_get_focus_owner() != null:
 		return false
 	var key := event as InputEventKey
-	var number := key.keycode - KEY_0 if key and key.keycode >= KEY_1 and key.keycode <= KEY_8 else 0
-	if number > 0:
-		return _wheel.open_lit(number)
-	if event.is_action_pressed("ui_right") or event.is_action_pressed("ui_down"):
-		_wheel.step(1)
+	if key and key.keycode >= KEY_0 and key.keycode <= KEY_9:
+		var order: Array[String] = MenuHub.LEFT + MenuHub.RIGHT
+		_hub._press(order[(key.keycode - KEY_1 + 10) % 10])
 		return true
-	if event.is_action_pressed("ui_left") or event.is_action_pressed("ui_up"):
-		_wheel.step(-1)
-		return true
-	if event.is_action_pressed("ui_accept"):
-		return _wheel.open_lit()
 	return false
 
 

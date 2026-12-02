@@ -56,6 +56,7 @@ const HAND_WRITTEN: Array[Dictionary] = [
 	{"id": "dining_table", "profession": "building", "level": 1, "inputs": {"oak_wood": 6}, "item": "dining_table", "count": 1, "xp": 10.0},
 	{"id": "chair", "profession": "building", "level": 1, "inputs": {"oak_wood": 3}, "item": "chair", "count": 1, "xp": 10.0},
 	{"id": "candles", "profession": "building", "level": 1, "inputs": {"oak_wood": 1, "husk_fragment": 1}, "item": "candles", "count": 1, "xp": 10.0},
+	{"id": "clan_banner", "profession": "building", "level": 10, "inputs": {"oak_wood": 4, "leather": 2, "iron_ingot": 1}, "item": "clan_banner", "count": 1, "xp": 40.0},
 	{"id": "wall_banner", "profession": "building", "level": 2, "inputs": {"oak_wood": 2, "husk_fragment": 3}, "item": "wall_banner", "count": 1, "xp": 14.0},
 	{"id": "barrel", "profession": "building", "level": 1, "inputs": {"oak_wood": 5}, "item": "barrel", "count": 1, "xp": 10.0},
 	{"id": "crate", "profession": "building", "level": 1, "inputs": {"oak_wood": 4}, "item": "crate", "count": 1, "xp": 10.0},

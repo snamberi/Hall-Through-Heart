@@ -131,11 +131,14 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	var font := UITheme.bold()
 	var top := -_figure.head_height() - 12.0 if _figure else -56.0
-	var words := "%s  Lv %d" % [player_name, level]
+	# Their clan's tag before the name; party members' names in green.
+	var tag := Clans.current.tag_of(player_name) if Clans.current else ""
+	var words := "%s%s  Lv %d" % [("[%s] " % tag) if tag != "" else "", player_name, level]
+	var ally := Clans.current != null and Clans.current.same_party(player_name)
 	var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
 	var origin := Vector2(roundf(-width / 2.0), roundf(top))
 	draw_string_outline(font, origin, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, 3, Color(0.02, 0.02, 0.05, 0.9))
-	draw_string(font, origin, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, colour)
+	draw_string(font, origin, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.55, 1.0, 0.55) if ally else colour)
 	var bar := Rect2(Vector2(-12, roundf(top + 3.0)), Vector2(24, 3))
 	draw_rect(bar.grow(1.0), Color(0.02, 0.02, 0.05, 0.9))
 	draw_rect(bar, Color(0.25, 0.06, 0.08))

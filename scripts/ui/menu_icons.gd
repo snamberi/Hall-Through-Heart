@@ -14,7 +14,13 @@ static var _icons: Dictionary = {}
 const FROM_ITEMS := {"runes": 156, "progression": 101}
 
 
+## Screens drawn by tools/generate_menu_hub.py (24 px, saved at 1x).
+const HUB := {"titles": "icon_titles", "clans": "icon_clans", "party": "icon_party"}
+
+
 static func icon(screen_id: String) -> Texture2D:
+	if HUB.has(screen_id):
+		return load("res://assets/ui/hub/%s.png" % HUB[screen_id])
 	if FROM_ITEMS.has(screen_id):
 		return ItemDB.icon(FROM_ITEMS[screen_id])
 	if not _icons.has(screen_id):

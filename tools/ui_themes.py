@@ -25,6 +25,16 @@ JADE = metal("06100c", "1e4a36", "3a7a5a", "6ab08a", "b8f0d0")
 ICE = metal("0a1018", "3a5a78", "6a90b0", "a8d0ec", "f0faff")
 
 THEMES = {
+    "heartwood": {
+        "title": "Heartwood", "text": "Dark carved heartwood with a gold bead, leaf sprigs and red ribbons at the corners; warm grey stone inside, dark ink.",
+        "frame": metal("100804", "3a2414", "5a3a22", "7a5232", "a0784c"), "trim": metal("1a1206", "7a5418", "b88a3e", "e0b060", "fff0b0"), "gem": "b02a2a",
+        "rim": metal("120a06", "4a3424", "5e4834", "766050", "968070"),
+        "surface": ("slab", {"dark": "847c76", "mid": "8c847e", "light": "958d86", "grain": "7a726c", "knot": "a29a93"}),
+        "page": ("948c86", "9c948e", "8a827c", "6a5640", "5a4a3a"),
+        "card": "9e9690", "card_hover": "aaa29b", "card_selected": "b4a486", "card_dim": "847c76", "slot": "6e6660",
+        "button": ("b4aca4", "d0c8c0", "857d76"), "button_hover": "c8beb2", "button_pressed": "d8b878", "button_disabled": "8e8781",
+        "tooltip": "b2aaa2", "ink": ("1c1610", "4a4036", "4a2a10", "7a4a10", "6a5640"),
+    },
     "walnut": {
         "title": "Walnut & Gold", "text": "A book's board of dark walnut bound in bronze, gold studs and a gold rule; smoke-dark vellum pages.",
         "frame": BRONZE, "trim": GOLD, "gem": "c83a3a", "rim": metal("0c0805", "2e1f14", "4a3424", "664a32", "8a6a48"),
