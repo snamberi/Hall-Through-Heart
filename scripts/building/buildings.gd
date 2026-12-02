@@ -318,6 +318,11 @@ func placement_problem(kind: String, at: Vector2) -> String:
 				return "Not in water"
 			if at.distance_to(_player.global_position) < 30.0:
 				return "You are standing there"
+			# Not on top of anything: a wall used to go down over chests,
+			# beds, the front of a house or a structure's pillars.
+			var blocked := _wall_blocked(cell)
+			if blocked != "":
+				return blocked
 		return ""
 	if at.distance_to(_player.global_position) > 5.0 * TerrainTiles.TILE_SIZE:
 		return "Too far away"
@@ -392,6 +397,30 @@ func _tile_taken(kind: String, at: Vector2, place: String) -> String:
 			var there := prop.global_position
 			if absf(there.x - at.x) < half and absf(there.y - at.y) < half:
 				return "Something is already here"
+	return ""
+
+
+## What stands on a world tile a wall would take, or "".
+func _wall_blocked(cell: Vector2i) -> String:
+	var size := float(TerrainTiles.TILE_SIZE)
+	for record in records:
+		if record["where"] != "world" or record["kind"] in ["ground", "wall"]:
+			continue
+		if KINDS.get(record["kind"], {}).get("flat", false):
+			continue
+		var spot := _world().world_to_cell(Vector2(float(record["x"]), float(record["y"])))
+		if record["kind"] == "house":
+			# A house holds its whole front.
+			if absi(cell.x - spot.x) <= 1 and cell.y - spot.y in [-2, -1, 0]:
+				return "A house is in the way"
+		elif spot == cell:
+			return "Something is already here"
+	for node in get_tree().get_nodes_in_group("world_props"):
+		var prop := node as Prop
+		if prop == null or prop.is_flat() or prop.is_wall_dressing():
+			continue
+		if Vector2i((prop.global_position / size).floor()) == cell:
+			return "Something is already here"
 	return ""
 
 

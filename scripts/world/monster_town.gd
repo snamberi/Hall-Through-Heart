@@ -250,8 +250,12 @@ func _dress_for_festival() -> void:
 	if home == null:
 		return
 	var colours := [Color("f2c14e"), Color("c8a0f0"), Color("8ad06a"), Color("e0905a")]
+	var world: World = _player.get_parent().get_node_or_null("World")
 	for k in 10:
 		var spot: Vector2 = home + Vector2.from_angle(TAU * k / 10.0) * 150.0
+		# Not in the water round a home by the shore.
+		if world != null and not world.generator.is_dry_land(world.world_to_cell(spot)):
+			continue
 		var decor := Prop.create_decor(Prop.Decor.LANTERN if k % 2 == 0 else Prop.Decor.BANNER, spot, 0.0)
 		if k % 2 == 0:
 			decor.add_light(0.8, 1.2, colours[k / 2 % colours.size()])
