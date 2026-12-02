@@ -145,13 +145,19 @@ def finish(c, greens=True):
     if greens:
         g = set(SUMMER)
         px = c.img.load()
+        # Decide every pixel from the picture as it was, then change them:
+        # changed in place, each greened pixel greened the next, and the
+        # green ran down the trunk's edge and into the ground shadow.
+        turn = []
         for y in range(c.h):
             for x in range(c.w):
                 if (x, y) in c.filled or px[x, y][3] == 0:
                     continue
                 if any(0 <= x + dx < c.w and 0 <= y + dy < c.h and px[x + dx, y + dy] in g
                        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
-                    px[x, y] = SUMMER[0]
+                    turn.append((x, y))
+        for x, y in turn:
+            px[x, y] = SUMMER[0]
     return c.img
 
 

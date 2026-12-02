@@ -205,13 +205,18 @@ def finish(c):
     # season shader takes it with the leaves (a bare tree leaves no ghost).
     greens = set(SUMMER)
     px = c.img.load()
+    # Decided from the picture as it was, then applied (changed in place,
+    # the green flooded on from pixel to pixel).
+    turn = []
     for y in range(c.h):
         for x in range(c.w):
             if (x, y) in c.filled or px[x, y][3] == 0:
                 continue
             if any(0 <= x + dx < c.w and 0 <= y + dy < c.h and px[x + dx, y + dy] in greens
                    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
-                px[x, y] = SUMMER[0]
+                turn.append((x, y))
+    for x, y in turn:
+        px[x, y] = SUMMER[0]
     return c.img
 
 

@@ -37,19 +37,26 @@ def _crown_rows(solid, w, h):
         return 0, 0
     top, base = min(rows), max(rows)
     width = {y: max(xs) - min(xs) + 1 for y, xs in rows.items()}
-    near = sorted(width.get(y, 0) for y in range(base - 14, base - 4) if y in width)
-    trunk_w = near[len(near) // 2] if near else 4
+    # The trunk at its narrowest near the foot (a pine's lowest boughs and
+    # the ground shadow are wide, so a middle value took them for trunk).
+    near = [width[y] for y in range(base - 16, base - 1) if y in width]
+    trunk_w = min(near) if near else 4
+    # The crown ends where, having been wide, the picture narrows to the
+    # trunk for three rows. The rounded tip at the very top is narrow too,
+    # so narrow rows only count once the crown has been wide: before, the
+    # tip ended the crown and only a two-row sliver of it swayed.
     bottom = top
     narrow = 0
+    seen_wide = False
     for y in range(top, base + 1):
-        if width.get(y, 0) <= trunk_w + 3:
-            narrow += 1
-            if narrow >= 3:
-                bottom = y - 2
-                break
-        else:
+        if width.get(y, 0) > trunk_w + 3:
+            seen_wide = True
             narrow = 0
             bottom = y
+        elif seen_wide:
+            narrow += 1
+            if narrow >= 3:
+                break
     return top, max(bottom, top + 1)
 
 
