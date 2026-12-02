@@ -29,7 +29,7 @@ changing its tool, or the next run undoes it.
 | Structures | `python3 tools/generate_structures.py` (writes `scripts/world/structure_art.gd`) |
 | Decor | `generate_flora.write_decor_sheet()` (props from `generate_props*.py`, `props_topdown.py`) |
 | Item icons | `tools/generate_item_icons.py`, small versions `tools/icon_small.py` |
-| One-tile fitting of `decor.png`, `decor_lit.png`, `props.png`, `chests.png`, `decor_turned.png`, `banners.png`, `fire_props.png` | `python3 tools/fit_one_tile.py`, called at the end of every tool that writes one of them. A fitted sheet carries a PNG text mark (`hth_fitted`) and is never fitted twice; the change made to each prop is kept in `tools/style/fit_plans.json` so its lit and burning frames match. To change which things may be bigger than a tile, edit `BIG_DECOR` / `BIG_ART` there |
+| One-tile-wide fitting of `decor.png`, `decor_lit.png`, `props.png`, `chests.png`, `decor_turned.png`, `banners.png`, `fire_props.png` | `python3 tools/fit_one_tile.py`, called at the end of every tool that writes one of them. A fitted sheet carries a PNG text mark (`hth_fitted`) and is never fitted twice; the change made to each prop is kept in `tools/style/fit_plans.json` so its lit and burning frames match. To change which things may be bigger than a tile, edit `BIG_DECOR` / `BIG_ART` there |
 | `nodes.png` | Owned by the newer rock kit; the full `generate_art.py` run writes older art over it. Restore it if a full run touches it. |
 
 `python3 tools/generate_art.py` with no argument runs nearly everything and

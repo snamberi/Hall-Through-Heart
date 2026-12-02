@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""One tile at most: every decoration, piece of furniture and prop fits in
-one 44 x 44 tile (docs/STYLE_GUIDE.md, section 2). Trees, houses and
-structures are the only things allowed to be larger.
+"""One tile wide at most: every decoration, piece of furniture and prop is
+at most one 44 px tile wide (docs/STYLE_GUIDE.md, section 2); it may be as
+tall as it is. Flat things lying on the ground fit their tile both ways.
+Trees, houses and structures are the only things allowed to be wider.
 
-A frame already inside 44 x 44 is left exactly as drawn. A larger one is
+A frame already within that is left exactly as drawn. A larger one is
 shrunk to fit: its old outline is taken off, each new pixel takes the
 colour most of its area has (so colours stay clean, never averaged into
 mud), and a fresh outline is drawn round it in the ink. Standing things
@@ -79,10 +80,12 @@ def plan(frame, flat, fill=False):
             return None
         s = ((TILE - 2) / (w - 2), (TILE - 2) / (h - 2))
         return s, ((x0 + x1) / 2.0, (y0 + y1) / 2.0), (CENTRE, CENTRE)
-    if w <= TILE and h <= TILE:
+    # Standing things only need to fit the tile's width: they may rise as
+    # tall as they are. Flat things lie on the tile and fit it both ways.
+    if w <= TILE and (h <= TILE or not flat):
         return None
     # The outline goes back on outside, so the inside gets two pixels less.
-    s = min((TILE - 2) / (w - 2), (TILE - 2) / (h - 2))
+    s = (TILE - 2) / (w - 2) if not flat else min((TILE - 2) / (w - 2), (TILE - 2) / (h - 2))
     s = (s, s)
     src = ((x0 + x1) / 2.0, (y0 + y1) / 2.0 if flat else float(y1))
     dst = (CENTRE, CENTRE if flat else float(min(y1, F - 1)))
@@ -99,7 +102,7 @@ def _strip_outline(a):
     return a
 
 
-def fitted(frame, how, **kw):
+def fitted(frame, how, flat=False, **kw):
     """transform(), shrinking a little more while rounding leaves the result
     a pixel over the tile."""
     s, src, dst = how
@@ -110,7 +113,7 @@ def fitted(frame, how, **kw):
         if not solid.any():
             return out, (s, src, dst)
         ys, xs = np.nonzero(solid)
-        if xs.max() - xs.min() + 1 <= TILE and ys.max() - ys.min() + 1 <= TILE:
+        if xs.max() - xs.min() + 1 <= TILE and (not flat or ys.max() - ys.min() + 1 <= TILE):
             return out, (s, src, dst)
         s = (s[0] * 0.97, s[1] * 0.97)
     return out, (s, src, dst)
@@ -213,7 +216,7 @@ def main():
             how = plan(fr, name in FLAT_DECOR, name in FILL_TILE)
             new = None
             if how is not None:
-                new, how = fitted(fr, how)
+                new, how = fitted(fr, how, flat=name in FLAT_DECOR)
                 put(decor, new, i)
                 changed.append(name.lower())
             plans[key] = how

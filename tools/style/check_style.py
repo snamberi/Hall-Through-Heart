@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from palette import INK, rgb  # noqa: E402
 
 # kind: (frame w, frame h, colour budget, outline required, ground row or None)
-# Kinds that must fit one 44 x 44 tile (docs/STYLE_GUIDE.md, section 2).
+# Kinds that must be at most one 44 px tile wide (docs/STYLE_GUIDE.md, section 2).
 ONE_TILE = {"decor", "critter", "item", "item16", "icon"}
 KINDS = {
     "item":     (32, 32, 16, True, None),
@@ -89,7 +89,7 @@ def check(frame, budget, need_outline, ground, one_tile=False):
         hard.append("colours")
     if one_tile:
         a = frame.split()[3].point(lambda v: 255 if v >= 200 else 0).getbbox()
-        if a and (a[2] - a[0] > 44 or a[3] - a[1] > 44):
+        if a and a[2] - a[0] > 44:
             hard.append("tile")
     warn = []
     if noise > 4:
