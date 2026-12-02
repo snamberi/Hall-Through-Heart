@@ -19,6 +19,9 @@ BLADE = ramp("fff4e8", "e8d8c4", "c0aa90", "8e7a64", "5e5040")
 EYE = C("fff8f0")
 RING = [C("ffb0a0"), C("f05a50"), C("b02a30")]
 OUT = C("140406")
+LEATHER = ramp("6a4a3a", "4e3428", "38241c", "261812", "160e0a")
+# Limbs and body thickness: it read as a thin red stick beside the others.
+W = 1.35
 
 
 def pose(**kw):
@@ -108,26 +111,38 @@ def draw(p):
         else:
             foot = (h[0] + s + 1, G - 1 - lift)
             knee = K.ik(h, foot, 8.5, 8.5, -1)
-        cv.paint(union(capsule(h[0], h[1], knee[0], knee[1], 2.8, 2.2), capsule(knee[0], knee[1], foot[0], foot[1], 2.2, 1.6)), tones,
+        cv.paint(union(capsule(h[0], h[1], knee[0], knee[1], 2.8 * W, 2.2 * W), capsule(knee[0], knee[1], foot[0], foot[1], 2.2 * W, 1.6 * W)), tones,
                  seam=None if far_ else tones[4], only=None if far_ else cv.body)
-        cv.paint(capsule(foot[0], foot[1], foot[0] + 3, foot[1] + 0.5, 1.4, 0.8), tones)
+        cv.paint(capsule(foot[0], foot[1], foot[0] + 4, foot[1] + 0.5, 1.6, 1.0), tones)
+        # A dark stripe down the back of the thigh.
+        cv.line((h[0] - 1.5, h[1] + 1), (knee[0] - 1.5, knee[1]), tones[3])
 
     def arm(far_, off):
         tones = FAR if far_ else SKIN
         s = (sh[0] + (-3 if far_ else 1), sh[1] + 1)
         hand = (s[0] + off[0], s[1] + off[1])
         el = K.ik(s, hand, 6.5, 6.5, 1 if off[1] > -3 else -1)
-        cv.paint(union(capsule(s[0], s[1], el[0], el[1], 2.4, 2.0), capsule(el[0], el[1], hand[0], hand[1], 2.0, 1.6)), tones,
+        cv.paint(union(capsule(s[0], s[1], el[0], el[1], 2.4 * W, 2.0 * W), capsule(el[0], el[1], hand[0], hand[1], 2.0 * W, 1.6 * W)), tones,
                  seam=None if far_ else tones[4], only=None if far_ else cv.body)
+        # A leather wrap round the forearm where the blade grows out.
+        wrap = (el[0] + (hand[0] - el[0]) * 0.65, el[1] + (hand[1] - el[1]) * 0.65)
+        cv.paint(capsule(wrap[0], wrap[1], hand[0], hand[1], 2.1 * W, 1.8 * W), K.darker(LEATHER, 0.8) if far_ else LEATHER)
         _blade(cv, el, hand, K.darker(BLADE, 0.8) if far_ else BLADE)
 
     leg(True, -sx, max(0, -up))
     if not near_front:
         arm(False, near)
     arm(True, far)
-    body = union(ellipse(hip[0], hip[1] - 2, 4.5, 4), capsule(hip[0], hip[1] - 3, sh[0], sh[1] + 2, 4, 5.5), ellipse(sh[0] + 0.5, sh[1] + 1.5, 6.5, 4))
+    body = union(ellipse(hip[0], hip[1] - 2, 4.5 * W, 4), capsule(hip[0], hip[1] - 3, sh[0], sh[1] + 2, 4 * W, 5.5 * W), ellipse(sh[0] + 0.5, sh[1] + 1.5, 6.5 * W, 4.5))
     cv.paint(body, SKIN)
     cv.body = body[0].copy()
+    # Bone spurs along the shoulder, a dark belt and a ragged loincloth.
+    for k in range(3):
+        bx_ = sh[0] - 6 + k * 3
+        cv.paint(polygon([(bx_ - 1, sh[1] - 1), (bx_ - 2.5, sh[1] - 4.5 - k * 0.5), (bx_ + 1, sh[1] - 1)]), BLADE)
+    cv.paint(capsule(hip[0] - 5, hip[1] - 3, hip[0] + 5, hip[1] - 3.5, 1.6, 1.6), LEATHER)
+    cv.put(hip[0] + 1, hip[1] - 3.5, C("c8a060"))
+    cv.paint(polygon([(hip[0] - 3, hip[1] - 2), (hip[0] + 4, hip[1] - 2.5), (hip[0] + 3, hip[1] + 5), (hip[0] + 1, hip[1] + 3), (hip[0] - 1, hip[1] + 6), (hip[0] - 3, hip[1] + 3)]), LEATHER)
     # Muscle ridges and a pulsing heart-shaped wound in the chest.
     for (a_, b_) in (((sh[0] - 3, sh[1] + 4), (sh[0] + 3, sh[1] + 5)), ((sh[0] - 2, sh[1] + 7), (sh[0] + 3, sh[1] + 8)), ((hip[0] - 2, hip[1] - 4), (hip[0] + 2, hip[1] - 3))):
         cv.line(a_, b_, SKIN[3])
