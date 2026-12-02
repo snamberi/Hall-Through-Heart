@@ -855,25 +855,34 @@ func _waystones() -> Waystones:
 
 ## An abandoned camp: a cold fire, a torn tent, crates, and a note.
 func _build_camp(cell: Vector2i, key: String, level: int, random: RandomNumberGenerator, placed: Array) -> void:
+	# What ivy may climb once the camp is left: [thing, width, height].
+	var climbable: Array = []
 	match _layout:
 		1:
 			# Two tents facing over the fire, a cart left behind.
-			placed.append(_tent(cell + Vector2i(-3, -1), key, level, "Abandoned tent"))
-			_decor(placed, Prop.Decor.TENT, cell + Vector2i(4, -1), 22.0)
-			_decor(placed, Prop.Decor.CART, cell + Vector2i(-4, 2), 14.0)
+			var tent := _tent(cell + Vector2i(-3, -1), key, level, "Abandoned tent")
+			placed.append(tent)
+			climbable.append([tent, 58.0, 48.0])
+			climbable.append([_decor(placed, Prop.Decor.TENT, cell + Vector2i(4, -1), 22.0), 58.0, 48.0])
+			climbable.append([_decor(placed, Prop.Decor.CART, cell + Vector2i(-4, 2), 14.0), 40.0, 22.0])
 		2:
 			# A lean-to by a cart, hay and firewood stacked.
-			placed.append(_tent(cell + Vector2i(-1, -2), key, level, "Abandoned tent"))
-			_decor(placed, Prop.Decor.CART, cell + Vector2i(-4, -1), 14.0)
-			_decor(placed, Prop.Decor.HAY_BALE, cell + Vector2i(-4, 1), 10.0)
+			var tent := _tent(cell + Vector2i(-1, -2), key, level, "Abandoned tent")
+			placed.append(tent)
+			climbable.append([tent, 58.0, 48.0])
+			climbable.append([_decor(placed, Prop.Decor.CART, cell + Vector2i(-4, -1), 14.0), 40.0, 22.0])
+			climbable.append([_decor(placed, Prop.Decor.HAY_BALE, cell + Vector2i(-4, 1), 10.0), 30.0, 18.0])
 			_decor(placed, Prop.Decor.FIREWOOD, cell + Vector2i(3, 2), 6.0)
 		_:
-			placed.append(_tent(cell + Vector2i(-2, -1), key, level, "Abandoned tent"))
+			var tent := _tent(cell + Vector2i(-2, -1), key, level, "Abandoned tent")
+			placed.append(tent)
+			climbable.append([tent, 58.0, 48.0])
 	var fire := Prop.create(Prop.Art.CAMPFIRE, _at(cell + Vector2i(1, 1)), 11.0)
 	fire.sprite().modulate = Color(0.55, 0.5, 0.5)
 	placed.append(fire)
-	_decor(placed, Prop.Decor.CRATE, cell + Vector2i(2, -1), 10.0)
-	_decor(placed, Prop.Decor.BARREL, cell + Vector2i(3, 0), 10.0)
+	climbable.append([_decor(placed, Prop.Decor.CRATE, cell + Vector2i(2, -1), 10.0), 34.0, 28.0])
+	climbable.append([_decor(placed, Prop.Decor.BARREL, cell + Vector2i(3, 0), 10.0), 30.0, 28.0])
+	climbable.append([fire, 36.0, 10.0])
 	_decor(placed, Prop.Decor.BONES, cell + Vector2i(-1, 2))
 	var note: String = NOTES[random.randi_range(0, NOTES.size() - 1)]
 	placed.append(Prop.create_decor(Prop.Decor.SIGNPOST, _at(cell + Vector2i(0, 2)), 0.0, "Read the note", func(_p: Player) -> void:
@@ -893,8 +902,15 @@ func _build_camp(cell: Vector2i, key: String, level: int, random: RandomNumberGe
 		if since >= 2:
 			var stage := 2 if since >= 5 else 1
 			fire.sprite().modulate = Color(0.45, 0.5, 0.42)
-			Overgrowth.cover(placed, _at(cell), [[_at(cell + Vector2i(-2, -1)), 58.0, 48.0], [_at(cell + Vector2i(2, -1)), 34.0, 28.0],
-					[_at(cell + Vector2i(3, 0)), 30.0, 28.0], [_at(cell + Vector2i(1, 1)), 36.0, 10.0]], stage, random)
+			# Weeds and saplings only on dry ground nothing of the camp stands on.
+			var held := {}
+			for node: Variant in placed:
+				if node is Prop and (node as Prop).z_index >= 0:
+					held[Vector2i(((node as Node2D).position / TerrainTiles.TILE_SIZE).floor())] = true
+			var free_ground := func(at: Vector2) -> bool:
+				var c := Vector2i((at / TerrainTiles.TILE_SIZE).floor())
+				return not held.has(c) and _world.generator.is_dry_land(c)
+			Overgrowth.cover(placed, _at(cell), climbable, stage, random, free_ground)
 
 
 ## A waystone in the wilds.

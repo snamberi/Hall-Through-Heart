@@ -69,8 +69,10 @@ def skin(kind, colours, seed):
         elif r > 0.88:
             base = shade(tones[1], 0.93)
         base = shade(base, 1.04 - 0.08 * min(1.0, v / max(run, 1)))
+        # A weathered tile, darker in the roof's own colour (it used to be a
+        # flat green square, which read as a leaf stuck on the roof).
         if r > 0.992:
-            base = shade(C("8a9a5a"), 1.0 if side < 0 else 0.8)
+            base = shade(tones[2], 0.92)
         # Each tile's lower edge is rounded, so the courses read as rows of
         # curved clay tiles: a dark lip along the curve, the tile below lit
         # where it shows, and the course above casting a soft shadow.
@@ -568,11 +570,33 @@ def elf_house(spec, seed):
     gy = int((apex + beam_y) / 2) - 2
     window(c, CX - 7, gy - 6, 14, 18, frame=LIVING[2], glass=ELF_GLASS, arched=True, sill=False)
     bargeboards(c, roof, LIVING, 4)
-    # Leaves trailing from the bargeboards' ends.
+    # Vines trailing from the bargeboards' ends: green, growing from the
+    # living wood itself (they were blobs in the roof's colour hanging a
+    # few pixels below it, which on a pale roof looked like floating stones).
+    vine = [C("2e5a26"), C("3e7a32"), C("5e9a44"), C("7ab050")]
     for side in (-1, 1):
-        ex, ey = CX + side * (half + 1), int(roof.eave) + 4
-        for kk in range(4):
-            c.fill("ellipse", (ex - 2, ey + kk * 4, ex + 2, ey + kk * 4 + 3), colours[kk % 2])
+        ex = CX + side * (half - 1)
+        # From the underside of the bargeboard's end (a few rows at most:
+        # a tower beside the house must not carry the search down it).
+        top = int(roof.eave) - 1
+        for _ in range(5):
+            if not c.img.getpixel((ex, top + 1))[3]:
+                break
+            top += 1
+        rr = _r(seed, side, 77)
+        length = 10 + rr.randint(0, 5)
+        x = ex
+        for kk in range(length):
+            y = top + kk
+            if kk and kk % 4 == 0:
+                x += -side if rr.random() < 0.5 else 0
+            c.put(x, y, vine[0] if kk % 3 else vine[1])
+            if kk % 3 == 1:
+                c.put(x - 1, y, vine[2])
+                c.put(x + 1, y, vine[3] if side < 0 else vine[2])
+            if kk % 3 == 2 and kk > 2:
+                c.put(x + side, y, vine[2])
+        c.put(x, top + length, vine[2])
     floor_y = GROUND - 2
     door_cx = door(c, CX - 11, floor_y, 22, 34, wood=LIVING, round_top=True, surround=LIVING[2], step=BIRCH[2])
     for wx in (x0 + 12, x1 - 28):
