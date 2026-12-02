@@ -3600,6 +3600,11 @@ def write_flora_sheets():
     # Four sway frames down each column (tools/sway.py).
     sway.stacked(TALL, 64, 96, tall_sway).save(os.path.join(ROOT, "flora_tall.png"))
     sheet(SMALL, 32, 32).save(os.path.join(ROOT, "flora_small.png"))
+    # The bushes, redrawn in the grand trees' lobed style with drawn sway.
+    import bushes_topdown
+    import small_flora_topdown
+    bushes_topdown.main()
+    small_flora_topdown.main()
 
 
 def write_decor_sheet():

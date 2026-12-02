@@ -47,7 +47,7 @@ side with the old art, tests and a commit.
 - Cliff faces and raised-ground edges with strata, overhangs and roots.
 - Gravestones, standing stones and rubble.
 
-## Phase 6: Trees, bushes and plants
+## Phase 6: Trees, bushes and plants (done)
 - Round, leafy bushes in many sizes and greens; flowering shrubs.
 - Trees with layered crowns and clear light, per biome (oak, pine, birch, palm, dead, autumn).
 - Ferns, grasses, flowers and crops redrawn to match.
