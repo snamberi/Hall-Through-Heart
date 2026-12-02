@@ -1172,10 +1172,20 @@ def paint_rock(tile, field, variant, peak=False):
     t = tile.t
     base_fill(tile, field, (0.4, 0.64), seed=variant)
     r = tile.r
-    # Fractures with lit upper lips.
+    # Fractures with lit upper lips, long and angular, a short branch off
+    # some of them.
+    for _ in range(r.randrange(2, 4)):
+        x, y = tile.spot(4, N - 16)
+        crack(tile, x, y, r.randrange(7, 13), t[0], t[3])
+        if r.random() < 0.5:
+            crack(tile, x + r.randrange(2, 6), y + r.randrange(0, 3), r.randrange(3, 6), t[0], t[3])
+    # Scree: little clusters of broken stone, lit on top, shaded under.
     for _ in range(r.randrange(1, 3)):
-        x, y = tile.spot(4, N - 12)
-        crack(tile, x, y, r.randrange(4, 8), t[0], t[3])
+        cx, cy = tile.spot(5, N - 7)
+        for _ in range(r.randrange(3, 6)):
+            x, y = cx + r.randrange(-3, 4), cy + r.randrange(-2, 3)
+            tile.put(x, y, t[4] if r.random() < 0.4 else t[3])
+            tile.darken(x, y + 1, 0.7)
     # Lichen.
     if not peak:
         for _ in range(r.randrange(2, 5)):
@@ -1187,21 +1197,28 @@ def paint_rock(tile, field, variant, peak=False):
         # Snow lying in the hollows: a few drifts of the tile's own, kept off
         # its edges so they never line up from tile to tile, each with a
         # dithered rim and a cool shade along its lower edge.
-        for _ in range(r.randrange(1, 4)):
-            cx, cy = r.randrange(10, N - 10), r.randrange(10, N - 10)
-            rx, ry = r.uniform(4, 8), r.uniform(3, 5.5)
-            wob = [r.uniform(0.75, 1.15) for _ in range(8)]
+        # Wind-blown patches: a small solid core thinning out through an
+        # ordered dither to bare rock, stretched along the wind, so they
+        # read as snow lying thin, not as balls of cotton.
+        for _ in range(r.randrange(1, 3)):
+            cx, cy = r.randrange(11, N - 11), r.randrange(10, N - 10)
+            rx, ry = r.uniform(7, 11), r.uniform(3, 5)
+            wob = [r.uniform(0.7, 1.2) for _ in range(8)]
             for y in range(N):
                 for x in range(N):
                     a_ = math.atan2(y - cy, x - cx)
                     k = int((a_ + math.pi) / math.tau * 8) % 8
                     q = ((x - cx) / (rx * wob[k])) ** 2 + ((y - cy) / (ry * wob[k])) ** 2
                     d = BAYER4[y % 4][x % 4] / 16.0
-                    if q < 0.8:
-                        lower = ((x - cx) / (rx * wob[k])) ** 2 + ((y + 2 - cy) / (ry * wob[k])) ** 2 >= 0.8
-                        tile.put(x, y, (214, 224, 238, 255) if lower else (238, 242, 248, 255), margin=2)
-                    elif q < 1.15 and d < (1.15 - q) / 0.35:
-                        tile.put(x, y, (196, 208, 226, 255), margin=2)
+                    if q < 0.3:
+                        tile.put(x, y, (236, 241, 248, 255), margin=2)
+                    elif q < 1.0 and d < (1.0 - q) / 0.7:
+                        tile.put(x, y, (214, 224, 238, 255) if d > 0.4 else (232, 238, 246, 255), margin=2)
+        # Snow caught along the upper lips of the cracks.
+        for y in range(1, N - 1):
+            for x in range(1, N - 1):
+                if tile.img.getpixel((x, y)) == t[3] and tile.img.getpixel((x, y + 1)) == t[0] and r.random() < 0.6:
+                    tile.put(x, y, (232, 238, 246, 255))
     for _ in range(r.randrange(2, 4)):
         x, y = tile.spot(4, N - 6)
         stone(tile, x, y, 3, 2, t)
@@ -1411,6 +1428,20 @@ PAINTERS = {
     "path": paint_path,
     "track": paint_track,
 }
+
+
+# The biomes redrawn in the second pass (tools/ground_v2.py).
+def _second_pass():
+    import ground_v2 as v2
+    PAINTERS.update({
+        "sand": v2.paint_sand,
+        "tar": v2.paint_tar,
+        "mud": v2.paint_mud,
+        "ash": v2.paint_ash,
+    })
+
+
+_second_pass()
 
 
 def draw(row, name, base, light, dark, variant):
