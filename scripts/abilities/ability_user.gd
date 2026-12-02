@@ -357,7 +357,7 @@ func _run(id: String, ability: Dictionary) -> void:
 		"veil":
 			_veil(id, ability, damage)
 		"summon":
-			_summon(ability)
+			await _summon(ability)
 	if ability.has("crit"):
 		_player.stats.set_modifiers("ability_crit", {})
 	_player.end_ability()
@@ -369,7 +369,6 @@ func _arc(ability: Dictionary, direction: Vector2, damage: float, weapon: Dictio
 	if not await _wait(0.18):
 		return
 	var reach: float = weapon["range"] * ability["reach"]
-	_player.velocity = direction * 160.0
 	_player.show_slash(direction, reach, ability["arc"], 0.32, _color(ability))
 	var hit: Array = []
 	if _player.strike_arc(direction, reach, ability["arc"], damage, ability["knockback"], hit) > 0:
@@ -387,7 +386,6 @@ func _flurry(ability: Dictionary, direction: Vector2, damage: float, weapon: Dic
 		var swing := direction.rotated(deg_to_rad(randf_range(-18.0, 18.0)))
 		_player.show_slash(swing, reach, ability["arc"] * 0.6, 0.12)
 		_player.strike_arc(direction, reach, ability["arc"], damage, ability["knockback"])
-		_player.velocity = direction * 60.0
 		if not await _wait(0.085):
 			return
 
@@ -421,7 +419,7 @@ func _slam(ability: Dictionary, direction: Vector2, damage: float) -> void:
 
 func _dash(ability: Dictionary, direction: Vector2, damage: float) -> void:
 	var duration := 0.18
-	_player.begin_ability(duration + 0.05)
+	_player.begin_ability(duration + 0.05, true)
 	_player.play_attack_animation(duration)
 	var hit: Array = []
 	var elapsed := 0.0
@@ -432,14 +430,14 @@ func _dash(ability: Dictionary, direction: Vector2, damage: float) -> void:
 		if not await _wait(0.03):
 			return
 		elapsed += 0.03
-	_player.velocity = Vector2.ZERO
+	_player.end_ability_motion()
 	_apply_status(ability, hit, damage)
 	await _wait(0.06)
 
 
 func _leap(ability: Dictionary, direction: Vector2, damage: float) -> void:
 	var duration := 0.3
-	_player.begin_ability(duration)
+	_player.begin_ability(duration, true)
 	_player.play_attack_animation(duration + 0.2, true)
 	var elapsed := 0.0
 	while elapsed < duration:
@@ -448,7 +446,7 @@ func _leap(ability: Dictionary, direction: Vector2, damage: float) -> void:
 		if not await _wait(0.03):
 			return
 		elapsed += 0.03
-	_player.velocity = Vector2.ZERO
+	_player.end_ability_motion()
 	_blast(_player.global_position, ability, damage)
 	await _wait(0.22)
 
