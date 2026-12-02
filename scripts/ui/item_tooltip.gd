@@ -51,6 +51,8 @@ func _ready() -> void:
 	_text.custom_minimum_size.x = WIDTH
 	UITheme.font_size(_text, 14, "normal_font_size")
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# (The compare arrows are pixel art, shown at a whole multiple.)
+	_text.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	row.add_child(_text)
 
 

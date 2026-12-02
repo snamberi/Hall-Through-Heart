@@ -56,10 +56,66 @@ func _ready() -> void:
 		SharedWorld.current.share_pickup.call_deferred(self)
 
 
-## Tosses the pickup a short way from where it appeared.
+## Tosses the pickup a short way from where it appeared: it leaps in an
+## arc (higher for finer things), bounces twice and settles, and gear
+## flips end over end in the air (a mirror flip, so the pixels stay square).
+## It lands with a puff of dust, and anything Rare or better shoots its
+## beam up and rings out with a chime that climbs with its rarity.
+const TOSS_SECONDS := 0.42
+var _toss_from := Vector2.ZERO
+var _toss_left := 0.0
+var _toss_height := 18.0
+var _bounce := 0.0
+var _flash := 0.0
+
+
 func scatter() -> void:
 	landing = position + Vector2.from_angle(randf() * TAU) * randf_range(14.0, 44.0)
-	create_tween().tween_property(self, "position", landing, 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	_toss_from = position
+	_toss_left = TOSS_SECONDS
+	_toss_height = 16.0 + (item.rarity * 4.0 if item else 0.0)
+
+
+func airborne() -> bool:
+	return _toss_left > 0.0 or _bounce > 0.0
+
+
+func _fly(delta: float) -> void:
+	if _toss_left > 0.0:
+		_toss_left = maxf(_toss_left - delta, 0.0)
+		var t := 1.0 - _toss_left / TOSS_SECONDS
+		position = _toss_from.lerp(landing, 1.0 - pow(1.0 - t, 2.0)).round()
+		_sprite.offset.y = roundf(-sin(t * PI) * _toss_height)
+		if item and item.is_equipment():
+			_sprite.flip_h = int(t * 10.0) % 2 == 1
+		if _toss_left <= 0.0:
+			_land()
+	elif _bounce > 0.0:
+		# The bounces: two little hops, each half the last.
+		_bounce = maxf(_bounce - delta, 0.0)
+		var t := 1.0 - _bounce / 0.3
+		var hop := 0.25 if t < 0.6 else 0.1
+		var local := t / 0.6 if t < 0.6 else (t - 0.6) / 0.4
+		_sprite.offset.y = roundf(-sin(local * PI) * _toss_height * hop)
+		if _bounce <= 0.0:
+			_sprite.offset.y = 0.0
+			_sprite.flip_h = false
+
+
+func _land() -> void:
+	_bounce = 0.3
+	if get_parent():
+		Gore.spray(get_parent(), global_position + Vector2(0, 2), "_dust", Vector2.UP, 2, false)
+	if item == null:
+		return
+	if item.rarity >= 2:
+		_flash = 0.4
+		Audio.play_note("pickup", 0.85 + item.rarity * 0.12, -9.0 + item.rarity)
+	if item.rarity >= 4 and get_parent():
+		# Legendary and mythic: a ring, and the name called out.
+		RingBurst.spawn(get_parent(), global_position + Vector2(0, -8), item.color(), 60.0 + 20.0 * (item.rarity - 4))
+		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -40), "%s!" % ItemDB.RARITIES[item.rarity]["name"].to_upper(), item.color(), 15)
+		Audio.play_note("level_up", 1.1 + 0.15 * (item.rarity - 4), -6.0)
 
 
 ## Holding Shift near loot: its name over it, and for the gear nearest the
@@ -112,12 +168,14 @@ func _physics_process(delta: float) -> void:
 	_age += delta
 	_look_closer()
 	_blocked_left = maxf(_blocked_left - delta, 0.0)
-	_sprite.position.y = roundf(-8.0 + sin(_age * 4.0) * 2.0)
+	_flash = maxf(_flash - delta, 0.0)
+	_fly(delta)
+	_sprite.position.y = roundf(-8.0 + sin(_age * 4.0) * 2.0) if not airborne() else -8.0
 	queue_redraw()
 	if _age > LIFETIME:
 		queue_free()
 		return
-	if _age < 0.35 or _blocked_left > 0.0 or _player.is_dead():
+	if _age < 0.35 or airborne() or _blocked_left > 0.0 or _player.is_dead():
 		return
 	var offset := _player.global_position - global_position
 	# Gear below the loot filter's rarity stays put until picked by hand.
@@ -179,6 +237,13 @@ func _draw() -> void:
 		return
 	var height := maxf(BEAM_HEIGHT[rarity], 24.0)
 	var width := 4.0 + rarity * 1.5
+	if airborne():
+		return
+	if _flash > 0.0:
+		# The beam shoots up on landing: taller and white-hot, then settles.
+		var shoot := _flash / 0.4
+		height *= 1.0 + shoot * 1.5
+		draw_rect(Rect2(Vector2(-roundf(width * 0.5), -height), Vector2(roundf(width), height)).abs(), Color(1, 1, 1, 0.45 * shoot))
 	# The beam: bands that fade as they rise, a bright core, and a lit edge.
 	var bands := 8
 	for band in bands:

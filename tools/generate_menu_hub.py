@@ -689,7 +689,23 @@ def small_icons():
         img.save(os.path.join(OUT, name + ".png"))
 
 
+def arrows():
+    """The compare arrows for tooltips, 5 x 6 each, saved at 1x: green up
+    for better, red down for worse."""
+    up = ["..#..", ".###.", "#####", ".###.", ".###.", ".###."]
+    for name, rows, fill, edge in (("arrow_up", up, "6fd05a", "2a5a1e"), ("arrow_down", up[::-1], "e05a4a", "6a1a14")):
+        img = Image.new("RGBA", (5, 6))
+        for y, line in enumerate(rows):
+            for x, ch in enumerate(line):
+                if ch == "#":
+                    lit = (y < 2) if name == "arrow_up" else (y > 3)
+                    img.putpixel((x, y), C(fill) if (x in (1, 2, 3) or lit) else C(edge))
+        os.makedirs(OUT, exist_ok=True)
+        img.save(os.path.join(OUT, name + ".png"))
+
+
 def main():
+    arrows()
     small_icons()
     frame()
     sprig()

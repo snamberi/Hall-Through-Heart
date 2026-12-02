@@ -20,7 +20,7 @@ commit.
 - Combo counter with escalating feedback, finisher slow-motion, boss stagger bars.
 - Better enemy telegraphs: wind-up poses, ground warnings that read at a glance.
 
-## Phase 3: Loot and items
+## Phase 3: Loot and items (done)
 - Loot bursts with rarity-coloured beams, spin and bounce, and a rarity sting sound.
 - Item tooltips with compare arrows, stat bars and the item's story line.
 - Inventory feel: hover lift, drag shadows, satisfying stack merges, sort animation.

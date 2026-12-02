@@ -438,6 +438,10 @@ static func _delta(item: Item, player: Player, key: String) -> String:
 	return "  [color=#%s]%s%d %s[/color]" % [(UITheme.GOOD if change > 0.0 else UITheme.BAD).to_html(false), "+" if change > 0.0 else "-", roundi(absf(change)), "vs worn" if worn else "(slot empty)"]
 
 
+const ARROW_UP := "res://assets/ui/hub/arrow_up.png"
+const ARROW_DOWN := "res://assets/ui/hub/arrow_down.png"
+
+
 static func compare(item: Item, player: Player) -> String:
 	if not item.is_equipment():
 		return ""
@@ -460,6 +464,14 @@ static func compare(item: Item, player: Player) -> String:
 		if not key in keys:
 			keys.append(key)
 	var lines: PackedStringArray = []
+	# The verdict first: is it better, by the measure of a power rating?
+	var gain := roundi(PowerRating.piece_points(item) - PowerRating.piece_points(worn))
+	if gain > 0:
+		lines.append("[img=10x12]%s[/img] [color=#%s][b]Upgrade[/b]  +%d power[/color]" % [ARROW_UP, UITheme.GOOD.to_html(false), gain])
+	elif gain < 0:
+		lines.append("[img=10x12]%s[/img] [color=#%s][b]Downgrade[/b]  %d power[/color]" % [ARROW_DOWN, UITheme.BAD.to_html(false), gain])
+	else:
+		lines.append("[color=#%s][b]About the same[/b][/color]" % UITheme.DIM.to_html(false))
 	lines.append("[color=#%s]Compared with %s:[/color]" % [UITheme.DIM.to_html(false), worn.display_name() if worn else "an empty %s slot" % str(Equipment.BELT_NAMES.get(slot, ItemDB.SLOT_NAMES.get(slot, slot))).to_lower()])
 	var any := false
 	for key: String in keys:
@@ -470,7 +482,7 @@ static func compare(item: Item, player: Player) -> String:
 		var parts := key.split(":")
 		var words := ItemDB.describe_modifier({"stat": parts[0], "kind": parts[1], "value": absf(change)})
 		var better := change > 0.0 if parts[0] != "damage_taken" else change < 0.0
-		lines.append("[color=#%s]%s %s[/color]" % [(UITheme.GOOD if better else UITheme.BAD).to_html(false), "+" if change > 0.0 else "-", words.substr(1)])
+		lines.append("[img=10x12]%s[/img] [color=#%s]%s %s[/color]" % [ARROW_UP if better else ARROW_DOWN, (UITheme.GOOD if better else UITheme.BAD).to_html(false), "+" if change > 0.0 else "-", words.substr(1)])
 	if not any:
 		lines.append("[color=#%s]No difference.[/color]" % UITheme.DIM.to_html(false))
 	return "\n".join(lines)

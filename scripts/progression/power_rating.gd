@@ -58,14 +58,21 @@ static func gear_points(player: Node) -> int:
 		var item: Item = equipment.equipped[slot]
 		if item == null or not item.is_equipment():
 			continue
-		var piece := item.level * (1.0 + 0.35 * item.rarity) * (1.0 + 0.08 * item.upgrade)
-		piece += item.sockets.size() * 15.0 + item.mods.size() * 10.0
-		if item.set_id != "":
-			piece += 25.0
-		if not item.enchant.is_empty():
-			piece += 30.0
-		points += piece
+		points += piece_points(item)
 	return roundi(points)
+
+
+## One piece of gear's share of a power rating.
+static func piece_points(item: Item) -> float:
+	if item == null or not item.is_equipment():
+		return 0.0
+	var piece := item.level * (1.0 + 0.35 * item.rarity) * (1.0 + 0.08 * item.upgrade)
+	piece += item.sockets.size() * 15.0 + item.mods.size() * 10.0
+	if item.set_id != "":
+		piece += 25.0
+	if not item.enchant.is_empty():
+		piece += 30.0
+	return piece
 
 
 ## What the character's numbers come to in a fight.
