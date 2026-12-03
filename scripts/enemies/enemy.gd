@@ -196,6 +196,21 @@ var in_water := false
 var _stuck_time := 0.0
 var _detour := Vector2.ZERO
 var _detour_left := 0.0
+const ROUTE := preload("res://scripts/enemies/enemy_route.gd")
+const CHASE_LOOK_AHEAD := 42.0
+var _chase_think_left := 0.0
+var _chase_target := 0
+var _chase_goal := Vector2.ZERO
+var _chase_waypoints: Array[Vector2] = []
+var _route_goal := Vector2.INF
+var _route_cooldown := 0.0
+var _chase_heading := Vector2.ZERO
+var _chase_push := Vector2.ZERO
+var _chase_side := 1.0
+var _holding_position := false
+var _flanking := false
+var _flank_side := 0.0
+var _backing_up := false
 ## The Shielded modifier's barrier, used up before health.
 var shield := 0.0
 var shield_max := 0.0
@@ -517,24 +532,8 @@ func _physics_process(delta: float) -> void:
 				_pick_wander()
 				_direction = global_position.direction_to(lair_home)
 				_state_time_left = 2.5
-			elif _in_attack_range(distance):
-				_chase_time = 0.0
-				_enter(State.WINDUP, windup_time)
-				velocity = Vector2.ZERO
-				_visual.modulate = Color(1.8, 0.5, 0.5)
-				# A glint over its head: the blow is coming.
-				FeelFX.glint(global_position + Vector2(0, -34.0 * float(RANK_DATA[rank]["size"])), Color(1.0, 0.45, 0.35) if rank >= Rank.CHAMPION else Color(1.0, 0.9, 0.5))
-			elif _tired_of_chasing(delta):
-				# Run long enough and it gives up, unless struck again.
-				_pick_wander()
-				_direction = -to_target.normalized()
-				_state_time_left = 2.0
-				_gave_up_left = 8.0
-				DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -14), "Gives up", Color(0.8, 0.8, 0.72), 11)
 			else:
-				velocity = _chase_velocity(to_target, distance, delta) * _ground_speed
-				_avoid_getting_stuck(delta)
-				_try_blink(delta, to_target, distance)
+				_pursue(to_target, distance, delta)
 		State.WINDUP:
 			velocity = Vector2.ZERO
 			if has_target:
@@ -1344,15 +1343,160 @@ func _follow_trail(delta: float) -> void:
 	_state_time_left = maxf(_state_time_left, 0.6)
 
 
-func _chase_velocity(to_target: Vector2, distance: float, delta: float) -> Vector2:
-	var heading := to_target.normalized()
-	# Ranged enemies back away when the player gets too close.
-	if _attack["kind"] in ["shoot", "spit"] and distance < _attack["range"] * 0.45:
-		heading = -heading
-	if has_trait("erratic") or spread:
+func _pursue(to_target: Vector2, distance: float, delta: float) -> void:
+	var shooter := _is_shooter()
+	_chase_think_left -= delta
+	_route_cooldown -= delta
+	if _chase_target != target.get_instance_id():
+		_reset_pursuit()
+		_chase_target = target.get_instance_id()
+		_chase_side = 1.0 if hash(get_instance_id()) % 2 == 0 else -1.0
+	if _chase_think_left <= 0.0:
+		_chase_think_left = 0.1 + float(get_instance_id() % 5) * 0.008
+		_place_in_fight(to_target, distance, shooter)
+	var close_enough := distance <= float(_attack["range"]) * 0.9 if shooter else _in_attack_range(distance)
+	var mask := TerrainTiles.WALL_COLLISION if shooter else collision_mask
+	if close_enough and not _backing_up and not _flanking and not _holding_position and _clear_line(global_position, target.global_position, mask):
+		_chase_time = 0.0
+		_reset_pursuit()
+		_enter(State.WINDUP, windup_time)
+		velocity = Vector2.ZERO
+		_visual.modulate = Color(1.8, 0.5, 0.5)
+		# A glint over its head: the blow is coming.
+		FeelFX.glint(global_position + Vector2(0, -34.0 * float(RANK_DATA[rank]["size"])), Color(1.0, 0.45, 0.35) if rank >= Rank.CHAMPION else Color(1.0, 0.9, 0.5))
+		return
+	if _tired_of_chasing(delta):
+		_pick_wander()
+		_direction = -to_target.normalized()
+		_state_time_left = 2.0
+		_gave_up_left = 8.0
+		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -14), "Gives up", Color(0.8, 0.8, 0.72), 11)
+		return
+	var heading := _chase_direction()
+	if _chase_waypoints.is_empty() and not _holding_position and not _backing_up and (has_trait("erratic") or spread):
 		_weave += delta * (7.0 if has_trait("erratic") else 4.5)
 		heading = heading.rotated(sin(_weave) * (0.9 if has_trait("erratic") else 0.7))
-	return heading * _speed * _speed_multiplier() + _separation()
+	var pace := _speed * _speed_multiplier()
+	var push := Vector2.ZERO if _holding_position else _chase_push.limit_length(pace * (0.4 if _chase_waypoints.is_empty() else 0.12))
+	velocity = (heading * pace + push) * _ground_speed
+	_try_blink(delta, to_target, distance)
+
+
+func _is_shooter() -> bool:
+	return _attack["kind"] in ["shoot", "spit"]
+
+
+func _place_in_fight(to_target: Vector2, distance: float, shooter: bool) -> void:
+	var at := global_position
+	var prey := target.global_position
+	var radial := to_target.normalized() if distance > 1.0 else _direction
+	var reach := float(_attack["range"])
+	var was_flanking := _flanking
+	_chase_goal = prey
+	_holding_position = false
+	_flanking = false
+	_chase_push = Vector2.ZERO
+	var lead: Enemy
+	var lead_distance := distance * distance
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var other := node as Enemy
+		if other == null or other == self or other.state == State.DEAD or other.dormant:
+			continue
+		var offset := at - other.global_position
+		var spacing := body_radius + other.body_radius + (64.0 if spread and other.faction == faction else 8.0)
+		var gap := offset.length_squared()
+		if gap > 0.0001 and gap < spacing * spacing:
+			var length := sqrt(gap)
+			_chase_push += offset / length * (spacing - length) * 6.0
+		if shooter or gap > 145.0 * 145.0 or other.target != target or other._is_shooter() or other.fleeing or other.cowed > 0.0:
+			continue
+		if not other.state in [State.CHASE, State.WINDUP, State.LUNGE, State.RECOVER] or (other.faction != faction and faction != "" and other.faction != ""):
+			continue
+		var from_prey := other.global_position.distance_squared_to(prey)
+		if from_prey < lead_distance or (is_equal_approx(from_prey, lead_distance) and other.get_instance_id() < get_instance_id()):
+			lead = other
+			lead_distance = from_prey
+	if shooter:
+		# Keep backing up until there is room to stand and wind up a shot.
+		_backing_up = distance < reach * (0.56 if _backing_up else 0.4)
+		if _backing_up:
+			var retreat := _open_step(-radial, [0.0, 0.65, 1.05], CHASE_LOOK_AHEAD)
+			if retreat != Vector2.ZERO:
+				_chase_goal = at + retreat * CHASE_LOOK_AHEAD
+			else:
+				# A cornered archer can still defend itself.
+				_backing_up = false
+	elif lead:
+		var lead_side := prey.direction_to(lead.global_position)
+		# Enemies already on different sides can go straight in.
+		if was_flanking or lead_side.dot(-radial) > 0.84:
+			var radius := maxf(reach * 0.78, body_radius + lead.body_radius + 12.0)
+			var offset_side := lead_side.cross(at - lead.global_position)
+			var preferred := signf(offset_side) if absf(offset_side) > 5.0 else _chase_side
+			if was_flanking:
+				preferred = _flank_side
+			for side in [preferred, -preferred]:
+				var spot := prey + lead_side.rotated(side * 0.9) * radius
+				if ROUTE.clear(self, at, spot):
+					_chase_goal = spot
+					_flanking = at.distance_squared_to(spot) > 16.0 * 16.0
+					_flank_side = side
+					break
+			if _chase_goal == prey and at.distance_to(lead.global_position) < body_radius + lead.body_radius + 18.0:
+				_holding_position = true
+	if _holding_position:
+		_chase_waypoints.clear()
+		_chase_heading = Vector2.ZERO
+		return
+	var probe := _chase_goal if not _chase_waypoints.is_empty() else at + (_chase_goal - at).limit_length(CHASE_LOOK_AHEAD)
+	var direct := ROUTE.clear(self, at, probe)
+	if direct or _route_goal.distance_squared_to(_chase_goal) > 88.0 * 88.0 or \
+			(not _chase_waypoints.is_empty() and not ROUTE.clear(self, at, _chase_waypoints[0])):
+		_chase_waypoints.clear()
+	if not direct and _chase_waypoints.is_empty():
+		if _route_cooldown <= 0.0 and ROUTE.take_search_slot():
+			_chase_waypoints = ROUTE.find(self, _chase_goal)
+			_route_goal = _chase_goal
+			_route_cooldown = 0.45
+		if _chase_waypoints.is_empty():
+			var step := _open_step(at.direction_to(_chase_goal), [0.0, 0.65, 1.05, 1.57, 2.05], CHASE_LOOK_AHEAD)
+			if step != Vector2.ZERO:
+				_chase_waypoints.append(at + step * CHASE_LOOK_AHEAD)
+				_route_goal = _chase_goal
+	_chase_heading = at.direction_to(_chase_goal)
+
+
+func _open_step(heading: Vector2, angles: Array, reach: float) -> Vector2:
+	for angle: float in angles:
+		var first := heading.rotated(angle * _chase_side)
+		if ROUTE.clear(self, global_position, global_position + first * reach):
+			return first
+		if angle != 0.0:
+			var second := heading.rotated(-angle * _chase_side)
+			if ROUTE.clear(self, global_position, global_position + second * reach):
+				return second
+	return Vector2.ZERO
+
+
+func _chase_direction() -> Vector2:
+	while not _chase_waypoints.is_empty() and global_position.distance_squared_to(_chase_waypoints[0]) < 6.0 * 6.0:
+		_chase_waypoints.pop_front()
+	if not _chase_waypoints.is_empty():
+		return global_position.direction_to(_chase_waypoints[0])
+	return _chase_heading
+
+
+func _reset_pursuit() -> void:
+	_chase_target = 0
+	_chase_think_left = 0.0
+	_chase_waypoints.clear()
+	_route_goal = Vector2.INF
+	_route_cooldown = 0.0
+	_chase_heading = Vector2.ZERO
+	_holding_position = false
+	_flanking = false
+	_flank_side = 0.0
+	_backing_up = false
 
 
 func _try_blink(delta: float, to_target: Vector2, distance: float) -> void:
@@ -1368,12 +1512,13 @@ func _try_blink(delta: float, to_target: Vector2, distance: float) -> void:
 		return
 	RingBurst.spawn(get_parent(), global_position + Vector2(0, -14), Color(0.7, 0.9, 1.0), 40.0)
 	global_position = landing
+	_reset_pursuit()
 	RingBurst.spawn(get_parent(), global_position + Vector2(0, -14), Color(0.7, 0.9, 1.0), 40.0)
 
 
 ## Whether nothing solid (a wall) stands between two points.
-func _clear_line(from: Vector2, to: Vector2) -> bool:
-	var query := PhysicsRayQueryParameters2D.create(from, to, TerrainTiles.WALL_COLLISION)
+func _clear_line(from: Vector2, to: Vector2, mask: int = TerrainTiles.WALL_COLLISION) -> bool:
+	var query := PhysicsRayQueryParameters2D.create(from, to, mask)
 	query.exclude = [get_rid()]
 	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
 
@@ -1532,6 +1677,7 @@ func _enter(new_state: State, duration: float) -> void:
 
 
 func _pick_wander() -> void:
+	_reset_pursuit()
 	_enter(State.WANDER, randf_range(1.2, 3.0))
 	# Stand still about a third of the time.
 	_direction = Vector2.ZERO if randf() < 0.35 else Vector2.from_angle(randf() * TAU)
@@ -2002,6 +2148,7 @@ func become_puppet() -> void:
 ## Handed to this game: the copy becomes the real one, as it was.
 func become_owned(full: Dictionary, player: Player) -> void:
 	net_puppet = false
+	_reset_pursuit()
 	target = player
 	var line: Array = full.get("s", [])
 	if line.size() >= 13:
