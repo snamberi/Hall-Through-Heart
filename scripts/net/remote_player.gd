@@ -16,6 +16,7 @@ var player_name := ""
 var colour := Color.WHITE
 var level := 1
 var health_share := 1.0
+var max_health := 1.0
 var dead := false
 ## Where this game's own player is: "" out in the world, else their room.
 ## Someone is seen only by players in the same place.
@@ -71,7 +72,8 @@ func hear(state: Dictionary) -> void:
 	while _history.size() > 8:
 		_history.pop_front()
 	level = int(state.get("lv", level))
-	health_share = clampf(float(state.get("hp", 1.0)) / maxf(float(state.get("mhp", 1.0)), 1.0), 0.0, 1.0)
+	max_health = maxf(float(state.get("mhp", 1.0)), 1.0)
+	health_share = clampf(float(state.get("hp", 1.0)) / max_health, 0.0, 1.0)
 	dead = bool(state.get("d", false))
 	var facing := float(state.get("fx", 0.0))
 	if absf(facing) > 0.05:

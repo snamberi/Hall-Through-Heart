@@ -84,7 +84,7 @@ func _ready() -> void:
 		_check(page, "bloom", "Bloom (a soft glow round fire and magic; with Full shaders)")
 		_check(page, "fog", "Fog and haze")
 		_check(page, "screen_shake", "Screen shake")
-		_check(page, "damage_numbers", "Damage numbers")
+		_combat_numbers(page)
 	)
 	_pages["Interface"] = _scroll_page(holder, func(page: VBoxContainer) -> void:
 		_style_choice(page)
@@ -93,7 +93,7 @@ func _ready() -> void:
 		_check(page, "show_worn", "Show worn armour on the hotbar")
 		_check(page, "show_minimap", "Show the minimap")
 		_check(page, "show_own_name", "Show your name over your head")
-		_check(page, "damage_numbers", "Show damage numbers")
+		_combat_numbers(page)
 		_choice(page, "wing_display", "Wings of flight", [["flight", "While flying"], ["always", "Always"], ["never", "Never"]], 130.0)
 		_check(page, "quest_arrows", "Arrows at the screen's edge to the waypoint, pins, bounties and treasure")
 		_check(page, "enemy_info", "Show what a monster is when the mouse rests on it")
@@ -124,9 +124,10 @@ func _ready() -> void:
 	add_child(bottom)
 	bottom.add_child(UITheme.primary_button("Done", func() -> void: closed.emit(), 200.0))
 	GameSettings.changed.connect(_on_settings_changed)
-	show_tab("Audio")
+	_restore_tab()
 	visibility_changed.connect(func() -> void:
 		if is_visible_in_tree():
+			_restore_tab()
 			_tab_buttons[_current].grab_focus.call_deferred()
 	)
 
@@ -137,11 +138,17 @@ func _on_settings_changed() -> void:
 		listener.call()
 
 
-func show_tab(tab: String) -> void:
+func _restore_tab() -> void:
+	show_tab(GameSettings.settings_tab if GameSettings.settings_tab in TABS else "Audio", false)
+
+
+func show_tab(tab: String, remember: bool = true) -> void:
 	if not _pages.has(tab):
 		return
 	_listening = ""
 	_current = tab
+	if remember:
+		GameSettings.remember_settings_tab(tab)
 	# Keyboard users moving along the tabs keep the focus on the shown one.
 	var focused := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	if focused != null and focused in _tab_buttons.values():
@@ -354,6 +361,14 @@ func _style_choice(page: Control) -> void:
 	page.add_child(UITheme.label("Changing style saves the game and redraws the screen.", 14, UITheme.DIM))
 
 
+func _combat_numbers(page: Control) -> void:
+	_choice(page, "combat_text", "Combat numbers", [
+		["all", "All"],
+		["highlights", "Highlights", "Show critical hits, healing and blows worth at least 15% of the target's maximum health."],
+		["off", "Off"],
+	])
+
+
 func _choice(page: Control, setting: String, title: String, options: Array, width: float = 150.0) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -369,6 +384,8 @@ func _choice(page: Control, setting: String, title: String, options: Array, widt
 				other.set_pressed_no_signal(other.text == option[1])
 		, width)
 		button.toggle_mode = true
+		if option.size() > 2:
+			button.tooltip_text = option[2]
 		button.set_pressed_no_signal(GameSettings.get(setting) == option[0])
 		row.add_child(button)
 		buttons.append(button)

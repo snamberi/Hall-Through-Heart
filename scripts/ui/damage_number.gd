@@ -5,19 +5,29 @@ extends Label
 
 const RISE := 26.0
 const LIFETIME := 0.75
+const BIG_HIT_SHARE := 0.15
 ## Recent numbers: [position, time] so new ones can stack above them.
 static var _recent: Array = []
 
 
 static func spawn(
-	parent: Node, world_position: Vector2, amount: float, color: Color, big: bool = false
+	parent: Node, world_position: Vector2, amount: float, color: Color, critical: bool = false, maximum: float = INF
 ) -> void:
-	if not GameSettings.damage_numbers:
+	if GameSettings.combat_text == "off" or (GameSettings.combat_text == "highlights" and not critical and amount < maximum * BIG_HIT_SHARE):
 		return
+	_spawn_number(parent, world_position, str(roundi(amount)) + ("!" if critical else ""), color, critical)
+
+
+static func spawn_heal(parent: Node, world_position: Vector2, amount: float) -> void:
+	if GameSettings.combat_text != "off" and roundi(amount) > 0:
+		_spawn_number(parent, world_position, "+%d" % roundi(amount), Color("8fdf91"), false)
+
+
+static func _spawn_number(parent: Node, world_position: Vector2, words: String, color: Color, big: bool) -> void:
 	# Numbers are drawn in pixel digits, a world pixel at a time (twice as
 	# big for a critical hit); words still use the type.
 	var hit := PixelHit.new()
-	hit.text = str(roundi(amount)) + ("!" if big else "")
+	hit.text = words
 	hit.colour = color
 	hit.block = (3 if big else 2) + (1 if GameSettings.damage_number_size >= 1.5 else 0)
 	hit.big = big
@@ -49,6 +59,7 @@ class PixelHit extends Node2D:
 		"6": ["111", "100", "111", "101", "111"], "7": ["111", "001", "010", "010", "010"],
 		"8": ["111", "101", "111", "101", "111"], "9": ["111", "101", "111", "001", "111"],
 		"!": ["1", "1", "1", "0", "1"], "-": ["000", "000", "111", "000", "000"],
+		"+": ["000", "010", "111", "010", "000"],
 	}
 	var text := ""
 	var colour := Color.WHITE

@@ -281,6 +281,23 @@ const SITE_NAMES := {"battlefield": "Old Battlefield", "hunters_lodge": "Hunter'
 	"bunker": "Grassy Hatch", "promise_stone": "Promise Stone", "colossus": "Fallen Colossus", "arches": "Broken Arches"}
 
 
+## A nearby discovered site for the HUD. Read the cache without generating land.
+func known_site_near(cell: Vector2i, kind: String, exploration: Exploration) -> Variant:
+	var chunk := _world.cell_to_chunk(cell)
+	var best: Variant = null
+	var best_distance := INF
+	for y in range(-3, 4):
+		for x in range(-3, 4):
+			var site: Dictionary = _sites.get(chunk + Vector2i(x, y), {})
+			if site.get("kind", "") != kind or not exploration.is_tile_seen(site["cell"]):
+				continue
+			var distance := Vector2(site["cell"] - cell).length_squared()
+			if distance < best_distance:
+				best = site["cell"]
+				best_distance = distance
+	return best
+
+
 ## The nearest places to a tile: up to `count` of {"kind", "name", "cell",
 ## "distance"} (in tiles), nearest first, from the structures within
 ## `reach` chunks and any villages close by.

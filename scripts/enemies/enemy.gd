@@ -886,7 +886,7 @@ func take_damage(
 			amount -= soaked
 		if amount <= 0.0:
 			return 0.0
-		DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-10, 10), -12), amount, Elements.color(element), critical)
+		DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-10, 10), -12), amount, Elements.color(element), critical, health.max_health)
 		_since_hurt = 0.0
 		return health.take_damage(amount)
 	if has_trait("armored"):
@@ -929,12 +929,12 @@ func take_damage(
 			RingBurst.spawn(get_parent(), global_position + Vector2(0, -14), MODIFIERS["shielded"]["color"], 50.0)
 		queue_redraw()
 		if amount <= 0.0:
-			DamageNumber.spawn(get_parent(), global_position, absorbed, MODIFIERS["shielded"]["color"])
+			DamageNumber.spawn(get_parent(), global_position, absorbed, MODIFIERS["shielded"]["color"], false, health.max_health)
 			return 0.0
 	if broken_left > 0.0:
 		amount *= BROKEN_DAMAGE
 	var color := Color(1.0, 0.8, 0.25) if critical else Color(0.95, 0.9, 0.75)
-	DamageNumber.spawn(get_parent(), global_position, amount, color, critical)
+	DamageNumber.spawn(get_parent(), global_position, amount, color, critical, health.max_health)
 	_last_weapon_type = weapon_type
 	_since_hurt = 0.0
 	Audio.play("hit", -4.0)
@@ -1654,7 +1654,7 @@ func _update_statuses(delta: float) -> void:
 			if status["tick"] <= 0.0:
 				status["tick"] += 0.5
 				var amount: float = maxf(status["power"] * 0.5, 1.0)
-				DamageNumber.spawn(get_parent(), global_position, amount, ItemDB.STATUSES[id]["color"])
+				DamageNumber.spawn(get_parent(), global_position, amount, ItemDB.STATUSES[id]["color"], false, health.max_health)
 				health.take_damage(amount)
 				if health.is_dead():
 					return

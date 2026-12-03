@@ -160,10 +160,9 @@ func _build() -> void:
 	_zoom_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(_zoom_label)
 	head.add_child(_small_button("+", func() -> void: _zoom_by(1)))
-	head.add_child(UITheme.button("Find me", func() -> void:
-		_center_on_player()
-		_view.queue_redraw()
-	, 110.0))
+	var find_me := UITheme.button("Find me", _find_me, 110.0)
+	find_me.tooltip_text = "Center the map on you (Home)"
+	head.add_child(find_me)
 	_minimap = CheckBox.new()
 	_minimap.text = "Minimap"
 	_minimap.toggled.connect(func(on: bool) -> void: GameSettings.set_value("show_minimap", on))
@@ -536,6 +535,19 @@ func _toggle_waypoint() -> void:
 func _center_on_player() -> void:
 	var tile := _world.world_to_cell(player.global_position if not player.indoors else player.get_parent().get_node("Instances").return_position())
 	_center = Vector2(tile) / Exploration.CELL
+
+
+func _find_me() -> void:
+	_center_on_player()
+	_view.queue_redraw()
+
+
+func _input(event: InputEvent) -> void:
+	if _world == null or not is_visible_in_tree() or not event is InputEventKey:
+		return
+	if event.pressed and not event.echo and event.keycode == KEY_HOME and not get_viewport().gui_get_focus_owner() is LineEdit:
+		_find_me()
+		get_viewport().set_input_as_handled()
 
 
 func _scale() -> float:

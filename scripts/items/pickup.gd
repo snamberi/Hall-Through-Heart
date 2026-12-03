@@ -278,7 +278,7 @@ func _collect() -> void:
 		if _claiming or SharedWorld.current == null:
 			return
 		if item and not item.is_relic() and not _player.inventory.has_room_for(item):
-			DamageNumber.spawn_text(get_parent(), _player.global_position + Vector2(0, -20), "Inventory full", Color(0.9, 0.4, 0.4), 12)
+			_player.pickup_full_feedback()
 			_blocked_left = 2.5
 			return
 		_claiming = true
@@ -286,22 +286,25 @@ func _collect() -> void:
 		SharedWorld.current.claim_pickup(self)
 		return
 	var text_position := _player.global_position + Vector2(0, -20)
-	Audio.play("pickup", -8.0)
 	if item == null:
+		Audio.play("pickup", -8.0)
 		_player.inventory.add_gold(gold)
 		Events.pickup_noted.emit("gold", gold, Color(0.95, 0.8, 0.3))
 		queue_free()
 		return
 	var label := item.display_name() if item.count == 1 else "%s x%d" % [item.display_name(), item.count]
 	if item.is_relic() and _player.relics.store(item) == "":
+		Audio.play("pickup", -8.0)
 		DamageNumber.spawn_text(get_parent(), text_position, "%s  (relic bag)" % label, item.color(), 13)
 		Events.announcement.emit("RELIC FOUND", "%s  -  open the relic bag to wear it" % item.display_name())
 		queue_free()
 		return
+	var picked_count := item.count
 	if _player.inventory.add(item):
-		Events.pickup_noted.emit(item.display_name(), item.count, item.color())
+		Audio.play("pickup", -8.0)
+		Events.pickup_noted.emit(item.display_name(), picked_count, item.color())
 		Events.item_acquired.emit(item.to_dict())
 		queue_free()
 	else:
-		DamageNumber.spawn_text(get_parent(), text_position, "Inventory full", Color(0.9, 0.4, 0.4), 12)
+		_player.pickup_full_feedback()
 		_blocked_left = 2.5

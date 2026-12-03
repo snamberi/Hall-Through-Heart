@@ -374,6 +374,9 @@ func _draw_controls() -> void:
 				var seconds := "%.1f" % left if left < 10.0 else "%d" % ceili(left)
 				_root.draw_string_outline(font, at + Vector2(-r, 6), seconds, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 15, 4, Color.BLACK)
 				_root.draw_string(font, at + Vector2(-r, 6), seconds, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 15, UITheme.ON_WORLD)
+			var warning := _player.abilities.cost_warning(int(button["slot"]), ability_id)
+			if warning.a > 0.0:
+				_root.draw_arc(at, r - 2.0, 0, TAU, 28, warning, 3.0)
 			continue
 		if id == "attack":
 			var weapon := _player.equipment.weapon()

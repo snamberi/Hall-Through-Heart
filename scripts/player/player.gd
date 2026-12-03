@@ -214,6 +214,7 @@ const BOAT_SPEED := 1.35
 
 func _ready() -> void:
 	SaveGame.register("character", self)
+	health.healed.connect(_show_healing)
 	if not SaveGame.get_section("character").has("appearance"):
 		# A new world: the look and the class chosen when it was made.
 		var meta := SaveGame.get_section("meta")
@@ -344,7 +345,7 @@ func _physics_process(delta: float) -> void:
 	# Natural healing starts once the player has gone 5 seconds unhurt.
 	var undying := talents.has("undying")
 	if since_hurt > (2.0 if undying else 5.0):
-		health.heal((health.max_health * (0.04 if undying else 0.02) + stats.get_stat("health_regen")) * delta)
+		health.heal((health.max_health * (0.04 if undying else 0.02) + stats.get_stat("health_regen")) * delta, false)
 	if state == State.MOVE or state == State.ATTACK:
 		# Whole-number zoom only, so every art pixel is a square of screen
 		# pixels (2x in the world, 1x in build mode). The window itself
@@ -1162,7 +1163,7 @@ func take_damage(amount: float, source_position: Vector2, attacker_level: int = 
 	last_harm = element if element != "" else "blow"
 	_log_harm(source_position, amount, element)
 	health.take_damage(amount)
-	DamageNumber.spawn(get_parent(), global_position, amount, Color(0.95, 0.3, 0.3))
+	DamageNumber.spawn(get_parent(), global_position, amount, Color(0.95, 0.3, 0.3), false, health.max_health)
 	if health.is_dead():
 		_die()
 		return true
@@ -1225,7 +1226,7 @@ func _process_afflictions(delta: float) -> void:
 		if affliction["tick"] <= 0.0:
 			affliction["tick"] += 0.5
 			var amount: float = maxf(affliction["power"] * 0.5, 1.0)
-			DamageNumber.spawn(get_parent(), global_position, amount, ItemDB.STATUSES[id]["color"])
+			DamageNumber.spawn(get_parent(), global_position, amount, ItemDB.STATUSES[id]["color"], false, health.max_health)
 			last_harm = id
 			health.take_damage(amount)
 			since_hurt = 0.0
@@ -1316,6 +1317,22 @@ func fighting_bare() -> bool:
 
 
 ## Brief immunity, for moves that vanish or step out of harm's way.
+func _show_healing(amount: float) -> void:
+	DamageNumber.spawn_heal(get_parent(), global_position, amount)
+
+
+var _pickup_warning_until := 0
+
+
+func pickup_full_feedback() -> void:
+	var now := Time.get_ticks_msec()
+	if now < _pickup_warning_until:
+		return
+	_pickup_warning_until = now + 1500
+	Audio.play_note("ui_click", 0.65, -19.0)
+	DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -20), "Inventory full", UITheme.BAD, 12)
+
+
 func grant_invulnerability(seconds: float) -> void:
 	_invulnerable_left = maxf(_invulnerable_left, seconds)
 

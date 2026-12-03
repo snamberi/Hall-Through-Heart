@@ -329,7 +329,7 @@ func _build() -> void:
 		refresh()
 	, 70.0)
 	_pin.custom_minimum_size.y = 42.0
-	_pin.tooltip_text = "Show this recipe and the materials it still needs on the game screen."
+	_pin.tooltip_text = "Keep this recipe at the top of the list and track its materials on the game screen."
 	buttons.add_child(_pin)
 
 	visibility_changed.connect(func() -> void:
@@ -594,6 +594,7 @@ func _section(words: String) -> void:
 func _list_recipes() -> void:
 	var level := player.professions.level(_selected)
 	var groups := {}
+	var pinned: Dictionary = {}
 	for recipe in RecipeDB.for_profession(_selected):
 		# Far above the player's skill stays hidden, to keep the list short.
 		if recipe["level"] > level + 15:
@@ -603,11 +604,17 @@ func _list_recipes() -> void:
 		var state := state_of(recipe)
 		if _filter > 0 and state != FILTER_STATES[_filter]:
 			continue
+		if recipe["id"] == player.pinned_recipe:
+			pinned = recipe
+			continue
 		var group := section(recipe)
 		if not groups.has(group):
 			groups[group] = []
 		groups[group].append(recipe)
-	if groups.is_empty():
+	if not pinned.is_empty():
+		_section("Pinned recipe")
+		_list.add_child(_recipe_row(pinned))
+	if groups.is_empty() and pinned.is_empty():
 		_list.add_child(UITheme.label("Nothing matches.", 15, UITheme.DIM))
 		return
 	for group: String in ["Meals", "Potions & remedies", "Arms & armour", "Tools & packs", "Buildings & furniture", "Materials"]:

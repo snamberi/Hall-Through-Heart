@@ -238,7 +238,7 @@ func strike_copy(enemy: Enemy, amount: float, knockback: Vector2, critical: bool
 		return 0.0
 	Net.sync_ask("hit", {"id": enemy.net_id, "a": amount, "kb": knockback, "c": critical, "w": weapon_type, "el": element})
 	var color := Elements.color(element) if element != "" else (Color(1.0, 0.8, 0.25) if critical else Color(0.95, 0.9, 0.75))
-	DamageNumber.spawn(enemy.get_parent(), enemy.global_position + Vector2(randf_range(-6, 6), 0), amount, color, critical)
+	DamageNumber.spawn(enemy.get_parent(), enemy.global_position + Vector2(randf_range(-6, 6), 0), amount, color, critical, enemy.health.max_health)
 	if element == "":
 		Audio.play("hit", -4.0)
 		HitSpark.spawn(enemy.get_parent(), enemy.global_position + Vector2(0, -16), Color(1.0, 0.85, 0.4) if critical else Color(1.0, 0.95, 0.85), critical)
@@ -396,7 +396,7 @@ func strike_rival(rival: RemotePlayer, damage: float, critical: bool, _weapon_ty
 	# Never one's own party.
 	if Clans.current and Clans.current.same_party(Net.name_of(rival.peer)):
 		return
-	DamageNumber.spawn(rival.get_parent(), rival.global_position, damage * PVP_SHARE, Color(1.0, 0.8, 0.25) if critical else Color(0.95, 0.9, 0.75), critical)
+	DamageNumber.spawn(rival.get_parent(), rival.global_position, damage * PVP_SHARE, Color(1.0, 0.8, 0.25) if critical else Color(0.95, 0.9, 0.75), critical, rival.max_health)
 	HitSpark.spawn(rival.get_parent(), rival.global_position + Vector2(0, -16), Color(1.0, 0.9, 0.8), critical)
 	Net.sync_to(rival.peer, "pvp", {"d": damage, "c": critical, "lv": _player.leveling.level, "p": _player.global_position})
 

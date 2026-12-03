@@ -450,6 +450,7 @@ func _build() -> void:
 	risky.add_child(_discard)
 
 	_tip = ItemTooltip.new()
+	_tip.compare_on_shift = true
 	add_child(_tip)
 	visibility_changed.connect(func() -> void:
 		if not is_visible_in_tree():

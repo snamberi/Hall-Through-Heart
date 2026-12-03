@@ -75,7 +75,8 @@ func _lines() -> Array:
 			var title: String = quest["title"]
 			if quest.get("lesson", false):
 				title = "Lesson: " + title
-			result.append([title, steps.slice(0, 3), chosen])
+			var distance := _book.tracked_distance(id) if chosen else -1
+			result.append([title, steps.slice(0, 3), chosen, distance])
 	for quest in _player.quests.active.slice(0, 2):
 		var objective: Dictionary = quest["objective"]
 		result.append([quest["title"], [[QuestDB.describe_objective(objective), quest["progress"], objective["count"]]], false])
@@ -110,13 +111,20 @@ func _draw() -> void:
 		var diamond := PackedVector2Array([marker + Vector2(0, -6), marker + Vector2(6, 0), marker + Vector2(0, 6), marker + Vector2(-6, 0)])
 		draw_colored_polygon(diamond, UITheme.GOLD if entry[2] else Color(0.179, 0.136, 0.100))
 		draw_polyline(diamond + PackedVector2Array([diamond[0]]), UITheme.GOLD, 1.5)
-		draw_string_outline(bold, Vector2(panel.position.x + 26.0, y + 15.0), entry[0], HORIZONTAL_ALIGNMENT_LEFT, WIDTH - 34.0, 15, 3, Color(0, 0, 0, 0.7))
-		draw_string(bold, Vector2(panel.position.x + 26.0, y + 15.0), entry[0], HORIZONTAL_ALIGNMENT_LEFT, WIDTH - (78.0 if compact else 34.0), 15, UITheme.HEADING)
+		var tally := ""
 		if compact:
 			var met := (entry[1] as Array).filter(func(step: Array) -> bool: return step[1] >= step[2]).size()
-			var tally := "%d / %d" % [met, (entry[1] as Array).size()]
-			var tally_width := font.get_string_size(tally, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+			tally = "%d / %d" % [met, (entry[1] as Array).size()]
+		if entry.size() > 3 and int(entry[3]) >= 0:
+			var distance := "%s tiles" % InventoryMenu._thousands(int(entry[3]))
+			tally = distance if tally.is_empty() else "%s  ·  %s" % [tally, distance]
+		var tally_width := font.get_string_size(tally, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x if tally != "" else 0.0
+		var title_room := WIDTH - 36.0 - tally_width - (6.0 if tally != "" else 0.0)
+		draw_string_outline(bold, Vector2(panel.position.x + 26.0, y + 15.0), entry[0], HORIZONTAL_ALIGNMENT_LEFT, title_room, 15, 3, Color(0, 0, 0, 0.7))
+		draw_string(bold, Vector2(panel.position.x + 26.0, y + 15.0), entry[0], HORIZONTAL_ALIGNMENT_LEFT, title_room, 15, UITheme.HEADING)
+		if tally != "":
 			draw_string(font, Vector2(panel.end.x - 10.0 - tally_width, y + 15.0), tally, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UITheme.GOLD)
+		if compact:
 			y += 22.0
 			continue
 		y += 22.0

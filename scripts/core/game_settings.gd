@@ -18,7 +18,8 @@ const DEFAULTS := {
 	"fullscreen": false,
 	"vsync": true,
 	"screen_shake": true,
-	"damage_numbers": true,
+	"combat_text": "all",
+	"settings_tab": "Audio",
 	"last_slot": "",
 	"ui_scale": 1.0,
 	"ui_style": UITheme.DEFAULT_STYLE,
@@ -136,7 +137,8 @@ var show_own_name := true
 var fullscreen := false
 var vsync := true
 var screen_shake := true
-var damage_numbers := true
+var combat_text := "all"
+var settings_tab := "Audio"
 var last_slot := ""
 ## Size of everything on screen that is not the world itself.
 var ui_scale := 1.0
@@ -262,6 +264,8 @@ func _ready() -> void:
 			for setting: String in DEFAULTS:
 				if data.has(setting):
 					set(setting, data[setting])
+			if not data.has("combat_text") and not bool(data.get("damage_numbers", true)):
+				combat_text = "off"
 			master_volume = clampf(master_volume, 0.0, 1.0)
 			music_volume = clampf(music_volume, 0.0, 1.0)
 			sfx_volume = clampf(sfx_volume, 0.0, 1.0)
@@ -276,6 +280,8 @@ func _ready() -> void:
 	text_scale = clampf(text_scale, 0.9, 1.25)
 	shake_strength = clampf(shake_strength, 0.0, 1.5)
 	damage_number_size = clampf(damage_number_size, 0.7, 1.6)
+	if not combat_text in ["all", "highlights", "off"]:
+		combat_text = "all"
 	if not hud_layout in ["compact", "classic"]:
 		hud_layout = "compact"
 	if not tracker_mode in ["full", "compact", "off"]:
@@ -312,6 +318,12 @@ func set_value(setting: String, value: Variant) -> void:
 	changed.emit()
 	if setting in PRESET_KEYS or setting in ["fog", "bloom"]:
 		graphics_changed.emit()
+
+
+func remember_settings_tab(tab: String) -> void:
+	if settings_tab != tab:
+		settings_tab = tab
+		_save()
 
 
 ## Sets every graphics value from a preset ("low", "normal", "high", "ultra").
