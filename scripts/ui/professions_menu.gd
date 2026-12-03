@@ -89,8 +89,9 @@ static func section(recipe: Dictionary) -> String:
 func state_of(recipe: Dictionary) -> String:
 	if player.professions.level(recipe["profession"]) < recipe["level"]:
 		return "locked"
-	for item_id: String in recipe["inputs"]:
-		if Stash.available(player, item_id) < recipe["inputs"][item_id]:
+	var inputs := Crafting.inputs_for(player, recipe)
+	for item_id: String in inputs:
+		if Stash.available(player, item_id) < inputs[item_id]:
 			return "missing"
 	return "ready"
 
@@ -776,13 +777,14 @@ func _select(id: String) -> void:
 	refresh()
 
 
-## How many of the chosen recipe the bag holds enough for.
+## How many batches the available ingredients can make.
 func _most() -> int:
 	if _recipe.is_empty():
 		return 0
 	var most := 999
-	for item_id: String in _recipe["inputs"]:
-		most = mini(most, Stash.available(player, item_id) / int(_recipe["inputs"][item_id]))
+	var inputs := Crafting.inputs_for(player, _recipe)
+	for item_id: String in inputs:
+		most = mini(most, Stash.available(player, item_id) / int(inputs[item_id]))
 	return most
 
 
@@ -826,12 +828,17 @@ func _show_recipe() -> void:
 	# Every ingredient, with how many are held.
 	for child in _needs.get_children():
 		child.queue_free()
-	for item_id: String in _recipe["inputs"]:
-		var need: int = int(_recipe["inputs"][item_id]) * _quantity
-		var have := Stash.available(player, item_id)
+	var inputs := Crafting.inputs_for(player, _recipe)
+	for item_id: String in inputs:
+		var need: int = int(inputs[item_id]) * _quantity
+		var bag := player.inventory.bag_count_of(item_id)
+		var satchel := player.inventory.satchel_count_of(item_id)
+		var nearby := Stash.count(player, item_id)
+		var have := bag + satchel + nearby
+		var missing := need - have
 		var part := Item.create(item_id)
 		var row := Panel.new()
-		row.custom_minimum_size = Vector2(372.0, 38.0)
+		row.custom_minimum_size = Vector2(372.0, 49.0)
 		var style := UITheme.card("card", 4)
 		if have < need:
 			style.modulate_color = Color(1.0, 0.72, 0.7)
@@ -839,21 +846,32 @@ func _show_recipe() -> void:
 		var picture := TextureRect.new()
 		picture.texture = part.icon()
 		picture.modulate = part.icon_tint()
-		picture.position = Vector2(6, 4)
+		picture.position = Vector2(6, 8)
 		picture.size = Vector2(30, 30)
 		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(picture)
 		var name_label := UITheme.label(part.display_name(), 15)
-		name_label.position = Vector2(44, 9)
+		name_label.anchor_right = 1.0
+		name_label.offset_left = 44.0
+		name_label.offset_top = 4.0
+		name_label.offset_right = -161.0
+		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(name_label)
-		var counts := UITheme.label("%d / %d" % [have, need], 17, UITheme.GOOD if have >= need else UITheme.BAD)
+		var sources := UITheme.label("Bag %d  ·  Satchel %d  ·  Nearby chests %d" % [bag, satchel, nearby], 13, UITheme.DIM)
+		sources.position = Vector2(44, 23)
+		sources.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(sources)
+		var amount_text := "%d / %d" % [have, need]
+		if missing > 0:
+			amount_text += "  ·  %d short" % missing
+		var counts := UITheme.label(amount_text, 15, UITheme.BAD if missing > 0 else UITheme.GOOD)
 		counts.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-		counts.offset_left = -120.0
+		counts.offset_left = -156.0
 		counts.offset_right = -36.0
-		counts.offset_top = 7.0
+		counts.offset_top = 4.0
 		counts.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		counts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(counts)
@@ -882,10 +900,14 @@ func _show_recipe() -> void:
 	_produce_name.text = "%s  x%d" % [_title.text, count * _quantity]
 	_amount.text = str(_quantity)
 	var problem := Crafting.blocked_reason(player, _recipe)
-	_craft.disabled = problem != "" or _most() < _quantity
+	var batches := _most()
+	_craft_all.disabled = batches < 2 or problem != ""
+	if problem == "" and batches < _quantity:
+		problem = "See the missing quantities above."
+	_craft.disabled = problem != ""
 	_craft.text = "Craft" if _quantity == 1 else "Craft x%d" % _quantity
-	_craft_all.disabled = problem != "" or _most() < 2
-	_craft_all.text = "Craft all (%d)" % _most() if _most() > 1 else "Craft all"
+	_craft_all.text = "Craft all (%d items)" % (batches * count) if batches > 1 else "Craft all"
+	_craft_all.tooltip_text = "%d batches before any bonus servings. Stops if your bag fills." % batches if batches > 1 else ""
 	_pin.text = "Unpin" if player.pinned_recipe == _recipe["id"] else "Pin"
 	_craft.tooltip_text = problem
 	if problem != "" and (_message.text == "" or not _message.text.begins_with("Made")):
@@ -918,7 +940,8 @@ func _make(times: int) -> void:
 	if made > 0:
 		Audio.play("pickup", -6.0)
 		_message.add_theme_color_override("font_color", UITheme.GOOD)
-		_message.text = "Made %d." % made if result == "" else "Made %d. %s" % [made, result]
+		var completed := "Made %d batch%s." % [made, "" if made == 1 else "es"] if int(_recipe.get("count", 1)) > 1 or _recipe["profession"] == "cooking" else "Made %d." % made
+		_message.text = completed if result == "" else "%s %s" % [completed, result]
 	else:
 		_message.add_theme_color_override("font_color", UITheme.BAD)
 		_message.text = result

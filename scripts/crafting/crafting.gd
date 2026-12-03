@@ -7,7 +7,6 @@ extends RefCounted
 const ENCHANT_SLOTS: Array[String] = ["main_hand", "off_hand", "helmet", "chest", "legs", "boots", "necklace", "ring", "artifact"]
 
 
-## Why a recipe cannot be made right now, or "".
 ## What a recipe takes from this player: a third less wood with the
 ## Woodwright's Apron grown into Thrift of Wood.
 static func inputs_for(player: Player, recipe: Dictionary) -> Dictionary:
@@ -21,6 +20,7 @@ static func inputs_for(player: Player, recipe: Dictionary) -> Dictionary:
 	return out
 
 
+## Why a recipe cannot be made right now, or "".
 static func blocked_reason(player: Player, recipe: Dictionary) -> String:
 	if recipe.has("power") and (player.trinkets == null or not player.trinkets.has_power(str(recipe["power"]))):
 		return "Only a trinket's %s teaches this." % ("Deep Lore" if recipe["power"] == "deep_lore" else "Masterwork")
@@ -31,8 +31,9 @@ static func blocked_reason(player: Player, recipe: Dictionary) -> String:
 	# The bag, the satchel and the player's own chests nearby all count.
 	var inputs := inputs_for(player, recipe)
 	for item_id: String in inputs:
-		if Stash.available(player, item_id) < inputs[item_id]:
-			return "Not enough %s." % ItemDB.ITEMS[item_id]["name"]
+		var missing := int(inputs[item_id]) - Stash.available(player, item_id)
+		if missing > 0:
+			return "Need %d more %s." % [missing, ItemDB.ITEMS[item_id]["name"]]
 	if player.inventory.free_slots() <= 0:
 		return "Inventory is full."
 	return ""
