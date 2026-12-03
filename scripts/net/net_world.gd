@@ -546,13 +546,13 @@ func _on_msg(kind: String, data: Variant, from: int) -> void:
 			var mine: Enemy = _owned.get(id)
 			if is_instance_valid(mine) and mine.state != Enemy.State.DEAD:
 				mine.net_last_peer = from
-				mine.take_damage(float(message.get("a", 0.0)), message.get("kb", Vector2.ZERO), bool(message.get("c", false)), str(message.get("w", "")), str(message.get("el", "")))
+				mine.take_damage(float(message.get("a", 0.0)), message.get("kb", Vector2.ZERO), bool(message.get("c", false)), str(message.get("w", "")), str(message.get("el", "")), from)
 				if is_instance_valid(mine) and mine.state != Enemy.State.DEAD:
 					mine.net_last_peer = 0
 		"status":
 			var mine: Enemy = _owned.get(id)
 			if is_instance_valid(mine):
-				mine.apply_status(str(message.get("s", "")), float(message.get("d", 1.0)), float(message.get("w", 0.0)), str(message.get("t", "")))
+				mine.apply_status(str(message.get("s", "")), float(message.get("d", 1.0)), float(message.get("w", 0.0)), str(message.get("t", "")), from)
 		"stun":
 			var mine: Enemy = _owned.get(id)
 			if is_instance_valid(mine):

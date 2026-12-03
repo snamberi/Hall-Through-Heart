@@ -231,7 +231,7 @@ var _combo_left := 0
 var _pounce_from := Vector2.ZERO
 var _pounce_to := Vector2.ZERO
 var _pouncing := false
-## status id -> {"time": seconds left, "power": float, "tick": seconds to next tick}
+## status id -> {"time": seconds left, "power": float, "tick": seconds to next tick, "peer": source id}
 var _statuses: Dictionary = {}
 
 # --- the shared world (see NetWorld)
@@ -856,7 +856,7 @@ func _cower(delta: float, to_target: Vector2, distance: float) -> void:
 
 ## Returns the health actually removed, so callers can reward real damage only.
 func take_damage(
-	amount: float, knockback: Vector2, critical: bool = false, weapon_type: String = "", element: String = ""
+	amount: float, knockback: Vector2, critical: bool = false, weapon_type: String = "", element: String = "", source_peer: int = 0
 ) -> float:
 	if state == State.DEAD:
 		return 0.0
@@ -870,6 +870,7 @@ func take_damage(
 			factions.break_treaty(faction)
 	if revive_shield > 0.0:
 		return 0.0
+	var other_player := source_peer != 0 and source_peer != Net.my_id()
 	if element != "":
 		# Elemental damage riding on a blow: its own coloured number, and no
 		# extra shove, dodge, or thorns.
@@ -886,7 +887,7 @@ func take_damage(
 			amount -= soaked
 		if amount <= 0.0:
 			return 0.0
-		DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-10, 10), -12), amount, Elements.color(element), critical, health.max_health)
+		DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-10, 10), -12), amount, Elements.color(element), critical, health.max_health, other_player)
 		_since_hurt = 0.0
 		return health.take_damage(amount)
 	if has_trait("armored"):
@@ -929,12 +930,12 @@ func take_damage(
 			RingBurst.spawn(get_parent(), global_position + Vector2(0, -14), MODIFIERS["shielded"]["color"], 50.0)
 		queue_redraw()
 		if amount <= 0.0:
-			DamageNumber.spawn(get_parent(), global_position, absorbed, MODIFIERS["shielded"]["color"], false, health.max_health)
+			DamageNumber.spawn(get_parent(), global_position, absorbed, MODIFIERS["shielded"]["color"], false, health.max_health, other_player)
 			return 0.0
 	if broken_left > 0.0:
 		amount *= BROKEN_DAMAGE
 	var color := Color(1.0, 0.8, 0.25) if critical else Color(0.95, 0.9, 0.75)
-	DamageNumber.spawn(get_parent(), global_position, amount, color, critical, health.max_health)
+	DamageNumber.spawn(get_parent(), global_position, amount, color, critical, health.max_health, other_player)
 	_last_weapon_type = weapon_type
 	_since_hurt = 0.0
 	Audio.play("hit", -4.0)
@@ -993,7 +994,7 @@ func _build_stagger(critical: bool, weapon_type: String) -> void:
 
 ## Inflicts a status (see ItemDB.STATUSES), or refreshes it if stronger.
 ## For burn, poison, and bleed, `power` is damage per second.
-func apply_status(id: String, duration: float, power: float, weapon_type: String = "") -> void:
+func apply_status(id: String, duration: float, power: float, weapon_type: String = "", source_peer: int = 0) -> void:
 	if state == State.DEAD:
 		return
 	if net_puppet:
@@ -1001,10 +1002,14 @@ func apply_status(id: String, duration: float, power: float, weapon_type: String
 			SharedWorld.current.forward(self, "status", {"s": id, "d": duration, "w": power, "t": weapon_type})
 		return
 	var current: Dictionary = _statuses.get(id, {})
+	var current_power := float(current.get("power", 0.0))
+	# The strongest application supplies the damage until the effect expires.
+	var replaces_damage := current.is_empty() or power > current_power or (power == current_power and duration >= float(current["time"]))
 	_statuses[id] = {
 		"time": maxf(duration, current.get("time", 0.0)),
-		"power": maxf(power, current.get("power", 0.0)),
+		"power": maxf(power, current_power),
 		"tick": current.get("tick", 0.5),
+		"peer": source_peer if replaces_damage else current.get("peer", 0),
 	}
 	if weapon_type != "":
 		_last_weapon_type = weapon_type
@@ -1654,7 +1659,8 @@ func _update_statuses(delta: float) -> void:
 			if status["tick"] <= 0.0:
 				status["tick"] += 0.5
 				var amount: float = maxf(status["power"] * 0.5, 1.0)
-				DamageNumber.spawn(get_parent(), global_position, amount, ItemDB.STATUSES[id]["color"], false, health.max_health)
+				var peer := int(status.get("peer", 0))
+				DamageNumber.spawn(get_parent(), global_position, amount, ItemDB.STATUSES[id]["color"], false, health.max_health, peer != 0 and peer != Net.my_id())
 				health.take_damage(amount)
 				if health.is_dead():
 					return

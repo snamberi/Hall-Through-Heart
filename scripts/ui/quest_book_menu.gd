@@ -317,6 +317,13 @@ func _set_view(view: String) -> void:
 	refresh()
 
 
+func open_entry(id: String) -> void:
+	var quest := QuestBookDB.find(id)
+	if not quest.is_empty():
+		_selected = id
+		_focus_chapter(quest["chapter"], false)
+
+
 func refresh() -> void:
 	for view: String in _view_buttons:
 		(_view_buttons[view] as Button).set_pressed_no_signal(view == _view)
@@ -1196,6 +1203,8 @@ func _show_details() -> void:
 	_details.visible = not quest.is_empty()
 	if quest.is_empty():
 		return
+	if is_visible_in_tree():
+		_book.read_entry(_selected)
 	var state := _book.state(_selected)
 	_picture.texture = _texture(quest["icon"])
 	_picture.modulate = QuestBookDB.icon_tint(quest["icon"]) if state != "locked" else Color(0.45, 0.45, 0.5)

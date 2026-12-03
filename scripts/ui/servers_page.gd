@@ -25,6 +25,7 @@ const MODE_TEXT := {
 	"persistent": "Background, and comes back by itself if it crashes. It can also start with Windows (off unless you turn it on).",
 }
 const QUALITY := [["low", "Low"], ["normal", "Normal"], ["high", "High"]]
+const JOIN_ADDRESS_BUTTON := preload("res://scripts/ui/join_address_button.gd")
 
 var _views: Dictionary[String, Control] = {}
 var _list: VBoxContainer
@@ -168,7 +169,7 @@ func _process(delta: float) -> void:
 	# Redrawn when something shown changes.
 	var key := "|".join(servers.map(func(server: Dictionary) -> String:
 		var state: Dictionary = server["status"]
-		return "%s/%s/%s/%s/%s/%s" % [server["id"], _state_of(server["id"]), state.get("player_count", 0), state.get("day", 0), server["config"].hash(), _armed_delete]))
+		return "%s/%s/%s/%s/%s/%s/%s" % [server["id"], _state_of(server["id"]), state.get("player_count", 0), state.get("day", 0), server["config"].hash(), _armed_delete, str([state.get("addresses", []), state.get("port", 0)]).hash()]))
 	if key == _seen:
 		return
 	_seen = key
@@ -234,6 +235,9 @@ func _server_card(server: Dictionary) -> Control:
 		text.add_child(UITheme.label("Load %d%%  -  %d MB  -  %d monsters, %d drops shared  -  %d chunks active" % [
 			int(status.get("load", 0)), int(status.get("memory_mb", 0)), int(status.get("monsters", 0)), int(status.get("drops", 0)),
 			int(status.get("active_chunks", 0))], 14, UITheme.DIM))
+		var invite := JOIN_ADDRESS_BUTTON.new()
+		invite.set_addresses(PackedStringArray(status.get("addresses", [])), int(status.get("port", config["port"])))
+		text.add_child(invite)
 	elif state != "starting" and float(status.get("last_save", 0.0)) > 0.0:
 		var note := str(status.get("note", ""))
 		text.add_child(UITheme.label("Last saved %s%s" % [Time.get_datetime_string_from_unix_time(int(status["last_save"]), true), ("  -  " + note) if note != "" and state == "stopped" else ""], 14, UITheme.BAD if state == "crashed" else UITheme.DIM))

@@ -97,6 +97,12 @@ func setup(player: Player) -> void:
 	var feed := PickupFeed.new()
 	feed.name = "PickupFeed"
 	add_child(feed)
+	var book: QuestBook = player.get_parent().get_node("QuestBook")
+	book.entry_updated.connect(feed.note_quest)
+	book.entry_read.connect(feed.clear_quest)
+	feed.quest_requested.connect(func(id: String) -> void:
+		player.get_parent().get_node("Menus").open_quest_entry(id)
+	)
 	_boss_bar.draw.connect(_draw_boss_bar)
 	Events.biome_discovered.connect(func(biome: String, xp: int) -> void:
 		DamageNumber.spawn_text(player.get_parent(), player.global_position + Vector2(0, -60), "Discovered: %s  (+%d XP)" % [biome, xp], UITheme.ON_WORLD_INFO, 14)

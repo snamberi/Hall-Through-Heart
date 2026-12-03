@@ -20,6 +20,7 @@ const DEFAULTS := {
 	"vsync": true,
 	"screen_shake": true,
 	"combat_text": "all",
+	"show_other_player_damage": true,
 	"settings_tab": "Audio",
 	"last_slot": "",
 	"ui_scale": 1.0,
@@ -140,6 +141,7 @@ var fullscreen := false
 var vsync := true
 var screen_shake := true
 var combat_text := "all"
+var show_other_player_damage := true
 var settings_tab := "Audio"
 var last_slot := ""
 ## Size of everything on screen that is not the world itself.

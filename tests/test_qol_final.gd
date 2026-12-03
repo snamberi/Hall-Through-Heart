@@ -1,0 +1,95 @@
+extends RefCounted
+
+
+func test_expiring_buff_icon(t: TestContext) -> void:
+	t.equal(BuffBar.icon_opacity({"time": 10.0, "total": 30.0}), 1.0, "a fresh buff is fully visible")
+	t.check(BuffBar.icon_opacity({"time": 0.5, "total": 30.0}) < BuffBar.icon_opacity({"time": 3.0, "total": 30.0}), "the icon fades as a timed effect expires")
+	t.equal(BuffBar.icon_opacity({"time": 1.0, "total": 1.0, "lasting": true}), 1.0, "a lasting bond never fades")
+	t.equal(BuffBar.icon_opacity({"time": 1.0, "total": 1.0}), 1.0, "a short buff still starts at full visibility")
+
+
+func test_other_players_damage_filter(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var spawner: EnemySpawner = main.get_node("Enemies")
+	var enemy := spawner.spawn_at(player.position + Vector2(160, 0), 10)
+	enemy.modifiers.clear()
+	var shared := NetWorld.new()
+	shared._owned[1] = enemy
+	var before := enemy.health.current
+	var old_text := GameSettings.combat_text
+	var old_other := GameSettings.show_other_player_damage
+	GameSettings.combat_text = "all"
+	GameSettings.show_other_player_damage = false
+	var count_hits := func() -> int:
+		return spawner.get_children().filter(func(node: Node) -> bool: return node is DamageNumber.PixelHit).size()
+	var baseline: int = count_hits.call()
+	shared._on_msg("hit", {"id": 1, "a": 4.0}, 7)
+	t.check(enemy.health.current < before, "hiding a teammate's number still applies their hit")
+	t.equal(count_hits.call(), baseline, "the relayed teammate hit stays hidden")
+	shared._on_msg("status", {"id": 1, "s": "burn", "d": 3.0, "w": 2.0}, 7)
+	enemy._update_statuses(0.6)
+	t.equal(count_hits.call(), baseline, "the teammate's damage-over-time ticks stay hidden")
+	enemy.take_damage(4.0, Vector2.ZERO)
+	t.equal(count_hits.call(), baseline + 1, "local hits are still shown")
+	GameSettings.show_other_player_damage = true
+	shared._on_msg("hit", {"id": 1, "a": 4.0, "el": "fire"}, 7)
+	t.equal(count_hits.call(), baseline + 2, "enabling other players' numbers shows their elemental damage")
+	GameSettings.combat_text = old_text
+	GameSettings.show_other_player_damage = old_other
+	shared.free()
+	enemy.queue_free()
+
+
+func test_quest_notification_opens_the_latest_entry(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var book: QuestBook = main.get_node("QuestBook")
+	var feed: PickupFeed = main.get_node("HUD/PickupFeed")
+	var menus := main.get_node("Menus")
+	var id := "main_first_step"
+	book.tracked.assign([id])
+	book._note_progress()
+	book._note_entry("main_torchlight", "An older update")
+	player.inventory.add(Item.create("oak_wood"))
+	book._note_progress()
+	t.equal(book.unread_entry, id, "the latest objective progress replaces the old notification")
+	t.check(feed._quest_button.visible and feed._quest_button.tooltip_text.contains("The First Step"), "the notification offers to open the updated quest")
+	var prior_touch := TouchControls.active
+	TouchControls.active = true
+	feed._process(0.0)
+	t.check(feed.offset_bottom <= -290.0, "touch players can tap it above the combat buttons")
+	TouchControls.active = prior_touch
+	feed._process(0.0)
+	book.read_entry("main_torchlight")
+	t.equal(book.unread_entry, id, "reading an older entry leaves the latest one unread")
+	feed._quest_button.pressed.emit()
+	var journal: QuestBookMenu = menus.get_menu("journal")
+	t.equal(menus.open_id(), "journal", "the notification opens the Quest Book")
+	t.equal(journal._selected, id, "it selects the quest that advanced")
+	t.equal(journal._title.text, "The First Step", "the opened quest's details are visible")
+	t.check(book.unread_entry.is_empty() and not feed._quest_button.visible, "reading the entry clears the notification")
+	menus.close()
+
+
+func test_copy_host_join_address(t: TestContext) -> void:
+	var page := MultiplayerPage.new()
+	t.tree.root.add_child(page)
+	var invite := page._host_invite
+	invite.set_addresses(PackedStringArray(), Net.PORT)
+	t.check(invite.disabled, "copy is unavailable without a LAN address")
+	invite.set_addresses(PackedStringArray(["192.168.0.11"]), 24681)
+	t.check(not invite.disabled, "the host screen offers Copy when it has an address")
+	if DisplayServer.get_name() != "headless":
+		var old_clipboard := DisplayServer.clipboard_get()
+		invite.pressed.emit()
+		t.equal(DisplayServer.clipboard_get(), "192.168.0.11:24681", "copy includes the host and actual port")
+		invite.set_addresses(PackedStringArray(["192.168.0.11", "10.0.0.21"]), 24682)
+		invite.pressed.emit()
+		t.equal(invite._picker.item_count, 2, "hosts with two network addresses can choose one")
+		invite._picker.id_pressed.emit(1)
+		invite._picker.hide()
+		t.equal(DisplayServer.clipboard_get(), "10.0.0.21:24682", "the chosen endpoint can be pasted into Join")
+		DisplayServer.clipboard_set(old_clipboard)
+	page.queue_free()
+	t.close_game()

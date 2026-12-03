@@ -7,6 +7,7 @@ extends Control
 
 const CHIP := 30.0
 const GAP := 6.0
+const FADE_SECONDS := 4.0
 const KIND_COLORS := {"bond": Color("f2c14e"), "meal": Color("e0b050"), "drink": Color("7aa8ff"), "treat": Color("e07aa8"), "potion": Color("7ae08a")}
 
 var _player: Player
@@ -59,10 +60,11 @@ func _draw() -> void:
 		var color: Color = KIND_COLORS.get(buff.get("kind", ""), Color(0.75, 0.72, 0.65))
 		draw_style_box(UITheme.hud_slot("hud_slot"), rect.grow(2.0))
 		var icon: Texture2D = buff.get("icon")
+		var tint := Color(1.0, 1.0, 1.0, icon_opacity(buff))
 		if icon:
-			draw_texture_rect(icon, rect.grow(-3.0), false)
+			draw_texture_rect(icon, rect.grow(-3.0), false, tint)
 		else:
-			draw_string(_font, rect.position + Vector2(0, 20), str(buff["name"]).left(1), HORIZONTAL_ALIGNMENT_CENTER, CHIP, 16, color)
+			draw_string(_font, rect.position + Vector2(0, 20), str(buff["name"]).left(1), HORIZONTAL_ALIGNMENT_CENTER, CHIP, 16, color * tint)
 		# A ring of time left round the frame, emptying clockwise.
 		var share := clampf(float(buff["time"]) / maxf(float(buff.get("total", buff["time"])), 0.01), 0.0, 1.0)
 		draw_rect(rect, Color(color, 0.35), false, 2.0)
@@ -78,6 +80,13 @@ func _draw() -> void:
 		index += 1
 	if _hover != "" and _player.buffs.active.has(_hover):
 		_draw_detail(_player.buffs.active[_hover])
+
+
+static func icon_opacity(buff: Dictionary) -> float:
+	if buff.get("lasting", false):
+		return 1.0
+	var fade_time := minf(FADE_SECONDS, float(buff.get("total", FADE_SECONDS)) * 0.5)
+	return lerpf(0.45, 1.0, clampf(float(buff["time"]) / maxf(fade_time, 0.01), 0.0, 1.0))
 
 
 ## The frame lit along its length in proportion to the time left.

@@ -11,8 +11,10 @@ static var _recent: Array = []
 
 
 static func spawn(
-	parent: Node, world_position: Vector2, amount: float, color: Color, critical: bool = false, maximum: float = INF
+	parent: Node, world_position: Vector2, amount: float, color: Color, critical: bool = false, maximum: float = INF, other_player: bool = false
 ) -> void:
+	if other_player and not GameSettings.show_other_player_damage:
+		return
 	if GameSettings.combat_text == "off" or (GameSettings.combat_text == "highlights" and not critical and amount < maximum * BIG_HIT_SHARE):
 		return
 	_spawn_number(parent, world_position, str(roundi(amount)) + ("!" if critical else ""), color, critical)
