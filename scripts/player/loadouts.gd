@@ -9,6 +9,7 @@ extends Node
 signal changed
 
 const SLOTS := 3
+const NAME_LIMIT := 20
 
 ## Each set: {} when empty, else {"gear": {slot: uid}, "abilities": [...],
 ## "active_set": int, "relics": [uid, ...]}.
@@ -27,6 +28,23 @@ func is_empty(index: int) -> bool:
 	return sets[index].is_empty()
 
 
+func name_of(index: int) -> String:
+	return str(sets[index].get("name", "Set %d" % (index + 1)))
+
+
+## A blank name restores the numbered label. The name belongs to the slot.
+func rename_set(index: int, words: String) -> void:
+	if index < 0 or index >= SLOTS or is_empty(index):
+		return
+	var custom := words.strip_edges().left(NAME_LIMIT)
+	if custom.is_empty():
+		sets[index].erase("name")
+	else:
+		sets[index]["name"] = custom
+	SaveGame.request_save()
+	changed.emit()
+
+
 ## Keeps what is worn now in a slot.
 func save_set(index: int) -> void:
 	var gear := {}
@@ -37,7 +55,10 @@ func save_set(index: int) -> void:
 	var relics: Array = []
 	for relic in _player.relics.worn:
 		relics.append(relic.ensure_uid())
+	var custom := str(sets[index].get("name", ""))
 	sets[index] = {"gear": gear, "abilities": _player.abilities.loadout.duplicate(), "active_set": _player.abilities.active_set, "relics": relics}
+	if not custom.is_empty():
+		sets[index]["name"] = custom
 	current = index
 	SaveGame.request_save()
 	changed.emit()
@@ -81,7 +102,7 @@ func wear_set(index: int) -> String:
 	current = index
 	SaveGame.request_save()
 	changed.emit()
-	Events.announcement.emit("SET %d" % (index + 1), "%d piece%s not found" % [missing, "" if missing == 1 else "s"] if missing > 0 else "Gear, abilities and relics changed")
+	Events.announcement.emit(name_of(index), "%d piece%s not found" % [missing, "" if missing == 1 else "s"] if missing > 0 else "Gear, abilities and relics changed")
 	return ""
 
 

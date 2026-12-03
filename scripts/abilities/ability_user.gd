@@ -23,6 +23,11 @@ var loadout: Array[String] = []
 var class_loadout: Array[String] = []
 ## Which set of four the keys use: 0 weapon, 1 universal, 2 class.
 var active_set := 0
+const COST_WARNING_SECONDS := 0.4
+var _cost_warning_left := 0.0
+var _cost_warning_slot := -1
+var _cost_warning_id := ""
+var _cost_warning_reason := ""
 
 @onready var _player: Player = get_parent()
 
@@ -41,6 +46,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_cost_warning_left = maxf(0.0, _cost_warning_left - delta)
 	for id: String in cooldowns.keys():
 		cooldowns[id] -= delta
 		if cooldowns[id] <= 0.0:
@@ -253,8 +259,17 @@ func try_use_pressed() -> bool:
 	for index in ids.size():
 		var action := "ability_%d" % (index + 1)
 		if InputMap.has_action(action) and Input.is_action_just_pressed(action):
-			return use(ids[index])
+			return use(ids[index], index)
 	return false
+
+
+## The resource colour briefly shown when a press cannot pay the cost.
+func cost_warning(index: int, id: String) -> Color:
+	if index != _cost_warning_slot or id != _cost_warning_id or _cost_warning_left <= 0.0:
+		return Color.TRANSPARENT
+	var tint := Color(0.55, 0.75, 1.0) if _cost_warning_reason == "mana" else Color(1.0, 0.83, 0.38)
+	var strength := 0.55 if GameSettings.reduce_flashes else 0.4 + 0.6 * _cost_warning_left / COST_WARNING_SECONDS
+	return Color(tint, strength)
 
 
 func save_data() -> Dictionary:
@@ -304,8 +319,16 @@ func _fill_empty_slots() -> void:
 		class_loadout[free] = id
 
 
-func use(id: String) -> bool:
-	if id == "" or _player.state != Player.State.MOVE or blocked_reason(id) != "":
+func use(id: String, slot: int = -1) -> bool:
+	if id == "" or _player.state != Player.State.MOVE:
+		return false
+	var reason := blocked_reason(id)
+	if reason != "":
+		if slot >= 0 and reason in ["mana", "stamina"]:
+			_cost_warning_slot = slot
+			_cost_warning_id = id
+			_cost_warning_reason = reason
+			_cost_warning_left = COST_WARNING_SECONDS
 		return false
 	var ability: Dictionary = AbilityDB.ABILITIES[id]
 	_player.stamina.spend(stamina_cost(id))

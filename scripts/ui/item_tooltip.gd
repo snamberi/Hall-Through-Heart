@@ -15,6 +15,11 @@ var _icon_frame: PanelContainer
 var _text: RichTextLabel
 ## Show the worn piece beside hovered gear.
 var side_by_side := false
+## Inventory opens the existing comparison card only while Shift is held.
+var compare_on_shift := false
+var _hovered_item: Item
+var _hovered_player: Player
+var _shift_held := false
 var _worn: ItemTooltip
 
 
@@ -76,13 +81,21 @@ func show_item(item: Item, player: Player, extra: String = "") -> void:
 	_set_icon(_icon, item.icon())
 	_icon.modulate = item.icon_tint()
 	_icon_frame.add_theme_stylebox_override("panel", UITheme.rarity_slot(item.rarity))
-	_fill(ItemText.describe(item, player) + ("\n\n" + extra if extra != "" else ""), item.color().darkened(0.1))
+	_hovered_item = item if compare_on_shift else null
+	_hovered_player = player if compare_on_shift else null
+	_shift_held = Input.is_key_pressed(KEY_SHIFT)
+	var text := ItemText.describe(item, player) + ("\n\n" + extra if extra != "" else "")
+	if compare_on_shift and item.is_equipment() and player.equipment.slot_of(item) == "" and ItemText.rival(item, player) != null:
+		text += "\n[color=#%s]Hold Shift to compare[/color]" % UITheme.DIM.to_html(false)
+	_fill(text, item.color().darkened(0.1))
 	_show_worn(item, player)
 
 
 ## The piece worn where this one would go, in its own box beside this one.
 func _show_worn(item: Item, player: Player) -> void:
-	if not side_by_side:
+	if not side_by_side and not (compare_on_shift and _shift_held):
+		if _worn:
+			_worn.visible = false
 		return
 	var rival: Item = ItemText.rival(item, player) if item.is_equipment() else null
 	if rival == null or rival == item or player.equipment.slot_of(item) != "":
@@ -111,6 +124,7 @@ func _place_worn() -> void:
 
 
 func show_recipe(recipe: Dictionary, player: Player) -> void:
+	_hovered_item = null
 	if _worn:
 		_worn.visible = false
 	var made: String = recipe.get("item", "")
@@ -124,6 +138,7 @@ func show_recipe(recipe: Dictionary, player: Player) -> void:
 
 
 func show_text(title: String, body: String) -> void:
+	_hovered_item = null
 	if _worn:
 		_worn.visible = false
 	_icon.visible = false
@@ -131,6 +146,8 @@ func show_text(title: String, body: String) -> void:
 
 
 func hide_tip() -> void:
+	_hovered_item = null
+	_hovered_player = null
 	visible = false
 	if _worn:
 		_worn.visible = false
@@ -146,6 +163,11 @@ func _fill(bbcode: String, border: Color) -> void:
 
 func _process(_delta: float) -> void:
 	if visible and not _is_worn_box():
+		if _hovered_item != null and is_instance_valid(_hovered_player):
+			var held := Input.is_key_pressed(KEY_SHIFT)
+			if held != _shift_held:
+				_shift_held = held
+				_show_worn(_hovered_item, _hovered_player)
 		_follow()
 		_place_worn()
 

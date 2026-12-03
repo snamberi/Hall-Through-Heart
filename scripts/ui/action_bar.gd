@@ -502,6 +502,9 @@ func _draw_ability(rect: Rect2, index: int, hovered: bool) -> void:
 	if hovered:
 		draw_rect(rect, Color(1, 1, 1, 0.08))
 	draw_rect(rect, border, false, 2.0)
+	var warning := _player.abilities.cost_warning(index, id)
+	if warning.a > 0.0:
+		draw_rect(rect.grow(2.0), warning, false, 3.0)
 	_key_badge(rect, _key("ability_%d" % (index + 1)))
 
 

@@ -265,7 +265,7 @@ func harvest(player: Player, perfects := 0) -> void:
 			Events.pickup_noted.emit(item.display_name(), count, item.tint().lightened(0.3))
 			Events.resource_gathered.emit({"resource": resource_id, "item": item_id, "count": count, "kind": kind()})
 		else:
-			DamageNumber.spawn_text(get_parent(), player.global_position + Vector2(0, -30), "Inventory full", UITheme.BAD, 12)
+			player.pickup_full_feedback()
 			return
 	# Herbs and grasses sometimes shed seeds.
 	if kind() == "herb" and randf() < 0.12:

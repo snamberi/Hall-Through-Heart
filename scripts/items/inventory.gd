@@ -122,14 +122,22 @@ func add_gold(amount: int) -> void:
 
 
 func count_of(item_id: String) -> int:
+	return bag_count_of(item_id) + satchel_count_of(item_id)
+
+
+func bag_count_of(item_id: String) -> int:
 	var total := 0
 	for item in items:
 		if item.id == item_id:
 			total += item.count
-	if not materials.is_empty():
-		for key: String in materials:
-			if key.get_slice("|", 0) == item_id:
-				total += int(materials[key])
+	return total
+
+
+func satchel_count_of(item_id: String) -> int:
+	var total := 0
+	for key: String in materials:
+		if key.get_slice("|", 0) == item_id:
+			total += int(materials[key])
 	return total
 
 

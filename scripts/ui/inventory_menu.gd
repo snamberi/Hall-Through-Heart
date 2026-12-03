@@ -65,6 +65,7 @@ var _infuse: Button
 var _socket: Button
 var _bag_fresh: Array[Panel] = []
 var _set_buttons: Array[Button] = []
+var _rename_set: Button
 var _salvage: HoldButton
 var _discard: HoldButton
 ## From this rarity (rare) salvaging or discarding must be held down.
@@ -277,15 +278,16 @@ func _build() -> void:
 	_set_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_set_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_set_label.custom_minimum_size.y = 18.0
-	set_row.add_child(_set_label)
+	middle.add_child(_set_label)
+	middle.move_child(_set_label, set_row.get_index())
 	# Saved sets of gear, abilities and relics: click wears, right- or
 	# Shift-click saves what is worn now.
-	var sets_title := UITheme.label("Sets", 14, UITheme.DIM)
-	sets_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	set_row.add_child(sets_title)
 	for index in Loadouts.SLOTS:
-		var set_button := UITheme.button(str(index + 1), func() -> void: _use_set(index, Input.is_key_pressed(KEY_SHIFT)), 30.0)
-		set_button.custom_minimum_size = Vector2(30, 26)
+		var set_button := UITheme.button("Set %d" % (index + 1), func() -> void: _use_set(index, Input.is_key_pressed(KEY_SHIFT)), 74.0)
+		set_button.custom_minimum_size.y = 26.0
+		set_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UITheme.font_size(set_button, 14)
+		set_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		set_button.gui_input.connect(func(event: InputEvent) -> void:
 			var click := event as InputEventMouseButton
 			if click and click.pressed and click.button_index == MOUSE_BUTTON_RIGHT:
@@ -293,6 +295,8 @@ func _build() -> void:
 		)
 		set_row.add_child(set_button)
 		_set_buttons.append(set_button)
+	_rename_set = UITheme.button("Rename", _rename_loadout, 76.0)
+	set_row.add_child(_rename_set)
 	middle.add_child(UITheme.rule())
 	# The weapons and tools the hotbar's first keys draw: not the belt that
 	# is worn (that is an equipment slot above).
@@ -450,6 +454,7 @@ func _build() -> void:
 	risky.add_child(_discard)
 
 	_tip = ItemTooltip.new()
+	_tip.compare_on_shift = true
 	add_child(_tip)
 	visibility_changed.connect(func() -> void:
 		if not is_visible_in_tree():
@@ -524,12 +529,17 @@ static func category(item: Item) -> String:
 
 
 func _refresh_sets() -> void:
+	_rename_set.disabled = true
 	for index in _set_buttons.size():
 		var button := _set_buttons[index]
 		var empty := player.loadouts.is_empty(index)
+		var label := player.loadouts.name_of(index)
+		button.text = label
 		button.modulate = Color(1, 1, 1) if not empty else Color(0.6, 0.6, 0.65)
 		button.theme_type_variation = &"PrimaryButton" if player.loadouts.current == index and not empty else &""
-		button.tooltip_text = ("Set %d (empty). Right- or Shift-click to save what you wear now." % (index + 1)) if empty else ("Set %d: click to wear its gear, abilities and relics.\nRight- or Shift-click to save over it." % (index + 1))
+		button.tooltip_text = ("%s (empty). Right- or Shift-click to save what you wear now." % label) if empty else ("%s: click to wear its gear, abilities and relics.\nRight- or Shift-click to update it." % label)
+		if not empty:
+			_rename_set.disabled = false
 
 
 func refresh() -> void:
@@ -625,6 +635,7 @@ func refresh() -> void:
 	if not attuned.is_empty():
 		notes.append(attuned["name"])
 	_set_label.text = "   ·   ".join(notes)
+	_set_label.visible = not notes.is_empty()
 	_pick_toggle.text = "Done" if _picking else "Select many"
 	_refresh_details()
 
@@ -1303,13 +1314,57 @@ func _seen_one() -> void:
 func _use_set(index: int, keep: bool) -> void:
 	if keep:
 		player.loadouts.save_set(index)
-		_message.text = "Set %d saved: gear, abilities and relics. %s wears the next set." % [index + 1, GameSettings.describe("loadout_next").split(" / ")[0]]
+		_message.text = "%s saved. %s wears the next set." % [player.loadouts.name_of(index), GameSettings.describe("loadout_next").split(" / ")[0]]
 		_message.add_theme_color_override("font_color", UITheme.GOOD)
 	else:
 		var problem := player.loadouts.wear_set(index)
 		_message.text = problem
 		_message.add_theme_color_override("font_color", UITheme.BAD)
 	refresh()
+
+
+func _rename_loadout() -> void:
+	var loadouts := player.loadouts
+	var popup := PopupPanel.new()
+	popup.add_theme_stylebox_override("panel", UITheme.get_theme().get_stylebox("panel", "PanelContainer"))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	popup.add_child(box)
+	box.add_child(UITheme.heading("Rename loadout", 18))
+	var slots := OptionButton.new()
+	for index in Loadouts.SLOTS:
+		if not loadouts.is_empty(index):
+			var default_name := "Set %d" % (index + 1)
+			var name_text := loadouts.name_of(index)
+			slots.add_item(default_name if name_text == default_name else "%s · %s" % [default_name, name_text], index)
+	if slots.item_count == 0:
+		popup.free()
+		return
+	slots.select(maxi(slots.get_item_index(loadouts.current), 0))
+	box.add_child(slots)
+	var field := LineEdit.new()
+	field.max_length = Loadouts.NAME_LIMIT
+	field.placeholder_text = "Leave blank for the default name"
+	field.custom_minimum_size.x = 280.0
+	box.add_child(field)
+	var read_slot := func() -> void:
+		field.text = str(loadouts.sets[slots.get_selected_id()].get("name", ""))
+		field.select_all()
+	slots.item_selected.connect(func(_index: int) -> void: read_slot.call())
+	read_slot.call()
+	var save_name := func() -> void:
+		loadouts.rename_set(slots.get_selected_id(), field.text)
+		_refresh_sets()
+		popup.hide()
+	field.text_submitted.connect(func(_words: String) -> void: save_name.call())
+	var buttons := HBoxContainer.new()
+	buttons.add_child(UITheme.primary_button("Save name", save_name, 135.0))
+	buttons.add_child(UITheme.button("Cancel", popup.hide, 135.0))
+	box.add_child(buttons)
+	add_child(popup)
+	popup.popup_hide.connect(popup.queue_free)
+	popup.popup_centered()
+	field.grab_focus()
 
 
 ## A small grey tag in the corner of a slot holding junk: a crossed box.

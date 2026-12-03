@@ -4,6 +4,7 @@ extends Node
 
 signal changed(current: float, maximum: float)
 signal damaged(amount: float)
+signal healed(amount: float)
 signal died
 
 @export var max_health := 100.0
@@ -34,11 +35,14 @@ func take_damage(amount: float) -> float:
 	return dealt
 
 
-func heal(amount: float) -> void:
+func heal(amount: float, announce: bool = true) -> void:
 	if is_dead() or amount <= 0.0 or current >= max_health:
 		return
-	current = minf(current + amount, max_health)
+	var restored := minf(amount, max_health - current)
+	current += restored
 	changed.emit(current, max_health)
+	if announce:
+		healed.emit(restored)
 
 
 ## Changes the maximum. Any increase is also added to current health.

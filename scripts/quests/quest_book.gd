@@ -15,6 +15,8 @@ const MAX_TRACKED := 3
 
 var done: Dictionary = {}
 var tracked: Array[String] = []
+## Previously located quest markers, stored as world tile coordinates.
+var _destinations: Dictionary = {}
 
 var _player: Player
 var _check_left := 2.0
@@ -114,6 +116,7 @@ func _physics_process(delta: float) -> void:
 	for quest in finished:
 		_reward(quest)
 		tracked.erase(quest["id"])
+		_destinations.erase(quest["id"])
 		completed.emit(quest["id"])
 	# Each pays out on its own reward card; a burst of several also gets a banner.
 	if finished.size() > 1:
@@ -174,6 +177,7 @@ func show_on_map(id: String) -> Variant:
 	var generator := world.generator
 	var here := world.world_to_cell(_player.global_position)
 	var target: Variant = null
+	var approximate := false
 	match kind:
 		"altar":
 			target = generator.magic_altar_cell()
@@ -206,11 +210,64 @@ func show_on_map(id: String) -> Variant:
 				# Not near: point the way out to land of the quest's level.
 				var out := Vector2(here) if Vector2(here).length() > 1.0 else Vector2.RIGHT
 				target = Vector2i(out.normalized() * WorldGenerator.distance_for_level(level_of(id)))
+				approximate = true
 	if target == null:
 		return null
 	var at := world.cell_to_world(target)
 	MapMenu.waypoint = at
+	if not approximate:
+		_destinations[id] = [target.x, target.y]
+		SaveGame.request_save()
 	return at
+
+
+## Distance is available for fixed landmarks and destinations the player located.
+## Reading it from the HUD never performs a search or replaces the waypoint.
+func tracked_distance(id: String) -> int:
+	if _player == null or _player.indoors:
+		return -1
+	var main := _player.get_parent()
+	var world: World = main.get_node("World")
+	var saved: Variant = _destinations.get(id)
+	var tile: Vector2i
+	if saved is Array and saved.size() == 2:
+		tile = Vector2i(int(saved[0]), int(saved[1]))
+	else:
+		var kind := str(QuestBookDB.find(id).get("place", ""))
+		match kind:
+			"": return -1
+			"altar": tile = world.generator.magic_altar_cell()
+			"sky_shrine": tile = world.generator.sky_shrine_cell()
+			"orphanage": tile = world.generator.lull_house_cell()
+			_:
+				var exploration: Exploration = main.get_node("Exploration")
+				var here := world.world_to_cell(_player.global_position)
+				var known: Variant
+				if kind == "village":
+					known = _known_village(world.generator, here, exploration)
+				else:
+					var structures: Structures = main.get_node("Structures")
+					known = structures.known_site_near(here, kind, exploration)
+				if known == null:
+					return -1
+				tile = known
+	return roundi(_player.global_position.distance_to(world.cell_to_world(tile)) / TerrainTiles.TILE_SIZE)
+
+
+func _known_village(generator: WorldGenerator, here: Vector2i, exploration: Exploration) -> Variant:
+	var region := Vector2i((Vector2(here) / WorldGenerator.VILLAGE_REGION).floor())
+	var best: Variant = null
+	var distance := INF
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			var village: Variant = generator.village_center(region + Vector2i(x, y))
+			if village == null or not exploration.is_tile_seen(village):
+				continue
+			var gap := Vector2(village - here).length_squared()
+			if gap < distance:
+				best = village
+				distance = gap
+	return best
 
 
 func objectives_met(quest: Dictionary) -> bool:
@@ -521,10 +578,12 @@ func _reward(quest: Dictionary) -> void:
 
 
 func save_data() -> Dictionary:
-	return {"done": done.keys(), "tracked": tracked.duplicate(), "lessons_seen": _lessons_seen.keys()}
+	return {"done": done.keys(), "tracked": tracked.duplicate(), "lessons_seen": _lessons_seen.keys(), "destinations": _destinations.duplicate(true)}
 
 
 func load_data(data: Dictionary) -> void:
+	var destinations: Variant = data.get("destinations", {})
+	_destinations = destinations.duplicate(true) if destinations is Dictionary else {}
 	done.clear()
 	for id: Variant in data.get("done", []):
 		done[str(id)] = true
