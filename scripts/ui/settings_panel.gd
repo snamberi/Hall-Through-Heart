@@ -64,6 +64,7 @@ func _ready() -> void:
 		_slider(page, "master_volume", "Master volume")
 		_slider(page, "music_volume", "Music")
 		_slider(page, "sfx_volume", "Sound effects")
+		_check(page, "low_stamina_sound", "Play a soft sound when sprint stamina runs low")
 	)
 	_pages["Display"] = _page(holder, func(page: VBoxContainer) -> void:
 		_check(page, "fullscreen", "Full screen")
@@ -95,7 +96,7 @@ func _ready() -> void:
 		_check(page, "show_own_name", "Show your name over your head")
 		_combat_numbers(page)
 		_choice(page, "wing_display", "Wings of flight", [["flight", "While flying"], ["always", "Always"], ["never", "Never"]], 130.0)
-		_check(page, "quest_arrows", "Arrows at the screen's edge to the waypoint, pins, bounties and treasure")
+		_check(page, "quest_arrows", "Arrows at the screen's edge for objectives and cave exits")
 		_check(page, "enemy_info", "Show what a monster is when the mouse rests on it")
 		_check(page, "inner_voice", "The Still Voice: quiet advice and analysis of monsters")
 		_check(page, "remnants", "Fallen monsters leave remnants to devour")

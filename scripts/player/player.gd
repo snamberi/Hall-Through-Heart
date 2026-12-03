@@ -14,6 +14,7 @@ var hunger: Hunger
 ## The rebirth animation has ended and the player can move again.
 signal rebirth_finished
 signal class_changed
+signal sprint_toggled(active: bool)
 ## A blow landed on a foe (for evolution powers and the like).
 signal struck(enemy: Enemy, damage: float)
 ## An attack slipped by dodging.
@@ -196,6 +197,7 @@ var harm_log: Array = []
 ## The sprint key toggles between walking and sprinting (or, with the
 ## "hold" setting, sprints while held); sprinting burns stamina.
 var sprinting := false
+var _sprint_warned := false
 const SPRINT_SPEED := 1.4
 const SPRINT_STAMINA := 7.0
 var _mount: Mount
@@ -319,6 +321,8 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _sprint_warned and stamina.current >= stamina.max_value * 0.25:
+		_sprint_warned = false
 	if state == State.DEAD or state == State.REVIVING:
 		return
 	_attack_cooldown_left = maxf(_attack_cooldown_left - delta, 0.0)
@@ -807,7 +811,7 @@ func use_item(item: Item) -> String:
 	if is_dead() or not item.is_consumable() or not item in inventory.items:
 		return "This cannot be used."
 	var use: Dictionary = item.definition()["use"]
-	if not use.has("buff"):
+	if ItemDB.uses_potion_cooldown(item.id):
 		if potion_cooldown_left > 0.0:
 			return "Wait %.0fs before another potion." % ceilf(potion_cooldown_left)
 		# The Alchemist's Bandolier, grown, has the next ready sooner.
@@ -862,7 +866,7 @@ func food_potency() -> float:
 ## Drinks a health potion if there is one (the quick-use key).
 func quick_potion() -> void:
 	for item in inventory.items:
-		if item.id == "health_potion":
+		if item.id == Hotbar.QUICK_POTION:
 			use_item(item)
 			return
 
@@ -1674,14 +1678,19 @@ func _process_move(delta: float, allow_actions: bool = true) -> void:
 		sprinting = Input.is_action_pressed("sprint") and stamina.current >= 1.0
 	elif Input.is_action_just_pressed("sprint"):
 		sprinting = not sprinting
-		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -50), "Sprinting" if sprinting else "Walking", UITheme.DIM, 12)
+		sprint_toggled.emit(sprinting)
 	var pace := 1.0
 	if sprinting and input != Vector2.ZERO and not swimming and mount_id == "" and parry_left == 0.0:
 		# Out of breath: drop back to a walk until stamina returns.
 		if stamina.current < 1.0:
 			sprinting = false
+			if GameSettings.sprint_mode == "toggle":
+				sprint_toggled.emit(false)
 		else:
 			stamina.spend(SPRINT_STAMINA * stats.get_stat("stamina_cost_multiplier") * delta)
+			if GameSettings.low_stamina_sound and not _sprint_warned and stamina.current <= stamina.max_value * 0.15:
+				_sprint_warned = true
+				Audio.play_note("ui_click", 0.8, -18.0)
 			pace = SPRINT_SPEED
 	if blocking:
 		pace = BLOCK_SPEED

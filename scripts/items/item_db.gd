@@ -1036,7 +1036,13 @@ static func tinted_icon(index: int, tint: Color) -> Texture2D:
 	return _tinted_cache[key]
 
 
-## Item level at which the tier of `level` begins (1, 10, 20, ...).
+## Whether using this item shares the potion timer.
+static func uses_potion_cooldown(item_id: String) -> bool:
+	var def: Dictionary = ITEMS.get(item_id, {})
+	var use: Dictionary = def.get("use", {})
+	return not use.is_empty() and not (use.has("buff") or use.has("orb") or use.has("gate_key"))
+
+
 ## Whether an item is a plain material (no slot, no use, nothing to place).
 static func is_material(item_id: String) -> bool:
 	var def: Dictionary = ITEMS.get(item_id, {})
@@ -1062,6 +1068,7 @@ static func roll_material_rarity(item_id: String, _luck := 0.0) -> int:
 	return int(ITEMS[item_id].get("material_rarity", 0))
 
 
+## Item level at which the tier of `level` begins (1, 10, 20, ...).
 static func tier_start(level: int) -> int:
 	for tier in TIERS:
 		if level >= tier[0]:

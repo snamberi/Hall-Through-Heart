@@ -378,6 +378,14 @@ func _draw_controls() -> void:
 			if warning.a > 0.0:
 				_root.draw_arc(at, r - 2.0, 0, TAU, 28, warning, 3.0)
 			continue
+		if id == "quick":
+			var quick := _player.hotbar.quick_display_item()
+			if quick != null:
+				var timer := _player.hotbar.quick_cooldown_text()
+				_icon(quick.icon(), at, quick.icon_tint() if timer.is_empty() else quick.icon_tint().darkened(0.5))
+				if timer != "":
+					_label(font, at, timer, 15)
+				continue
 		if id == "attack":
 			var weapon := _player.equipment.weapon()
 			if weapon:

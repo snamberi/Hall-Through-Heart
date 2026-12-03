@@ -127,11 +127,6 @@ func _draw() -> void:
 	var half := tile * (2.0 if _kind == "house" else 0.5)
 	var color := Color(0.45, 0.85, 1.0) if _problem == "" else UITheme.BAD
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 180.0)
-	if _turnable():
-		var font := UITheme.get_theme().default_font
-		var words := "R: turn  (%s)" % ["south", "east", "north", "west"][_facing]
-		draw_string_outline(font, at + Vector2(-34, 34), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, 3, Color(0, 0, 0, 0.85))
-		draw_string(font, at + Vector2(-34, 34), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.85, 0.95, 1.0))
 	# A faint grid of the tiles around the cursor.
 	for gx in range(-3, 4):
 		for gy in range(-3, 4):
@@ -166,19 +161,32 @@ func _draw() -> void:
 	# What the mouse does here, right under the preview: first line the
 	# click (or why it cannot), second the other keys.
 	var left := _player.inventory.count_of(_item_id)
-	var how := "Hold and drag: lay a run" if _kind in ["ground", "wall", "floor"] else "T: mirror"
+	var how := "Hold and drag  ·  " if _kind in ["ground", "wall"] else "T: mirror  ·  " if _ghost.visible else ""
+	if _turnable():
+		how = "R: rotate (%s)  ·  %s" % [["south", "east", "north", "west"][_facing], how]
 	var first := "Click: place  ·  %d left" % left if _problem == "" else _problem
-	var second := "%s  ·  Right-click: put away  ·  Click your own builds later to take them down" % how
+	var second := how + "Esc / right-click: cancel"
 	if TouchControls.active:
 		first = "Tap again to place  ·  %d left" % left if _problem == "" else _problem
 		second = "Tap the ground to move it  ·  Back: put away"
 	var font := UITheme.body_bold()
+	var view := get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()
+	var top := at.y + half + 22.0
+	if top + 22.0 > view.end.y:
+		top = at.y - half - 24.0
+	top = clampf(top, view.position.y + 18.0, maxf(view.position.y + 18.0, view.end.y - 24.0))
 	for line in 2:
 		var words: String = [first, second][line]
 		var size := 14 if line == 0 else 12
-		var spot := at + Vector2(-260, half + 22.0 + line * 17.0)
-		draw_string_outline(font, spot, words, HORIZONTAL_ALIGNMENT_CENTER, 520.0, size, 4, Color.BLACK)
-		draw_string(font, spot, words, HORIZONTAL_ALIGNMENT_CENTER, 520.0, size, color if line == 0 else Color(0.85, 0.85, 0.9))
+		var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		var room := maxf(1.0, view.size.x - 12.0)
+		if width > room:
+			size = maxi(7, floori(size * room / width))
+			width = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		var x := clampf(at.x - width / 2.0, view.position.x + 6.0, maxf(view.position.x + 6.0, view.end.x - width - 6.0))
+		var spot := Vector2(x, top + line * 17.0)
+		draw_string_outline(font, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color.BLACK)
+		draw_string(font, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color if line == 0 else Color(0.85, 0.85, 0.9))
 
 
 func _unhandled_input(event: InputEvent) -> void:

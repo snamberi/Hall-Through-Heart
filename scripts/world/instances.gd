@@ -161,7 +161,7 @@ func enter_cave(cave_seed: int, level: int, lair: bool, on_chest: Callable) -> v
 	cave.cells[cave.entry] = T.CAVE_FLOOR
 	cave.build(_world.tile_set())
 	enter(cave)
-	cave.add_prop(Prop.create(Prop.Art.LADDER, cave.cell_position(cave.entry) + Vector2(0, -30), 0.0, "Climb out", func(_p: Player) -> void: leave()))
+	cave.cave_exit = cave.add_prop(Prop.create(Prop.Art.LADDER, cave.cell_position(cave.entry) + Vector2(0, -30), 0.0, "Climb out", func(_p: Player) -> void: leave()))
 
 	var far := cave.floor_by_distance().filter(func(cell: Vector2i) -> bool: return not water.has(cell))
 	var used := {cave.entry: true}

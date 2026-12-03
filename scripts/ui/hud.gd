@@ -5,6 +5,8 @@ const EVIL_HEART := preload("res://scripts/ui/evil_heart.gd")
 const PIXEL_DIGITS := preload("res://scripts/ui/pixel_digits.gd")
 var _player: Player
 var _banner_tween: Tween
+var _sprint_tween: Tween
+var _sprint_notice: Label
 
 @onready var _health_bar: Control = $HealthBar
 @onready var _xp_bar: Control = $XPBar
@@ -39,6 +41,14 @@ func setup(player: Player) -> void:
 	_bind(_stamina_bar, Color(0.85, 0.7, 0.25), 37, func() -> float:
 		return player.stamina.current / player.stamina.max_value, func() -> String:
 		return "%d / %d" % [roundi(player.stamina.current), roundi(player.stamina.max_value)], "STA")
+	_sprint_notice = UITheme.label("", 14, UITheme.ON_WORLD_GOLD)
+	_sprint_notice.position = Vector2(292, 0)
+	_sprint_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sprint_notice.add_theme_color_override("font_outline_color", Color.BLACK)
+	_sprint_notice.add_theme_constant_override("outline_size", 4)
+	_sprint_notice.hide()
+	_stamina_bar.add_child(_sprint_notice)
+	player.sprint_toggled.connect(_show_sprint)
 	_bind(_mana_bar, Color(0.25, 0.5, 0.95), 36, func() -> float:
 		return player.mana.current / player.mana.max_value, func() -> String:
 		return "%d / %d" % [roundi(player.mana.current), roundi(player.mana.max_value)], "MP")
@@ -146,6 +156,18 @@ var _hidden_for_build: Dictionary = {}
 var _ability_bar: ActionBar
 var _item_bar: ActionBar
 var _relic_slot: RelicSlot
+
+
+func _show_sprint(active: bool) -> void:
+	if _sprint_tween:
+		_sprint_tween.kill()
+	_sprint_notice.text = "Sprint" if active else "Walk"
+	_sprint_notice.modulate.a = 1.0
+	_sprint_notice.show()
+	_sprint_tween = create_tween()
+	_sprint_tween.tween_interval(0.9)
+	_sprint_tween.tween_property(_sprint_notice, "modulate:a", 0.0, 0.4)
+	_sprint_tween.tween_callback(_sprint_notice.hide)
 
 
 ## The ability column keeps to the middle of the left side; the hotbar

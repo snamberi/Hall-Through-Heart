@@ -23,6 +23,7 @@ const BELT_SIZE := 7
 const LABELS: Array[String] = ["Combat", "Magic", "Weapon", "Weapon", "Pickaxe", "Hatchet", "Rod", "Supply", "Supply", "Food"]
 ## The slot index that only takes food.
 const FOOD_SLOT := 9
+const QUICK_POTION := "health_potion"
 ## Icon shown faintly in an empty slot.
 const GHOST_ICONS: Array[int] = [38, 33, 0, 0, 49, 50, 51, 44, 44, 66]
 
@@ -131,6 +132,23 @@ func count_in(index: int) -> int:
 
 func quick_item() -> Item:
 	return _stack(quick_id)
+
+
+## The chosen item, or the health potion used by the unassigned slot.
+func quick_display_item() -> Item:
+	var id := quick_id if quick_id != "" else QUICK_POTION
+	var item := _stack(id)
+	if item != null:
+		return item
+	if quick_id != "" or _player.potion_cooldown_left > 0.0:
+		return Item.create(id)
+	return null
+
+
+func quick_cooldown_text() -> String:
+	if _player.potion_cooldown_left > 0.0 and ItemDB.uses_potion_cooldown(quick_id if quick_id != "" else QUICK_POTION):
+		return "%ds" % ceili(_player.potion_cooldown_left)
+	return ""
 
 
 ## Whether a slot is the one in hand.

@@ -23,6 +23,7 @@ var _hits: Array = []
 var _peak := 0.0
 ## The monster the mouse rests on (kept a moment after it moves off).
 var _hovered: Variant = null
+var _cave_exit := Vector2.INF
 
 
 func setup(player: Player) -> void:
@@ -56,12 +57,37 @@ func _menus_open() -> bool:
 	return menus != null and menus.is_open()
 
 
+func _physics_process(_delta: float) -> void:
+	_cave_exit = _hidden_cave_exit()
+
+
+func _hidden_cave_exit() -> Vector2:
+	if not _player.indoors or _player.is_dead() or not GameSettings.quest_arrows:
+		return Vector2.INF
+	var instances: Instances = _player.get_parent().get_node("Instances")
+	var room := instances.room
+	if room == null or not is_instance_valid(room.cave_exit):
+		return Vector2.INF
+	var entry := room.cell_position(room.entry)
+	if _player.global_position.distance_to(entry) < 2.0 * TerrainTiles.TILE_SIZE:
+		return Vector2.INF
+	var at := room.cave_exit.global_position
+	var screen := get_viewport().get_canvas_transform() * at
+	if not get_viewport().get_visible_rect().has_point(screen):
+		return at
+	var ray := PhysicsRayQueryParameters2D.create(_player.global_position, entry, TerrainTiles.WALL_COLLISION)
+	return at if not _player.get_world_2d().direct_space_state.intersect_ray(ray).is_empty() else Vector2.INF
+
+
 func _draw_all() -> void:
 	if _player == null or _player.is_dead() or _menus_open():
 		return
-	if GameSettings.quest_arrows and not _player.indoors:
-		for target: Array in _targets():
-			_draw_arrow(target[0], target[1], target[2])
+	if GameSettings.quest_arrows:
+		if not _player.indoors:
+			for target: Array in _targets():
+				_draw_arrow(target[0], target[1], target[2])
+		elif _cave_exit != Vector2.INF:
+			_draw_arrow(_cave_exit, Color("c0d5cc"), "Cave exit", true)
 	if GameSettings.enemy_info and _hovered != null and is_instance_valid(_hovered):
 		_draw_enemy_card(_hovered)
 	if GameSettings.dps_meter:
@@ -102,11 +128,11 @@ func _targets() -> Array:
 
 ## An arrow at the edge of the screen pointing toward a place off it, with
 ## its name and distance; nothing when the place is in view.
-func _draw_arrow(target: Vector2, color: Color, label: String) -> void:
+func _draw_arrow(target: Vector2, color: Color, label: String, obstructed: bool = false) -> void:
 	var view := _canvas.size
 	var screen := _player.get_viewport().get_canvas_transform() * target
 	var inner := Rect2(Vector2(EDGE, EDGE_TOP), view - Vector2(EDGE * 2.0, EDGE_TOP + EDGE_BOTTOM))
-	if inner.has_point(screen):
+	if not obstructed and inner.has_point(screen):
 		return
 	var middle := inner.get_center()
 	var way := screen - middle

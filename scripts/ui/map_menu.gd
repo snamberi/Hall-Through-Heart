@@ -84,6 +84,10 @@ var _zoom_label: Label
 var _pick_name: Label
 var _pick_text: Label
 var _pick_distance: Label
+var _copy_coords: Button
+var _pin_previous: Button
+var _pin_next: Button
+var _pin_position: Label
 var _waypoint_button: Button
 var _pin_name: LineEdit
 ## A pin's note ("iron here", "troll den"): shown when it is picked and by
@@ -153,6 +157,17 @@ func _build() -> void:
 	_region.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_region.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(_region)
+	var pin_nav := HBoxContainer.new()
+	head.add_child(pin_nav)
+	_pin_previous = _small_button("‹", _cycle_pin.bind(-1))
+	_pin_previous.tooltip_text = "Previous pin"
+	pin_nav.add_child(_pin_previous)
+	_pin_position = UITheme.label("", 14, UITheme.DIM)
+	_pin_position.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pin_nav.add_child(_pin_position)
+	_pin_next = _small_button("›", _cycle_pin.bind(1))
+	_pin_next.tooltip_text = "Next pin"
+	pin_nav.add_child(_pin_next)
 	head.add_child(_small_button("-", func() -> void: _zoom_by(-1)))
 	_zoom_label = UITheme.strong("", 15, UITheme.TEXT)
 	_zoom_label.custom_minimum_size.x = 84.0
@@ -254,13 +269,22 @@ func _build() -> void:
 	box.add_child(_pick_name)
 	_pick_text = UITheme.paragraph("", SIDE - 24.0, 14, UITheme.DIM)
 	box.add_child(_pick_text)
+	var location := HBoxContainer.new()
+	box.add_child(location)
 	_pick_distance = UITheme.label("", 15, UITheme.TEXT)
-	box.add_child(_pick_distance)
+	_pick_distance.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pick_distance.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_pick_distance.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	location.add_child(_pick_distance)
+	_copy_coords = UITheme.button("Copy coords", _copy_selection, 102.0)
+	_copy_coords.tooltip_text = "Copy selected coordinates (x, y)"
+	location.add_child(_copy_coords)
 	var fill := Control.new()
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(fill)
 	# Travel straight to a woken waystone picked on the map.
 	_travel_button = UITheme.primary_button("Travel here", _travel, SIDE - 24.0)
+	_travel_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_travel_button.visible = false
 	box.add_child(_travel_button)
 	# Your own pins: a name, a look, and whether it gets an arrow.
@@ -269,6 +293,7 @@ func _build() -> void:
 	_pin_name.max_length = 28
 	_pin_name.custom_minimum_size = Vector2(SIDE - 24.0, 30)
 	UITheme.font_size(_pin_name, 15)
+	_pin_name.add_theme_color_override("font_uneditable_color", UITheme.DIM)
 	box.add_child(_pin_name)
 	_pin_note = LineEdit.new()
 	_pin_note.placeholder_text = "A note (iron here, troll den...)"
@@ -372,6 +397,7 @@ func refresh() -> void:
 		_picked = {"tile": _world.world_to_cell(waypoint), "name": "Your waypoint", "kind": ""}
 	var here := _player_tile()
 	_region.text = "%s  ·  area level %d  ·  you are at %d, %d" % [TerrainTiles.display_name(_world.generator.tile_type_at(here)), _world.generator.enemy_level_at(here), here.x, here.y]
+	_fill_pin_fields()
 	_show_picked()
 	_view.queue_redraw()
 
@@ -395,6 +421,12 @@ static func _small_button(text: String, action: Callable) -> Button:
 ## Fills the Selected part of the side panel.
 func _show_picked() -> void:
 	_zoom_label.text = "Zoom %d / %d" % [_zoom_index + 1, ZOOMS.size()]
+	var pinned := pin_at(_picked["tile"]) if not _picked.is_empty() else -1
+	_pin_previous.disabled = pins.is_empty() or (pinned >= 0 and pins.size() == 1)
+	_pin_next.disabled = _pin_previous.disabled
+	_pin_position.text = "Pin %d / %d" % [pinned + 1, pins.size()] if pinned >= 0 else "%d pins" % pins.size()
+	_copy_coords.disabled = _picked.is_empty()
+	_pin_name.editable = pinned < 0 and not _picked.is_empty()
 	if _picked.is_empty():
 		_pin_button.disabled = true
 		_track_button.disabled = true
@@ -417,24 +449,51 @@ func _show_picked() -> void:
 	var on_it := waypoint != null and _world.world_to_cell(waypoint) == tile
 	_waypoint_button.text = "Clear waypoint" if on_it else "Set waypoint here"
 	_waypoint_button.disabled = false
-	var pinned := pin_at(tile)
 	_pin_button.text = "Remove pin" if pinned >= 0 else "Pin here"
 	_pin_button.disabled = false
 	_track_button.disabled = pinned < 0
 	_track_button.text = "Hide arrow" if pinned >= 0 and pins[pinned].get("tracked", false) else "Show arrow"
 	for index in _style_buttons.size():
 		_style_buttons[index].set_pressed_no_signal(index == (int(pins[pinned]["style"]) if pinned >= 0 else _pin_style))
-	if pinned >= 0 and not _pin_name.has_focus():
-		_pin_name.text = str(pins[pinned]["name"])
-	if not _pin_note.has_focus():
-		_pin_note.text = str(pins[pinned].get("note", "")) if pinned >= 0 else ""
 	if pinned >= 0 and str(pins[pinned].get("note", "")) != "":
 		_pick_text.text += "\nNote: " + str(pins[pinned]["note"])
 	var stone := _waystone_key(tile)
 	_travel_button.visible = stone != "" and not player.indoors
-	if stone != "":
-		var stones: Waystones = player.get_parent().get_node_or_null("Waystones")
-		_travel_button.text = "Travel here  (%d gold)" % stones.fee(stone) if stones else "Travel here"
+	if _travel_button.visible:
+		var stones: Waystones = player.get_parent().get_node("Waystones")
+		_travel_button.text = "%s · %d gold" % [stones.known[stone]["name"], stones.fee(stone)]
+		_travel_button.tooltip_text = "Travel to " + _travel_button.text
+
+
+func _fill_pin_fields() -> void:
+	var pinned := pin_at(_picked["tile"]) if not _picked.is_empty() else -1
+	_pin_name.text = str(pins[pinned]["name"]) if pinned >= 0 else ""
+	_pin_note.text = str(pins[pinned].get("note", "")) if pinned >= 0 else ""
+	if pinned < 0 and _picked.get("kind", "") != "":
+		_pin_name.text = str(_picked["name"]).left(_pin_name.max_length)
+	_copy_coords.text = "Copy coords"
+
+
+func _cycle_pin(step: int) -> void:
+	if pins.is_empty():
+		return
+	var current := pin_at(_picked["tile"]) if not _picked.is_empty() else -1
+	var index := posmod(current + step, pins.size()) if current >= 0 else (0 if step > 0 else pins.size() - 1)
+	var pin: Dictionary = pins[index]
+	var tile := Vector2i(int(pin["tile"][0]), int(pin["tile"][1]))
+	_center = Vector2(tile) / Exploration.CELL
+	_picked = {"tile": tile, "name": pin["name"], "kind": "pin:%d" % index}
+	_fill_pin_fields()
+	_show_picked()
+	_view.queue_redraw()
+
+
+func _copy_selection() -> void:
+	if _picked.is_empty():
+		return
+	var tile: Vector2i = _picked["tile"]
+	DisplayServer.clipboard_set("%d, %d" % [tile.x, tile.y])
+	_copy_coords.text = "Copied"
 
 
 ## The key of the woken waystone on a tile, or "".
@@ -467,13 +526,16 @@ func _toggle_pin() -> void:
 	var at := pin_at(tile)
 	if at >= 0:
 		pins.remove_at(at)
+		if str(_picked["kind"]).begins_with("pin:"):
+			_picked["kind"] = ""
+			_picked["name"] = TerrainTiles.display_name(_world.generator.tile_type_at(tile)) if _exploration.is_tile_seen(tile) else "Unexplored"
 	else:
 		var name := _pin_name.text.strip_edges()
 		if name == "":
 			name = str(_picked.get("name", "Pin"))
 		pins.append({"tile": [tile.x, tile.y], "name": name, "style": _pin_style, "tracked": false, "note": _pin_note.text.strip_edges()})
-		_pin_name.text = ""
 	SaveGame.request_save()
+	_fill_pin_fields()
 	_show_picked()
 	_view.queue_redraw()
 
@@ -624,10 +686,16 @@ func _select_at(point: Vector2) -> void:
 			named = str(pins[int(str(best[1]).get_slice(":", 1))]["name"])
 		elif best[1] == "fell":
 			named = "Where you fell"
+		elif best[1] == "waystone":
+			var stone := _waystone_key(best[2])
+			if stone != "":
+				var stones: Waystones = player.get_parent().get_node("Waystones")
+				named = stones.known[stone]["name"]
 		_picked = {"tile": best[2], "name": named, "kind": best[1]}
 	else:
 		var tile := Vector2i((_map_at(point) * Exploration.CELL).floor())
 		_picked = {"tile": tile, "name": TerrainTiles.display_name(_world.generator.tile_type_at(tile)) if _exploration.is_tile_seen(tile) else "Unexplored", "kind": ""}
+	_fill_pin_fields()
 	_show_picked()
 	_view.queue_redraw()
 

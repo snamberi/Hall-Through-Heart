@@ -24,6 +24,8 @@ var title := ""
 ## Tile types by cell; anything not in here is solid black.
 var cells: Dictionary[Vector2i, int] = {}
 var entry := Vector2i.ZERO
+## The ladder back to the surface in a cave or lair.
+var cave_exit: Node2D
 ## Enemies that belong to this room, so they can be cleared with it.
 var enemies: Array = []
 ## How the walls' faces look: "rock", "stone", "wood" or "void".

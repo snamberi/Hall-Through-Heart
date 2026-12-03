@@ -13,6 +13,7 @@ const DEFAULTS := {
 	"master_volume": 1.0,
 	"music_volume": 0.6,
 	"sfx_volume": 0.8,
+	"low_stamina_sound": false,
 	"show_minimap": true,
 	"show_own_name": true,
 	"fullscreen": false,
@@ -131,6 +132,7 @@ var using_pad := false
 var master_volume := 1.0
 var music_volume := 0.6
 var sfx_volume := 0.8
+var low_stamina_sound := false
 var show_minimap := true
 ## Your own name over your head.
 var show_own_name := true
