@@ -48,7 +48,7 @@ const SIDE := 290.0
 
 ## Legend groups the player has hidden.
 static var hidden_groups: Dictionary = {}
-## The player's waypoint in world pixels, or null: shown here and on the minimap.
+## The player's waypoint in world pixels, or null.
 static var waypoint: Variant = null
 ## The player's own pins: [{"tile": [x, y], "name", "style", "tracked", "note"}].
 static var pins: Array = []
@@ -114,6 +114,11 @@ var _texture: ImageTexture
 var _dirty := true
 var _icons: Array = []
 var _colors: Dictionary = {}
+var _water: Dictionary = {}
+var _rendered_revision := -1
+var _rendering := false
+var _render_request := 0
+var _discovered_places: Array = []
 ## A place another screen asked to see: [tile, name], drawn ringed.
 var _marker: Array = []
 var _head: HBoxContainer
@@ -157,7 +162,6 @@ func _build() -> void:
 	head.add_child(_small_button("+", func() -> void: _zoom_by(1)))
 	head.add_child(UITheme.button("Find me", func() -> void:
 		_center_on_player()
-		_dirty = true
 		_view.queue_redraw()
 	, 110.0))
 	_minimap = CheckBox.new()
@@ -344,6 +348,10 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED or what == NOTIFICATION_RESIZED:
 		if is_visible_in_tree() and _view != null:
 			_fill_window.call_deferred()
+		elif what == NOTIFICATION_VISIBILITY_CHANGED and _rendering:
+			_render_request += 1
+			_rendering = false
+			_dirty = true
 
 
 func refresh() -> void:
@@ -366,7 +374,6 @@ func refresh() -> void:
 	var here := _player_tile()
 	_region.text = "%s  ·  area level %d  ·  you are at %d, %d" % [TerrainTiles.display_name(_world.generator.tile_type_at(here)), _world.generator.enemy_level_at(here), here.x, here.y]
 	_show_picked()
-	_dirty = true
 	_view.queue_redraw()
 
 
@@ -468,7 +475,6 @@ func _toggle_pin() -> void:
 		pins.append({"tile": [tile.x, tile.y], "name": name, "style": _pin_style, "tracked": false, "note": _pin_note.text.strip_edges()})
 		_pin_name.text = ""
 	SaveGame.request_save()
-	_dirty = true
 	_show_picked()
 	_view.queue_redraw()
 
@@ -645,21 +651,25 @@ func _draw_view() -> void:
 	# way to a sample at the closer zooms.
 	var sub := clampi(ceili(scale / 2.0), 1, Exploration.CELL)
 	var drawn := Rect2i(_drawn_origin, _drawn_cells)
-	if _dirty or sub != _drawn_sub or not drawn.encloses(Rect2i(need_origin, need)):
+	if _dirty or (not _rendering and _rendered_revision != _exploration.revision) or sub != _drawn_sub or not drawn.encloses(Rect2i(need_origin, need)):
 		_dirty = false
 		# Drawn with a quarter of a view to spare on every side, so a drag
 		# slides over land already drawn.
 		_drawn_cells = need + need / 2
 		_drawn_origin = need_origin - need / 4
 		_drawn_sub = sub
-		_render(_drawn_origin, _drawn_cells, sub)
+		_render(_drawn_origin, _drawn_cells, sub, scale >= 2.0)
 	var origin := _drawn_origin
 	var cells := _drawn_cells
 	var offset := ((Vector2(origin) - _center) * scale + _view.size / 2.0).round()
 	_ground.texture = _texture
+	_ground.visible = not _rendering
 	_ground.position = offset
 	_ground.size = Vector2(cells) * scale
-	_collect_icons(origin, cells, offset, scale)
+	if _rendering:
+		_view.draw_rect(Rect2(Vector2.ZERO, _view.size), Color(0.08, 0.084, 0.1))
+		_view.draw_string(UITheme.body(), Vector2(14, 24), "Loading map...", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UITheme.TEXT)
+	_collect_icons(origin, offset, scale)
 	_draw_veins(origin, offset, scale)
 	for icon: Array in _icons:
 		_draw_icon(icon[0], icon[1])
@@ -683,11 +693,7 @@ func _draw_view() -> void:
 	# The waypoint: a dashed line from you, a flag and how far.
 	if waypoint != null:
 		var flag: Vector2 = tile_to_view.call(_world.world_to_cell(waypoint))
-		var line := flag - at
-		var dashes := int(line.length() / 12.0)
-		for index in dashes:
-			if index % 2 == 0:
-				_view.draw_line(at + line * (float(index) / dashes), at + line * (float(index + 1) / dashes), Color(UITheme.GOLD, 0.8), 2.0)
+		_draw_waypoint_line(at, flag)
 		_view.draw_colored_polygon(PackedVector2Array([flag + Vector2(0, -10), flag + Vector2(8, 0), flag + Vector2(0, 10), flag + Vector2(-8, 0)]), Color(0, 0, 0, 0.7))
 		_view.draw_colored_polygon(PackedVector2Array([flag + Vector2(0, -7), flag + Vector2(5.5, 0), flag + Vector2(0, 7), flag + Vector2(-5.5, 0)]), UITheme.GOLD)
 	# What is selected: a white ring.
@@ -711,63 +717,110 @@ func _draw_view() -> void:
 	_view.draw_rect(Rect2(Vector2(2, 2), _view.size - Vector2(4, 4)), Color("8a683a"), false, 1.5)
 
 
+## Draw only the visible dashes, even if the waypoint is very far away.
+func _draw_waypoint_line(start: Vector2, finish: Vector2) -> void:
+	var line := finish - start
+	var dashes := int(line.length() / 12.0)
+	if dashes == 0:
+		return
+	var first := 0.0
+	var last := 1.0
+	for axis in 2:
+		if is_zero_approx(line[axis]):
+			if start[axis] < 0.0 or start[axis] > _view.size[axis]:
+				return
+			continue
+		var a := -start[axis] / line[axis]
+		var b := (_view.size[axis] - start[axis]) / line[axis]
+		first = maxf(first, minf(a, b))
+		last = minf(last, maxf(a, b))
+	if first >= last:
+		return
+	var begin := floori(first * dashes)
+	for index in range(begin - begin % 2, ceili(last * dashes), 2):
+		_view.draw_line(start + line * (float(index) / dashes), start + line * (float(index + 1) / dashes), Color(UITheme.GOLD, 0.8), 2.0)
+
+
 ## Draws the land in view: `sub` pixels a side to each map cell when zoomed
 ## in, each read from its own tiles, so shores and borders run in curves
 ## rather than in squares; land a little lit where it rises.
-func _render(origin: Vector2i, cells: Vector2i, sub: int = 1) -> void:
+func _render(origin: Vector2i, cells: Vector2i, sub: int, detailed_places: bool) -> void:
+	_render_request += 1
+	var request := _render_request
+	var revision := _exploration.revision
+	_rendering = true
+	var slice_start := Time.get_ticks_usec()
 	var wide := cells.x * sub
 	var tall := cells.y * sub
-	_image = Image.create(wide, tall, false, Image.FORMAT_RGBA8)
+	var image := Image.create(wide, tall, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0.08, 0.084, 0.1))
 	var generator := _world.generator
 	var step := float(Exploration.CELL) / sub
-	# What each sample is: 0 unseen, 1 land, 2 water; for the coast lines.
 	var kinds := PackedByteArray()
 	kinds.resize(wide * tall)
-	for y in tall:
-		for x in wide:
-			var map_cell := origin + Vector2i(x / sub, y / sub)
-			if not _exploration.is_seen(map_cell):
-				# Unexplored: dark, with a faint texture so it reads as fog.
-				var shade := 0.07 + 0.02 * float(posmod(hash(map_cell), 3))
-				_image.set_pixel(x, y, Color(shade, shade * 1.05, shade * 1.25))
+	var samples := PackedInt32Array()
+	var seen := _exploration.seen_cells_in(Rect2i(origin, cells))
+	# Unexplored terrain is already filled in native code. Only visit revealed cells.
+	for map_cell: Vector2i in seen:
+		# Keep input and menu animation responsive on large explored maps.
+		if Time.get_ticks_usec() - slice_start >= 2000:
+			await get_tree().process_frame
+			if request != _render_request:
+				return
+			slice_start = Time.get_ticks_usec()
+		for sy in sub:
+			for sx in sub:
+				var x := (map_cell.x - origin.x) * sub + sx
+				var y := (map_cell.y - origin.y) * sub + sy
+				var tile := map_cell * Exploration.CELL + Vector2i(int((sx + 0.5) * step), int((sy + 0.5) * step))
+				if not _colors.has(tile):
+					var type := generator.tile_type_at(tile)
+					var color: Color = TerrainTiles.COLORS[type].lightened(0.12)
+					if generator.height_at(tile) > 0 and not type in TerrainTiles.HIGH:
+						color = color.lightened(0.08)
+					_colors[tile] = color
+					_water[tile] = TerrainTiles.is_water(type)
+				var index := y * wide + x
+				kinds[index] = 2 if _water[tile] else 1
+				samples.append(index)
+				image.set_pixel(x, y, _colors[tile])
+	# Coastlines only need checks at revealed samples, not across the fog.
+	for index in samples:
+		if Time.get_ticks_usec() - slice_start >= 2000:
+			await get_tree().process_frame
+			if request != _render_request:
+				return
+			slice_start = Time.get_ticks_usec()
+		var x := index % wide
+		var y := index / wide
+		var here := kinds[index]
+		var edge := false
+		for d: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+			var nx := x + d.x
+			var ny := y + d.y
+			if nx < 0 or ny < 0 or nx >= wide or ny >= tall:
 				continue
-			var tile := map_cell * Exploration.CELL + Vector2i(int((x % sub + 0.5) * step), int((y % sub + 0.5) * step))
-			var color: Variant = _colors.get(tile)
-			var type := generator.tile_type_at(tile)
-			if color == null:
-				color = TerrainTiles.COLORS[type].lightened(0.12)
-				if generator.height_at(tile) > 0 and not type in TerrainTiles.HIGH:
-					color = (color as Color).lightened(0.08)
-				_colors[tile] = color
-			kinds[y * wide + x] = 2 if TerrainTiles.is_water(type) else 1
-			_image.set_pixel(x, y, color)
-	# Coasts and river banks drawn as a line: the water's edge darkened, the
-	# land's edge lit, so shores read sharply at every zoom.
-	for y in tall:
-		for x in wide:
-			var here := kinds[y * wide + x]
-			if here == 0:
-				continue
-			var edge := false
-			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				var nx := x + d.x
-				var ny := y + d.y
-				if nx < 0 or ny < 0 or nx >= wide or ny >= tall:
-					continue
-				var there := kinds[ny * wide + nx]
-				if there != 0 and there != here:
-					edge = true
-					break
-			if edge:
-				var c := _image.get_pixel(x, y)
-				_image.set_pixel(x, y, c.darkened(0.35) if here == 2 else c.lightened(0.18))
+			var there := kinds[ny * wide + nx]
+			if there != 0 and there != here:
+				edge = true
+				break
+		if edge:
+			var color := image.get_pixel(x, y)
+			image.set_pixel(x, y, color.darkened(0.35) if here == 2 else color.lightened(0.18))
+	var places: Array = await _find_discovered_places(seen, detailed_places, request)
+	if request != _render_request:
+		return
+	_discovered_places = places
+	_image = image
 	if _texture == null or _texture.get_size() != Vector2(wide, tall):
 		_texture = ImageTexture.create_from_image(_image)
 	else:
 		_texture.update(_image)
+	_rendered_revision = revision
+	_rendering = false
+	_view.queue_redraw()
 
 
-## Finds villages and structures in view that the player has seen.
 ## The Heartroots' veins, red lines between bound roots (grey where gnawed).
 func _draw_veins(origin: Vector2i, offset: Vector2, scale: float) -> void:
 	var roots: Heartroots = player.get_parent().get_node_or_null("Heartroots")
@@ -781,54 +834,59 @@ func _draw_veins(origin: Vector2i, offset: Vector2, scale: float) -> void:
 		_view.draw_line(a, b, colour, 2.0)
 
 
-func _collect_icons(origin: Vector2i, cells: Vector2i, offset: Vector2, scale: float) -> void:
+## Generates static landmarks once alongside the terrain, budgeted across frames.
+func _find_discovered_places(seen: Array[Vector2i], detailed: bool, request: int) -> Array:
+	var places: Array = []
+	var generator := _world.generator
+	var villages := func(region: Vector2i) -> Array:
+		var center: Variant = generator.village_center(region)
+		if center == null or not _exploration.is_tile_seen(center):
+			return []
+		var markers := [[center, "village"]]
+		if generator.has_castle(center):
+			markers.append([center + Villages.CASTLE_SPOT, "castle"])
+		return markers
+	var sources: Array = [[WorldGenerator.VILLAGE_REGION, villages]]
+	if detailed:
+		var structures: Structures = player.get_parent().get_node("Structures")
+		var sites := func(chunk: Vector2i) -> Array:
+			var site := structures.site_for(chunk)
+			if site.is_empty() or site["kind"] == "altar" or not _exploration.is_tile_seen(site["cell"]):
+				return []
+			return [[site["cell"], site["kind"]]]
+		sources.push_front([World.CHUNK_SIZE, sites])
+		var camps: Node = player.get_parent().get_node_or_null("GoblinCamps")
+		if camps:
+			sources.append([camps.CAMP_REGION, _seen_place.bind(camps.camp_center, "goblin")])
+			sources.append([camps.HERMIT_REGION, _seen_place.bind(camps.hermit_home, "hermit")])
+		var roots: Heartroots = player.get_parent().get_node_or_null("Heartroots")
+		if roots:
+			sources.append([Heartroots.REGION, _seen_place.bind(roots.root_in, "heartroot")])
+	var slice_start := Time.get_ticks_usec()
+	for source: Array in sources:
+		for region: Vector2i in Exploration.seen_regions(source[0], seen):
+			if Time.get_ticks_usec() - slice_start >= 2000:
+				await get_tree().process_frame
+				if request != _render_request:
+					return []
+				slice_start = Time.get_ticks_usec()
+			places.append_array(source[1].call(region))
+	return places
+
+
+func _seen_place(region: Vector2i, locate: Callable, kind: String) -> Array:
+	var tile: Variant = locate.call(region)
+	return [[tile, kind]] if tile != null and _exploration.is_tile_seen(tile) else []
+
+
+func _collect_icons(origin: Vector2i, offset: Vector2, scale: float) -> void:
 	_icons.clear()
 	var to_view := func(tile: Vector2i) -> Vector2:
 		return (Vector2(tile) / Exploration.CELL - Vector2(origin)) * scale + offset
-	var first_tile := origin * Exploration.CELL
-	var last_tile := (origin + cells) * Exploration.CELL
-	var structures: Structures = player.get_parent().get_node("Structures")
+	if not _rendering:
+		for place: Array in _discovered_places:
+			_add_icon(to_view, place[0], place[1])
 	var generator := _world.generator
-	# Only look for structures when zoomed in enough to see them apart.
-	if scale >= 2.0:
-		var first_chunk := Vector2i((Vector2(first_tile) / World.CHUNK_SIZE).floor())
-		var last_chunk := Vector2i((Vector2(last_tile) / World.CHUNK_SIZE).ceil())
-		for cy in range(first_chunk.y, last_chunk.y + 1):
-			for cx in range(first_chunk.x, last_chunk.x + 1):
-				var site := structures.site_for(Vector2i(cx, cy))
-				if not site.is_empty() and site["kind"] != "altar" and _exploration.is_tile_seen(site["cell"]):
-					_add_icon(to_view, site["cell"], site["kind"])
-	var first_region := Vector2i((Vector2(first_tile) / WorldGenerator.VILLAGE_REGION).floor())
-	var last_region := Vector2i((Vector2(last_tile) / WorldGenerator.VILLAGE_REGION).ceil())
-	for ry in range(first_region.y, last_region.y + 1):
-		for rx in range(first_region.x, last_region.x + 1):
-			var center: Variant = generator.village_center(Vector2i(rx, ry))
-			if center != null and _exploration.is_tile_seen(center):
-				_add_icon(to_view, center, "village")
-				if generator.has_castle(center):
-					_add_icon(to_view, center + Villages.CASTLE_SPOT, "castle")
-	# Goblin camps and hermits' huts, once seen.
-	var camps: Node = player.get_parent().get_node_or_null("GoblinCamps")
-	if camps and scale >= 2.0:
-		for pair: Array in [[int(camps.CAMP_REGION), "goblin"], [int(camps.HERMIT_REGION), "hermit"]]:
-			var size: int = pair[0]
-			var first := Vector2i((Vector2(first_tile) / size).floor())
-			var last := Vector2i((Vector2(last_tile) / size).ceil())
-			for gy in range(first.y, last.y + 1):
-				for gx in range(first.x, last.x + 1):
-					var at: Variant = camps.camp_center(Vector2i(gx, gy)) if pair[1] == "goblin" else camps.hermit_home(Vector2i(gx, gy))
-					if at != null and _exploration.is_tile_seen(at):
-						_add_icon(to_view, at, pair[1])
-	# Heartroots: every root you have found, and the veins binding them.
-	var roots: Heartroots = player.get_parent().get_node_or_null("Heartroots")
-	if roots and scale >= 2.0:
-		var first_r := Vector2i((Vector2(first_tile) / Heartroots.REGION).floor())
-		var last_r := Vector2i((Vector2(last_tile) / Heartroots.REGION).ceil())
-		for gy in range(first_r.y, last_r.y + 1):
-			for gx in range(first_r.x, last_r.x + 1):
-				var root: Variant = roots.root_in(Vector2i(gx, gy))
-				if root != null and _exploration.is_tile_seen(root):
-					_add_icon(to_view, root, "heartroot")
 	# Caravans on the roads near you.
 	var caravans: Caravans = player.get_parent().get_node_or_null("Caravans")
 	if caravans and scale >= 2.0 and not player.indoors:

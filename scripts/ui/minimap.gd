@@ -13,7 +13,6 @@ const MARGIN := 3
 ## How far (in minimap pixels from the middle) small things show in the
 ## darkest night.
 const NIGHT_REACH := 16.0
-const DOT := {"ore": Color("c8c8d0"), "tree": Color("4fae5a"), "herb": Color("a8e070"), "fish": Color("6fc0ff")}
 
 var _player: Player
 var _world: World
@@ -61,29 +60,11 @@ func _process(delta: float) -> void:
 	if moved or _redraw_left <= 0.0:
 		_redraw_left = 0.1
 		_drawn_from = _player.global_position
-		_gather_dots()
 		queue_redraw()
 
 
-## Resources and loot within the minimap's reach, gathered from the
-## thousands in the world twice a second rather than every draw.
-var _dots_left := 0.0
-var _resources: Array = []
 var _redraw_left := 0.0
 var _drawn_from := Vector2.INF
-
-
-func _gather_dots() -> void:
-	_dots_left -= 0.1
-	if _dots_left > 0.0:
-		return
-	_dots_left = 0.5
-	_resources.clear()
-	var reach := (size.x * 0.75 / SCALE + 4.0) * TerrainTiles.TILE_SIZE
-	var origin := _player.global_position
-	for node in get_tree().get_nodes_in_group("resource_nodes"):
-		if (node as Node2D).global_position.distance_squared_to(origin) < reach * reach:
-			_resources.append(node)
 
 
 func _render(center: Vector2i) -> void:
@@ -117,17 +98,11 @@ func _draw() -> void:
 		draw_texture_rect_region(_texture, inner, Rect2(corner, Vector2(RADIUS * 2 + 1, RADIUS * 2 + 1)))
 	var middle := size / 2.0
 	var origin := _player.global_position
-	# At night you see less: resources, loot and creatures show only close
+	# At night you see less: creatures show only close
 	# by, so the minimap stays readable in the dark.
 	var sight := INF
 	if _day_night and _day_night.is_night() and not _player.indoors:
 		sight = lerpf(size.x * 0.5, NIGHT_REACH, clampf(_day_night.darkness() * 1.4, 0.0, 1.0)) * TerrainTiles.TILE_SIZE / SCALE
-	for node: Variant in _resources:
-		if is_instance_valid(node) and node.is_inside_tree() and node.global_position.distance_to(origin) < sight:
-			_dot(inner, middle, node.global_position - origin, DOT[node.kind()], 1.5)
-	for pickup in get_tree().get_nodes_in_group("pickups"):
-		if pickup.global_position.distance_to(origin) < sight:
-			_dot(inner, middle, pickup.global_position - origin, UITheme.ON_WORLD_GOLD, 1.5)
 	# Places close by, as on the big map.
 	for place: Array in _places:
 		_icon(inner, middle, (place[0] as Vector2) - origin, place[1], 13.0)
@@ -143,32 +118,7 @@ func _draw() -> void:
 			_icon(inner, middle, enemy.global_position - origin, "lair", 12.0)
 		else:
 			_icon(inner, middle, enemy.global_position - origin, "monster", 8.0)
-	for node in get_tree().get_nodes_in_group("npcs"):
-		_icon(inner, middle, (node as Node2D).global_position - origin, "npc", 10.0)
-	if _player.pets and _player.pets.active >= 0:
-		_icon(inner, middle, _player.pets.global_position - origin, "pet", 9.0)
 	_icon(inner, middle, -origin, "temple", 12.0)
-	# The waypoint set on the big map: a gold diamond, kept at the edge
-	# (pointing the way) when it lies beyond the minimap.
-	if MapMenu.waypoint != null:
-		var point := middle + (MapMenu.waypoint as Vector2 - origin) / TerrainTiles.TILE_SIZE * SCALE
-		var edge := inner.grow(-6.0)
-		if not edge.has_point(point):
-			var way := (point - middle)
-			var reach := minf(absf(edge.size.x / 2.0 / way.x) if way.x != 0.0 else INF, absf(edge.size.y / 2.0 / way.y) if way.y != 0.0 else INF)
-			point = middle + way * reach
-		draw_colored_polygon(PackedVector2Array([point + Vector2(0, -6), point + Vector2(5, 0), point + Vector2(0, 6), point + Vector2(-5, 0)]), Color(0, 0, 0, 0.8))
-		draw_colored_polygon(PackedVector2Array([point + Vector2(0, -4), point + Vector2(3.5, 0), point + Vector2(0, 4), point + Vector2(-3.5, 0)]), UITheme.ON_WORLD_GOLD)
-	# Your pins, and where you last fell.
-	for pin: Dictionary in MapMenu.pins:
-		var spot := Vector2(float(pin["tile"][0]), float(pin["tile"][1])) * TerrainTiles.TILE_SIZE + Vector2.ONE * TerrainTiles.TILE_SIZE / 2.0
-		var point := middle + (spot - origin) / TerrainTiles.TILE_SIZE * SCALE
-		if inner.has_point(point):
-			MapMenu._draw_pin_shape(self, point + Vector2(0, 4), int(pin["style"]), 0.6)
-	if MapMenu.last_death != null:
-		var point := middle + (MapMenu.last_death as Vector2 - origin) / TerrainTiles.TILE_SIZE * SCALE
-		if inner.has_point(point):
-			MapMenu._draw_skull(self, point, 0.6)
 	MapIcons.draw_player(self, middle, _player.facing, 14.0)
 	# The day count and time of day, just under the map.
 	if _day_night:
@@ -212,13 +162,6 @@ func _find_places(center: Vector2i) -> void:
 			var village: Variant = _world.generator.village_center(Vector2i(rx, ry))
 			if village != null and (_exploration == null or _exploration.is_tile_seen(village)):
 				_places.append([_world.cell_to_world(village), "village"])
-
-
-## Draws a dot for something `offset` world pixels from the player.
-func _dot(inner: Rect2, middle: Vector2, offset: Vector2, color: Color, radius: float) -> void:
-	var point := middle + offset / TerrainTiles.TILE_SIZE * SCALE
-	if inner.grow(-radius).has_point(point):
-		draw_circle(point, radius, color)
 
 
 func _on_settings_changed() -> void:
