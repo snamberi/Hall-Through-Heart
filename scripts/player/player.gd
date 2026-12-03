@@ -377,8 +377,8 @@ func _physics_process(delta: float) -> void:
 				state = State.MOVE
 				_surge_speed = 0.0
 		State.ABILITY:
-			# AbilityUser steers the player and ends this state.
-			pass
+			if not _ability_controls_movement:
+				_process_move(delta, false)
 		State.GATHER:
 			_process_gather(delta)
 
@@ -577,17 +577,31 @@ func shake_camera(strength: float = 6.0) -> void:
 	tween.tween_property(camera, "offset", Vector2.ZERO, 0.035)
 
 
-## Hands control to an ability: the player ignores input until end_ability().
-func begin_ability(invulnerable_for: float = 0.0) -> void:
+## Only travelling skills (dash/leap) take control of movement.
+var _ability_controls_movement := false
+
+
+## Locks other actions during a skill, but allows normal steering by default.
+func begin_ability(invulnerable_for: float = 0.0, controls_movement: bool = false) -> void:
 	state = State.ABILITY
-	velocity = Vector2.ZERO
+	_ability_controls_movement = controls_movement
+	if controls_movement:
+		velocity = Vector2.ZERO
 	_invulnerable_left = maxf(_invulnerable_left, invulnerable_for)
+
+
+## A travelling skill has landed; let the player steer during its recovery.
+func end_ability_motion() -> void:
+	_ability_controls_movement = false
+	velocity = Vector2.ZERO
 
 
 func end_ability() -> void:
 	if state == State.ABILITY:
 		state = State.MOVE
-		velocity = Vector2.ZERO
+		if _ability_controls_movement:
+			velocity = Vector2.ZERO
+	_ability_controls_movement = false
 
 
 ## Direction from the player to the mouse, or the facing if the mouse is on them.
@@ -1614,7 +1628,7 @@ func load_data(data: Dictionary) -> void:
 var auto_running := false
 
 
-func _process_move(delta: float) -> void:
+func _process_move(delta: float, allow_actions: bool = true) -> void:
 	if ChatBox.typing:
 		# Words, not steps: the keys are typing a message.
 		velocity = velocity.move_toward(Vector2.ZERO, acceleration * delta)
@@ -1633,9 +1647,9 @@ func _process_move(delta: float) -> void:
 		# The Trial of Panic: the fall carries you down; you can only lean.
 		velocity = Vector2(input.x * 260.0, FALL_SPEED)
 		return
-	if Input.is_action_just_pressed("toggle_flight"):
+	if allow_actions and Input.is_action_just_pressed("toggle_flight"):
 		toggle_flight()
-	if input != Vector2.ZERO:
+	if input != Vector2.ZERO and allow_actions:
 		facing = input.normalized()
 		_face_visual(input.x)
 	if GameSettings.sprint_mode == "hold":
@@ -1662,6 +1676,8 @@ func _process_move(delta: float) -> void:
 
 	if parry_left > 0.0:
 		velocity *= 0.3
+	if not allow_actions:
+		return
 	if mount_id != "" and (Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("parry") \
 			or Input.is_action_just_pressed("ability_1") or Input.is_action_just_pressed("ability_2") or Input.is_action_just_pressed("ability_3") or Input.is_action_just_pressed("ability_4")):
 		dismount()

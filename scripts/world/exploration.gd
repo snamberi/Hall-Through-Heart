@@ -14,6 +14,8 @@ var _blocks: Dictionary = {}
 var _player: Player
 var _world: World
 var _last := Vector2i.MAX
+## Changes only when the revealed map changes, for cached map images.
+var revision := 0
 
 
 func _ready() -> void:
@@ -76,8 +78,44 @@ func _mark(map_cell: Vector2i) -> void:
 		_blocks[block] = empty
 	var index := (map_cell.y - block.y * BLOCK) * BLOCK + (map_cell.x - block.x * BLOCK)
 	var bits: PackedByteArray = _blocks[block]
+	if (bits[index >> 3] & (1 << (index & 7))) != 0:
+		return
 	bits[index >> 3] |= 1 << (index & 7)
 	_blocks[block] = bits
+	revision += 1
+
+
+## Iterate set bits, skipping empty bytes and blocks outside the view.
+func seen_cells_in(bounds: Rect2i) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for block: Vector2i in _blocks:
+		var origin := block * BLOCK
+		if not bounds.intersects(Rect2i(origin, Vector2i(BLOCK, BLOCK))):
+			continue
+		var bits: PackedByteArray = _blocks[block]
+		for byte in bits.size():
+			if bits[byte] == 0:
+				continue
+			for bit in 8:
+				if (bits[byte] & (1 << bit)) == 0:
+					continue
+				var index := byte * 8 + bit
+				var cell := origin + Vector2i(index % BLOCK, index / BLOCK)
+				if bounds.has_point(cell):
+					cells.append(cell)
+	return cells
+
+
+## Procedural regions that could contain a discovered marker.
+static func seen_regions(tile_size: int, seen: Array[Vector2i]) -> Array:
+	var regions := {}
+	for cell: Vector2i in seen:
+		var first := Vector2i((Vector2(cell * CELL) / tile_size).floor())
+		var last := Vector2i((Vector2(cell * CELL + Vector2i(CELL - 1, CELL - 1)) / tile_size).floor())
+		for y in range(first.y, last.y + 1):
+			for x in range(first.x, last.x + 1):
+				regions[Vector2i(x, y)] = true
+	return regions.keys()
 
 
 func save_data() -> Dictionary:
@@ -89,6 +127,7 @@ func save_data() -> Dictionary:
 
 func load_data(data: Dictionary) -> void:
 	_blocks.clear()
+	revision += 1
 	var saved: Variant = data.get("blocks", {})
 	if saved is Dictionary:
 		for key: String in saved:
