@@ -121,9 +121,11 @@ func record(seconds: float, timed: bool) -> int:
 	var key := str(week())
 	if not best.has(key) or seconds < float(best[key]):
 		best[key] = seconds
+	@warning_ignore("integer_division")
 	var shards := 1 + depth / 3
 	if timed:
 		timed_clears += 1
+		@warning_ignore("integer_division")
 		shards += 2 + depth / 2
 		depth += 1
 	changed.emit()

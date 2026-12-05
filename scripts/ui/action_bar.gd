@@ -139,6 +139,7 @@ func _layout() -> void:
 		if _show_worn:
 			start = x
 			for index in ARMOUR.size():
+				@warning_ignore("integer_division")
 				_spots.append([Rect2(x + (index % 2) * (MINI + 2.0), y + (index / 2) * (MINI + 2.0) - 2.0, MINI, MINI), "armour", index])
 			x += MINI * 2.0 + 2.0
 			_groups.append(["Worn", Rect2(start - 4.0, y - TITLE, x - start + 8.0, SLOT + TITLE + 4.0)])
@@ -276,10 +277,10 @@ func _process(delta: float) -> void:
 	for index in AbilityDB.SET_SIZE:
 		_ready_flash[index] = maxf(_ready_flash[index] - delta * 2.5, 0.0)
 		var id := _ability_id(index)
-		var ready := id != "" and _player.abilities.blocked_reason(id) == ""
-		if ready and not _was_ready[index]:
+		var slot_ready := id != "" and _player.abilities.blocked_reason(id) == ""
+		if slot_ready and not _was_ready[index]:
 			_ready_flash[index] = 1.0
-		_was_ready[index] = ready
+		_was_ready[index] = slot_ready
 	for index in _press_flash.size():
 		_press_flash[index] = maxf(_press_flash[index] - delta * 3.0, 0.0)
 		if Input.is_action_just_pressed("hotbar_%d" % (index + 1)):
@@ -391,8 +392,8 @@ func _draw() -> void:
 func _draw_dock() -> void:
 	draw_style_box(_light_plate, Rect2(Vector2(-4, -4), size + Vector2(8, 8)))
 	var abilities := _player.abilities
-	var name := _set_name(abilities)
-	draw_string(UITheme.body_bold(), Vector2(10, 19), name, HORIZONTAL_ALIGNMENT_LEFT, size.x - 96.0, 14, UITheme.ON_WORLD_HEADING)
+	var loadout_name := _set_name(abilities)
+	draw_string(UITheme.body_bold(), Vector2(10, 19), loadout_name, HORIZONTAL_ALIGNMENT_LEFT, size.x - 96.0, 14, UITheme.ON_WORLD_HEADING)
 	# The switch key on a cap, and the other set's pictures small beside it.
 	var key := _key("ability_swap")
 	var key_width := maxf(_font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 10.0, 20.0)

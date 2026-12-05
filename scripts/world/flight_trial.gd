@@ -84,6 +84,7 @@ func enter(player: Player) -> void:
 	room.title = "Puzzlementson"
 	room.wall_style = "stone"
 	room.gloom = 0.15
+	@warning_ignore("integer_division")
 	var half := CHAMBER / 2
 	for k in PUZZLES.size() + 1:
 		var c := Vector2i(0, -k * SPACING)
@@ -122,6 +123,7 @@ func _cell(k: int, offset: Vector2i) -> Vector2:
 ## The stone gate across the way north out of a chamber.
 func _gate(k: int) -> Array:
 	var stones: Array = []
+	@warning_ignore("integer_division")
 	var y := -k * SPACING - CHAMBER / 2 - 1
 	for x in range(-1, 2):
 		var stone := Prop.create(Prop.Art.WALL, _room.cell_position(Vector2i(x, y)) + Vector2(0, 10), 24.0)
@@ -170,7 +172,7 @@ func _build(k: int) -> void:
 			state["lamps"] = []
 			for index in 3:
 				var lamp := _plate(_cell(k, Vector2i(-2 + index * 2, -2)), "", Color(1.0, 0.8, 0.4))
-				lamp.round = true
+				lamp.rounded = true
 				state["lamps"].append(lamp)
 				_stone(Prop.Decor.LEVER, _cell(k, Vector2i(-2 + index * 2, 1)), "Pull the lever", func() -> void: _pull(k, index))
 			_show_lamps(k)
@@ -184,7 +186,7 @@ func _build(k: int) -> void:
 				var pitch: float = pitches[order[index]]
 				state["pitch"].append(pitch)
 				var orb := _plate(_cell(k, Vector2i(-3 + index * 2, -2)), "", Color(0.7, 0.9, 1.0))
-				orb.round = true
+				orb.rounded = true
 				state["orbs"].append(orb)
 				_stone(Prop.Decor.CHIME_STONE, _cell(k, Vector2i(-3 + index * 2, 0)), "Strike the chime stone", func() -> void: _strike(k, index))
 			state["heard"] = []
@@ -215,7 +217,7 @@ func _build(k: int) -> void:
 			state["fires"] = []
 			for index in 4:
 				var fire := _plate(_cell(k, Vector2i(-3 + index * 2, -1)), "|".repeat(marks[index]), Color(0.95, 0.6, 0.35))
-				fire.round = true
+				fire.rounded = true
 				state["fires"].append(fire)
 				_stone(Prop.Decor.BRAZIER, _cell(k, Vector2i(-3 + index * 2, 1)), "Light the brazier (%d marks)" % marks[index], func() -> void: _kindle(k, index))
 		"riddle":
@@ -237,7 +239,7 @@ func _build(k: int) -> void:
 			state["orbs"] = []
 			for index in 4:
 				var orb := _plate(_cell(k, Vector2i(-3 + index * 2, -3)), "", Color(0.3, 0.3, 0.35))
-				orb.round = true
+				orb.rounded = true
 				state["orbs"].append(orb)
 			for index in 5:
 				var colour := index
@@ -248,12 +250,12 @@ func _build(k: int) -> void:
 ## Called the first time the player walks into a chamber.
 func _start(k: int) -> void:
 	_started[k] = true
-	var state: Dictionary = _chambers[k]
 	Events.announcement.emit("PUZZLE %d OF 10" % (k + 1), NAMES[PUZZLES[k]])
 	if k in WARDED:
 		for i in 2:
 			var spot := _cell(k, Vector2i(-3 if i == 0 else 3, -3))
 			var level := maxi(_player.leveling.level, 5)
+			@warning_ignore("integer_division")
 			var enemy := _spawner.spawn_at(spot, level, Enemy.Rank.NORMAL, WARDENS[(k / 3) % WARDENS.size()] if EnemyDB.ENEMIES.has(WARDENS[(k / 3) % WARDENS.size()]) else "husk")
 			_room.enemies.append(enemy)
 			RingBurst.spawn(_room, spot, Color(0.75, 0.55, 1.0), 40.0)
@@ -292,6 +294,7 @@ func _physics_process(delta: float) -> void:
 	var k := clampi(roundi((_room.cell_position(Vector2i.ZERO).y - here.y) / (SPACING * TerrainTiles.TILE_SIZE)), 0, PUZZLES.size())
 	if k >= PUZZLES.size() or k != solved:
 		return
+	@warning_ignore("integer_division")
 	if not _started[k] and here.distance_to(_center(k)) < (CHAMBER / 2) * TerrainTiles.TILE_SIZE:
 		_start(k)
 	if not _started[k]:
@@ -573,7 +576,7 @@ class TrialPlate:
 
 	var label := ""
 	var base := Color(0.75, 0.8, 0.95)
-	var round := false
+	var rounded := false
 	var arrow := false
 	var direction := 0
 	var lit := false:
@@ -605,7 +608,7 @@ class TrialPlate:
 			return
 		var glow := 1.0 if lit else _pulse * 2.0
 		var colour := base.darkened(0.55).lerp(base.lightened(0.25), clampf(glow, 0.0, 1.0))
-		if round:
+		if rounded:
 			draw_circle(Vector2(0, -10), 9.0, Color(0.08, 0.08, 0.12))
 			draw_circle(Vector2(0, -10), 7.0, colour)
 			if glow > 0.0:
@@ -618,8 +621,8 @@ class TrialPlate:
 			draw_set_transform(Vector2.ZERO)
 		if label != "":
 			var font := UITheme.body_bold()
-			draw_string_outline(font, Vector2(-30, -16 if round else 5), label, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, 3, Color(0, 0, 0, 0.8))
-			draw_string(font, Vector2(-30, -16 if round else 5), label, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, Color(1.0, 0.95, 0.8))
+			draw_string_outline(font, Vector2(-30, -16 if rounded else 5), label, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, 3, Color(0, 0, 0, 0.8))
+			draw_string(font, Vector2(-30, -16 if rounded else 5), label, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, Color(1.0, 0.95, 0.8))
 
 
 ## A stone tumbling in the shaft of the Trial of Panic.

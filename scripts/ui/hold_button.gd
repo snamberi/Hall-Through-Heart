@@ -65,9 +65,9 @@ func _draw() -> void:
 
 
 ## Builds one in the danger style.
-static func make(text: String, action: Callable, hold_when: Callable, minimum_width: float = 84.0) -> HoldButton:
+static func make(caption: String, action: Callable, hold_when: Callable, minimum_width: float = 84.0) -> HoldButton:
 	var button := HoldButton.new()
-	button.text = text
+	button.text = caption
 	button.on_confirm = action
 	button.needs_hold = hold_when
 	button.theme_type_variation = &"DangerButton"

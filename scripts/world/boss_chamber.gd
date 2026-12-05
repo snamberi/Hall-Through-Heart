@@ -64,7 +64,7 @@ static func seal(p_room: Room, rect: Rect2i, p_boss: Enemy, player: Player, p_co
 	chamber_node.chamber = rect
 	chamber_node.doorway = way
 	chamber_node.colour = p_colour
-	chamber_node.floor_type = int(p_room.cells[way[0]])
+	chamber_node.floor_type = int(p_room.cells[way[0]]) as TerrainTiles.Type
 	chamber_node._player = player
 	p_room.add_child(chamber_node)
 	chamber_node._place()

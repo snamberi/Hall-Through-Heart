@@ -136,6 +136,7 @@ func _draw() -> void:
 		var main := index % 2 == 0
 		draw_line(Vector2(x, HEIGHT - (8.0 if main else 5.0)), Vector2(x, HEIGHT - 1.0), Color(0.75, 0.7, 0.6, 0.8), 1.0)
 		if main:
+			@warning_ignore("integer_division")
 			var letter: String = ["N", "E", "S", "W"][index / 2]
 			draw_string(font, Vector2(x - 5.0, 13.0), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UITheme.BAD if letter == "N" else Color(0.85, 0.82, 0.75))
 	if _x_for(180.0) > WIDTH - 4.0:

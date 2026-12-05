@@ -263,7 +263,7 @@ static func line(job: String, hour: String, rumours: Array[String]) -> String:
 
 
 ## A short remark said aloud as the player passes.
-static func passing_remark(job: String, name: String, friend: bool) -> String:
+static func passing_remark(job: String, _name: String, friend: bool) -> String:
 	var options: Array[String] = ["Hello there.", "Safe roads.", "Hm?", "Busy day.", "Nice weather. For once."]
 	if friend:
 		options.append_array(["Good to see you again!", "Back so soon, friend?", "Thanks again for the help."])

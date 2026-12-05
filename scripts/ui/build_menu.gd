@@ -193,13 +193,13 @@ func refresh() -> void:
 	for tab in _tabs.get_children():
 		var button := tab as Button
 		button.set_pressed_no_signal(tab.name == _category)
-		var ready := 0
+		var ready_count := 0
 		for id in _items_in(tab.name):
 			if player.inventory.count_of(id) > 0:
-				ready += 1
+				ready_count += 1
 		for entry: Array in CATEGORIES:
 			if entry[0] == tab.name:
-				button.text = entry[1] + ("   %d" % ready if ready > 0 else "")
+				button.text = entry[1] + ("   %d" % ready_count if ready_count > 0 else "")
 	var ids := _items_in(_category)
 	if _selected == "" or not ids.has(_selected):
 		_selected = ""

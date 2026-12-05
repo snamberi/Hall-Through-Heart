@@ -64,6 +64,7 @@ func _build() -> void:
 	_chest_way = chest_side[2]
 	_chest_grid = chest_side[1]
 	_chest_grid.note_for = func(_item: Item) -> String: return "[color=#%s]Click to take it into your bag[/color]" % UITheme.GOOD.to_html(false)
+	@warning_ignore("integer_division")
 	_chest_grid.picked.connect(func(item: Item, index: int) -> void: _take(_saved[index], item.count / 2 if Input.is_key_pressed(KEY_SHIFT) and item.count > 1 else item.count))
 	_chest_grid.alt_picked.connect(func(_item: Item, index: int) -> void: _take(_saved[index], 1))
 	var bag_side := _column(columns, "pack")
@@ -72,6 +73,7 @@ func _build() -> void:
 	_bag_grid = bag_side[1]
 	_bag_grid.note_for = func(_item: Item) -> String:
 		return "" if chest.get("take_only", false) else "[color=#%s]Click to put it in the chest[/color]" % UITheme.GOOD.to_html(false)
+	@warning_ignore("integer_division")
 	_bag_grid.picked.connect(func(item: Item, _index: int) -> void: _store(item, item.count / 2 if Input.is_key_pressed(KEY_SHIFT) and item.count > 1 else item.count))
 	_bag_grid.alt_picked.connect(func(item: Item, _index: int) -> void: _store(item, 1))
 

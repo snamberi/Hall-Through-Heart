@@ -31,13 +31,13 @@ const TOUCH_ICONS: Array[String] = ["dash", "parry", "swap", "run", "walk", "rid
 static var _touch_cache: Dictionary = {}
 
 
-static func touch_icon(name: String) -> Texture2D:
-	if not _touch_cache.has(name):
+static func touch_icon(icon_name: String) -> Texture2D:
+	if not _touch_cache.has(icon_name):
 		var atlas := AtlasTexture.new()
 		atlas.atlas = TOUCH_SHEET
-		atlas.region = Rect2(maxi(TOUCH_ICONS.find(name), 0) * 32, 0, 32, 32)
-		_touch_cache[name] = atlas
-	return _touch_cache[name]
+		atlas.region = Rect2(maxi(TOUCH_ICONS.find(icon_name), 0) * 32, 0, 32, 32)
+		_touch_cache[icon_name] = atlas
+	return _touch_cache[icon_name]
 
 
 ## What the Use button would do now, as the name of its picture: talk to
@@ -210,12 +210,12 @@ func _layout() -> void:
 func _process(_delta: float) -> void:
 	if not active:
 		return
-	var show := not get_tree().paused and _player != null and is_instance_valid(_player)
-	if _root.visible != show:
-		_root.visible = show
-		if not show:
+	var controls_visible := not get_tree().paused and _player != null and is_instance_valid(_player)
+	if _root.visible != controls_visible:
+		_root.visible = controls_visible
+		if not controls_visible:
 			_release_all()
-	if show:
+	if controls_visible:
 		_root.queue_redraw()
 
 
@@ -261,13 +261,13 @@ func _input(event: InputEvent) -> void:
 			return
 		var held: String = _touches[drag.index]
 		if held == "stick":
-			var offset := drag.position - _stick_base
-			if offset.length() > STICK_RADIUS:
+			var stick_offset := drag.position - _stick_base
+			if stick_offset.length() > STICK_RADIUS:
 				# The base follows a thumb that runs past it.
-				_stick_base = drag.position - offset.normalized() * STICK_RADIUS
-				offset = offset.normalized() * STICK_RADIUS
-			_stick_knob = _stick_base + offset
-			_move(offset / STICK_RADIUS)
+				_stick_base = drag.position - stick_offset.normalized() * STICK_RADIUS
+				stick_offset = stick_offset.normalized() * STICK_RADIUS
+			_stick_knob = _stick_base + stick_offset
+			_move(stick_offset / STICK_RADIUS)
 		elif held == "attack":
 			_attack_drag = drag.position - (_buttons["attack"]["at"] as Vector2)
 			drag_aim = _attack_drag / 60.0 if _attack_drag.length() > 18.0 else Vector2.ZERO
@@ -448,10 +448,10 @@ func _ring(at: Vector2, r: float, fill: Color, edge: Color) -> void:
 
 
 ## A picture drawn whole-pixel: at its own size, or `scale` times it.
-func _icon(texture: Texture2D, at: Vector2, tint: Color, scale: int = 1) -> void:
+func _icon(texture: Texture2D, at: Vector2, tint: Color, icon_scale: int = 1) -> void:
 	if texture == null:
 		return
-	var size := texture.get_size() * scale
+	var size := texture.get_size() * icon_scale
 	_root.draw_texture_rect(texture, Rect2((at - size / 2.0).round(), size), false, tint)
 
 

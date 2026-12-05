@@ -407,7 +407,7 @@ func reset_action(action: String) -> void:
 
 
 ## Other rebindable actions that share a key or button with this one.
-static func conflicts(action: String) -> Array[String]:
+func conflicts(action: String) -> Array[String]:
 	var result: Array[String] = []
 	if not InputMap.has_action(action):
 		return result
@@ -430,7 +430,7 @@ static func _same(a: InputEvent, b: InputEvent) -> bool:
 	return false
 
 
-static func action_name(action: String) -> String:
+func action_name(action: String) -> String:
 	for entry in REBINDABLE:
 		if entry[0] == action:
 			return entry[1]
@@ -447,10 +447,10 @@ func reset_bindings() -> void:
 
 ## How an action's binding reads, e.g. "W", "Space", "Left mouse" (or,
 ## while a gamepad is in use, its button: "RT", "A").
-static func describe(action: String) -> String:
+func describe(action: String) -> String:
 	if not InputMap.has_action(action):
 		return "-"
-	if GameSettings.using_pad and pad_name(action) != "":
+	if using_pad and pad_name(action) != "":
 		return pad_name(action)
 	var names: PackedStringArray = []
 	for event in InputMap.action_get_events(action):
@@ -485,7 +485,7 @@ func _add_pad(action: String) -> void:
 
 
 ## The gamepad's name for an action's input ("RT", "A", "D-pad up"), or "".
-static func pad_name(action: String) -> String:
+func pad_name(action: String) -> String:
 	if not PAD.has(action):
 		return ""
 	var entry: Array = PAD[action]

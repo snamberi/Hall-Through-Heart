@@ -11,7 +11,6 @@ var _bar: ProgressBar
 var _output: Label
 var _choices: VBoxContainer
 var _message: Label
-var _shown := 0.0
 
 
 func _build() -> void:
@@ -94,8 +93,8 @@ func refresh() -> void:
 func _show() -> void:
 	var ore := Furnace.ore_in(record)
 	if int(ore["count"]) > 0:
-		var name: String = ItemDB.ITEMS[ore["id"]]["name"]
-		_ore.text = "In the fire: %s x%d  (%s)" % [name, ore["count"], ItemDB.RARITIES[int(ore["rarity"])]["name"]]
+		var ore_name: String = ItemDB.ITEMS[ore["id"]]["name"]
+		_ore.text = "In the fire: %s x%d  (%s)" % [ore_name, ore["count"], ItemDB.RARITIES[int(ore["rarity"])]["name"]]
 		_bar.max_value = Furnace.smelt_seconds(ore["id"])
 		_bar.value = float(record.get("progress", 0.0))
 	else:

@@ -132,6 +132,7 @@ static func of_monster(enemy_id: String) -> Array[String]:
 
 ## How many Echoes can be worn at once.
 func slots() -> int:
+	@warning_ignore("integer_division")
 	var count := 2 + mini(_player.leveling.level / 20, 4)
 	# A slime is made for this: a slot more, and another once it has grown far.
 	if _player.race() == "slime":

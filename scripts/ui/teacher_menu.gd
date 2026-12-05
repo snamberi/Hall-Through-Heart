@@ -65,8 +65,8 @@ func refresh() -> void:
 	var cost: Dictionary = info.get("cost", {})
 	for key: String in cost:
 		var have: int = player.inventory.gold if key == "gold" else player.inventory.count_of(key)
-		var name: String = "gold" if key == "gold" else ItemDB.ITEMS[key]["name"]
-		parts.append("[color=#%s]%d %s (%d)[/color]" % [(UITheme.GOOD if have >= int(cost[key]) else UITheme.BAD).to_html(false), cost[key], name, have])
+		var currency_name: String = "gold" if key == "gold" else ItemDB.ITEMS[key]["name"]
+		parts.append("[color=#%s]%d %s (%d)[/color]" % [(UITheme.GOOD if have >= int(cost[key]) else UITheme.BAD).to_html(false), cost[key], currency_name, have])
 	_price.text = "[center]%s[/center]" % "   ".join(parts)
 	var known: bool = style in player.styles.learned
 	_learn.text = "Already learned" if known else "Learn %s" % info["name"]

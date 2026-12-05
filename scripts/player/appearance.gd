@@ -211,6 +211,7 @@ static func designs(race: String) -> Array:
 		var design := {}
 		for key: String in steps:
 			var pool: Array = pools.get(key, [born.get(key, DEFAULT.get(key, 0))])
+			@warning_ignore("integer_division")
 			design[key] = pool[(d * int(steps[key]) + d / pool.size()) % pool.size()]
 		var sig := var_to_str(design)
 		d += 1
@@ -457,7 +458,6 @@ static func race_mods(appearance: Dictionary) -> Dictionary:
 static func layers(appearance: Dictionary) -> Dictionary:
 	var worn := resolved(appearance)
 	var skin := Color(SKIN_TONES[worn["skin"]][0])
-	var hair := Color(HAIR[worn["hair"]][0])
 	var result := {}
 	for feature in FEATURES:
 		var slot: String = feature[0]

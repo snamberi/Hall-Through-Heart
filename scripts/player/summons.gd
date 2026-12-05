@@ -101,7 +101,6 @@ class Minion:
 	var _strike_left := 0.6
 	var _target: Enemy = null
 	var _home := 0.0
-	var _going := false
 
 	func setup(summons: Summons, minion_kind: String, colour: Color) -> void:
 		_summons = summons

@@ -561,17 +561,17 @@ func _refresh_inspector() -> void:
 	if rank == 0:
 		_fact("Unlocks at", _unlock_words(id), Color("e8a070"))
 	# The one action that fits.
-	var is_class := AbilityDB.is_class_ability(id)
-	var where := abilities.class_loadout.find(id) if is_class else abilities.loadout.find(id)
-	var target := _class_slot if is_class else _slot
-	if not AbilityDB.is_universal(id) and not is_class:
+	var class_ability := AbilityDB.is_class_ability(id)
+	var where := abilities.class_loadout.find(id) if class_ability else abilities.loadout.find(id)
+	var target := _class_slot if class_ability else _slot
+	if not AbilityDB.is_universal(id) and not class_ability:
 		_assign.visible = false
 		_reason.text = "This move belongs to what is in hand: it is on its key whenever you hold it." if rank > 0 else "Locked: %s." % _unlock_words(id).to_lower()
 		_reason.add_theme_color_override("font_color", UITheme.DIM if rank > 0 else Color("e8a070"))
 		return
 	_reason.add_theme_color_override("font_color", Color("e8a070"))
 	_remove.visible = where != -1
-	var set_word := "class " if is_class else ""
+	var set_word := "class " if class_ability else ""
 	if rank == 0:
 		_assign.text = "Assign to %s%s" % [set_word, _key(KEYS[target])]
 		_assign.disabled = true

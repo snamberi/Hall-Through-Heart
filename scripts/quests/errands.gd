@@ -77,6 +77,7 @@ static func make(key: String, job: String, giver: String, level: int, day: int, 
 		errand["gear"] = mini(int(pays[1]) + (1 if bonus >= 3 else 0), 4)
 		errand["items"] = []
 	else:
+		@warning_ignore("integer_division")
 		errand["items"] = [[pays[0], int(pays[1]) + bonus / 2]]
 	errand["reward_text"] = reward_text(errand)
 	return errand

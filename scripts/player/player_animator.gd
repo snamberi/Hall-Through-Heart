@@ -265,8 +265,6 @@ var _aura_color := Color.TRANSPARENT
 var _water: Node2D
 var _ripple_left := 0.0
 
-static var _frames_cache: Dictionary = {}
-
 @onready var _player: Player = owner
 
 
@@ -287,9 +285,9 @@ func _ready() -> void:
 	shader.code = LAYER_SHADER
 	for layer in LAYERS:
 		var sprite := AnimatedSprite2D.new()
-		var material := ShaderMaterial.new()
-		material.shader = shader
-		sprite.material = material
+		var sprite_material := ShaderMaterial.new()
+		sprite_material.shader = shader
+		sprite.material = sprite_material
 		sprite.show_behind_parent = layer["behind"]
 		sprite.visible = false
 		add_child(sprite)
@@ -634,6 +632,7 @@ func _choose_animation(delta: float) -> void:
 		if animation != "dodge":
 			play("dodge")
 		pause()
+		@warning_ignore("integer_division")
 		frame = 1 + int(Time.get_ticks_msec() / 110) % 4
 		_busy = ""
 		return
@@ -777,24 +776,24 @@ func _set_layer(layer: String, item: Item, path: String, tier_tint: bool = true,
 	sprite.set_meta("worn", true)
 	sprite.set_meta("sheet", path)
 	sprite.set_meta("tint", ItemDB.tier_color(item.tier_level()) if tier_tint else tint)
-	var material := sprite.material as ShaderMaterial
+	var sprite_material := sprite.material as ShaderMaterial
 	# Worn gear is drawn as part of the body: its own metal, a plain dark
 	# outline, no coloured edge or glow. Rarity shows in the aura underfoot.
-	material.set_shader_parameter("tint", ItemDB.tier_color(item.tier_level()) if tier_tint else tint)
-	material.set_shader_parameter("rarity_color", item.color())
-	material.set_shader_parameter("outline_mix", 0.0)
-	material.set_shader_parameter("glow", 0.0)
+	sprite_material.set_shader_parameter("tint", ItemDB.tier_color(item.tier_level()) if tier_tint else tint)
+	sprite_material.set_shader_parameter("rarity_color", item.color())
+	sprite_material.set_shader_parameter("outline_mix", 0.0)
+	sprite_material.set_shader_parameter("glow", 0.0)
 	# Only the weapon in hand shows its rarity, and only as a passing gleam.
 	var look: Array = RARITY_LOOK[clampi(item.rarity, 0, RARITY_LOOK.size() - 1)] if layer == "weapon" and item.is_equipment() else [0.0, 5.0, 0.0]
 	# The finest armour is trimmed and runed even before the smith touches it.
 	var marks := item.upgrade
 	if layer in ["helmet", "chest", "legs", "boots", "shoulders"]:
 		marks = maxi(marks, int(RARITY_TRIM.get(item.rarity, 0)))
-	material.set_shader_parameter("upgrade", float(marks))
+	sprite_material.set_shader_parameter("upgrade", float(marks))
 	sprite.set_meta("upgrade", marks)
-	material.set_shader_parameter("glint", look[0])
-	material.set_shader_parameter("glint_period", look[1])
-	material.set_shader_parameter("sparkle", look[2])
+	sprite_material.set_shader_parameter("glint", look[0])
+	sprite_material.set_shader_parameter("glint_period", look[1])
+	sprite_material.set_shader_parameter("sparkle", look[2])
 
 
 ## What is worn, for others to see it on this player: [{"l": layer,
@@ -802,12 +801,12 @@ func _set_layer(layer: String, item: Item, path: String, tier_tint: bool = true,
 func worn() -> Array:
 	var out: Array = []
 	for layer in LAYERS:
-		var name: String = layer["name"]
-		if name.begins_with("look_") or not _layers.has(name):
+		var layer_name: String = layer["name"]
+		if layer_name.begins_with("look_") or not _layers.has(layer_name):
 			continue
-		var sprite: AnimatedSprite2D = _layers[name]
+		var sprite: AnimatedSprite2D = _layers[layer_name]
 		if sprite.get_meta("worn", false):
-			out.append({"l": name, "s": str(sprite.get_meta("sheet", "")), "t": sprite.get_meta("tint", Color.WHITE), "u": int(sprite.get_meta("upgrade", 0))})
+			out.append({"l": layer_name, "s": str(sprite.get_meta("sheet", "")), "t": sprite.get_meta("tint", Color.WHITE), "u": int(sprite.get_meta("upgrade", 0))})
 	return out
 
 

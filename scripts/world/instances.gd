@@ -217,6 +217,7 @@ func enter_cave(cave_seed: int, level: int, lair: bool, on_chest: Callable, cach
 		glow.position = cave.cell_position(far[random.randi_range(0, far.size() - 1)]) - cave.position
 		cave.add_child(glow)
 	# Monsters: the theme's own, more in bigger caves, a few Elites.
+	@warning_ignore("integer_division")
 	var roomy := far.slice(0, far.size() * 2 / 3)
 	var options: Array = (theme["monsters"] as Array).filter(func(id: String) -> bool: return EnemyDB.ENEMIES[id]["min_level"] <= level + 3)
 	if options.is_empty():
@@ -308,6 +309,7 @@ func enter_dungeon(dungeon_seed: int, level: int, boss_id: String, on_cleared: C
 	for index in grid.size():
 		var size := DUNGEON_BOSS_ROOM if index == grid.size() - 1 else DUNGEON_ROOM
 		var center := grid[index] * DUNGEON_SPACING
+		@warning_ignore("integer_division")
 		rects.append(Rect2i(center - size / 2, size))
 	var floor_cells := {}
 	for rect in rects:
@@ -349,6 +351,7 @@ func enter_dungeon(dungeon_seed: int, level: int, boss_id: String, on_cleared: C
 	for outside: Array in corridors:
 		var middle: Array[Vector2i] = []
 		if not outside.is_empty():
+			@warning_ignore("integer_division")
 			var mid: Vector2i = outside[outside.size() / 2]
 			for cell: Vector2i in outside:
 				if (cell - mid).length() <= 1.5:
@@ -469,6 +472,7 @@ func enter_rift(rift_seed: int, level: int, boss_id: String, affixes: Array[Stri
 	var rects: Array[Rect2i] = []
 	for index in grid.size():
 		var size := DUNGEON_BOSS_ROOM if index == grid.size() - 1 else DUNGEON_ROOM
+		@warning_ignore("integer_division")
 		rects.append(Rect2i(grid[index] * DUNGEON_SPACING - size / 2, size))
 	var floor_cells := {}
 	for rect in rects:
@@ -776,9 +780,11 @@ func enter_dwelling(kind: String, title: String, level: int, dwelling_seed: int,
 		for x in range(-1, size.x + 1):
 			var wall := x < 0 or y < 0 or x >= size.x or y >= size.y
 			home.cells[Vector2i(x, y)] = T.WALL if wall else (T.PATH if tent else int(home_style.get("floor", T.PLANK)))
+	@warning_ignore("integer_division")
 	home.entry = Vector2i(size.x / 2, size.y - 1)
 	home.build(_world.tile_set())
 	enter(home)
+	@warning_ignore("integer_division")
 	var way_out := home.cell_position(Vector2i(size.x / 2, size.y)) + Vector2(0, 6)
 	if tent:
 		# The tent's own way out: its canvas parted and tied back, the day
@@ -816,6 +822,7 @@ func enter_dwelling(kind: String, title: String, level: int, dwelling_seed: int,
 			home.add_prop(Prop.create(Prop.Art.BED, home.cell_position(Vector2i(0, 0)), 13.0))
 		if home_style.has("wall_piece"):
 			place_offset_piece(home, home_style["wall_piece"], Vector2i(2, 0), Vector2(0, -18))
+		@warning_ignore("integer_division")
 		place.call(Prop.Decor.FIREPLACE, Vector2i(size.x / 2, 0), 20.0, true)
 		# What the household keeps: theirs, not loot to smash.
 		var swaps: Dictionary = home_style.get("swap", {})

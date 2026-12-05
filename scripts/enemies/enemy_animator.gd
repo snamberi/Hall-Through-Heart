@@ -90,30 +90,30 @@ func _process(delta: float) -> void:
 ## frames rocking if the wind-up outlasts them), a step into the strike, a
 ## jolt when staggered or struck, and a bob while walking.
 func _add_motion() -> void:
-	var offset := Vector2.ZERO
+	var pose_offset := Vector2.ZERO
 	match _enemy.state:
 		Enemy.State.WINDUP:
 			var progress := clampf(1.0 - _enemy._state_time_left / maxf(_enemy.windup_time, 0.05), 0.0, 1.0)
 			# The tremble grows as the strike comes: a pixel, then two.
 			var shake := roundi(progress * 2.0)
 			if shake > 0 and int(_time * 30.0) % 2 == 0:
-				offset = Vector2(float(shake) * (1.0 if int(_time * 60.0) % 2 == 0 else -1.0), 0.0)
+				pose_offset = Vector2(float(shake) * (1.0 if int(_time * 60.0) % 2 == 0 else -1.0), 0.0)
 			if not is_playing() and animation == "windup":
 				var count := sprite_frames.get_frame_count("windup")
 				frame = count - 1 - (int(_time * 10.0) % 2)
 		Enemy.State.LUNGE:
-			offset = Vector2(2.0, 0.0)
+			pose_offset = Vector2(2.0, 0.0)
 		Enemy.State.STAGGER:
-			offset = Vector2(-2.0, 0.0)
+			pose_offset = Vector2(-2.0, 0.0)
 		Enemy.State.DEAD:
 			pass
 		_:
 			if _enemy.velocity.length() > 8.0:
 				var pace := 9.0 if _enemy.state == Enemy.State.CHASE else 6.5
-				offset.y = -roundf(absf(sin(_time * pace)) * 2.0)
+				pose_offset.y = -roundf(absf(sin(_time * pace)) * 2.0)
 	if _flinch_left > 0.0:
-		offset += _knock
-	position = _base_position + offset
+		pose_offset += _knock
+	position = _base_position + pose_offset
 	scale = Vector2.ONE
 	rotation = 0.0
 

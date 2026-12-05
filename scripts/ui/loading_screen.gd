@@ -113,8 +113,8 @@ func _draw() -> void:
 	var beat := fmod(_time, 1.2)
 	var thump := 1 if beat < 0.12 or (beat > 0.26 and beat < 0.36) else 0
 	var px := 8 + thump
-	var size := Vector2(HEART[0].length(), HEART.size()) * px
-	var origin := (centre - size / 2.0).round()
+	var heart_size := Vector2(HEART[0].length(), HEART.size()) * px
+	var origin := (centre - heart_size / 2.0).round()
 	# A dark glow behind, pulsing with the beat.
 	for ring in 4:
 		draw_circle(centre, 70.0 + ring * 14.0 + thump * 6.0, Color(BLOOD_DARK, 0.06))
@@ -129,7 +129,7 @@ func _draw() -> void:
 				var colour := BLOOD_LIGHT if mark == "+" else BLOOD_DARK if mark == "-" else BLOOD
 				draw_rect(Rect2(origin + Vector2(x, y) * px, Vector2(px, px)), colour)
 	# Drops from the tip.
-	var tip := origin + Vector2(5.5 * px, size.y)
+	var tip := origin + Vector2(5.5 * px, heart_size.y)
 	for drop: Array in _drops:
 		var at := (tip + Vector2(drop[0], drop[1])).round()
 		draw_rect(Rect2(at, Vector2(4, 6)), Color(BLOOD, 1.0 - drop[1] / 140.0))

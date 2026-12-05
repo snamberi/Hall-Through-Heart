@@ -141,10 +141,10 @@ static func all_materials() -> Array:
 
 ## Moves every leafy material to the hour of the year.
 static func update(day: int, time: float) -> void:
-	var now := index(day, time)
-	var next := (now + 1) % 4
+	var season_index := index(day, time)
+	var next := (season_index + 1) % 4
 	var blend := turning(day, time)
 	for material: ShaderMaterial in _materials.values():
-		material.set_shader_parameter("season_a", now)
+		material.set_shader_parameter("season_a", season_index)
 		material.set_shader_parameter("season_b", next)
 		material.set_shader_parameter("season_blend", blend)

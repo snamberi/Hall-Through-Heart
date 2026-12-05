@@ -89,7 +89,7 @@ func settle(pet_index: int) -> String:
 
 
 ## A sensible first job: guards from fighters, hunters from beasts.
-func _first_job(citizen: Dictionary) -> String:
+func _first_job(_citizen: Dictionary) -> String:
 	var taken := citizens.map(func(c: Dictionary) -> String: return str(c["job"]))
 	for job: String in ["guard", "forager", "miner", "hunter", "scholar"]:
 		if not job in taken:
@@ -144,6 +144,7 @@ func _on_morning(_day: int) -> void:
 		return
 	var lvl := level()
 	for citizen: Dictionary in citizens:
+		@warning_ignore("integer_division")
 		var growth := 1 + int(citizen["level"]) / 15
 		match str(citizen["job"]):
 			"forager":
@@ -258,8 +259,10 @@ func _dress_for_festival() -> void:
 			continue
 		var decor := Prop.create_decor(Prop.Decor.LANTERN if k % 2 == 0 else Prop.Decor.BANNER, spot, 0.0)
 		if k % 2 == 0:
+			@warning_ignore("integer_division")
 			decor.add_light(0.8, 1.2, colours[k / 2 % colours.size()])
 		else:
+			@warning_ignore("integer_division")
 			decor.sprite().modulate = colours[k / 2 % colours.size()]
 		_player.get_parent().add_child(decor)
 		_festival_decor.append(decor)

@@ -164,10 +164,10 @@ static func describe(id: String) -> String:
 
 func _fill_side(echoes: Echoes) -> void:
 	_side.add_child(UITheme.heading("Fusion", 18))
-	var ready := echoes.fusions_ready()
-	if ready.is_empty():
+	var ready_fusions := echoes.fusions_ready()
+	if ready_fusions.is_empty():
 		_side.add_child(UITheme.paragraph("Some echoes become one stronger echo when fused (both are used up). None you carry will fuse yet.", 320, 14, UITheme.DIM))
-	for fusion: Array in ready:
+	for fusion: Array in ready_fusions:
 		var made: Dictionary = Echoes.LIST[fusion[2]]
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 2)

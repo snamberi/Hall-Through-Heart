@@ -92,10 +92,10 @@ static func wear(sprite: AnimatedSprite2D, path: String, layer: String, appearan
 
 
 ## Keeps a layer on its body's animation and frame, shifted to fit.
-static func follow(sprite: AnimatedSprite2D, body: AnimatedSprite2D) -> void:
-	sprite.animation = body.animation
-	sprite.frame = body.frame
-	sprite.offset = offset(sprite.get_meta("fit_shift", Vector2i.ZERO), body.animation, body.frame)
+static func follow(sprite: AnimatedSprite2D, body_sprite: AnimatedSprite2D) -> void:
+	sprite.animation = body_sprite.animation
+	sprite.frame = body_sprite.frame
+	sprite.offset = offset(sprite.get_meta("fit_shift", Vector2i.ZERO), body_sprite.animation, body_sprite.frame)
 
 
 static func _exists(path: String) -> bool:

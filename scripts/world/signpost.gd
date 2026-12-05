@@ -19,11 +19,11 @@ var _looked := false
 
 
 static func create(at: Vector2, p_cell: Vector2i, p_structures: Structures) -> Signpost:
-	var sign := Signpost.new()
-	sign.position = at
-	sign.cell = p_cell
-	sign.structures = p_structures
-	return sign
+	var signpost := Signpost.new()
+	signpost.position = at
+	signpost.cell = p_cell
+	signpost.structures = p_structures
+	return signpost
 
 
 func _ready() -> void:

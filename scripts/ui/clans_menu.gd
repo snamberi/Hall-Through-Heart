@@ -222,14 +222,14 @@ func _members(holder: VBoxContainer, clan: Dictionary, clans: Clans) -> void:
 		rows.add_child(row)
 		var leader: bool = who == clan["leader"]
 		var name_text := ("♛ " if leader else "") + who + ("  ·  " + str(member.get("title", "")) if str(member.get("title", "")) != "" else "")
-		var name := UITheme.strong(name_text, 15, UITheme.GOLD if leader else UITheme.TEXT)
-		name.custom_minimum_size.x = 280.0
+		var name_label := UITheme.strong(name_text, 15, UITheme.GOLD if leader else UITheme.TEXT)
+		name_label.custom_minimum_size.x = 280.0
 		var dot := UITheme.label("●", 12, UITheme.GOOD if who in here else UITheme.DIM)
 		dot.tooltip_text = "Here now" if who in here else "Away"
 		dot.mouse_filter = Control.MOUSE_FILTER_PASS
 		dot.custom_minimum_size.x = 20.0
 		row.add_child(dot)
-		row.add_child(name)
+		row.add_child(name_label)
 		for pair: Array in [[str(member.get("level", 1)), 80.0], [TitleBook._thousands(int(member.get("power", 0))), 120.0], [TitleBook._thousands(int(member.get("given", 0))), 140.0]]:
 			var cell := UITheme.label(pair[0], 15)
 			cell.custom_minimum_size.x = pair[1]
@@ -290,16 +290,14 @@ func _others(holder: VBoxContainer, clans: Clans) -> void:
 
 
 func _banner_page(holder: VBoxContainer, clan: Dictionary, clans: Clans) -> void:
-	var editing := ClanBanner.normalize(clan)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	holder.add_child(row)
-	var editor := BannerEditor.new(editing)
+	var editor := BannerEditor.new(clan)
 	editor.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	editor.changed.connect(func(spec: Dictionary) -> void: editing = spec)
 	row.add_child(editor)
 	var save := UITheme.primary_button("Raise this banner", func() -> void:
-		clans.set_banner(editing)
+		clans.set_banner(editor.spec)
 		Audio.play("level_up", -10.0), 180.0)
 	save.size_flags_vertical = Control.SIZE_SHRINK_END
 	row.add_child(save)

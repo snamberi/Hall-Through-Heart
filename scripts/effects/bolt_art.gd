@@ -42,6 +42,7 @@ func _process(delta: float) -> void:
 
 
 func _px(at: Vector2, c: Color, size: int = 1) -> void:
+	@warning_ignore("integer_division")
 	draw_rect(Rect2(at.floor() - Vector2(size / 2, size / 2), Vector2(size, size)), c * tint)
 
 

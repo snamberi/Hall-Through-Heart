@@ -39,6 +39,7 @@ static func burst(parent: Node, from: Vector2, player: Node2D, xp: int) -> void:
 	fx._xp = xp
 	fx.z_index = 60
 	fx.top_level = true
+	@warning_ignore("integer_division")
 	var count := clampi(3 + xp / 6, 4, 16)
 	for k in count:
 		var angle := TAU * k / count + randf_range(-0.35, 0.35)
@@ -89,8 +90,8 @@ func _at(mote: Dictionary, t: float) -> Vector2:
 	var burst_at: Vector2 = mote["burst"]
 	if t < FLING:
 		# Flung out, slowing to a stop.
-		var k := t / FLING
-		return from.lerp(burst_at, 1.0 - (1.0 - k) * (1.0 - k))
+		var fling_progress := t / FLING
+		return from.lerp(burst_at, 1.0 - (1.0 - fling_progress) * (1.0 - fling_progress))
 	if t < FLING + HANG:
 		# Hanging a breath, bobbing up a pixel.
 		return burst_at + Vector2(0, -1.0 * sin((t - FLING) / HANG * PI))

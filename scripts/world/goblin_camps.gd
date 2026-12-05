@@ -99,6 +99,7 @@ func _at(cell: Vector2i) -> Vector2:
 
 
 func _on_chunk_built(chunk: Vector2i) -> void:
+	@warning_ignore("integer_division")
 	var middle := chunk * World.CHUNK_SIZE + Vector2i(World.CHUNK_SIZE / 2, World.CHUNK_SIZE / 2)
 	for kind: String in ["camp", "hermit"]:
 		var size := CAMP_REGION if kind == "camp" else HERMIT_REGION

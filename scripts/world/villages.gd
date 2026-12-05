@@ -70,6 +70,7 @@ func is_built_up(cell: Vector2i) -> bool:
 func _on_chunk_built(chunk: Vector2i) -> void:
 	_place_road_signs(chunk)
 	var origin := chunk * World.CHUNK_SIZE
+	@warning_ignore("integer_division")
 	var middle := origin + Vector2i(World.CHUNK_SIZE / 2, World.CHUNK_SIZE / 2)
 	var center: Variant = _world.generator.village_near(middle)
 	if center == null:
@@ -87,9 +88,9 @@ func _on_chunk_built(chunk: Vector2i) -> void:
 
 
 func _on_chunk_freed(chunk: Vector2i) -> void:
-	for sign: Variant in _signs.get(chunk, []):
-		if is_instance_valid(sign):
-			sign.queue_free()
+	for signpost: Variant in _signs.get(chunk, []):
+		if is_instance_valid(signpost):
+			signpost.queue_free()
 	_signs.erase(chunk)
 	if not _by_chunk.has(chunk):
 		return
@@ -144,9 +145,9 @@ func _place_road_signs(chunk: Vector2i) -> void:
 			var spot := _beside_road(road, t)
 			if bounds.has_point(spot) and not _world.generator.on_road(spot) and _world.generator.is_dry_land(spot) \
 					and (structures == null or not structures.is_reserved(spot) or along < 10.0):
-				var sign := Signpost.create(_at(spot), spot, get_parent().get_node_or_null("Structures"))
-				add_child(sign)
-				placed.append(sign)
+				var signpost := Signpost.create(_at(spot), spot, get_parent().get_node_or_null("Structures"))
+				add_child(signpost)
+				placed.append(signpost)
 			along += SIGN_EVERY
 		# Life along the road between the signs.
 		along = SIGN_EVERY * 0.5 + (WorldGenerator.VILLAGE_RADIUS + 30.0)
@@ -177,6 +178,7 @@ func _roadside(spot: Vector2i, roll: int, out: Vector2) -> Array:
 	var pieces: Array = []
 	var step := Vector2i(out.round())
 	var along := Vector2i(Vector2(-out.y, out.x).round())
+	@warning_ignore("integer_division")
 	match roll / 20:
 		0:
 			pieces = [[D.MENHIR, Vector2i.ZERO, 10.0]]
@@ -242,7 +244,6 @@ func _free_plot(center: Vector2i, placed: Array, taken: Array[Vector2i]) -> Vect
 
 
 func _build_project(project: String, plot: Vector2i, center: Vector2i, add: Callable) -> void:
-	var tile := _world.generator.tile_type_at(center + Vector2i(3, 3))
 	match project:
 		"smithy":
 			var forge := Prop.create_structure("smithy", _at(plot))
@@ -266,9 +267,9 @@ func _build_project(project: String, plot: Vector2i, center: Vector2i, add: Call
 			)
 			inn.sprite().material = Wind.roof
 			add.call(inn)
-			var sign := Prop.create_decor(Prop.Decor.BANNER, _at(plot + Vector2i(3, 1)), 5.0)
-			sign.sprite().modulate = Color(0.9, 0.75, 0.5)
-			add.call(sign)
+			var banner := Prop.create_decor(Prop.Decor.BANNER, _at(plot + Vector2i(3, 1)), 5.0)
+			banner.sprite().modulate = Color(0.9, 0.75, 0.5)
+			add.call(banner)
 		"chapel":
 			var shrine := Prop.create_decor(Prop.Decor.STATUE, _at(plot), 14.0, "Pray at the shrine", func(player: Player) -> void:
 				player.health.heal_full()

@@ -408,7 +408,10 @@ func share_pickup(pickup: Pickup) -> void:
 	_pickups[pickup.net_id] = pickup
 	pickup.tree_exiting.connect(_on_pickup_leaving.bind(pickup))
 	var at := pickup.landing if pickup.landing != Vector2.INF else pickup.global_position
-	Net.sync_ask("lreg", {"id": pickup.net_id, "data": {"item": pickup.item.to_dict() if pickup.item else null, "gold": pickup.gold, "recipient": pickup.recipient_peer}, "p": at, "i": instance_key()})
+	var data := {"item": null, "gold": pickup.gold, "recipient": pickup.recipient_peer}
+	if pickup.item:
+		data["item"] = pickup.item.to_dict()
+	Net.sync_ask("lreg", {"id": pickup.net_id, "data": data, "p": at, "i": instance_key()})
 
 
 func _on_pickup_leaving(pickup: Pickup) -> void:

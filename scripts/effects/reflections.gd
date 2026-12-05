@@ -217,7 +217,7 @@ func _collect(node: Node, pairs: Array, depth: int) -> void:
 				continue
 			if child is Sprite2D and (child as Sprite2D).texture == Prop.LIGHT:
 				continue
-			var copy: Node2D = Sprite2D.new() if child is Sprite2D else AnimatedSprite2D.new()
+			var copy := (Sprite2D.new() as Node2D) if child is Sprite2D else (AnimatedSprite2D.new() as Node2D)
 			copy.material = _material_of(source)
 			if copy is AnimatedSprite2D:
 				(copy as AnimatedSprite2D).sprite_frames = (source as AnimatedSprite2D).sprite_frames

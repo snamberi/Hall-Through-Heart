@@ -167,6 +167,7 @@ func _spawn_flock(center: Vector2, tile: int) -> void:
 	var speed := randf_range(90.0, 130.0)
 	for i in size:
 		# A loose V.
+		@warning_ignore("integer_division")
 		var row := (i + 1) / 2
 		var side := 1.0 if i % 2 == 0 else -1.0
 		var spot := start - heading * row * 16.0 + heading.orthogonal() * side * row * 13.0

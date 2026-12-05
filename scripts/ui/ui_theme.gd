@@ -67,15 +67,15 @@ static func use_style(id: String) -> void:
 		id = DEFAULT_STYLE
 	style = id
 	styled = true
-	var ink: Array = STYLES[id]["ink"]
-	TEXT = Color(ink[0])
-	DIM = Color(ink[1])
-	HEADING = Color(ink[2])
-	GOLD = Color(ink[3])
-	LINE = Color(ink[4])
-	GOOD = Color(ink[5])
-	BAD = Color(ink[6])
-	INFO = Color(ink[7])
+	var ink_colors: Array = STYLES[id]["ink"]
+	TEXT = Color(ink_colors[0])
+	DIM = Color(ink_colors[1])
+	HEADING = Color(ink_colors[2])
+	GOLD = Color(ink_colors[3])
+	LINE = Color(ink_colors[4])
+	GOOD = Color(ink_colors[5])
+	BAD = Color(ink_colors[6])
+	INFO = Color(ink_colors[7])
 	METAL = Color(STYLES[id]["metal"])
 	var tones: Array = STYLES[id]["tones"]
 	WELL = Color(tones[0])
@@ -303,16 +303,16 @@ static func badge(text: String, kind: String = "plain") -> PanelContainer:
 	var colors := {"gold": GOLD, "good": GOOD, "bad": BAD, "info": INFO, "plain": Color("c8bca0")}
 	var color: Color = colors.get(kind, colors["plain"])
 	var box := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(color, 0.14)
-	style.border_color = color
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(2)
-	style.content_margin_left = 7
-	style.content_margin_right = 7
-	style.content_margin_top = 1
-	style.content_margin_bottom = 1
-	box.add_theme_stylebox_override("panel", style)
+	var box_style := StyleBoxFlat.new()
+	box_style.bg_color = Color(color, 0.14)
+	box_style.border_color = color
+	box_style.set_border_width_all(1)
+	box_style.set_corner_radius_all(2)
+	box_style.content_margin_left = 7
+	box_style.content_margin_right = 7
+	box_style.content_margin_top = 1
+	box_style.content_margin_bottom = 1
+	box.add_theme_stylebox_override("panel", box_style)
 	box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -325,17 +325,17 @@ static func badge(text: String, kind: String = "plain") -> PanelContainer:
 ## A key on the keyboard, drawn as a small cap: for hints like [Tab] Switch.
 static func key_cap(text: String) -> PanelContainer:
 	var box := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("2a1e14")
-	style.border_color = Color("a89070")
-	style.set_border_width_all(1)
-	style.border_width_bottom = 3
-	style.set_corner_radius_all(3)
-	style.content_margin_left = 6
-	style.content_margin_right = 6
-	style.content_margin_top = 0
-	style.content_margin_bottom = 0
-	box.add_theme_stylebox_override("panel", style)
+	var box_style := StyleBoxFlat.new()
+	box_style.bg_color = Color("2a1e14")
+	box_style.border_color = Color("a89070")
+	box_style.set_border_width_all(1)
+	box_style.border_width_bottom = 3
+	box_style.set_corner_radius_all(3)
+	box_style.content_margin_left = 6
+	box_style.content_margin_right = 6
+	box_style.content_margin_top = 0
+	box_style.content_margin_bottom = 0
+	box.add_theme_stylebox_override("panel", box_style)
 	box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -496,12 +496,12 @@ static func tooltip_box() -> StyleBoxTexture:
 
 ## A worked rule to put under a heading.
 static func divider(width: float = 160.0) -> TextureRect:
-	var rule := TextureRect.new()
-	rule.texture = art("divider")
-	rule.custom_minimum_size = Vector2(width, 10.0)
-	rule.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	rule.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	return rule
+	var rule_image := TextureRect.new()
+	rule_image.texture = art("divider")
+	rule_image.custom_minimum_size = Vector2(width, 10.0)
+	rule_image.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	rule_image.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	return rule_image
 
 
 static func _flat(fill: Color, border: Color, width: int = 1, margin: int = 6) -> StyleBoxFlat:

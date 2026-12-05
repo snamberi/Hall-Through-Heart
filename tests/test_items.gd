@@ -527,6 +527,7 @@ func test_every_item_has_its_own_picture(t: TestContext) -> void:
 		if not ItemIcons.has(id):
 			continue
 		var index: int = ItemIcons.INDEX[id]
+		@warning_ignore("integer_division")
 		var region := image.get_region(Rect2i((index % ItemIcons.COLUMNS) * ItemIcons.SIZE, (index / ItemIcons.COLUMNS) * ItemIcons.SIZE, ItemIcons.SIZE, ItemIcons.SIZE))
 		t.check(not region.is_invisible(), "%s's picture is empty" % id)
 		var key := Marshalls.raw_to_base64(region.get_data())

@@ -65,8 +65,8 @@ func _on_kill(info: Dictionary) -> void:
 	var gap := int(info.get("level", 1)) - _player.leveling.level
 	if gap <= 0 or info.get("fragment", false):
 		return
-	var weight: float = RANK_WEIGHT.get(str(info.get("rank", "normal")), 1.0)
-	add(minf((1.0 + gap * 0.6) * weight, 25.0))
+	var rank_weight: float = RANK_WEIGHT.get(str(info.get("rank", "normal")), 1.0)
+	add(minf((1.0 + gap * 0.6) * rank_weight, 25.0))
 
 
 ## Adds pride (from a fight won above your station).

@@ -110,7 +110,7 @@ func party_peers(who: String) -> Array[int]:
 
 func _share_pin(data: Dictionary, who: String, peer: int) -> String:
 	var tile: Variant = data.get("tile")
-	var name := str(data.get("name", "Party pin")).replace("\n", " ").replace("\r", " ").strip_edges().left(28)
+	var pin_name := str(data.get("name", "Party pin")).replace("\n", " ").replace("\r", " ").strip_edges().left(28)
 	var recipients := party_peers(who)
 	if recipients.is_empty():
 		var problem := "Invite a teammate before sharing a pin."
@@ -123,7 +123,7 @@ func _share_pin(data: Dictionary, who: String, peer: int) -> String:
 		return "Wait a moment before sharing another pin."
 	_pin_sent_at[who] = now
 	for recipient in recipients:
-		_tell(recipient, Net.name_of(recipient), "party_pin", {"tile": tile, "name": name if name != "" else "Party pin", "from": who})
+		_tell(recipient, Net.name_of(recipient), "party_pin", {"tile": tile, "name": pin_name if pin_name != "" else "Party pin", "from": who})
 	_tell(peer, who, "pin_sent", {})
 	return ""
 

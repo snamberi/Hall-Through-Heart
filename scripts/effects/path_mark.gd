@@ -152,6 +152,7 @@ func _draw_back() -> void:
 						var lift := roundf((reach - 4) * 0.25)
 						for step in reach:
 							var x: float = x0 + step
+							@warning_ignore("integer_division")
 							var yy := y - (lift if step > reach / 2 else 0.0)
 							var tip: bool = step >= reach - 2
 							_back.draw_rect(Rect2(Vector2(k * x - (1.0 if k < 0.0 else 0.0), yy), Vector2(1, 2)), Color(bright if tip else colour, (0.95 if tip else 0.75) * alpha))

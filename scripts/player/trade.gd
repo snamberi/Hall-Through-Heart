@@ -47,6 +47,7 @@ func _ready() -> void:
 
 ## Standing points: spent and invested count in full, earned counts half.
 func standing() -> int:
+	@warning_ignore("integer_division")
 	return spent + invested + earned / 2
 
 

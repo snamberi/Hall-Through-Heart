@@ -123,6 +123,7 @@ func _draw() -> void:
 		"w": Color("7a5a40"), "W": Color("4a3626"), "g": Color("5a4030"), "s": Color("2a2018"),
 	}
 	var width := String(rows[0]).length()
+	@warning_ignore("integer_division")
 	var origin := (place[0] as Vector2) - Vector2(width / 2, rows.size() / 2)
 	for y in rows.size():
 		var row: String = rows[y]

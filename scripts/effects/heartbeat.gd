@@ -38,7 +38,6 @@ var _player: Player
 var _rect: ColorRect
 var _material: ShaderMaterial
 var _to_beat := 0.5
-var _second := false
 var _calm := 0.0
 var _racing := 0.0
 var _mood_left := 0.0

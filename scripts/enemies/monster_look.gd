@@ -292,7 +292,7 @@ static func heart_wound(sprite: CanvasItem, sheet: Texture2D, frame: int = -1) -
 	if frame < 0:
 		frame = EnemyDB.frame_size(sheet)
 	if not _wound_spots.has(sheet):
-		var spots: Array[Vector2i] = []
+		var candidate_spots: Array[Vector2i] = []
 		var image := sheet.get_image()
 		if image and image.get_height() >= frame * 6:
 			var ox := frame * 7
@@ -305,8 +305,8 @@ static func heart_wound(sprite: CanvasItem, sheet: Texture2D, frame: int = -1) -
 							inside = false
 							break
 					if inside:
-						spots.append(Vector2i(x, y))
-		_wound_spots[sheet] = spots
+						candidate_spots.append(Vector2i(x, y))
+		_wound_spots[sheet] = candidate_spots
 	var spots: Array = _wound_spots[sheet]
 	if spots.is_empty():
 		return

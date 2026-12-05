@@ -112,8 +112,8 @@ func _choose_target(base: Vector2, direction: Vector2) -> void:
 		var side := "East" if offset.x >= 0.0 else "West"
 		if absf(offset.y) > absf(offset.x):
 			side = "South" if offset.y >= 0.0 else "North"
-		var name: String = {"wall": "wall", "palisade": "palisade", "fence": "fence", "farmhouse": "animal pen", "house": "house", "ballista": "ballista"}[kind]
-		target_name = "%s %s" % [side, name]
+		var building_name: String = {"wall": "wall", "palisade": "palisade", "fence": "fence", "farmhouse": "animal pen", "house": "house", "ballista": "ballista"}[kind]
+		target_name = "%s %s" % [side, building_name]
 
 
 func _start_wave() -> void:

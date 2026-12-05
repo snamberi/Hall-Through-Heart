@@ -257,7 +257,7 @@ func _inspector(index: int) -> void:
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(DETAIL_WIDTH - 30.0, 10)
 	bar.max_value = pets.xp_to_next(pet)
-	bar.value = int(pet["xp"]) if int(pet["level"]) < Pets.MAX_LEVEL else bar.max_value
+	bar.value = float(pet["xp"]) if int(pet["level"]) < Pets.MAX_LEVEL else bar.max_value
 	_detail.add_child(bar)
 	_detail.add_child(UITheme.label("Fully grown" if int(pet["level"]) >= Pets.MAX_LEVEL else "%d / %d growth to level %d  ·  grows as you fight and when fed" % [int(pet["xp"]), pets.xp_to_next(pet), int(pet["level"]) + 1], 14, UITheme.DIM))
 	_detail.add_child(UITheme.label("Gives", 16, UITheme.HEADING))

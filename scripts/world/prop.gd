@@ -516,20 +516,20 @@ func _light_flames() -> void:
 
 ## Adds a warm glow around the prop, for torches, braziers, and lanterns,
 ## and sets its fire burning.
-func add_light(strength: float = 0.9, reach: float = 1.6, tint := Color(1.0, 0.82, 0.55)) -> void:
+func add_light(strength: float = 0.9, light_radius: float = 1.6, tint := Color(1.0, 0.82, 0.55)) -> void:
 	_light_flames()
 	# Simple lighting (graphics settings): the flame, but no glow round it.
 	if GameSettings.lighting == 0:
 		return
 	if GameSettings.lighting >= 3:
 		strength *= 1.12
-		reach *= 1.15
+		light_radius *= 1.15
 	var light := FlickerLight.new()
 	light.texture = LIGHT
-	light.texture_scale = reach
+	light.texture_scale = light_radius
 	light.energy = strength
 	light.base_energy = strength
-	light.base_scale = reach
+	light.base_scale = light_radius
 	light.color = tint
 	light.position.y = -30.0
 	add_child(light)

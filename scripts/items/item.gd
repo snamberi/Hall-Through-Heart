@@ -303,11 +303,11 @@ func base_power(key: String) -> float:
 func implicit_modifiers() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for implicit: Dictionary in definition().get("implicit", []):
-		var value: float = implicit["base"] + implicit["per_level"] * level
+		var modifier_value: float = implicit["base"] + implicit["per_level"] * level
 		# Whole numbers for things like health; fractions stay for percentages.
 		if implicit["base"] >= 1.0:
-			value = roundf(value)
-		result.append({"stat": implicit["stat"], "kind": implicit["kind"], "value": value})
+			modifier_value = roundf(modifier_value)
+		result.append({"stat": implicit["stat"], "kind": implicit["kind"], "value": modifier_value})
 	return result
 
 

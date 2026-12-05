@@ -347,7 +347,7 @@ func _open_lore(id: String, tell: bool = false) -> void:
 
 
 ## The first time the player stands at a kind of place, its story.
-func _check_places(world: World, cell: Vector2i) -> void:
+func _check_places(_world: World, cell: Vector2i) -> void:
 	var structures: Structures = _player.get_parent().get_node_or_null("Structures")
 	if structures:
 		var site := structures.site_for(Vector2i((Vector2(cell) / World.CHUNK_SIZE).floor()))

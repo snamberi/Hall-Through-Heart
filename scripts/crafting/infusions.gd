@@ -59,6 +59,7 @@ const GOLD_PER_LEVEL := 8
 
 ## How many infusions an item can hold.
 static func room(item: Item) -> int:
+	@warning_ignore("integer_division")
 	return 1 + item.rarity / 2
 
 

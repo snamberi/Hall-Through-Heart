@@ -74,8 +74,8 @@ func refresh() -> void:
 			_gates(pact)
 
 
-func _line(text: String, size: int = 15, color: Color = UITheme.TEXT) -> Label:
-	var label := UITheme.strong(text, size, color)
+func _line(text: String, font_size: int = 15, color: Color = UITheme.TEXT) -> Label:
+	var label := UITheme.strong(text, font_size, color)
 	return label
 
 

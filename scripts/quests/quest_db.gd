@@ -148,6 +148,7 @@ static func generate(player: Player) -> Dictionary:
 	if randf() < 0.75:
 		var goods: Array = JOB_GOODS[type].filter(func(entry: Array) -> bool: return level >= int(entry[2]))
 		var pick: Array = goods.pick_random()
+		@warning_ignore("integer_division")
 		rewards["items"] = [[pick[0], int(pick[1]) + level / 15]]
 	return {
 		"id": "job_%d" % (randi() % 100000000), "title": title, "story": false,

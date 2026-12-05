@@ -28,6 +28,7 @@ func _draw() -> void:
 static func under(sprite: Sprite2D) -> ContactShadow:
 	var region := sprite.region_rect if sprite.region_enabled else Rect2(Vector2.ZERO, sprite.texture.get_size() / Vector2(sprite.hframes, sprite.vframes))
 	if not sprite.region_enabled and (sprite.hframes > 1 or sprite.vframes > 1):
+		@warning_ignore("integer_division")
 		region.position = Vector2(sprite.frame % sprite.hframes, sprite.frame / sprite.hframes) * region.size
 	var width := footprint(sprite.texture, Rect2i(region)) * absf(sprite.scale.x)
 	if width <= 0.0:

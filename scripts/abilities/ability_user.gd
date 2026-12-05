@@ -206,11 +206,13 @@ func rank(id: String) -> int:
 	if ability.has("class"):
 		if _player.second_class != "" and ability["class"] == _player.second_class and id in HeroClasses.second_abilities(_player.second_class):
 			# Lent by the second class, growing with your class level.
+			@warning_ignore("integer_division")
 			return mini(1 + _player.class_level / 8, AbilityDB.MAX_RANK)
 		var opens := HeroClasses.ability_level(_player.class_id, id)
 		if ability["class"] != _player.class_id or opens <= 0 or _player.class_level < opens:
 			return 0
 		# A rank more every four class levels past where it opened.
+		@warning_ignore("integer_division")
 		return mini(1 + (_player.class_level - opens) / 4, AbilityDB.MAX_RANK)
 	if ability.get("universal", false):
 		return AbilityDB.rank(id, _player.leveling.level)
@@ -382,10 +384,10 @@ func _record_use(ability: Dictionary) -> void:
 
 
 func _release_after(seconds: float) -> bool:
-	var ready := await _wait(seconds)
+	var wait_finished := await _wait(seconds)
 	var id := _windup_spell
 	_windup_spell = ""
-	if not ready or _windup_interrupted:
+	if not wait_finished or _windup_interrupted:
 		return false
 	if id != "":
 		_record_use(AbilityDB.ABILITIES[id])

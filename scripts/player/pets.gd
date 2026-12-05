@@ -123,8 +123,8 @@ func tame(player: Player) -> String:
 	return "Hold out the treat beside a small creature, or a monster beaten to its last legs."
 
 
-func _adopt(species: String, kind: String, name: Variant) -> String:
-	var pet := {"id": _next_id, "species": species, "kind": kind, "name": str(name), "level": 1, "xp": 0}
+func _adopt(species: String, kind: String, pet_name: Variant) -> String:
+	var pet := {"id": _next_id, "species": species, "kind": kind, "name": str(pet_name), "level": 1, "xp": 0}
 	_next_id += 1
 	pets.append(pet)
 	var newest := pets.size() - 1
@@ -273,6 +273,7 @@ func rank(pet: Dictionary, talent: String) -> int:
 
 
 func talent_points(pet: Dictionary) -> int:
+	@warning_ignore("integer_division")
 	return int(pet["level"]) / LEVELS_PER_POINT + maxi(stage(pet), 0)
 
 

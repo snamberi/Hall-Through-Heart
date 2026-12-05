@@ -197,16 +197,16 @@ func _plot_prompt(record: Dictionary) -> String:
 	var crop: String = record.get("crop", "")
 	if crop == "":
 		return "Sow seeds in the plot"
-	var name: String = Crops.CROPS[crop]["name"]
+	var crop_name: String = Crops.CROPS[crop]["name"]
 	var growth: float = record.get("growth", 0.0)
 	if growth >= 1.0:
-		return "Harvest the %s%s" % [name.to_lower(), " · last day" if record.has("harvest_until") else ""]
+		return "Harvest the %s%s" % [crop_name.to_lower(), " · last day" if record.has("harvest_until") else ""]
 	if not record.get("watered", false):
-		return "Water the %s  (%d%% grown)" % [name.to_lower(), roundi(growth * 100.0)]
+		return "Water the %s  (%d%% grown)" % [crop_name.to_lower(), roundi(growth * 100.0)]
 	# Watered: about how long until it can be picked, in days or hours.
 	var days := (1.0 - growth) * float(Crops.CROPS[crop]["days"]) / Crops.WATERED
 	var left := "%.1f days" % days if days >= 1.0 else "%d hours" % maxi(1, roundi(days * 24.0))
-	return "%s growing  (%d%%, ripe in about %s)" % [name, roundi(growth * 100.0), left]
+	return "%s growing  (%d%%, ripe in about %s)" % [crop_name, roundi(growth * 100.0), left]
 
 
 ## Sows, waters, or harvests a plot.
@@ -228,12 +228,12 @@ func tend_plot(player: Player, record: Dictionary, seed_id: String = "", replant
 					break
 			if seed_id == "":
 				for id: String in Crops.CROPS:
-					var seed: String = Crops.CROPS[id]["seed"]
-					if player.inventory.satchel_count_of(seed) <= 0:
+					var required_seed: String = Crops.CROPS[id]["seed"]
+					if player.inventory.satchel_count_of(required_seed) <= 0:
 						continue
 					has_seeds = true
 					if Crops.in_season(id, day):
-						seed_id = seed
+						seed_id = required_seed
 						break
 			if seed_id == "":
 				return "None of your seeds are in season." if has_seeds else "You have no seeds."
@@ -260,13 +260,13 @@ func tend_plot(player: Player, record: Dictionary, seed_id: String = "", replant
 		if replant:
 			if not Crops.in_season(crop, _day()):
 				return "Harvest it by hand. It is out of season for replanting."
-			var seed: String = data["seed"]
-			if player.inventory.count_of(seed) == 0:
-				return "You need %s to replant." % ItemDB.ITEMS[seed]["name"].to_lower()
-			if not player.inventory.has_room_after_spending_one(harvest, seed):
+			var replant_seed: String = data["seed"]
+			if player.inventory.count_of(replant_seed) == 0:
+				return "You need %s to replant." % ItemDB.ITEMS[replant_seed]["name"].to_lower()
+			if not player.inventory.has_room_after_spending_one(harvest, replant_seed):
 				return "Make room in your bag for the harvest."
-			if not player.inventory.take(seed, 1):
-				return "You need %s to replant." % ItemDB.ITEMS[seed]["name"].to_lower()
+			if not player.inventory.take(replant_seed, 1):
+				return "You need %s to replant." % ItemDB.ITEMS[replant_seed]["name"].to_lower()
 		elif not player.inventory.has_room_for(harvest):
 			return "Make room in your bag for the harvest."
 		player.inventory.add(harvest)
@@ -407,9 +407,9 @@ func placement_problem(kind: String, at: Vector2, moving: Dictionary = {}) -> St
 		return ""
 	if at.distance_to(_player.global_position) > 5.0 * TerrainTiles.TILE_SIZE:
 		return "Too far away"
-	var place := current_place()
+	var place_id := current_place()
 	if _instances.is_inside():
-		if place == "world":
+		if place_id == "world":
 			return "Not here"
 		if kind == "house" or KINDS[kind].get("outdoors", false):
 			return "This belongs outdoors"
@@ -428,7 +428,7 @@ func placement_problem(kind: String, at: Vector2, moving: Dictionary = {}) -> St
 			for x in range(-reach, reach + 1):
 				if not world.generator.is_dry_land(world.world_to_cell(at) + Vector2i(x, y)):
 					return "Needs dry, open ground"
-	var taken := _tile_taken(kind, at, place, moving)
+	var taken := _tile_taken(kind, at, place_id, moving)
 	if taken != "":
 		return taken
 	var gap := 120.0 if kind == "house" else 30.0 if _instances.is_inside() else 40.0
@@ -450,11 +450,11 @@ func placement_problem(kind: String, at: Vector2, moving: Dictionary = {}) -> St
 ## one already is refused, and so is anything standing on a wall. Flat
 ## things (rugs, soil, spikes) only clash with other flat things, so a
 ## chair may stand on a rug. Scenery the world placed counts too.
-func _tile_taken(kind: String, at: Vector2, place: String, moving: Dictionary = {}) -> String:
+func _tile_taken(kind: String, at: Vector2, place_id: String, moving: Dictionary = {}) -> String:
 	var flat: bool = KINDS[kind].get("flat", false)
 	var half := TerrainTiles.TILE_SIZE * 0.5
 	for record in records:
-		if is_same(record, moving) or record["where"] != place or record["kind"] in ["ground", "wall"]:
+		if is_same(record, moving) or record["where"] != place_id or record["kind"] in ["ground", "wall"]:
 			continue
 		var other_flat: bool = KINDS.get(record["kind"], {}).get("flat", false)
 		if other_flat != flat:
@@ -462,7 +462,7 @@ func _tile_taken(kind: String, at: Vector2, place: String, moving: Dictionary = 
 		var spot := record_position(record)
 		if absf(spot.x - at.x) < half and absf(spot.y - at.y) < half:
 			return "Something is already here"
-	if place == "world":
+	if place_id == "world":
 		var cell := _world().world_to_cell(at)
 		if not flat and not _cell_record("wall", cell).is_empty():
 			return "There is a wall here"
@@ -613,10 +613,10 @@ func missing_chest(record: Dictionary) -> bool:
 
 
 static func owns_record(record: Dictionary, who: String) -> bool:
-	var owner := str(record.get("owner", ""))
-	if owner == "" and Net.online():
-		owner = Net.name_of(1)
-	return owner == "" or owner == who
+	var owner_name := str(record.get("owner", ""))
+	if owner_name == "" and Net.online():
+		owner_name = Net.name_of(1)
+	return owner_name == "" or owner_name == who
 
 
 static func valid_chest_destination(record: Dictionary, move: Dictionary) -> bool:
@@ -889,6 +889,7 @@ func recall_problem() -> String:
 	if home.is_empty():
 		return "Sleep in a bed first to make a home."
 	if recall_left > 0.0:
+		@warning_ignore("integer_division")
 		return "Recall ready in %d:%02d" % [int(recall_left) / 60, int(recall_left) % 60]
 	if _player.state != Player.State.MOVE or _player.swimming:
 		return "You cannot recall right now."
@@ -943,22 +944,25 @@ func enter_house(record: Dictionary) -> void:
 	house.wall_style = "wood"
 	house.title = "Home  -  %s" % ["Cottage", "House", "Manor"][tier - 1]
 	house.set_meta("house", record["id"])
-	var place := "house:%d" % record["id"]
+	var house_id := "house:%d" % record["id"]
 	for y in range(-1, size.y + 1):
 		for x in range(-1, size.x + 1):
 			var wall := x < 0 or y < 0 or x >= size.x or y >= size.y
 			house.cells[Vector2i(x, y)] = TerrainTiles.Type.WALL if wall else TerrainTiles.Type.PLANK
 	for floor_record in records:
-		if floor_record["where"] == place and floor_record["kind"] == "floor":
+		if floor_record["where"] == house_id and floor_record["kind"] == "floor":
 			var cell := Vector2i(int(floor_record["x"]), int(floor_record["y"]))
 			if house.is_floor(cell):
 				house.cells[cell] = int(floor_record["tile"])
+	@warning_ignore("integer_division")
 	house.entry = Vector2i(size.x / 2, size.y - 1)
 	house.build((get_parent().get_node("World") as World).tile_set())
 	_room_props.clear()
 	_instances.enter(house)
+	@warning_ignore("integer_division")
 	house.add_prop(Prop.create(Prop.Art.DOOR, house.cell_position(Vector2i(size.x / 2, size.y)) + Vector2(0, 6), 0.0, "Leave the house", func(_p: Player) -> void: _instances.leave()))
 	# The house plans by the door: what the next tier needs.
+	@warning_ignore("integer_division")
 	var plans := Prop.create_decor(Prop.Decor.SIGNPOST, house.cell_position(Vector2i(size.x / 2 - 2, size.y - 1)), 0.0, upgrade_prompt(record), func(_p: Player) -> void:
 		var problem := upgrade_house(record)
 		if problem != "":
@@ -966,7 +970,7 @@ func enter_house(record: Dictionary) -> void:
 	)
 	house.add_prop(plans)
 	for inside in records:
-		if inside["where"] == place and inside["kind"] != "floor":
+		if inside["where"] == house_id and inside["kind"] != "floor":
 			_spawn(inside)
 
 
@@ -1022,10 +1026,10 @@ func _spawn(record: Dictionary) -> void:
 	if record["kind"] in ["floor", "ground"]:
 		return
 	if record["kind"] == "wall":
-		var at := Vector2i(int(record["x"]), int(record["y"]))
+		var object_cell := Vector2i(int(record["x"]), int(record["y"]))
 		# The index made this frame serves a whole load; a wall new since
 		# then has it made again.
-		_rebuild_walls(at, _wall_index_frame != Engine.get_process_frames() or _wall_index.get(at) != record)
+		_rebuild_walls(object_cell, _wall_index_frame != Engine.get_process_frames() or _wall_index.get(object_cell) != record)
 		return
 	var in_room: bool = record["where"] != "world"
 	if in_room and (not _instances.is_inside() or current_place() != record["where"]):
@@ -1055,7 +1059,7 @@ func _spawn(record: Dictionary) -> void:
 			prop.add_child(machine)
 			prop.add_light(0.5, 0.6, machine.data()["color"])
 			prop.prompt_text = machine.prompt()
-			prop.on_interact = func(_player: Player) -> void:
+			prop.on_interact = func(_interactor: Player) -> void:
 				record["take_only"] = true
 				Events.storage_opened.emit(record)
 			var refresh_prompt := func() -> void: prop.prompt_text = machine.prompt()
@@ -1072,7 +1076,7 @@ func _spawn(record: Dictionary) -> void:
 			prop.add_child(worker)
 			prop.add_light(0.55, 0.7, Color(1.0, 0.6, 0.3))
 			prop.prompt_text = "Use the furnace"
-			prop.on_interact = func(_player: Player) -> void: Events.furnace_opened.emit(record)
+			prop.on_interact = func(_interactor: Player) -> void: Events.furnace_opened.emit(record)
 		if record["kind"] == "trophy_stand":
 			var view := TrophyView.new()
 			view.record = record
@@ -1082,7 +1086,7 @@ func _spawn(record: Dictionary) -> void:
 				var shown: String = record.get("trophy", "")
 				return "Change the trophy (%s)" % Trophies.TROPHIES[shown]["name"] if Trophies.TROPHIES.has(shown) else "Set a trophy here"
 			prop.prompt_text = name_of.call()
-			prop.on_interact = func(_player: Player) -> void:
+			prop.on_interact = func(_interactor: Player) -> void:
 				Events.trophy_stand_opened.emit(record)
 			view.changed.connect(func() -> void: prop.prompt_text = name_of.call())
 		if record["kind"] == "waygate" and not in_room:
@@ -1091,7 +1095,7 @@ func _spawn(record: Dictionary) -> void:
 			_spawn_clan_banner(prop, record)
 		if record["kind"] == "root_hollow":
 			prop.prompt_text = "Open the root hollow"
-			prop.on_interact = func(_player: Player) -> void: Events.storage_opened.emit(record)
+			prop.on_interact = func(_interactor: Player) -> void: Events.storage_opened.emit(record)
 			prop.set_meta("record", record)
 			prop.add_to_group("root_hollows")
 			prop.add_light(0.35, 0.5, Color(0.7, 1.0, 0.6))
@@ -1172,7 +1176,7 @@ func _spawn_clan_banner(prop: Prop, record: Dictionary) -> void:
 	var prompt := func() -> String:
 		return "Raise your clan's banner here" + ((" ([%s] now)" % record["tag"]) if record.has("tag") else "")
 	prop.prompt_text = prompt.call()
-	prop.on_interact = func(_player: Player) -> void:
+	prop.on_interact = func(_interactor: Player) -> void:
 		var clan: Dictionary = Clans.current.my_clan() if Clans.current else {}
 		if clan.is_empty():
 			Events.announcement.emit("", "Join or found a clan to raise its banner.")
@@ -1195,7 +1199,7 @@ func _spawn_waygate(prop: Prop, record: Dictionary) -> void:
 	if not stones.known.has(key):
 		stones.known[key] = {"name": name_of, "cell": [cell.x, cell.y], "built": true}
 	prop.prompt_text = "Use the waygate"
-	prop.on_interact = func(_player: Player) -> void: stones.use(key, name_of, cell)
+	prop.on_interact = func(_interactor: Player) -> void: stones.use(key, name_of, cell)
 	prop.set_meta("waystone", key)
 	prop.add_light(0.5, 1.1, Waystones.GLOW)
 	prop.add_child(WaystoneGlow.new())
@@ -1250,7 +1254,7 @@ func _spawn_farm(prop: Prop, record: Dictionary) -> void:
 	timer.autostart = true
 	timer.timeout.connect(refresh)
 	prop.add_child(timer)
-	prop.on_interact = func(_player: Player) -> void: Events.storage_opened.emit(record)
+	prop.on_interact = func(_interactor: Player) -> void: Events.storage_opened.emit(record)
 	for animal: Dictionary in record["animals"]:
 		if not Livestock.SPECIES.has(animal.get("species", "")):
 			continue

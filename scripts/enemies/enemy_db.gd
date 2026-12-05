@@ -469,6 +469,7 @@ const ENEMIES := {
 ## The cell of a creature's sheet, eight frames across: 96 pixels, or 128
 ## for the biggest (drawn with room round them, centred the same way).
 static func frame_size(sheet_texture: Texture2D) -> int:
+	@warning_ignore("integer_division")
 	return 96 if sheet_texture == null else maxi(sheet_texture.get_width() / 8, 1)
 
 

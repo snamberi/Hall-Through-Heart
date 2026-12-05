@@ -50,6 +50,7 @@ func can_raise() -> bool:
 
 
 func capacity() -> int:
+	@warning_ignore("integer_division")
 	return mini(3 + _player.leveling.level / 15, 16)
 
 

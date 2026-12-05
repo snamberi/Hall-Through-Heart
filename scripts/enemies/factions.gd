@@ -205,9 +205,9 @@ func rumours() -> Array[String]:
 		var style := belief(faction)
 		if style == "":
 			continue
-		var ready: String = {"melee": "they've been coming with shields up", "ranged": "they come spread out now, weaving as they run",
+		var response: String = {"melee": "they've been coming with shields up", "ranged": "they come spread out now, weaving as they run",
 			"magic": "they've taken to wearing charms against sorcery"}[style]
-		out.append("%s think you're %s. Since then %s." % [LIST[faction]["name"], BELIEF[style], ready])
+		out.append("%s think you're %s. Since then %s." % [LIST[faction]["name"], BELIEF[style], response])
 	return out
 
 

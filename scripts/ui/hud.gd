@@ -548,6 +548,7 @@ func _portrait(id: String) -> Texture2D:
 			var used := image.get_region(frame).get_used_rect()
 			var side := maxi(mini(used.size.x, used.size.y), 16)
 			side = mini(side, maxi(used.size.x, 16))
+			@warning_ignore("integer_division")
 			frame = Rect2i(used.position.x + (used.size.x - side) / 2, used.position.y, side, side)
 		var atlas := AtlasTexture.new()
 		atlas.atlas = sheet

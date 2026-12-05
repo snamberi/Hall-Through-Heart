@@ -103,9 +103,9 @@ var _frames_size := Vector2.ZERO
 static func _make_material() -> ShaderMaterial:
 	var shader := Shader.new()
 	shader.code = SHADER
-	var material := ShaderMaterial.new()
-	material.shader = shader
-	return material
+	var shadow_material := ShaderMaterial.new()
+	shadow_material.shader = shader
+	return shadow_material
 
 
 ## Moves every shadow to suit the hour. `time` runs 0 to 1 through the day.
@@ -117,20 +117,20 @@ static func update(time: float, darkness: float, indoors: bool, lightning: float
 	if indoors:
 		shared.set_shader_parameter("strength", 0.0)
 		return
-	var skew := 0.45
+	var shadow_skew := 0.45
 	var squash := 0.45
 	# Keep overlapping tree and prop shadows readable in full daylight.
 	var strength := lerpf(0.28, 0.16, darkness)
 	if time > 0.24 and time < 0.78:
 		# The sun crosses from east to west: long shadows at either end of the day.
 		var sun := clampf((time - 0.24) / 0.54, 0.0, 1.0)
-		skew = lerpf(-1.25, 1.25, sun)
+		shadow_skew = lerpf(-1.25, 1.25, sun)
 		squash = 0.3 + absf(sun - 0.5) * 0.7
 	# Heavy cloud softens them.
 	if Atmosphere.weather != "":
 		strength *= 0.45
 	strength = maxf(strength, lightning * 0.55)
-	shared.set_shader_parameter("skew", skew)
+	shared.set_shader_parameter("skew", shadow_skew)
 	shared.set_shader_parameter("squash", squash)
 	shared.set_shader_parameter("strength", strength)
 

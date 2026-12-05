@@ -68,6 +68,7 @@ func setup(player: Player, world: World) -> void:
 			_show_near(_player.global_position))
 	Events.boss_defeated.connect(boss_fell)
 	_world.chunk_built.connect(func(chunk: Vector2i) -> void:
+		@warning_ignore("integer_division")
 		_show_near(_world.cell_to_world(chunk * World.CHUNK_SIZE + Vector2i(World.CHUNK_SIZE / 2, World.CHUNK_SIZE / 2))))
 
 
@@ -129,6 +130,7 @@ func harmonics(cell: Vector2i) -> float:
 func is_sorrow_ground(cell: Vector2i) -> bool:
 	if count(cell, "deaths") < SORROW:
 		return false
+	@warning_ignore("integer_division")
 	var center := area_of(cell) * AREA + Vector2i(AREA / 2, AREA / 2)
 	return Vector2(cell - center).length() <= 2.0
 
@@ -191,6 +193,7 @@ func _show_near(at: Vector2) -> void:
 		if int((areas[key] as Dictionary).get("deaths", 0)) < SORROW:
 			continue
 		var parts := key.split(",")
+		@warning_ignore("integer_division")
 		var cell := Vector2i(int(parts[0]), int(parts[1])) * AREA + Vector2i(AREA / 2, AREA / 2)
 		var shown := "sorrow:" + key
 		if Vector2(cell).distance_to(Vector2(here)) < World.CHUNK_SIZE * 2 and not _valid(shown):
@@ -223,8 +226,8 @@ func rumours(center: Vector2i) -> Array[String]:
 	for scar: Dictionary in scars:
 		var cell := Vector2i(int(scar["cell"][0]), int(scar["cell"][1]))
 		if Vector2(cell - center).length() < 160.0:
-			var name: String = BossDB.BOSSES.get(scar["boss"], {}).get("name", "a great beast")
-			out.append("%s fell to the %s. Nothing grows there but strange flowers." % [name, _direction(cell - center)])
+			var boss_name: String = BossDB.BOSSES.get(scar["boss"], {}).get("name", "a great beast")
+			out.append("%s fell to the %s. Nothing grows there but strange flowers." % [boss_name, _direction(cell - center)])
 	var worn := 0
 	for key: String in trails:
 		if int(trails[key]) >= TRAIL:

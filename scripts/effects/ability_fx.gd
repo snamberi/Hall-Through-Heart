@@ -160,10 +160,13 @@ func _draw_flame(t: float, fade: float, r: float) -> void:
 		var base := Vector2(cos(a), sin(a) * 0.6) * at
 		var tall := int((8.0 + 8.0 * _bits[i % _bits.size()].y) * fade * (1.0 + 0.3 * sin(_time * 20.0 + i)))
 		for k in tall:
+			@warning_ignore("integer_division")
 			var shade := 0 if k > tall - 2 else 1 if k > tall / 2 else 2
 			var wobble := roundf(sin(_time * 18.0 + i + k * 0.7))
+			@warning_ignore("integer_division")
 			var wide := 3 if k < tall / 3 else 2 if k < tall * 2 / 3 else 1
 			for w in wide:
+				@warning_ignore("integer_division")
 				_px(base + Vector2(wobble + w - wide / 2, -k), _col(3 - shade if w == wide / 2 else 3 - mini(shade + 1, 3), fade))
 	# Embers rising.
 	for b in _bits:
@@ -197,7 +200,7 @@ func _draw_frost(t: float, fade: float, r: float) -> void:
 	_ring(reach * 0.9, _col(1, fade * 0.6), 0.5)
 
 
-func _draw_storm(t: float, fade: float, r: float) -> void:
+func _draw_storm(_t: float, fade: float, r: float) -> void:
 	# Forked sparks that jump anew a few times a second.
 	var flicker := int(_time * 24.0)
 	var seed_rng := RandomNumberGenerator.new()

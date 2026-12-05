@@ -308,12 +308,12 @@ func _read_place() -> void:
 			kind = "motes"
 	else:
 		var tile := _world.tile_type_at_position(_player.global_position)
-		var weather: Array = WEATHER.get(tile, [Color(0.82, 0.84, 0.86), 0.1, ""])
-		_target_tint = weather[0]
+		var weather_data: Array = WEATHER.get(tile, [Color(0.82, 0.84, 0.86), 0.1, ""])
+		_target_tint = weather_data[0]
 		# The air is clear: nothing hangs over the screen in fair weather.
 		# Only a real storm (blizzard, sandstorm, ash storm, thunder) thickens it.
 		_target_density = 0.0
-		kind = weather[2]
+		kind = weather_data[2]
 		Atmosphere.weather = _weather_for(tile)
 		if Atmosphere.weather != "":
 			var info: Dictionary = WEATHERS[Atmosphere.weather]

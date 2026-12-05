@@ -822,6 +822,7 @@ func _most() -> int:
 	var most := 999
 	var inputs := Crafting.inputs_for(player, _recipe)
 	for item_id: String in inputs:
+		@warning_ignore("integer_division")
 		most = mini(most, Stash.available(player, item_id) / int(inputs[item_id]))
 	return most
 

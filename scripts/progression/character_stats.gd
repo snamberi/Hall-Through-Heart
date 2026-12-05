@@ -110,13 +110,13 @@ func sources_of(id: String, names: Dictionary = {}) -> Array:
 		var percent := float(mods[id].get("percent", 0.0))
 		if absf(flat) < 0.0001 and absf(percent) < 0.0001:
 			continue
-		var name: String = SOURCE_NAMES.get(source, "")
+		var source_name: String = SOURCE_NAMES.get(source, "")
 		if source.begins_with("buff:"):
 			var buff := source.substr(5)
-			name = ("Bond: " if buff.begins_with("bond_") else "") + str(names.get(buff, buff.capitalize()))
-		elif name == "":
-			name = source.capitalize()
-		found.append([name, flat, percent])
+			source_name = ("Bond: " if buff.begins_with("bond_") else "") + str(names.get(buff, buff.capitalize()))
+		elif source_name == "":
+			source_name = source.capitalize()
+		found.append([source_name, flat, percent])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return absf(a[1]) + absf(a[2]) > absf(b[1]) + absf(b[2]))
 	return found
 

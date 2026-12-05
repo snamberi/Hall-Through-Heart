@@ -1014,6 +1014,7 @@ static func icon(index: int) -> Texture2D:
 	if not _icon_cache.has(index):
 		var atlas := AtlasTexture.new()
 		atlas.atlas = ICONS
+		@warning_ignore("integer_division")
 		atlas.region = Rect2(index % ICON_COLUMNS * ICON_SIZE, index / ICON_COLUMNS * ICON_SIZE, ICON_SIZE, ICON_SIZE)
 		_icon_cache[index] = atlas
 	return _icon_cache[index]
@@ -1028,6 +1029,7 @@ static var _tinted_cache: Dictionary = {}
 static func tinted_icon(index: int, tint: Color) -> Texture2D:
 	var key := "%d:%s" % [index, tint.to_html()]
 	if not _tinted_cache.has(key):
+		@warning_ignore("integer_division")
 		var image := ICONS.get_image().get_region(Rect2i(index % ICON_COLUMNS * ICON_SIZE, index / ICON_COLUMNS * ICON_SIZE, ICON_SIZE, ICON_SIZE))
 		image.convert(Image.FORMAT_RGBA8)
 		for y in image.get_height():

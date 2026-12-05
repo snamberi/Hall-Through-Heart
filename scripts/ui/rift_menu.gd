@@ -38,6 +38,7 @@ func refresh() -> void:
 	var heading := UITheme.heading("This week", 20)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(heading)
+	@warning_ignore("integer_division")
 	head.add_child(UITheme.label("changes in %dd %dh" % [int(left) / 86400, int(left) % 86400 / 3600], 14, UITheme.DIM))
 	for affix in affixes:
 		var row := HBoxContainer.new()

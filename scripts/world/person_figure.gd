@@ -105,27 +105,27 @@ func wear(gear: Array) -> void:
 		if entry is Dictionary and str(entry.get("s", "")) != "":
 			wanted[str(entry.get("l", ""))] = entry
 	for layer in PlayerAnimator.LAYERS:
-		var name: String = layer["name"]
-		if name.begins_with("look_"):
+		var layer_name: String = layer["name"]
+		if layer_name.begins_with("look_"):
 			continue
-		if not wanted.has(name):
-			if _gear.has(name):
-				(_gear[name] as Node).visible = false
+		if not wanted.has(layer_name):
+			if _gear.has(layer_name):
+				(_gear[layer_name] as Node).visible = false
 			continue
-		if not _gear.has(name):
+		if not _gear.has(layer_name):
 			var sprite := AnimatedSprite2D.new()
 			var layer_material := ShaderMaterial.new()
 			layer_material.shader = _shader
 			sprite.material = layer_material
 			sprite.show_behind_parent = layer["behind"]
 			_body.add_child(sprite)
-			_gear[name] = sprite
-		var worn: AnimatedSprite2D = _gear[name]
-		BodyFit.wear(worn, str(wanted[name]["s"]), name, _fitted if not _fitted.is_empty() else Appearance.DEFAULT)
-		var tint: Variant = wanted[name].get("t", Color.WHITE)
+			_gear[layer_name] = sprite
+		var worn: AnimatedSprite2D = _gear[layer_name]
+		BodyFit.wear(worn, str(wanted[layer_name]["s"]), layer_name, _fitted if not _fitted.is_empty() else Appearance.DEFAULT)
+		var tint: Variant = wanted[layer_name].get("t", Color.WHITE)
 		(worn.material as ShaderMaterial).set_shader_parameter("tint", tint if tint is Color else Color.WHITE)
 		(worn.material as ShaderMaterial).set_shader_parameter("outline_mix", 0.0)
-		(worn.material as ShaderMaterial).set_shader_parameter("upgrade", float(wanted[name].get("u", 0)))
+		(worn.material as ShaderMaterial).set_shader_parameter("upgrade", float(wanted[layer_name].get("u", 0)))
 		worn.flip_h = _body.flip_h
 		worn.visible = true
 		BodyFit.follow(worn, _body)

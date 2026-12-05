@@ -413,12 +413,12 @@ func lock_boss_health() -> void:
 	if boss_participant_count != 0 or net_puppet or rank < Rank.MINIBOSS:
 		return
 	boss_participant_count = SharedWorld.current.boss_participants(self) if SharedWorld.current else 1
-	var scale := 1.0 + (boss_participant_count - 1) * 0.55
-	if scale > 1.0:
-		health.max_health *= scale
-		health.current *= scale
-		shield_max *= scale
-		shield *= scale
+	var party_scale := 1.0 + (boss_participant_count - 1) * 0.55
+	if party_scale > 1.0:
+		health.max_health *= party_scale
+		health.current *= party_scale
+		shield_max *= party_scale
+		shield *= party_scale
 		health.changed.emit(health.current, health.max_health)
 
 
@@ -785,9 +785,9 @@ func _draw_telegraph() -> void:
 				var aim := global_position.direction_to(target.global_position)
 				var length := float(_attack.get("range", 200.0))
 				var shots: int = int(_attack.get("count", 1)) if _attack["kind"] == "spit" else 1
-				var spread := deg_to_rad(float(_attack.get("spread", 30.0))) if shots > 1 else 0.0
+				var shot_spread := deg_to_rad(float(_attack.get("spread", 30.0))) if shots > 1 else 0.0
 				for i in shots:
-					var angle := -spread / 2.0 + spread * i / maxf(shots - 1, 1) if shots > 1 else 0.0
+					var angle := -shot_spread / 2.0 + shot_spread * i / maxf(shots - 1, 1) if shots > 1 else 0.0
 					_tele_shot(aim.rotated(angle), length, progress, hot, flash, now)
 
 
@@ -1132,8 +1132,8 @@ static func _art_top(sheet: Texture2D) -> float:
 ## over; the rank and file stay unlabelled so a crowd is readable.
 func _update_nameplate() -> void:
 	var near_mouse := get_global_mouse_position().distance_to(global_position + Vector2(0, -20)) < 36.0
-	var show := rank > Rank.NORMAL or _since_hurt < 4.0 or near_mouse or custom_name != ""
-	var target_alpha := 1.0 if show else 0.0
+	var show_bar := rank > Rank.NORMAL or _since_hurt < 4.0 or near_mouse or custom_name != ""
+	var target_alpha := 1.0 if show_bar else 0.0
 	_nameplate.modulate.a = move_toward(_nameplate.modulate.a, target_alpha, 0.35)
 
 
@@ -1283,10 +1283,10 @@ func _strike(has_target: bool) -> void:
 		"spit":
 			if has_target:
 				var shots: int = _attack.get("count", 3)
-				var spread := deg_to_rad(_attack.get("spread", 30.0))
+				var shot_spread := deg_to_rad(_attack.get("spread", 30.0))
 				var aim := global_position.direction_to(target.global_position)
 				for i in shots:
-					var angle := -spread / 2.0 + spread * i / maxf(shots - 1, 1)
+					var angle := -shot_spread / 2.0 + shot_spread * i / maxf(shots - 1, 1)
 					EnemyProjectile.fire(self, target, _attack, _current_damage() * 0.7, aim.rotated(angle))
 			_enter(State.RECOVER, _attack["recover"])
 		"spin":
@@ -2080,15 +2080,15 @@ func _on_death_nearby(info: Dictionary) -> void:
 ## the cracks it can still take as porcelain chips at the wedge's edge.
 func _draw_gaze() -> void:
 	var reach := body_radius + 30.0
-	var spread := deg_to_rad(55.0)
+	var shot_spread := deg_to_rad(55.0)
 	var base := _mask_facing.angle()
 	draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.5))
 	var points := PackedVector2Array([Vector2.ZERO])
 	for k in 9:
-		points.append(Vector2.from_angle(base - spread + spread * 2.0 * k / 8.0) * reach)
+		points.append(Vector2.from_angle(base - shot_spread + shot_spread * 2.0 * k / 8.0) * reach)
 	PX.poly(self, points, Color(0.96, 0.95, 0.9, 0.12 if mask_left > 0 else 0.05))
 	for k in 9:
-		var a := Vector2.from_angle(base - spread + spread * 2.0 * k / 8.0) * reach
+		var a := Vector2.from_angle(base - shot_spread + shot_spread * 2.0 * k / 8.0) * reach
 		draw_rect(Rect2(a.round(), Vector2(2, 2)), Color(0.96, 0.95, 0.9, 0.35))
 	for k in MASK_CRACKS:
 		var chip := (Vector2.from_angle(base - 0.3 + 0.3 * k) * (reach + 7.0)).round()
@@ -2205,8 +2205,11 @@ func _add_nameplate(rank_data: Dictionary, size: float) -> void:
 
 ## What it is, for other games to make a copy of it.
 func net_spec() -> Dictionary:
-	return {"e": enemy_id, "lv": level, "r": rank, "b": boss_id, "n": named_id, "c": custom_name, "m": modifiers.duplicate(),
-		"f": is_fragment, "fa": faction, "lh": lair_home if lair_home != Vector2.INF else null}
+	var spec := {"e": enemy_id, "lv": level, "r": rank, "b": boss_id, "n": named_id, "c": custom_name, "m": modifiers.duplicate(),
+		"f": is_fragment, "fa": faction, "lh": null}
+	if lair_home != Vector2.INF:
+		spec["lh"] = lair_home
+	return spec
 
 
 ## How it is now, in a line: [id, x, y, vx, vy, state, time left, health,

@@ -107,16 +107,16 @@ func play_boss_intro(player: Player, boss: Node2D, title: String, words: String)
 	var home := camera.offset
 	var toward := (boss.global_position - player.global_position).limit_length(320.0)
 	Engine.time_scale = 0.4
-	var show := _tween().set_parallel()
+	var intro_tween := _tween().set_parallel()
 	for k in 2:
 		var bar := _bars[k]
 		bar.visible = true
 		var shut := -bar.size.y if k == 0 else get_viewport().get_visible_rect().size.y
 		var open := 0.0 if k == 0 else get_viewport().get_visible_rect().size.y - bar.size.y
 		bar.position.y = shut
-		show.tween_property(bar, "position:y", open, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	show.tween_property(camera, "offset", home + toward, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	await show.finished
+		intro_tween.tween_property(bar, "position:y", open, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	intro_tween.tween_property(camera, "offset", home + toward, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await intro_tween.finished
 	_card.text = title.to_upper()
 	_sub.text = words
 	_card.visible = true

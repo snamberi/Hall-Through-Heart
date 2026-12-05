@@ -191,6 +191,7 @@ func _draw_prints() -> void:
 				if row[x] != "#":
 					continue
 				# Cell in the stencil, turned by whole quarter turns about its middle.
+				@warning_ignore("integer_division")
 				var cell := Vector2i(x - width / 2, y - height / 2)
 				match int(mark[3]):
 					1:

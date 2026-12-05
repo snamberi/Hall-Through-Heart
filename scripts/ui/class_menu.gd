@@ -10,8 +10,6 @@ var _title: Label
 var _note: Label
 var _choose_box: GridContainer
 var _tree_box: HBoxContainer
-var _ability_column: VBoxContainer
-var _passive_column: VBoxContainer
 var _details: RichTextLabel
 var _message: Label
 
@@ -205,7 +203,7 @@ func refresh() -> void:
 	var top := player.class_level >= HeroClasses.MAX_CLASS_LEVEL
 	_level_line.text = "Class level %d%s" % [player.class_level, " (highest)" if top else ""]
 	_xp_bar.max_value = HeroClasses.xp_to_next(player.class_level)
-	_xp_bar.value = _xp_bar.max_value if top else player.class_xp
+	_xp_bar.value = _xp_bar.max_value if top else float(player.class_xp)
 	_xp_words.text = "Class experience comes from using abilities (class abilities most) and defeating enemies." if top else "%d / %d class experience. Use abilities (class ones most) and defeat enemies." % [player.class_xp, HeroClasses.xp_to_next(player.class_level)]
 	_portrait.show_look(player.appearance)
 	_portrait.play("attack")

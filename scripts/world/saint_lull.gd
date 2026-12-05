@@ -180,7 +180,7 @@ func stone_cell(index: int) -> Vector2i:
 
 ## The House, its wall and gates, the wheat, the woodshed, the children and
 ## the Matron outside by day.
-func build_orphanage(structures: Structures, cell: Vector2i, placed: Array) -> void:
+func build_orphanage(_structures: Structures, cell: Vector2i, placed: Array) -> void:
 	var at := func(offset: Vector2i) -> Vector2: return _world.cell_to_world(cell + offset)
 	# The wall: white stones all round, a gap at the front gate.
 	var wall_cells: Array = []
@@ -854,12 +854,12 @@ func enter_reserve() -> void:
 
 
 func _reserve_tick(delta: float) -> void:
-	var hidden := _hidden_spots.any(func(spot: Rect2) -> bool: return spot.has_point(_player.global_position))
+	var is_hiding := _hidden_spots.any(func(spot: Rect2) -> bool: return spot.has_point(_player.global_position))
 	for node in get_tree().get_nodes_in_group("enemies"):
 		var enemy := node as Enemy
 		if enemy and enemy.enemy_id == "masked_noble":
-			enemy.senses = 0.3 if hidden else 1.2
-			if hidden and enemy.state == Enemy.State.CHASE and enemy.global_position.distance_to(_player.global_position) > 150.0:
+			enemy.senses = 0.3 if is_hiding else 1.2
+			if is_hiding and enemy.state == Enemy.State.CHASE and enemy.global_position.distance_to(_player.global_position) > 150.0:
 				enemy._pick_wander()
 	_scene_left -= delta
 	if _scene_left <= 0.0:

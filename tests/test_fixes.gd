@@ -46,6 +46,7 @@ func test_places_stand_apart(t: TestContext) -> void:
 			if a != b and maxi(absi(a.x - b.x), absi(a.y - b.y)) <= 1:
 				crowded += 1
 	t.equal(crowded, 0, "no two places in neighbouring chunks")
+	@warning_ignore("integer_division")
 	t.check(holding.size() > 4 and holding.size() < 441 / 8, "places are rare but still found (%d in 441 chunks)" % holding.size())
 
 
@@ -144,6 +145,7 @@ func test_peoples_villages_and_goblins(t: TestContext) -> void:
 			castles += 1 if gen.has_castle(c) else 0
 			t.check(gen.village_name(c) != "", "every village has a name")
 	t.check(kinds.has("human") and kinds.has("elf") and kinds.has("dwarf"), "humans, elves and dwarves all build villages")
+	@warning_ignore("integer_division")
 	t.check(castles > 0 and castles < total / 3, "a few villages have castles (%d of %d)" % [castles, total])
 	t.equal(gen.village_culture(gen.first_village()), "human", "the first village is human")
 	var house := Prop.create_building(Prop.People.ELF, 3, Vector2.ZERO)
@@ -171,7 +173,6 @@ func test_peoples_villages_and_goblins(t: TestContext) -> void:
 
 func test_the_telling(t: TestContext) -> void:
 	var lore := preload("res://scripts/progression/lore.gd")
-	var seen := {}
 	for id: String in EnemyDB.ENEMIES:
 		t.check(Codex.LORE.has(id), "%s has lore" % id)
 		t.check(lore.family_of(id) != "", "%s belongs to a family" % id)

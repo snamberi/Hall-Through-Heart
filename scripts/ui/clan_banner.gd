@@ -121,12 +121,14 @@ static func _second_at(division: String, x: int, y: int) -> bool:
 	var w := RIGHT - LEFT + 1
 	match division:
 		"pale":
+			@warning_ignore("integer_division")
 			return lx >= w / 2
 		"fess":
 			return ly >= 20
 		"bend":
 			return lx - ly * 0.7 > 0
 		"quarterly":
+			@warning_ignore("integer_division")
 			return (lx >= w / 2) != (ly >= 20)
 		"chevron":
 			var cx := w / 2.0 - 0.5
@@ -143,8 +145,10 @@ static func _second_at(division: String, x: int, y: int) -> bool:
 		"cross":
 			return absf(lx - (w / 2.0 - 0.5)) < 2.5 or absf(ly - 18.0) < 2.5
 		"stripes":
+			@warning_ignore("integer_division")
 			return (lx / 4) % 2 == 1
 		"checky":
+			@warning_ignore("integer_division")
 			return ((lx / 4) + (ly / 4)) % 2 == 1
 	return false
 
@@ -204,13 +208,14 @@ static func draw(design: Dictionary, frame: int = 0) -> Image:
 	return image
 
 
-static func _draw_emblem(cloth: Image, design: Dictionary, field: Color) -> void:
+static func _draw_emblem(cloth: Image, design: Dictionary, _field: Color) -> void:
 	if _emblem_image == null:
 		_emblem_image = SHEET.get_image()
 		if _emblem_image.is_compressed():
 			_emblem_image.decompress()
 	var index: int = EMBLEMS.find(design["emblem"])
 	var tint := Color(COLOURS[design["emblem_colour"]])
+	@warning_ignore("integer_division")
 	var ox := (LEFT + RIGHT + 1) / 2 - 8
 	var oy := 15
 	var mask := {}
@@ -243,6 +248,7 @@ static func _draw_rod(image: Image, design: Dictionary) -> void:
 		_put(image, x, ROD_Y + 1, wood[1])
 		_put(image, x, ROD_Y + 2, wood[0])
 	# The cords it hangs by.
+	@warning_ignore("integer_division")
 	for x: int in [LEFT + 2, (LEFT + RIGHT) / 2, RIGHT - 2]:
 		_put(image, x, TOP - 1, Color(metal[1]))
 	var dark := Color(metal[0])

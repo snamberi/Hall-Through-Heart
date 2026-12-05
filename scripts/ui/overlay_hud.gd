@@ -139,11 +139,11 @@ func _find_incoming_attack() -> void:
 	if _player.is_dead() or _menus_open():
 		return
 	var view := get_viewport().get_visible_rect()
-	var transform := get_viewport().get_canvas_transform()
+	var canvas_transform := get_viewport().get_canvas_transform()
 	var best := 1.4
 	for group: String in ["heavy_enemy_shots", "enemies"]:
 		for source: Node2D in get_tree().get_nodes_in_group(group):
-			if view.has_point(transform * source.global_position):
+			if view.has_point(canvas_transform * source.global_position):
 				continue
 			var seconds: float = source.threat_seconds(_player) if source is EnemyProjectile else source.incoming_charge_seconds(_player.global_position)
 			if seconds >= best:
@@ -224,8 +224,8 @@ func _draw_party(rows: Array[Dictionary]) -> void:
 	_canvas.draw_style_box(UITheme.card("card", 6), Rect2(at, Vector2(width, rows.size() * 38.0 + 8.0)))
 	for row in rows:
 		var color := UITheme.DIM if row["elsewhere"] else UITheme.TEXT
-		var name := str(row["name"]).left(19)
-		_canvas.draw_string(font, at + Vector2(8, 17), name, HORIZONTAL_ALIGNMENT_LEFT, 105, 13, color)
+		var target_name := str(row["name"]).left(19)
+		_canvas.draw_string(font, at + Vector2(8, 17), target_name, HORIZONTAL_ALIGNMENT_LEFT, 105, 13, color)
 		var where := "Another area" if row["known"] else "Connecting"
 		if not row["elsewhere"]:
 			where = "%d tiles" % row["distance"]
