@@ -28,6 +28,8 @@ const TICK := 0.4
 ## a thing, so it does not flicker at the edge.
 const FORGET_SLACK := 1.25
 const LOOT_LIFE := 185.0
+const BOSS_LOOT_HOLD := 18.0
+const COMBAT_CREDIT_MIN := 0.075
 
 ## id -> {"owner", "key", "spec", "p", "i", "s"}
 var enemies: Dictionary = {}
@@ -35,6 +37,7 @@ var enemies: Dictionary = {}
 var loot: Dictionary = {}
 var max_active_chunks := 400
 var max_instances := 4
+var society: SocietyHost
 
 var _keys: Dictionary = {}
 ## peer -> {id: true}: what each player has been told of.
@@ -119,14 +122,23 @@ func handle(kind: String, data: Variant, from: int) -> void:
 			if enemies.has(id) and int(enemies[id]["owner"]) == from:
 				_drop_enemy(id)
 				_forget_everywhere(id, from)
+		"encounter_credit":
+			var entry: Dictionary = enemies.get(id, {})
+			var peer := int(message.get("who", 0))
+			if int(entry.get("owner", 0)) == from and _near_fight(peer, entry):
+				_record_credit(entry, peer, str(message.get("action", "")), float(message.get("share", 0.0)))
+		"encounter_support":
+			_support(from, message)
 		"died":
-			if not enemies.has(id):
+			if not enemies.has(id) or int(enemies[id]["owner"]) != from:
 				return
 			for peer in _knowers(id, from):
 				_tell(peer, "edie", {"id": id}, from)
 			var killer := int(message.get("killer", from))
+			var info: Dictionary = message.get("info", {})
 			if killer != from and Net.roster.has(killer):
-				_tell(killer, "kill", {"info": message.get("info", {})}, from)
+				_tell(killer, "kill", {"info": info}, from)
+			_pay_encounter(enemies[id], killer, info)
 			_drop_enemy(id)
 			for peer: int in _known:
 				(_known[peer] as Dictionary).erase(id)
@@ -141,11 +153,21 @@ func handle(kind: String, data: Variant, from: int) -> void:
 				_learn(to, id)
 				_tell(to, "take", {"id": id, "full": message.get("full", {})}, from)
 		"lreg":
-			loot[id] = {"data": message.get("data", {}), "p": message.get("p", Vector2.ZERO), "i": str(message.get("i", "")),
-				"t": Time.get_unix_time_from_system()}
+			if id == 0 or loot.has(id):
+				return
+			var payload: Dictionary = message.get("data", {})
+			var recipient := int(payload.get("recipient", 0))
+			var now := Time.get_unix_time_from_system()
+			loot[id] = {"data": payload, "p": message.get("p", Vector2.ZERO), "i": str(message.get("i", "")),
+				"t": now, "owner": from, "recipient": recipient if Net.roster.has(recipient) else 0, "reserved_until": now + BOSS_LOOT_HOLD}
 			_learn(from, id)
 		"ltake":
 			if loot.has(id):
+				var drop: Dictionary = loot[id]
+				var now := Time.get_unix_time_from_system()
+				if not can_claim_loot(drop, from, now):
+					_tell(from, "lwait", {"id": id, "recipient": drop["recipient"], "remaining": maxf(float(drop["reserved_until"]) - now, 0.0)})
+					return
 				loot.erase(id)
 				_tell(from, "lyes", {"id": id})
 				for peer in _knowers(id, from):
@@ -155,9 +177,87 @@ func handle(kind: String, data: Variant, from: int) -> void:
 			else:
 				_tell(from, "lno", {"id": id})
 		"lgone":
-			if loot.has(id):
+			if loot.has(id) and int(loot[id].get("owner", 0)) == from:
 				loot.erase(id)
 				_forget_everywhere(id, from)
+
+
+static func can_claim_loot(drop: Dictionary, peer: int, now: float) -> bool:
+	var recipient := int(drop.get("recipient", 0))
+	return recipient == 0 or recipient == peer or now >= float(drop.get("reserved_until", 0.0))
+
+
+func _near_fight(peer: int, enemy: Dictionary, distance: float = 640.0) -> bool:
+	var location: Dictionary = Net.places.get(peer, {})
+	return not location.is_empty() and not location.get("dead", false) and location["i"] == enemy.get("i", "?") and (location["p"] as Vector2).distance_to(enemy["p"]) <= distance
+
+
+static func _record_credit(entry: Dictionary, peer: int, action: String, share: float) -> void:
+	if action not in ["damage", "control", "guard", "healing"] or not is_finite(share) or share <= 0.0:
+		return
+	var credit: Dictionary = entry.get_or_add("credit", {})
+	var score: Dictionary = credit.get_or_add(peer, {})
+	score[action] = minf(float(score.get(action, 0.0)) + minf(share, 1.0 if action == "damage" else 0.3), 1.0)
+	score["last"] = Time.get_ticks_msec()
+
+
+func _support(beneficiary: int, data: Dictionary) -> void:
+	var action := str(data.get("action", ""))
+	if action not in ["healing", "guard"]:
+		return
+	if not is_instance_valid(society):
+		return
+	var peers := society.party_peers(Net.name_of(beneficiary))
+	var helper := beneficiary if action == "guard" else int(data.get("who", 0))
+	if peers.is_empty() or (action == "healing" and helper not in peers):
+		return
+	var location := Net.place_of(beneficiary)
+	var source: Variant = data.get("source", location)
+	if not source is Vector2 or not source.is_finite():
+		return
+	var best := 225.0 if action == "guard" else 370.0
+	var selected: Dictionary = {}
+	for entry: Dictionary in enemies.values():
+		if not _near_fight(beneficiary, entry, 375.0) or not _near_fight(helper, entry, 460.0):
+			continue
+		var line: Array = entry.get("s", [])
+		var engaged := not (entry.get("credit", {}) as Dictionary).is_empty()
+		if line.size() >= 14:
+			engaged = engaged or int(line[5]) != Enemy.State.WANDER or (line.size() > 14 and int(line[14]) > 0)
+		if not engaged:
+			continue
+		if action == "guard" and not peers.any(func(peer: int) -> bool: return _near_fight(peer, entry, 500.0)):
+			continue
+		var distance := (source as Vector2).distance_to(entry["p"])
+		if distance < best:
+			best = distance
+			selected = entry
+	if not selected.is_empty():
+		_record_credit(selected, helper, action, float(data.get("share", 0.0)))
+
+
+static func earned_share(score: Dictionary) -> float:
+	var damage := float(score.get("damage", 0.0))
+	var support := float(score.get("healing", 0.0)) + float(score.get("guard", 0.0)) + float(score.get("control", 0.0))
+	var total := damage + support
+	return clampf(0.1 + total * 0.65, 0.15, 0.45) if total >= COMBAT_CREDIT_MIN else 0.0
+
+
+func _pay_encounter(entry: Dictionary, killer: int, info: Dictionary) -> void:
+	if not is_instance_valid(society) or int(info.get("xp", 0)) <= 0:
+		return
+	var party := society.party_peers(Net.name_of(killer))
+	var credit: Dictionary = entry.get("credit", {})
+	var boss := str(info.get("rank", "")) == "boss"
+	for peer: int in party:
+		if not credit.has(peer) or not _near_fight(peer, entry):
+			continue
+		var score: Dictionary = credit[peer]
+		if Time.get_ticks_msec() - int(score.get("last", 0)) > 30000:
+			continue
+		var share := earned_share(score)
+		if share > 0.0:
+			_tell(peer, "encounter_reward", {"xp": maxi(roundi(float(info["xp"]) * share), 1), "boss": boss})
 
 
 ## A change everyone is told of (passed on by Net); kept by the server.
@@ -279,7 +379,8 @@ func _update_interest(peer: int) -> void:
 		var near := sharing and str(drop["i"]) == instance and (drop["p"] as Vector2).distance_to(at) < radius
 		if near and not known.has(id):
 			_learn(peer, id)
-			_tell(peer, "lspec", {"id": id, "data": drop["data"], "p": drop["p"]})
+			var remaining := maxf(float(drop.get("reserved_until", 0.0)) - Time.get_unix_time_from_system(), 0.0)
+			_tell(peer, "lspec", {"id": id, "data": drop["data"], "p": drop["p"], "recipient": int(drop.get("recipient", 0)), "remaining": remaining})
 		elif known.has(id) and (not sharing or (drop["p"] as Vector2).distance_to(at) > radius * FORGET_SLACK):
 			known.erase(id)
 			_tell(peer, "forget", {"id": id})

@@ -645,10 +645,11 @@ func _spawn_wave_boss() -> void:
 		if room == null:
 			return
 		Events.boss_defeated.emit(boss_id)
+		var recipient := _enemy.net_last_peer if _enemy.net_last_peer != 0 else Net.my_id()
 		for saved: Dictionary in BossDB.drops(boss_id, level + 2, _player):
 			var item := Item.from_dict(saved)
 			if item:
-				_loot.drop_item(item, _enemy.global_position + Vector2(randf_range(-40, 40), randf_range(-30, 30)))
+				_loot.drop_item(item, _enemy.global_position + Vector2(randf_range(-40, 40), randf_range(-30, 30)), recipient)
 	)
 
 

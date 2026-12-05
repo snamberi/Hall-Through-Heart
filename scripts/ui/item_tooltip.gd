@@ -85,6 +85,9 @@ func show_item(item: Item, player: Player, extra: String = "") -> void:
 	_hovered_player = player if compare_on_shift else null
 	_shift_held = Input.is_key_pressed(KEY_SHIFT)
 	var text := ItemText.describe(item, player) + ("\n\n" + extra if extra != "" else "")
+	var replacement := player.meal_replacement(item) if player else ""
+	if replacement != "":
+		text += "\n\n" + replacement
 	if compare_on_shift and item.is_equipment() and player.equipment.slot_of(item) == "" and ItemText.rival(item, player) != null:
 		text += "\n[color=#%s]Hold Shift to compare[/color]" % UITheme.DIM.to_html(false)
 	_fill(text, item.color().darkened(0.1))

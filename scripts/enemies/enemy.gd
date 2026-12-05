@@ -245,6 +245,7 @@ var net_id := 0
 var net_puppet := false
 ## The player whose blow landed last (0: this game's own player).
 var net_last_peer := 0
+var boss_participant_count := 0
 var practice_dummy := false
 const ARMOR_REDUCTION := 0.35
 const DAGGER_CHAIN_SECONDS := 2.5
@@ -405,6 +406,25 @@ func adopt_add(add: Enemy) -> void:
 ## and the moment is not announced twice.
 func wake_from_dormancy() -> void:
 	_engaged = true
+	lock_boss_health()
+
+
+func lock_boss_health() -> void:
+	if boss_participant_count != 0 or net_puppet or rank < Rank.MINIBOSS:
+		return
+	boss_participant_count = SharedWorld.current.boss_participants(self) if SharedWorld.current else 1
+	var scale := 1.0 + (boss_participant_count - 1) * 0.55
+	if scale > 1.0:
+		health.max_health *= scale
+		health.current *= scale
+		shield_max *= scale
+		shield *= scale
+		health.changed.emit(health.current, health.max_health)
+
+
+func _credit_damage(amount: float, peer: int) -> void:
+	if SharedWorld.current and amount > 0.0 and not health.godmode:
+		SharedWorld.current.credit_enemy(self, peer, "damage", minf(amount, health.current) / maxf(health.max_health, 1.0))
 
 
 ## Experience scaled by how far the foe's level is from yours: worth
@@ -545,6 +565,7 @@ func _physics_process(delta: float) -> void:
 				# A boss turning on you is a moment worth saving before.
 				if rank >= Rank.BOSS and not _engaged:
 					_engaged = true
+					lock_boss_health()
 					Events.boss_engaged.emit(self)
 			elif _state_time_left == 0.0:
 				_pick_wander()
@@ -895,6 +916,8 @@ func take_damage(
 			factions.break_treaty(faction)
 	if revive_shield > 0.0:
 		return 0.0
+	if not dormant:
+		lock_boss_health()
 	var peer := source_peer if source_peer != 0 else Net.my_id()
 	var other_player := peer != Net.my_id()
 	if element != "":
@@ -915,6 +938,7 @@ func take_damage(
 			return 0.0
 		DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-10, 10), -12), amount, Elements.color(element), critical, health.max_health, other_player)
 		_since_hurt = 0.0
+		_credit_damage(amount, peer)
 		return health.take_damage(amount)
 	var dagger := weapon_type == "daggers" and source_at.distance_to(global_position) <= 100.0 + body_radius and has_trait("armored")
 	if has_trait("armored"):
@@ -970,6 +994,7 @@ func take_damage(
 	_since_hurt = 0.0
 	Audio.play("hit", -4.0)
 	HitSpark.spawn(get_parent(), global_position + Vector2(0, -16), Color(1.0, 0.85, 0.4) if critical else Color(1.0, 0.95, 0.85), critical)
+	_credit_damage(amount, peer)
 	var dealt := health.take_damage(amount)
 	if dagger and dealt > 0.0 and not health.is_dead():
 		_note_dagger_hit(peer, source_at)
@@ -1175,7 +1200,7 @@ func lose_track() -> void:
 
 
 ## Parried: reeling and open to a finisher for a moment.
-func expose(seconds: float) -> void:
+func expose(seconds: float, source_peer: int = 0) -> void:
 	if state == State.DEAD:
 		return
 	if net_puppet:
@@ -1184,19 +1209,23 @@ func expose(seconds: float) -> void:
 			SharedWorld.current.forward(self, "expose", {"d": seconds})
 		return
 	exposed_left = seconds * (0.6 if rank >= Rank.MINIBOSS else 1.0)
-	stun(seconds * 0.8)
+	stun(seconds * 0.8, source_peer)
 	queue_redraw()
 
 
 ## Freezes the enemy in place. Bosses shake it off sooner.
-func stun(seconds: float) -> void:
+func stun(seconds: float, source_peer: int = 0) -> void:
 	if state == State.DEAD:
 		return
 	if net_puppet:
 		if SharedWorld.current:
 			SharedWorld.current.forward(self, "stun", {"d": seconds})
 		return
-	_enter(State.STAGGER, seconds * (0.4 if rank >= Rank.MINIBOSS else 1.0))
+	var effective := seconds * (0.4 if rank >= Rank.MINIBOSS else 1.0)
+	var extra := effective - (_state_time_left if state == State.STAGGER else 0.0)
+	if SharedWorld.current and extra > 0.0:
+		SharedWorld.current.credit_enemy(self, source_peer if source_peer != 0 else Net.my_id(), "control", minf(extra * 0.13, 0.26))
+	_enter(State.STAGGER, effective)
 	velocity = Vector2.ZERO
 	_visual.modulate = Color(0.7, 0.9, 1.3)
 	var tween := create_tween()
@@ -1774,6 +1803,7 @@ func _update_statuses(delta: float) -> void:
 				var amount: float = maxf(status["power"] * 0.5, 1.0)
 				var peer := int(status.get("peer", 0))
 				DamageNumber.spawn(get_parent(), global_position, amount, ItemDB.STATUSES[id]["color"], false, health.max_health, peer != 0 and peer != Net.my_id())
+				_credit_damage(amount, peer if peer != 0 else Net.my_id())
 				health.take_damage(amount)
 				if health.is_dead():
 					return
@@ -2120,6 +2150,7 @@ func _on_died() -> void:
 		"fragment": is_fragment,
 		"modifiers": modifiers.size(),
 		"named": named_id,
+		"boss_id": boss_id,
 	}
 	# In a shared world, the kill (its experience, its drops) belongs to
 	# whoever struck last, in their own game.
@@ -2183,7 +2214,7 @@ func net_spec() -> Dictionary:
 func net_state() -> Array:
 	return [net_id, snappedf(global_position.x, 0.1), snappedf(global_position.y, 0.1), roundf(velocity.x), roundf(velocity.y), int(state),
 		snappedf(_state_time_left, 0.01), snappedf(health.current, 0.1), snappedf(health.max_health, 0.1), signf(_visual.scale.x),
-		snappedf(shield, 0.1), snappedf(_direction.x, 0.01), snappedf(_direction.y, 0.01), snappedf(brain.charge_left(), 0.01) if brain else 0.0]
+		snappedf(shield, 0.1), snappedf(_direction.x, 0.01), snappedf(_direction.y, 0.01), snappedf(brain.charge_left(), 0.01) if brain else 0.0, boss_participant_count]
 
 
 ## Everything a game needs to take over running it.
@@ -2219,6 +2250,7 @@ func hear_state(line: Array) -> void:
 	shield = float(line[10])
 	_direction = Vector2(float(line[11]), float(line[12]))
 	_net_charge_left = float(line[13]) if line.size() > 13 else 0.0
+	boss_participant_count = int(line[14]) if line.size() > 14 else boss_participant_count
 	_net_heard = Time.get_ticks_msec() / 1000.0
 
 
@@ -2277,6 +2309,7 @@ func become_owned(full: Dictionary, player: Player) -> void:
 		health.max_health = maxf(float(line[8]), 1.0)
 		health.current = clampf(float(line[7]), 1.0, health.max_health)
 		shield = float(line[10])
+		boss_participant_count = int(line[14]) if line.size() > 14 else boss_participant_count
 	fleeing = bool(full.get("fl", fleeing))
 	mask_left = int(full.get("ml", mask_left))
 	shield_max = maxf(shield_max, float(full.get("sm", shield_max)))

@@ -51,6 +51,7 @@ const DEFAULTS := {
 	"auto_junk": false,
 	"pickup_radius": 1.0,
 	"loot_filter": 0,
+	"loot_quality_sound": true,
 	"dps_meter": false,
 	"quest_arrows": true,
 	"dev_mode": true,
@@ -198,6 +199,7 @@ var pickup_radius := 1.0
 ## The lowest rarity of gear picked up by walking over it (0 = everything);
 ## lesser gear stays on the ground to be picked by hand.
 var loot_filter := 0
+var loot_quality_sound := true
 ## A small meter of damage dealt per second, over the last few seconds.
 var dps_meter := false
 ## Arrows at the edge of the screen toward the tracked quest's goal.

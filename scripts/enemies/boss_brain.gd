@@ -42,6 +42,8 @@ func physics(delta: float) -> void:
 	var e := _enemy
 	var target := e.target
 	var has_target := target != null and not target.is_dead()
+	if has_target and e.global_position.distance_squared_to(target.global_position) <= 900.0 * 900.0:
+		e.lock_boss_health()
 	_check_phase()
 	if not has_target or e.global_position.distance_to(target.global_position) > 900.0:
 		e.velocity = e.velocity.move_toward(Vector2.ZERO, 800.0 * delta)

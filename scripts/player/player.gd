@@ -190,6 +190,10 @@ var pinned_recipe := "":
 		pinned_changed.emit()
 signal pinned_changed
 var early_respec_used := false
+var favorite_recipes: Array[String] = []
+var recipe_sources: Dictionary = {}
+var _meal_confirm := ""
+var _meal_confirm_until := 0
 ## Standing with merchants (see Trade).
 var trade: Trade
 ## Saddle, barding and race records (see Stable).
@@ -793,6 +797,37 @@ static func item_feature(item: Item) -> String:
 	return ""
 
 
+func remember_recipe_source(item_id: String, source: String) -> void:
+	if not ItemDB.ITEMS.has(item_id) or source == "":
+		return
+	var known: Array = recipe_sources.get_or_add(item_id, [])
+	if source in known or known.size() >= 3:
+		return
+	known.append(source)
+	SaveGame.request_save()
+
+
+func meal_replacement(item: Item) -> String:
+	var course := ItemDB.course_of(item.id)
+	if course == "":
+		return ""
+	var active: Dictionary = buffs.active.get("food_" + course, {})
+	if active.is_empty() or active.get("item", "") == item.id:
+		return ""
+	var current_name := str(active.get("item_name", active["name"]))
+	var current_effects := _short_food_effects(active.get("mods", {}))
+	return "%s · Current: %s (%s) → New: %s (%s)" % [ItemDB.COURSE_NAMES[course], current_name,
+		current_effects, item.display_name(), _short_food_effects(item.definition()["use"]["mods"], food_potency())]
+
+
+static func _short_food_effects(mods: Dictionary, scale: float = 1.0) -> String:
+	var words: PackedStringArray = []
+	for stat: String in mods:
+		for kind: String in mods[stat]:
+			words.append(ItemDB.describe_modifier({"stat": stat, "kind": kind, "value": float(mods[stat][kind]) * scale}))
+	return ", ".join(words) if not words.is_empty() else "no bonus"
+
+
 func use_item(item: Item) -> String:
 	var feature := item_feature(item)
 	if feature != "" and not Unlocks.is_open(self, feature):
@@ -858,6 +893,14 @@ func use_item(item: Item) -> String:
 	if is_dead() or not item.is_consumable() or not item in inventory.items:
 		return "This cannot be used."
 	var use: Dictionary = item.definition()["use"]
+	var comparison := meal_replacement(item)
+	if comparison != "":
+		var key := item.id + comparison
+		if _meal_confirm != key or Time.get_ticks_msec() > _meal_confirm_until:
+			_meal_confirm = key
+			_meal_confirm_until = Time.get_ticks_msec() + 5000
+			return comparison + " · Use again to replace."
+	_meal_confirm = ""
 	if ItemDB.uses_potion_cooldown(item.id):
 		if potion_cooldown_left > 0.0:
 			return "Wait %.0fs before another potion." % ceilf(potion_cooldown_left)
@@ -892,6 +935,9 @@ func use_item(item: Item) -> String:
 			# An Alchemist's potions last longer.
 			duration *= 1.0 + trades.bonus("potion")
 		buffs.add(buff_id, use["name"], duration, mods, item.icon(), course if course != "" else "potion")
+		if course != "":
+			buffs.active[buff_id]["item"] = item.id
+			buffs.active[buff_id]["item_name"] = item.display_name()
 	# Food fills the stomach: a meal well, a handful of berries a little.
 	if hunger:
 		if str(use.get("buff", "")) == "food":
@@ -1186,9 +1232,13 @@ func take_damage(amount: float, source_position: Vector2, attacker_level: int = 
 	auto_running = false
 	if parry_left > 0.0:
 		_parried(source_position)
+		if SharedWorld.current:
+			SharedWorld.current.credit_guard(source_position, amount)
 		return false
 	if blocking and _shield_covers(source_position) and _invulnerable_left <= 0.0:
 		if _blocked(amount, source_position):
+			if SharedWorld.current:
+				SharedWorld.current.credit_guard(source_position, amount)
 			return false
 		# The guard broke under it: half the blow gets through.
 		amount *= 0.5
@@ -1471,7 +1521,7 @@ func take_up_magic(school: String) -> String:
 
 
 func save_data() -> Dictionary:
-	return {"evolution_path": evolution_path, "evolution_stage": evolution_stage, "magic_school": magic_school, "magic_schools": magic_schools.duplicate(), "class_id": class_id, "second_class": second_class, "show_helmet": show_helmet, "class_chosen_at": class_chosen_at, "class_ranks": class_ranks.duplicate(), "class_level": class_level, "class_xp": class_xp, "appearance": appearance.duplicate(), "flight_unlocked": flight_unlocked, "pinned_recipe": pinned_recipe, "boss_rewards": boss_rewards.save_data(), "early_respec_used": early_respec_used}
+	return {"evolution_path": evolution_path, "evolution_stage": evolution_stage, "magic_school": magic_school, "magic_schools": magic_schools.duplicate(), "class_id": class_id, "second_class": second_class, "show_helmet": show_helmet, "class_chosen_at": class_chosen_at, "class_ranks": class_ranks.duplicate(), "class_level": class_level, "class_xp": class_xp, "appearance": appearance.duplicate(), "flight_unlocked": flight_unlocked, "pinned_recipe": pinned_recipe, "boss_rewards": boss_rewards.save_data(), "early_respec_used": early_respec_used, "favorite_recipes": favorite_recipes.duplicate(), "recipe_sources": recipe_sources.duplicate(true)}
 
 
 ## Sleeps on a bedroll till morning, if it is night and no monster is
@@ -1668,6 +1718,11 @@ func set_appearance(changes: Dictionary) -> void:
 func load_data(data: Dictionary) -> void:
 	boss_rewards.load_data(data.get("boss_rewards", {}))
 	early_respec_used = bool(data.get("early_respec_used", false))
+	favorite_recipes.clear()
+	for favorite: Variant in data.get("favorite_recipes", []):
+		if not RecipeDB.find(str(favorite)).is_empty() and not str(favorite) in favorite_recipes and favorite_recipes.size() < 8:
+			favorite_recipes.append(str(favorite))
+	recipe_sources = data.get("recipe_sources", {}).duplicate(true)
 	flight_unlocked = bool(data.get("flight_unlocked", false))
 	pinned_recipe = str(data.get("pinned_recipe", ""))
 	class_id = str(data.get("class_id", class_id))

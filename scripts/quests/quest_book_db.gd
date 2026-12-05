@@ -153,7 +153,7 @@ static func _q(id: String, title: String, text: String, icon: Dictionary, requir
 	var rewards := _rw(tier, items)
 	if OPENING_REWARDS.has(id):
 		var opening: Array = OPENING_REWARDS[id]
-		rewards = {"xp": opening[0], "gold": opening[1], "items": opening[2]}
+		rewards = {"xp": opening[0], "gold": opening[1], "items": (opening[2] as Array).duplicate(true)}
 	var quest := {"id": id, "chapter": _chapter, "title": title, "text": text, "icon": icon, "requires": requires,
 		"objectives": objectives, "rewards": rewards, "big": big}
 	_quests.append(quest)

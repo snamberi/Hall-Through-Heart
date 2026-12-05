@@ -88,6 +88,7 @@ static func craft(player: Player, recipe: Dictionary) -> String:
 			made.count += recipe["count"]
 			DamageNumber.spawn_text(player.get_parent(), player.global_position + Vector2(0, -56), "An extra serving!", UITheme.GOOD, 13)
 	player.inventory.add(made)
+	player.remember_recipe_source(made.id, "Recipe · " + RecipeDB.display_name(recipe))
 	player.professions.add_xp(recipe["profession"], recipe["xp"])
 	Events.item_crafted.emit(recipe["id"])
 	return ""

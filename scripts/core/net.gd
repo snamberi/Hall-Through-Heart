@@ -485,7 +485,8 @@ func _state(state: Dictionary) -> void:
 
 func _note_place(peer: int, state: Dictionary) -> void:
 	if state.get("p") is Vector2:
-		places[peer] = {"p": state["p"], "i": str(state.get("ik", "")), "dead": bool(state.get("d", false))}
+		places[peer] = {"p": state["p"], "i": str(state.get("ik", "")), "dead": bool(state.get("d", false)),
+			"hp": maxf(float(state.get("hp", 0.0)), 0.0), "max_hp": maxf(float(state.get("mhp", 0.0)), 0.0)}
 
 
 func place_of(peer: int) -> Vector2:

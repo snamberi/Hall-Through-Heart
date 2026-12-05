@@ -166,6 +166,21 @@ func my_party() -> Dictionary:
 
 
 ## Whether a name is in this player's party.
+var shared_pins: Dictionary = {}
+
+
+func share_pin(tile: Vector2i, title: String) -> void:
+	ask("party_pin", {"tile": tile, "name": title})
+
+
+func visible_party_pins() -> Dictionary:
+	var now := Time.get_ticks_msec()
+	for who: String in shared_pins.keys():
+		if not same_party(who) or int(shared_pins[who]["until"]) <= now:
+			shared_pins.erase(who)
+	return shared_pins
+
+
 func same_party(who: String) -> bool:
 	var party := my_party()
 	return not party.is_empty() and who != my_name() and who in party["members"]
@@ -260,18 +275,27 @@ func _with_me(op: Dictionary) -> Dictionary:
 
 # --- hearing
 
-func _on_world_msg(kind: String, data: Variant, _from: int) -> void:
+func _on_world_msg(kind: String, data: Variant, from: int) -> void:
 	if not data is Dictionary:
 		return
 	match kind:
 		"society":
 			_take(data)
 		"society_note":
-			_on_note(str(data.get("kind", "")), data)
+			var note := str(data.get("kind", ""))
+			if from == 1 or note not in ["party_pin", "pin_sent"]:
+				_on_note(note, data)
 
 
 func _on_note(kind: String, data: Dictionary) -> void:
 	match kind:
+		"party_pin":
+			var sender := str(data.get("from", ""))
+			if same_party(sender) and data.get("tile") is Vector2i:
+				shared_pins[sender] = {"tile": data["tile"], "name": str(data["name"]), "until": Time.get_ticks_msec() + 90000}
+				Events.announcement.emit("PIN FROM " + sender.to_upper(), "Open the map and choose Party pins")
+		"pin_sent":
+			Events.announcement.emit("PIN SHARED", "Your party can open it on the map for 90 seconds")
 		"refused":
 			last_note = str(data.get("text", ""))
 			_pending_found = false
@@ -326,6 +350,11 @@ func _apply() -> void:
 func _process(delta: float) -> void:
 	if _player == null:
 		return
+	if not shared_pins.is_empty():
+		var count := shared_pins.size()
+		visible_party_pins()
+		if count != shared_pins.size():
+			changed.emit()
 	_xp_left -= delta
 	if _xp_left <= 0.0:
 		_xp_left = SEND_XP_EVERY

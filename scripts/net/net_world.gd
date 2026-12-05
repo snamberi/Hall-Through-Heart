@@ -260,6 +260,52 @@ func forward(enemy: Enemy, kind: String, data: Dictionary) -> void:
 	Net.sync_ask(kind, data)
 
 
+func boss_participants(enemy: Enemy) -> int:
+	return count_boss_participants(Net.places, enemy.global_position, instance_key(), Net.my_id(), _player.global_position, _player.is_dead())
+
+
+static func count_boss_participants(places: Dictionary, at: Vector2, instance: String, local: int, local_at: Vector2, local_dead: bool) -> int:
+	const RANGE_SQUARED := 680.0 * 680.0
+	var count := 0 if local_dead or at.distance_squared_to(local_at) > RANGE_SQUARED else 1
+	for peer: int in places:
+		var position: Dictionary = places[peer]
+		if peer == local or position.get("i", "?") != instance or position.get("dead", false):
+			continue
+		if at.distance_squared_to(position["p"]) <= RANGE_SQUARED:
+			count += 1
+	return clampi(count, 1, 8)
+
+
+func credit_enemy(enemy: Enemy, peer: int, action: String, share: float) -> void:
+	if enemy.net_id != 0 and not enemy.net_puppet and Net.online() and share > 0.0:
+		Net.sync_ask("encounter_credit", {"id": enemy.net_id, "who": peer, "action": action, "share": share})
+
+
+func credit_guard(source: Vector2, amount: float) -> void:
+	if Clans.current and Clans.current.my_party().get("members", []).size() > 1:
+		Net.sync_ask("encounter_support", {"action": "guard", "source": source, "share": amount * Difficulty.damage_to_player() / maxf(_player.health.max_health, 1.0)})
+
+
+func share_healing(amount: float) -> void:
+	if not Clans.current or amount <= 0.0:
+		return
+	for peer: int in Net.roster:
+		if Clans.current.same_party(Net.name_of(peer)) and Net.instance_of(peer) == instance_key() and Net.place_of(peer).distance_to(_player.global_position) <= 175.0:
+			Net.sync_to(peer, "party_heal", {"amount": amount})
+
+
+func _receive_party_heal(from: int, amount: float) -> void:
+	if _player.is_dead() or not Clans.current or not Clans.current.same_party(Net.name_of(from)):
+		return
+	if Net.instance_of(from) != instance_key() or Net.place_of(from).distance_to(_player.global_position) > 215.0:
+		return
+	var before := _player.health.current
+	_player.health.heal(clampf(amount, 0.0, _player.health.max_health * 0.3))
+	var restored := (_player.health.current - before) / maxf(_player.health.max_health, 1.0)
+	if restored > 0.0:
+		Net.sync_ask("encounter_support", {"action": "healing", "who": from, "share": restored})
+
+
 ## One of this game's monsters has fallen: everyone's copy falls, and the
 ## kill goes to whoever struck last. Returns whether that is this game.
 func enemy_fell(enemy: Enemy, info: Dictionary) -> bool:
@@ -362,7 +408,7 @@ func share_pickup(pickup: Pickup) -> void:
 	_pickups[pickup.net_id] = pickup
 	pickup.tree_exiting.connect(_on_pickup_leaving.bind(pickup))
 	var at := pickup.landing if pickup.landing != Vector2.INF else pickup.global_position
-	Net.sync_ask("lreg", {"id": pickup.net_id, "data": {"item": pickup.item.to_dict() if pickup.item else null, "gold": pickup.gold}, "p": at, "i": instance_key()})
+	Net.sync_ask("lreg", {"id": pickup.net_id, "data": {"item": pickup.item.to_dict() if pickup.item else null, "gold": pickup.gold, "recipient": pickup.recipient_peer}, "p": at, "i": instance_key()})
 
 
 func _on_pickup_leaving(pickup: Pickup) -> void:
@@ -577,11 +623,11 @@ func _on_msg(kind: String, data: Variant, from: int) -> void:
 		"stun":
 			var mine: Enemy = _owned.get(id)
 			if is_instance_valid(mine):
-				mine.stun(float(message.get("d", 1.0)))
+				mine.stun(clampf(float(message.get("d", 1.0)), 0.0, 8.0), from)
 		"expose":
 			var mine: Enemy = _owned.get(id)
 			if is_instance_valid(mine):
-				mine.expose(float(message.get("d", 1.0)))
+				mine.expose(clampf(float(message.get("d", 1.0)), 0.0, 8.0), from)
 		"sk":
 			_feel_strike(message)
 		"sp":
@@ -590,6 +636,16 @@ func _on_msg(kind: String, data: Variant, from: int) -> void:
 				int(message.get("spr", 0)), message.get("col", Color.WHITE), str(message.get("el", "")), bool(message.get("heavy", false)))
 		"pp":
 			Projectile.fire_copy(_player.get_parent(), message.get("p", Vector2.ZERO), message.get("d", Vector2.RIGHT), message.get("c", {}) if message.get("c") is Dictionary else {})
+		"party_heal":
+			_receive_party_heal(from, float(message.get("amount", 0.0)))
+		"encounter_reward":
+			if from != 1 or _player.is_dead():
+				return
+			var paid := maxi(int(message.get("xp", 0)), 0)
+			_player.leveling.add_xp(paid, "encounter")
+			DamageNumber.spawn_text(_spawner, _player.global_position + Vector2(0, -52), "+%d XP · Encounter credit" % paid, UITheme.GOOD, 12)
+			if message.get("boss", false):
+				_loot.drop_item(Item.create("heart_shard"), _player.global_position + Vector2(26, 0), Net.my_id())
 		"lspec":
 			if _pickups.has(id):
 				return
@@ -598,12 +654,17 @@ func _on_msg(kind: String, data: Variant, from: int) -> void:
 			var drop := Pickup.create(_player, item, int(info.get("gold", 0)))
 			drop.net_id = id
 			drop.net_replica = true
+			drop.reserve_for(int(message.get("recipient", 0)), float(message.get("remaining", 0.0)))
 			drop.position = message.get("p", _player.global_position)
 			_pickups[id] = drop
 			drop.tree_exiting.connect(_on_pickup_leaving.bind(drop))
 			_loot.add_child(drop)
 		"lyes":
 			_granted(id)
+		"lwait":
+			var drop: Pickup = _pickups.get(id)
+			if is_instance_valid(drop):
+				drop.wait_for_reservation(int(message.get("recipient", 0)), float(message.get("remaining", 0.0)))
 		"lno", "lgone":
 			_drop_quietly(id)
 		"fact":

@@ -28,6 +28,9 @@ var _incoming := Vector2.INF
 var _incoming_label := ""
 var _area_check_left := 0.0
 var _warned_area_level := 0
+var _chest_preview_left := 0.0
+var _previewed_chest: Dictionary = {}
+var _chest_lines: PackedStringArray = []
 
 
 func setup(player: Player) -> void:
@@ -45,7 +48,8 @@ func _on_damage(_kind: String, amount: float) -> void:
 	_hits.append([Time.get_ticks_msec() / 1000.0, amount])
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_update_chest_preview(delta)
 	var now := Time.get_ticks_msec() / 1000.0
 	while not _hits.is_empty() and now - float(_hits[0][0]) > WINDOW:
 		_hits.pop_front()
@@ -54,6 +58,49 @@ func _process(_delta: float) -> void:
 		MapMenu.last_death = null
 	_hovered = _monster_under_mouse()
 	_canvas.queue_redraw()
+
+
+func _update_chest_preview(delta: float) -> void:
+	_chest_preview_left -= delta
+	var hovered := _player.hover_record
+	if is_same(hovered, _previewed_chest) and _chest_preview_left > 0.0:
+		return
+	_previewed_chest = hovered
+	_chest_preview_left = 0.25
+	_chest_lines = chest_preview(hovered)
+
+
+static func chest_preview(record: Dictionary) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	if record.get("kind", "") != "chest":
+		return lines
+	var totals := {}
+	for item: Variant in record.get("items", []):
+		if item is Dictionary and ItemDB.ITEMS.has(item.get("id", "")):
+			var id: String = item["id"]
+			totals[id] = int(totals.get(id, 0)) + maxi(int(item.get("count", 1)), 1)
+	var ids: Array = totals.keys()
+	ids.sort_custom(func(a: String, b: String) -> bool: return totals[a] > totals[b] if totals[a] != totals[b] else a < b)
+	var title := str(record.get("name", "")).strip_edges()
+	lines.append(title if title != "" else "Storage chest")
+	for id: String in ids.slice(0, 3):
+		lines.append("%s ×%d" % [ItemDB.ITEMS[id]["name"], totals[id]])
+	if totals.is_empty():
+		lines.append("Empty")
+	return lines
+
+
+func _draw_chest_preview() -> void:
+	var font := UITheme.body_bold()
+	var width := 0.0
+	for line in _chest_lines:
+		width = maxf(width, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x)
+	var size := Vector2(width + 22.0, 14.0 + _chest_lines.size() * 19.0)
+	var cursor := _canvas.get_local_mouse_position() + Vector2(18, 17)
+	var at := Vector2(clampf(cursor.x, 0.0, maxf(_canvas.size.x - size.x, 0.0)), clampf(cursor.y, 0.0, maxf(_canvas.size.y - size.y, 0.0)))
+	_canvas.draw_style_box(UITheme.card("card", 6), Rect2(at, size))
+	for i in _chest_lines.size():
+		_canvas.draw_string(font, at + Vector2(11, 20 + i * 19), _chest_lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UITheme.GOLD if i == 0 else UITheme.TEXT)
 
 
 func _menus_open() -> bool:
@@ -142,10 +189,57 @@ func _draw_all() -> void:
 			_draw_arrow(raids.target_position, Color("f98b62"), raids.target_name)
 	if _incoming != Vector2.INF:
 		_draw_arrow(_incoming, Enemy.telegraph_color(), _incoming_label, false, false)
-	if GameSettings.enemy_info and _hovered != null and is_instance_valid(_hovered):
+	if not _chest_lines.is_empty() and not _player.placing and not TouchControls.active:
+		_draw_chest_preview()
+	elif GameSettings.enemy_info and _hovered != null and is_instance_valid(_hovered):
 		_draw_enemy_card(_hovered)
 	if GameSettings.dps_meter:
 		_draw_meter()
+	if Net.online() and Clans.current:
+		var instance := Net.instance_of(Net.my_id())
+		var rows := party_rows(Clans.current.my_party(), Clans.current.my_name(), instance, _player.global_position)
+		if not rows.is_empty():
+			_draw_party(rows)
+
+
+static func party_rows(party: Dictionary, self_name: String, instance: String, at: Vector2) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for peer: int in Net.roster:
+		var who := Net.name_of(peer)
+		if who == self_name or not who in party.get("members", []):
+			continue
+		var state: Dictionary = Net.places.get(peer, {})
+		var elsewhere := state.is_empty() or str(state.get("i", "?")) != instance
+		var hp := float(state.get("hp", 0.0))
+		var maximum := float(state.get("max_hp", 0.0))
+		var distance := -1 if elsewhere else roundi(at.distance_to(state["p"]) / TerrainTiles.TILE_SIZE)
+		rows.append({"name": who, "elsewhere": elsewhere, "known": not state.is_empty(), "hp": hp, "max_hp": maximum, "distance": distance})
+	return rows
+
+
+func _draw_party(rows: Array[Dictionary]) -> void:
+	var font := UITheme.body_bold()
+	var at := Vector2(15.0, 217.0)
+	var width := 181.0
+	_canvas.draw_style_box(UITheme.card("card", 6), Rect2(at, Vector2(width, rows.size() * 38.0 + 8.0)))
+	for row in rows:
+		var color := UITheme.DIM if row["elsewhere"] else UITheme.TEXT
+		var name := str(row["name"]).left(19)
+		_canvas.draw_string(font, at + Vector2(8, 17), name, HORIZONTAL_ALIGNMENT_LEFT, 105, 13, color)
+		var where := "Another area" if row["known"] else "Connecting"
+		if not row["elsewhere"]:
+			where = "%d tiles" % row["distance"]
+		_canvas.draw_string(font, at + Vector2(94, 17), where, HORIZONTAL_ALIGNMENT_RIGHT, 79, 11, color)
+		var maximum := float(row["max_hp"])
+		var fraction := clampf(float(row["hp"]) / maxf(maximum, 1.0), 0.0, 1.0)
+		var bar := Rect2(at + Vector2(8, 22), Vector2(width - 16, 9))
+		_canvas.draw_rect(bar, Color("332326"))
+		_canvas.draw_rect(Rect2(bar.position, Vector2(bar.size.x * fraction, bar.size.y)), Color("866065") if row["elsewhere"] else Color("d85c5b"))
+		if maximum > 0.0:
+			var label := "%d / %d" % [int(row["hp"]), int(maximum)]
+			_canvas.draw_string_outline(font, at + Vector2(38, 31), label, HORIZONTAL_ALIGNMENT_CENTER, 106, 10, 2, Color.BLACK)
+			_canvas.draw_string(font, at + Vector2(38, 31), label, HORIZONTAL_ALIGNMENT_CENTER, 106, 10, color)
+		at.y += 38.0
 
 
 ## Where the arrows point: [world position, colour, label].

@@ -372,7 +372,12 @@ func _record_use(ability: Dictionary) -> void:
 		if ability.has("school"):
 			Events.codex_event.emit("spells_cast", 1)
 	if ability.has("heal"):
-		_player.health.heal(_player.health.max_health * float(ability["heal"]))
+		var amount := _player.health.max_health * float(ability["heal"])
+		_player.health.heal(amount)
+		if not _practice_cast:
+			var shared: Node = _player.get_parent().get_node_or_null("NetWorld")
+			if shared and Net.online():
+				shared.share_healing(amount * 0.65)
 		FX.play(_player.get_parent(), _player.global_position, "life", "aura", Color(0.6, 1.0, 0.6), 50.0, _player)
 
 

@@ -7,6 +7,7 @@ func test_opening_rewards_and_peaceful_gathering(t: TestContext) -> void:
 	var opening := QuestBookDB.find("main_first_step")
 	t.check(opening["rewards"]["xp"] > 30 and opening["rewards"]["gold"] > 12, "the first story reward gives more XP and gold")
 	t.equal(opening["rewards"]["items"][1], ["bandage", 3], "the supplies are fixed")
+	t.check(opening["rewards"]["items"].any(func(reward: Array) -> bool: return reward[0] == QuestBookDB.GEAR), "the opening milestone still adds its gear reward")
 	t.equal(QuestBookDB.find("main_elite")["rewards"]["items"][0], ["torch", 8], "the quest before a cave supplies torches")
 	var old := Difficulty.current
 	var paid: Array[int] = []

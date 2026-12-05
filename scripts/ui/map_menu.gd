@@ -94,6 +94,8 @@ var _pin_name: LineEdit
 ## its arrow at the screen's edge.
 var _pin_note: LineEdit
 var _pin_button: Button
+var _share_pin_button: Button
+var _party_pin_button: Button
 var _track_button: Button
 var _travel_button: Button
 var _pin_style := 0
@@ -339,6 +341,12 @@ func _build() -> void:
 	pin_row.add_child(_pin_button)
 	_track_button = UITheme.button("Show arrow", _toggle_track, 130.0)
 	pin_row.add_child(_track_button)
+	var party_row := HBoxContainer.new()
+	box.add_child(party_row)
+	_share_pin_button = UITheme.button("Share with party", _share_party_pin, 130.0)
+	_party_pin_button = UITheme.button("Party pins", _focus_party_pin, 110.0)
+	party_row.add_child(_share_pin_button)
+	party_row.add_child(_party_pin_button)
 	_waypoint_button = UITheme.primary_button("Set waypoint", _toggle_waypoint, SIDE - 24.0)
 	box.add_child(_waypoint_button)
 	box.add_child(UITheme.label("Click: select   Right-click: waypoint", 14, UITheme.DIM))
@@ -379,6 +387,8 @@ func _notification(what: int) -> void:
 
 
 func refresh() -> void:
+	if Clans.current and not Clans.current.changed.is_connected(_party_pins_changed):
+		Clans.current.changed.connect(_party_pins_changed)
 	_fill_window()
 	if _world == null:
 		_world = player.get_parent().get_node("World")
@@ -427,6 +437,10 @@ func _show_picked() -> void:
 	_pin_position.text = "Pin %d / %d" % [pinned + 1, pins.size()] if pinned >= 0 else "%d pins" % pins.size()
 	_copy_coords.disabled = _picked.is_empty()
 	_pin_name.editable = pinned < 0 and not _picked.is_empty()
+	var party := Clans.current.my_party() if Clans.current and Net.online() else {}
+	_share_pin_button.visible = not party.is_empty()
+	_share_pin_button.disabled = _picked.is_empty() or player.indoors
+	_update_shared_buttons()
 	if _picked.is_empty():
 		_pin_button.disabled = true
 		_track_button.disabled = true
@@ -444,12 +458,14 @@ func _show_picked() -> void:
 	var offset := Vector2(tile - _player_tile())
 	var tiles := roundi(offset.length())
 	_pick_distance.text = "You are here." if tiles < 2 else "%s tiles to the %s" % [InventoryMenu._thousands(tiles), MagicMenu._compass(offset)]
+	if str(_picked.get("kind", "")).begins_with("party_pin:"):
+		_pick_text.text += "\nShared by %s · Temporary" % str(_picked["kind"]).substr(10)
 	if _picked.get("kind", "") in ["village", "merchant"]:
 		_pick_text.text += "\nMerchants bring new wares in %d min." % ceili(Npc.restock_in() / 60.0)
 	var on_it := waypoint != null and _world.world_to_cell(waypoint) == tile
 	_waypoint_button.text = "Clear waypoint" if on_it else "Set waypoint here"
 	_waypoint_button.disabled = false
-	_pin_button.text = "Remove pin" if pinned >= 0 else "Pin here"
+	_pin_button.text = "Remove pin" if pinned >= 0 else ("Save a copy" if str(_picked.get("kind", "")).begins_with("party_pin:") else "Pin here")
 	_pin_button.disabled = false
 	_track_button.disabled = pinned < 0
 	_track_button.text = "Hide arrow" if pinned >= 0 and pins[pinned].get("tracked", false) else "Show arrow"
@@ -517,6 +533,51 @@ func _travel() -> void:
 		_pick_text.text = problem
 		return
 	player.get_parent().get_node("Menus").close()
+
+
+func _party_pins_changed() -> void:
+	if not visible:
+		return
+	var kind := str(_picked.get("kind", ""))
+	if kind.begins_with("party_pin:") and not Clans.current.visible_party_pins().has(kind.substr(10)):
+		_picked = {}
+		_fill_pin_fields()
+		_show_picked()
+	else:
+		_update_shared_buttons()
+	_view.queue_redraw()
+
+
+func _update_shared_buttons() -> void:
+	var received := Clans.current.visible_party_pins() if Clans.current and Net.online() else {}
+	_party_pin_button.visible = not received.is_empty()
+	_party_pin_button.text = "Party pins (%d)" % received.size()
+
+
+func _share_party_pin() -> void:
+	if Clans.current and not _picked.is_empty() and not player.indoors:
+		var title := _pin_name.text.strip_edges()
+		Clans.current.share_pin(_picked["tile"], title if title != "" else str(_picked["name"]))
+
+
+func _focus_party_pin() -> void:
+	if not Clans.current:
+		return
+	var received := Clans.current.visible_party_pins()
+	if received.is_empty():
+		_update_shared_buttons()
+		return
+	var senders := received.keys()
+	var kind := str(_picked.get("kind", ""))
+	var last := senders.find(kind.substr(10)) if kind.begins_with("party_pin:") else -1
+	var sender: String = senders[posmod(last + 1, senders.size())]
+	var pin: Dictionary = received[sender]
+	var tile: Vector2i = pin["tile"]
+	_center = Vector2(tile) / Exploration.CELL
+	_picked = {"tile": tile, "name": pin["name"], "kind": "party_pin:" + sender}
+	_fill_pin_fields()
+	_show_picked()
+	_view.queue_redraw()
 
 
 func _toggle_pin() -> void:
@@ -684,6 +745,9 @@ func _select_at(point: Vector2) -> void:
 		var named := marker_name(best[1])
 		if str(best[1]).begins_with("pin:"):
 			named = str(pins[int(str(best[1]).get_slice(":", 1))]["name"])
+		elif str(best[1]).begins_with("party_pin:") and Clans.current:
+			var pin: Dictionary = Clans.current.visible_party_pins().get(str(best[1]).substr(10), {})
+			named = str(pin.get("name", "Party pin"))
 		elif best[1] == "fell":
 			named = "Where you fell"
 		elif best[1] == "waystone":
@@ -1015,6 +1079,11 @@ func _collect_icons(origin: Vector2i, offset: Vector2, scale: float) -> void:
 	for index in pins.size():
 		var spot: Array = pins[index]["tile"]
 		_icons.append([to_view.call(Vector2i(int(spot[0]), int(spot[1]))), "pin:%d" % index, Vector2i(int(spot[0]), int(spot[1]))])
+	if Clans.current and Net.online():
+		var shared := Clans.current.visible_party_pins()
+		for sender: String in shared:
+			var tile: Vector2i = shared[sender]["tile"]
+			_icons.append([to_view.call(tile), "party_pin:" + sender, tile])
 	if last_death != null:
 		_icons.append([to_view.call(_world.world_to_cell(last_death)), "fell", _world.world_to_cell(last_death)])
 	var buildings: Buildings = player.get_parent().get_node("Buildings")
@@ -1074,6 +1143,10 @@ static func group_of(kind: String) -> String:
 
 
 func _draw_icon(at: Vector2, kind: String) -> void:
+	if kind.begins_with("party_pin:"):
+		_view.draw_circle(at, 8.5, Color(0.02, 0.04, 0.08, 0.9))
+		_view.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -7), at + Vector2(7, 0), at + Vector2(0, 7), at + Vector2(-7, 0)]), Color("79cfea"))
+		return
 	if kind.begins_with("pin:"):
 		var index := int(kind.get_slice(":", 1))
 		if index < pins.size():

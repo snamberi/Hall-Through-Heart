@@ -20,6 +20,8 @@ var net_id := 0
 var net_replica := false
 var net_granted := false
 var _claiming := false
+var recipient_peer := 0
+var _reserved_until := 0
 ## Where it comes to rest after being tossed.
 var landing := Vector2.INF
 
@@ -37,8 +39,26 @@ static func create(player: Player, p_item: Item, p_gold: int = 0) -> Pickup:
 	return pickup
 
 
+func reserve_for(peer: int, seconds: float = WorldReferee.BOSS_LOOT_HOLD) -> void:
+	recipient_peer = peer
+	_reserved_until = Time.get_ticks_msec() + roundi(seconds * 1000.0)
+
+
+func reserved_for_other() -> bool:
+	return recipient_peer != 0 and recipient_peer != Net.my_id() and Time.get_ticks_msec() < _reserved_until
+
+
+func wait_for_reservation(peer: int, remaining: float) -> void:
+	_claiming = false
+	visible = true
+	reserve_for(peer, remaining)
+
+
 ## Height of the light beam over a dropped item, by rarity (common
 ## things have none; the rarer the taller).
+static var _last_quality_cue := 0
+static var _last_quality_rarity := 0
+
 const BEAM_HEIGHT: Array[float] = [0.0, 34.0, 58.0, 92.0, 132.0, 170.0]
 
 
@@ -52,6 +72,7 @@ func _ready() -> void:
 	if item:
 		_sprite.modulate = item.icon_tint()
 	add_child(_sprite)
+	_play_quality_cue()
 	if SharedWorld.current and not net_replica:
 		SharedWorld.current.share_pickup.call_deferred(self)
 
@@ -164,6 +185,19 @@ func _look_closer() -> void:
 			_card_for = null
 
 
+func _play_quality_cue() -> void:
+	if not GameSettings.loot_quality_sound or item == null or item.rarity < 4 or not is_instance_valid(_player):
+		return
+	if _player.global_position.distance_squared_to(global_position) > 700.0 * 700.0:
+		return
+	var now := Time.get_ticks_msec()
+	if now - _last_quality_cue < 340 and item.rarity <= _last_quality_rarity:
+		return
+	_last_quality_cue = now
+	_last_quality_rarity = item.rarity
+	Audio.play_note("level_up", 1.3 if item.rarity >= 5 else 0.9, -22.0)
+
+
 func _physics_process(delta: float) -> void:
 	_age += delta
 	_look_closer()
@@ -175,7 +209,7 @@ func _physics_process(delta: float) -> void:
 	if _age > LIFETIME:
 		queue_free()
 		return
-	if _age < 0.35 or airborne() or _blocked_left > 0.0 or _player.is_dead():
+	if _age < 0.35 or airborne() or _blocked_left > 0.0 or _player.is_dead() or reserved_for_other():
 		return
 	var offset := _player.global_position - global_position
 	# Gear below the loot filter's rarity stays put until picked by hand.
@@ -273,6 +307,8 @@ func _pixel_pool(color: Color, radius: float, alpha: float) -> void:
 
 
 func _collect() -> void:
+	if reserved_for_other() and not net_granted:
+		return
 	if net_id != 0 and not net_granted:
 		# Shared: ask first; the answer collects it (or it was someone else's).
 		if _claiming or SharedWorld.current == null:
