@@ -132,6 +132,7 @@ var modifiers: Array[String] = []
 var extra_modifiers: Array[String] = []
 ## Mini-bosses guard a spot and walk back to it rather than chase forever.
 var lair_home := Vector2.INF
+var raid_goal := Vector2.INF
 ## Asleep behind a sealed door (see BossChamber): stands still, takes no
 ## notice, until woken.
 var dormant := false
@@ -508,6 +509,12 @@ func _physics_process(delta: float) -> void:
 	var has_target := target != null and not target.is_dead()
 	var to_target := target.global_position - global_position if has_target else Vector2.ZERO
 	var distance := to_target.length()
+	if raid_goal != Vector2.INF and _since_hurt > 3.0 and not state in [State.WINDUP, State.LUNGE, State.RECOVER, State.STAGGER] and (not has_target or distance > 230.0):
+		var approach := raid_goal - global_position
+		velocity = approach.normalized() * _speed * _ground_speed if approach.length_squared() > 38.0 * 38.0 else Vector2.ZERO
+		_avoid_getting_stuck(delta)
+		move_and_slide()
+		return
 	if is_wild() and _wild_turn(delta, has_target, to_target, distance):
 		if absf(velocity.x) > 1.0:
 			_visual.scale.x = absf(_visual.scale.x) * signf(velocity.x)

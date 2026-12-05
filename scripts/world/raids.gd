@@ -14,6 +14,9 @@ const NEAR_HOME := 1500.0
 var last_raid_day := -99
 var active := false
 var wave := 0
+var target_position := Vector2.INF
+var target_name := "Your home"
+var _approach := Vector2.RIGHT
 
 var _player: Player
 var _settlers: Settlers
@@ -79,20 +82,49 @@ func begin() -> void:
 	wave = 0
 	last_raid_day = _day_night.day
 	_next_wave_in = 4.0
-	Events.announcement.emit("YOUR HOME IS UNDER ATTACK", "Hold out through %d waves" % WAVES)
+	var home: Variant = _settlers.home_point()
+	var base: Vector2 = home if home is Vector2 else _player.global_position
+	_approach = Vector2.from_angle(randf() * TAU)
+	_choose_target(base, _approach)
+	Events.announcement.emit("YOUR HOME IS UNDER ATTACK", "Heading for %s · %d waves" % [target_name, WAVES])
 	Audio.play("level_up", -2.0, 0.0)
 	SaveGame.request_save()
+
+
+func _choose_target(base: Vector2, direction: Vector2) -> void:
+	var buildings: Buildings = get_parent().get_node("Buildings")
+	target_position = base
+	target_name = "your home"
+	var best := -INF
+	for record in buildings.records:
+		var kind: String = record["kind"]
+		if record["where"] != "world" or not kind in ["wall", "palisade", "fence", "farmhouse", "house", "ballista"]:
+			continue
+		var here := buildings.record_position(record)
+		var offset := here - base
+		if offset.length_squared() > 440.0 * 440.0:
+			continue
+		var weight := offset.dot(direction) - absf(offset.cross(direction)) * 0.65
+		if weight <= best:
+			continue
+		best = weight
+		target_position = here
+		var side := "East" if offset.x >= 0.0 else "West"
+		if absf(offset.y) > absf(offset.x):
+			side = "South" if offset.y >= 0.0 else "North"
+		var name: String = {"wall": "wall", "palisade": "palisade", "fence": "fence", "farmhouse": "animal pen", "house": "house", "ballista": "ballista"}[kind]
+		target_name = "%s %s" % [side, name]
 
 
 func _start_wave() -> void:
 	wave += 1
 	_next_wave_in = 6.0
-	var home: Vector2 = _settlers.home_point()
+	var home: Vector2 = target_position
 	var cell := _world.world_to_cell(home)
 	var level := _world.generator.enemy_level_at(cell) + 1
 	var count := 4 + wave * 2 + (2 if DayNight.blood_moon else 0)
 	for i in count:
-		var angle := randf() * TAU
+		var angle := _approach.angle() + randf_range(-0.75, 0.75)
 		var spot := _world.world_to_cell(home + Vector2.from_angle(angle) * randf_range(560.0, 700.0))
 		spot = _world.generator.find_walkable_near(spot, 6)
 		var id := EnemyDB.pick(_world.generator.tile_type_at(spot), level, true, false)
@@ -103,9 +135,10 @@ func _start_wave() -> void:
 			rank = Enemy.Rank.CHAMPION
 		var enemy := _spawner.spawn_at(_world.cell_to_world(spot), level, rank, id)
 		enemy.lair_home = home
+		enemy.raid_goal = target_position
 		enemy.state = Enemy.State.CHASE
 		_raiders.append(enemy)
-	Events.announcement.emit("WAVE %d OF %d" % [wave, WAVES], "%d raiders approach" % count)
+	Events.announcement.emit("WAVE %d OF %d" % [wave, WAVES], "%d raiders heading for %s" % [count, target_name])
 
 
 func raiders_left() -> int:
@@ -114,6 +147,7 @@ func raiders_left() -> int:
 
 func _end(won: bool) -> void:
 	active = false
+	target_position = Vector2.INF
 	if not won:
 		for enemy: Variant in _raiders:
 			if is_instance_valid(enemy) and not enemy.health.is_dead():

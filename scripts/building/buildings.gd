@@ -119,6 +119,10 @@ func setup(player: Player, instances: Instances) -> void:
 
 var _tick_left := 0.0
 var _ballista_left: Dictionary = {}
+var _undo_record: Dictionary = {}
+var _undo_snapshot: Dictionary = {}
+var _undo_replaced: Dictionary = {}
+var _undo_until := 0
 
 
 func _physics_process(delta: float) -> void:
@@ -138,7 +142,7 @@ func _grow_crops(seconds: float) -> void:
 	# Land held by the Heartroots grows faster.
 	var roots := get_tree().get_first_node_in_group("heartroots") as Heartroots
 	for record in records:
-		if record["kind"] != "plot" or record.get("crop", "") == "":
+		if record["kind"] != "plot" or record.get("crop", "") == "" or not Crops.in_season(record["crop"], _day()):
 			continue
 		if raining:
 			record["watered"] = true
@@ -196,7 +200,7 @@ func _plot_prompt(record: Dictionary) -> String:
 	var name: String = Crops.CROPS[crop]["name"]
 	var growth: float = record.get("growth", 0.0)
 	if growth >= 1.0:
-		return "Harvest the %s" % name.to_lower()
+		return "Harvest the %s%s" % [name.to_lower(), " · last day" if record.has("harvest_until") else ""]
 	if not record.get("watered", false):
 		return "Water the %s  (%d%% grown)" % [name.to_lower(), roundi(growth * 100.0)]
 	# Watered: about how long until it can be picked, in days or hours.
@@ -206,7 +210,7 @@ func _plot_prompt(record: Dictionary) -> String:
 
 
 ## Sows, waters, or harvests a plot.
-func tend_plot(player: Player, record: Dictionary, seed_id: String = "") -> String:
+func tend_plot(player: Player, record: Dictionary, seed_id: String = "", replant: bool = false) -> String:
 	var crop: String = record.get("crop", "")
 	if crop == "":
 		if seed_id == "":
@@ -214,10 +218,15 @@ func tend_plot(player: Player, record: Dictionary, seed_id: String = "") -> Stri
 				if item and Crops.by_seed(item.id) != "":
 					seed_id = item.id
 					break
-		if seed_id == "":
+		var planting := Crops.by_seed(seed_id)
+		if planting == "":
 			return "You have no seeds."
-		player.inventory.take(seed_id, 1)
-		record["crop"] = Crops.by_seed(seed_id)
+		if not Crops.in_season(planting, _day()):
+			return "%s are out of season." % Crops.CROPS[planting]["name"]
+		if not player.inventory.take(seed_id, 1):
+			return "You have no seeds."
+		record["crop"] = planting
+		record.erase("harvest_until")
 		record["growth"] = 0.0
 		record["watered"] = false
 		player.professions.add_xp("cooking", 3.0)
@@ -228,12 +237,22 @@ func tend_plot(player: Player, record: Dictionary, seed_id: String = "") -> Stri
 		if player.trades:
 			var extra: float = player.trades.bonus("harvest") * count
 			count += int(extra) + (1 if randf() < extra - int(extra) else 0)
-		player.inventory.add(Item.create(data["item"], count))
+		var harvest := Item.create(data["item"], count)
+		if not player.inventory.has_room_for(harvest):
+			return "Make room in your bag for the harvest."
+		if replant:
+			if not Crops.in_season(crop, _day()):
+				return "Harvest it by hand. It is out of season for replanting."
+			if not player.inventory.take(data["seed"], 1):
+				return "You need %s to replant." % ItemDB.ITEMS[data["seed"]]["name"].to_lower()
+		player.inventory.add(harvest)
 		if randf() < 0.6:
 			player.inventory.add(Item.create(data["seed"], randi_range(1, 2)))
 		DamageNumber.spawn_text(get_parent(), player.global_position + Vector2(0, -36), "%s x%d" % [ItemDB.ITEMS[data["item"]]["name"], count], Color(0.9, 0.85, 0.5), 13)
-		record["crop"] = ""
+		record["crop"] = crop if replant else ""
 		record["growth"] = 0.0
+		record["watered"] = false
+		record.erase("harvest_until")
 		player.professions.add_xp("cooking", 12.0 * data["days"])
 		Events.codex_event.emit("harvests", 1)
 		Events.codex_event.emit("harvest_" + crop, 1)
@@ -242,6 +261,7 @@ func tend_plot(player: Player, record: Dictionary, seed_id: String = "") -> Stri
 		Events.splash.emit(Vector2(record["x"], record["y"]))
 	else:
 		return "It is growing. Come back later."
+	_forfeit_undo(record)
 	var prop: Variant = _props.get(record["id"])
 	if is_instance_valid(prop):
 		prop.prompt_text = _plot_prompt(record)
@@ -249,11 +269,48 @@ func tend_plot(player: Player, record: Dictionary, seed_id: String = "") -> Stri
 	return ""
 
 
-## A new day: the ground dries out.
-func dry_plots() -> void:
+func hoe_plot(player: Player) -> String:
+	var best: Dictionary = {}
+	var reach := 90.0
 	for record in records:
-		if record["kind"] == "plot":
-			record["watered"] = false
+		if record["kind"] != "plot" or record["where"] != current_place() or float(record.get("growth", 0.0)) < 1.0:
+			continue
+		var distance := record_position(record).distance_to(player.global_position)
+		if distance < reach:
+			best = record
+			reach = distance
+	if best.is_empty():
+		return "Stand by a ripe crop to use the hoe."
+	return tend_plot(player, best, "", true)
+
+
+func _day() -> int:
+	var sky: DayNight = get_parent().get_node_or_null("DayNight")
+	return sky.day if sky else 1
+
+
+## New seasons leave a ripe crop through the first morning and day.
+func dry_plots(day: int = -1) -> void:
+	if day < 0:
+		day = _day()
+	for record in records:
+		if record["kind"] != "plot":
+			continue
+		record["watered"] = false
+		var crop: String = record.get("crop", "")
+		if crop == "" or Crops.in_season(crop, day):
+			record.erase("harvest_until")
+			continue
+		if float(record.get("growth", 0.0)) >= 1.0 and not record.has("harvest_until"):
+			record["harvest_until"] = day + 1
+		if day >= int(record.get("harvest_until", day)):
+			record["crop"] = ""
+			record["growth"] = 0.0
+			record.erase("harvest_until")
+		var prop: Prop = _props.get(record["id"])
+		if is_instance_valid(prop):
+			prop.prompt_text = _plot_prompt(record)
+	SaveGame.request_save()
 
 
 ## Which house the player is inside ("house:3"), or "world".
@@ -296,7 +353,7 @@ static func feature_of(kind: String) -> String:
 	return "building"
 
 
-func placement_problem(kind: String, at: Vector2) -> String:
+func placement_problem(kind: String, at: Vector2, moving: Dictionary = {}) -> String:
 	var feature := feature_of(kind)
 	if feature != "" and _player and not Unlocks.is_open(_player, feature):
 		return "%s opens at level %d" % [Unlocks.feature(feature)["name"], Unlocks.level_of(feature)]
@@ -347,13 +404,15 @@ func placement_problem(kind: String, at: Vector2) -> String:
 			for x in range(-reach, reach + 1):
 				if not world.generator.is_dry_land(world.world_to_cell(at) + Vector2i(x, y)):
 					return "Needs dry, open ground"
-	var taken := _tile_taken(kind, at, place)
+	var taken := _tile_taken(kind, at, place, moving)
 	if taken != "":
 		return taken
 	var gap := 120.0 if kind == "house" else 30.0 if _instances.is_inside() else 40.0
 	if not KINDS[kind].get("flat", false):
 		for group: String in ["props", "npcs", "resource_nodes", "crafting_tables"]:
 			for node in get_tree().get_nodes_in_group(group):
+				if not moving.is_empty() and node == _props.get(moving["id"]):
+					continue
 				if node.global_position.distance_to(at) < gap and not (node is Prop and node.get_meta("flat", false)):
 					return "Something is in the way"
 	if kind == "house" and Rect2(at + Vector2(-80, -40), Vector2(160, 62)).has_point(_player.global_position):
@@ -367,16 +426,16 @@ func placement_problem(kind: String, at: Vector2) -> String:
 ## one already is refused, and so is anything standing on a wall. Flat
 ## things (rugs, soil, spikes) only clash with other flat things, so a
 ## chair may stand on a rug. Scenery the world placed counts too.
-func _tile_taken(kind: String, at: Vector2, place: String) -> String:
+func _tile_taken(kind: String, at: Vector2, place: String, moving: Dictionary = {}) -> String:
 	var flat: bool = KINDS[kind].get("flat", false)
 	var half := TerrainTiles.TILE_SIZE * 0.5
 	for record in records:
-		if record["where"] != place or record["kind"] in ["ground", "wall"]:
+		if is_same(record, moving) or record["where"] != place or record["kind"] in ["ground", "wall"]:
 			continue
 		var other_flat: bool = KINDS.get(record["kind"], {}).get("flat", false)
 		if other_flat != flat:
 			continue
-		var spot := Vector2(float(record["x"]), float(record["y"]))
+		var spot := record_position(record)
 		if absf(spot.x - at.x) < half and absf(spot.y - at.y) < half:
 			return "Something is already here"
 	if place == "world":
@@ -392,7 +451,7 @@ func _tile_taken(kind: String, at: Vector2, place: String) -> String:
 						return "A wall is in the way"
 		for node in get_tree().get_nodes_in_group("world_props"):
 			var prop := node as Prop
-			if prop == null or prop.is_flat() != flat or prop.is_wall_dressing():
+			if prop == null or prop.is_flat() != flat or prop.is_wall_dressing() or (not moving.is_empty() and prop == _props.get(moving["id"])):
 				continue
 			var there := prop.global_position
 			if absf(there.x - at.x) < half and absf(there.y - at.y) < half:
@@ -431,6 +490,8 @@ func place(kind: String, at: Vector2, item_id: String = "", flip: bool = false, 
 		Events.codex_event.emit("built", 1)
 	var where := current_place()
 	var record := {"id": _new_id(), "kind": kind, "where": where, "x": at.x, "y": at.y, "items": []}
+	if Net.online():
+		record["owner"] = str(Net.me.get("name", ""))
 	if kind == "waygate":
 		var count := records.filter(func(r: Dictionary) -> bool: return r["kind"] == "waygate").size()
 		record["name"] = "Your Waygate" if count == 0 else "Your Waygate %d" % (count + 1)
@@ -445,9 +506,12 @@ func place(kind: String, at: Vector2, item_id: String = "", flip: bool = false, 
 		record["tier"] = 1
 	if kind == "floor":
 		var cell := _room_cell(at)
+		var previous: Dictionary = {}
 		# A new floor replaces the one already there, and hands it back.
 		for old in records.duplicate():
 			if old["kind"] == "floor" and old["where"] == where and int(old["x"]) == cell.x and int(old["y"]) == cell.y:
+				previous = old
+				_share("unbuild", {"id": old["id"]})
 				records.erase(old)
 				_player.inventory.add(Item.create(old["item"]))
 		record["item"] = item_id
@@ -457,6 +521,7 @@ func place(kind: String, at: Vector2, item_id: String = "", flip: bool = false, 
 		_next_id += 1
 		records.append(record)
 		_instances.room.set_tile(cell, record["tile"])
+		_remember_placement(record, previous)
 		_player.professions.add_xp("building", 2.0)
 		_share("build", record)
 		SaveGame.request_save()
@@ -468,6 +533,7 @@ func place(kind: String, at: Vector2, item_id: String = "", flip: bool = false, 
 	_next_id += 1
 	records.append(record)
 	_spawn(record)
+	_remember_placement(record)
 	_share("build", record)
 	_player.professions.add_xp("building", 15.0 if kind != "house" else 80.0)
 	if kind == "house":
@@ -479,10 +545,13 @@ func place(kind: String, at: Vector2, item_id: String = "", flip: bool = false, 
 func _place_tile(kind: String, cell: Vector2i, item_id: String) -> void:
 	var record := {"id": _new_id(), "kind": kind, "where": "world", "x": cell.x, "y": cell.y, "items": [], "item": item_id}
 	_next_id += 1
+	var previous: Dictionary = {}
 	if kind == "ground":
 		# New ground replaces what was laid there, and hands it back.
 		var old := _cell_record("ground", cell)
 		if not old.is_empty():
+			previous = old
+			_share("unbuild", {"id": old["id"]})
 			records.erase(old)
 			_player.inventory.add(Item.create(old["item"]))
 		record["tile"] = int(ItemDB.ITEMS[item_id]["ground"])
@@ -495,9 +564,116 @@ func _place_tile(kind: String, cell: Vector2i, item_id: String) -> void:
 		records.append(record)
 		_rebuild_walls(cell)
 		_player.professions.add_xp("building", 4.0)
+	_remember_placement(record, previous)
 	Events.codex_event.emit("built_tiles", 1)
 	_share("build", record)
 	SaveGame.request_save()
+
+
+func record_position(record: Dictionary) -> Vector2:
+	var cell := Vector2i(int(record["x"]), int(record["y"]))
+	if record["where"] == "world":
+		return _world().cell_to_world(cell) if record["kind"] in ["ground", "wall"] else Vector2(record["x"], record["y"])
+	return _instances.room.cell_position(cell) if _instances.is_inside() else Vector2.INF
+
+
+func can_begin_chest_move(record: Dictionary) -> bool:
+	if missing_chest(record):
+		return false
+	var who := str(Net.me.get("name", ""))
+	return owns_record(record, who) and record["where"] == current_place() and record_position(record).distance_to(_player.global_position) <= 120.0
+
+
+func missing_chest(record: Dictionary) -> bool:
+	return record.get("kind", "") != "chest" or record.is_empty() or not is_same(_record_by_id(int(record.get("id", 0))), record)
+
+
+static func owns_record(record: Dictionary, who: String) -> bool:
+	var owner := str(record.get("owner", ""))
+	if owner == "" and Net.online():
+		owner = Net.name_of(1)
+	return owner == "" or owner == who
+
+
+static func valid_chest_destination(record: Dictionary, move: Dictionary) -> bool:
+	if record.get("kind", "") != "chest" or move.get("where", "") != record["where"]:
+		return false
+	var destination := Vector2(float(move.get("x", INF)), float(move.get("y", INF)))
+	var origin := Vector2(record["x"], record["y"])
+	var reach := (4.0 * TerrainTiles.TILE_SIZE) if record["where"] == "world" else 4.0
+	return destination.is_finite() and origin.distance_to(destination) <= reach
+
+
+func chest_move_problem(record: Dictionary, at: Vector2) -> String:
+	if not can_begin_chest_move(record):
+		return "Stay near your chest to move it."
+	var original := record_position(record)
+	if original.distance_to(at) < 1.0:
+		return "Choose a new spot."
+	if original.distance_to(at) > 4.0 * TerrainTiles.TILE_SIZE:
+		return "Move it up to four tiles."
+	return placement_problem("chest", at, record)
+
+
+func move_chest(record: Dictionary, at: Vector2) -> String:
+	var problem := chest_move_problem(record, at)
+	if problem != "":
+		return problem
+	var target := at if record["where"] == "world" else Vector2(_room_cell(at))
+	var move := {"id": record["id"], "where": record["where"], "x": target.x, "y": target.y}
+	_relocate_chest(record, move)
+	_share("move_chest", move)
+	return ""
+
+
+func _relocate_chest(record: Dictionary, move: Dictionary) -> void:
+	if not valid_chest_destination(record, move):
+		return
+	_forfeit_undo(record)
+	record["x"] = move["x"]
+	record["y"] = move["y"]
+	var prop: Prop = _props.get(record["id"])
+	if is_instance_valid(prop):
+		prop.global_position = record_position(record)
+		prop.reset_physics_interpolation()
+	SaveGame.request_save()
+
+
+func _remember_placement(record: Dictionary, previous: Dictionary = {}) -> void:
+	_undo_record = record
+	_undo_snapshot = record.duplicate(true)
+	_undo_replaced = previous
+	_undo_until = Time.get_ticks_msec() + 12000
+
+
+func _forfeit_undo(record: Dictionary) -> void:
+	if is_same(record, _undo_record):
+		_undo_until = 0
+
+
+func undo_problem() -> String:
+	if _undo_record.is_empty() or Time.get_ticks_msec() >= _undo_until:
+		return "There is no recent placement to undo."
+	if not is_same(_record_by_id(_undo_record["id"]), _undo_record) or _undo_record != _undo_snapshot:
+		return "The piece has already been changed."
+	if _undo_record["where"] != current_place() or record_position(_undo_record).distance_to(_player.global_position) > 6.0 * TerrainTiles.TILE_SIZE:
+		return "Stay near the placed piece."
+	if not _undo_replaced.is_empty() and _player.inventory.count_of(_item_of(_undo_replaced)) == 0:
+		return "The replaced piece must still be in your bag."
+	return take_down_problem(_undo_record)
+
+
+func undo_placement() -> String:
+	var problem := undo_problem()
+	if problem != "":
+		return problem
+	var previous := _undo_replaced
+	problem = take_down(_undo_record)
+	if problem == "" and not previous.is_empty():
+		_player.inventory.take(_item_of(previous), 1)
+		apply_remote({"op": "build", "record": previous})
+		_share("build", previous)
+	return problem
 
 
 ## Redraws the outdoor wall pieces on and around a cell, each joined to
@@ -611,6 +787,7 @@ func take_down(record: Dictionary) -> String:
 	var problem := take_down_problem(record)
 	if problem != "":
 		return problem
+	_forfeit_undo(record)
 	_share("unbuild", {"id": record["id"]})
 	if record["kind"] == "house":
 		# Floors and upgrades are lost with the house.
@@ -631,6 +808,8 @@ func take_down(record: Dictionary) -> String:
 		Audio.play("pickup", -6.0, 0.1)
 		SaveGame.request_save()
 		return ""
+	if record["kind"] == "floor" and _instances.is_inside() and current_place() == record["where"]:
+		_instances.room.set_tile(Vector2i(int(record["x"]), int(record["y"])), TerrainTiles.Type.PLANK)
 	if is_instance_valid(_props.get(record["id"])):
 		_props[record["id"]].queue_free()
 	_props.erase(record["id"])
@@ -837,6 +1016,7 @@ func _spawn(record: Dictionary) -> void:
 		if record["kind"] == "plot":
 			prop.prompt_text = _plot_prompt(record)
 			prop.on_interact = func(player: Player) -> void:
+				_forfeit_undo(record)
 				var problem := tend_plot(player, record)
 				if problem != "":
 					DamageNumber.spawn_text(get_parent(), player.global_position + Vector2(0, -36), problem, UITheme.DIM, 12)
@@ -1058,6 +1238,7 @@ func _spawn_farm(prop: Prop, record: Dictionary) -> void:
 func _use(player: Player, record: Dictionary) -> void:
 	if player.is_dead():
 		return
+	_forfeit_undo(record)
 	match record["kind"]:
 		"table":
 			Events.screen_requested.emit("professions")
@@ -1151,6 +1332,8 @@ func apply_remote(op: Dictionary) -> void:
 		return
 	var id := int(record.get("id", 0))
 	match str(op.get("op", "")):
+		"move_chest":
+			_relocate_chest(_record_by_id(id), record)
 		"build":
 			if not _record_by_id(id).is_empty():
 				return
@@ -1187,6 +1370,9 @@ func apply_remote(op: Dictionary) -> void:
 					_world().refresh_cells([cell])
 				"wall":
 					_rebuild_walls(Vector2i(int(gone["x"]), int(gone["y"])))
+				"floor":
+					if _instances.is_inside() and current_place() == gone["where"]:
+						_instances.room.set_tile(Vector2i(int(gone["x"]), int(gone["y"])), TerrainTiles.Type.PLANK)
 				_:
 					if is_instance_valid(_props.get(id)):
 						(_props[id] as Node).queue_free()

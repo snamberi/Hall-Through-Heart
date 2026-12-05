@@ -755,6 +755,8 @@ const ITEMS := {
 	"stone_planter": {"name": "Stone Planter", "decor": Prop.Decor.STONE_PLANTER, "icon": 54, "material_rarity": 0, "place": "stone_planter", "value": 30, "text": "A square stone planter with a trimmed shrub. Use it to set it down."},
 	"trophy_stand": {"name": "Trophy Stand", "decor": Prop.Decor.TROPHY_STAND, "icon": 149, "material_rarity": 1, "place": "trophy_stand", "value": 120,
 		"text": "A stand for a beaten boss's trophy. Set it inside a house, then choose a trophy for it: each one on show gives a small lasting bonus."},
+	"garden_hoe": {"name": "Garden Hoe", "icon": 49, "material_rarity": 0, "value": 12,
+		"use": {"garden_hoe": true}, "text": "Use by a ripe plot to harvest and replant it with one matching seed from your bag."},
 	"storage_chest": {"name": "Storage Chest", "icon": 55, "material_rarity": 0, "place": "chest", "value": 50, "text": "Holds 24 stacks. Use it from your bag to set it down."},
 	"bed": {"name": "Bed", "icon": 57, "material_rarity": 0, "place": "bed", "value": 60, "text": "Sleep in it to make this place home. Use it from your bag to set it down."},
 	# --- shaping the land: each lays one tile of ground outdoors (taken up

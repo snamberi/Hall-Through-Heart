@@ -26,6 +26,8 @@ var _hovered: Variant = null
 var _cave_exit := Vector2.INF
 var _incoming := Vector2.INF
 var _incoming_label := ""
+var _area_check_left := 0.0
+var _warned_area_level := 0
 
 
 func setup(player: Player) -> void:
@@ -59,9 +61,30 @@ func _menus_open() -> bool:
 	return menus != null and menus.is_open()
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	_check_area_ahead(delta)
 	_cave_exit = _hidden_cave_exit()
 	_find_incoming_attack()
+
+
+func _check_area_ahead(delta: float) -> void:
+	_area_check_left -= delta
+	if _area_check_left > 0.0:
+		return
+	_area_check_left = 0.25
+	if _player.indoors or _player.is_dead() or _menus_open() or _player.velocity.length_squared() < 2500.0:
+		return
+	var world: World = _player.get_parent().get_node_or_null("World")
+	if world == null or world.generator == null:
+		return
+	var here := world.generator.enemy_level_at(world.world_to_cell(_player.global_position))
+	var ahead := _player.global_position + _player.velocity.normalized() * TerrainTiles.TILE_SIZE * 3.0
+	var next := world.generator.enemy_level_at(world.world_to_cell(ahead))
+	if next - here < maxi(4, roundi(here * 0.18)):
+		_warned_area_level = 0
+	elif _warned_area_level == 0:
+		_warned_area_level = next
+		Events.announcement.emit("DANGEROUS AREA AHEAD", "Enemy level %d · here %d" % [next, here])
 
 
 func _find_incoming_attack() -> void:
@@ -113,6 +136,10 @@ func _draw_all() -> void:
 				_draw_arrow(target[0], target[1], target[2])
 		elif _cave_exit != Vector2.INF:
 			_draw_arrow(_cave_exit, Color("c0d5cc"), "Cave exit", true)
+	if not _player.indoors:
+		var raids: Raids = _player.get_parent().get_node_or_null("Raids")
+		if raids and raids.active and raids.target_position != Vector2.INF:
+			_draw_arrow(raids.target_position, Color("f98b62"), raids.target_name)
 	if _incoming != Vector2.INF:
 		_draw_arrow(_incoming, Enemy.telegraph_color(), _incoming_label, false, false)
 	if GameSettings.enemy_info and _hovered != null and is_instance_valid(_hovered):

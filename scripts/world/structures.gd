@@ -61,6 +61,7 @@ var _sites: Dictionary = {}
 ## Promise Stones), by chunk; worked out on first need.
 var _story_sites: Dictionary = {}
 var _story_ready := false
+var _roadside_cave := NO_SPOT
 
 
 func _ready() -> void:
@@ -121,6 +122,11 @@ func site_for(chunk: Vector2i) -> Dictionary:
 	if _sites.has(chunk):
 		return _sites[chunk]
 	var site := {}
+	var starter := starter_cave_cell()
+	if _world.cell_to_chunk(starter) == chunk:
+		site = {"kind": "cave", "cell": starter, "key": "roadside_cave", "level": 2, "seed": hash([_world.generator.world_seed, "roadside_cave"])}
+		_sites[chunk] = site
+		return site
 	# The Altar of Magic has a chunk to itself.
 	var altar := _world.generator.magic_altar_cell()
 	if Vector2i((Vector2(altar) / World.CHUNK_SIZE).floor()) == chunk:
@@ -170,6 +176,26 @@ func site_for(chunk: Vector2i) -> Dictionary:
 				break
 	_sites[chunk] = site
 	return site
+
+
+func starter_cave_cell() -> Vector2i:
+	if _roadside_cave != NO_SPOT:
+		return _roadside_cave
+	var first := Vector2(_world.generator.first_village())
+	var start := first.normalized() * 12.0
+	var road := [start, first, 0.7]
+	var span := start.distance_to(first)
+	var side := (first - start).normalized().orthogonal()
+	for distance in range(13, 43, 3):
+		var along := WorldGenerator.road_point(road, clampf(float(distance) / span, 0.0, 1.0))
+		for offset in [5.0, -5.0, 8.0, -8.0]:
+			var cell := Vector2i((along + side * offset).round())
+			if not _world.generator.on_road(cell) and _clear_ground(cell) and not _story_grounds(cell, 9.0):
+				_roadside_cave = cell
+				return cell
+	# The inner grounds are open on every seed.
+	_roadside_cave = Vector2i((start + side * 6.0).round())
+	return _roadside_cave
 
 
 ## Places that keep to the roads, where travellers pass: set beside a road
@@ -783,17 +809,38 @@ func _build_lair(cell: Vector2i, key: String, level: int, random: RandomNumberGe
 
 func _build_cave(cell: Vector2i, key: String, level: int, random: RandomNumberGenerator, placed: Array) -> void:
 	var cave_seed := random.randi()
-	var lair := random.randf() < 0.12 and not used.has(key + ":boss")
+	var lair := key != "roadside_cave" and random.randf() < 0.12 and not used.has(key + ":boss")
+	var cache := key + ":chest"
+	if used.has(key + ":boss") and not chests.has(cache):
+		chests[cache] = []
 	_decor(placed, Prop.Decor.RUBBLE, cell + Vector2i(-2, 1))
 	_decor(placed, Prop.Decor.RUBBLE, cell + Vector2i(2, 1))
 	_decor(placed, Prop.Decor.BONES, cell + Vector2i(1, 2))
 	_decor(placed, Prop.Decor.LANTERN, cell + Vector2i(-2, 0), 5.0, true)
-	placed.append(Prop.create(Prop.Art.CAVE, _at(cell), 0.0, "Enter the cave", func(_player: Player) -> void:
+	var entrance := Prop.create(Prop.Art.CAVE, _at(cell), 0.0, "Enter the cave")
+	entrance.on_interact = func(_by: Player) -> void:
 		_instances.enter_cave(cave_seed, level, lair and not used.has(key + ":boss"), func() -> void:
 			used[key + ":boss"] = true
+			if is_instance_valid(entrance):
+				_show_cave_cache(entrance)
 			SaveGame.request_save()
-		)
-	))
+		, cache)
+	if chests.has(cache):
+		_show_cave_cache(entrance)
+	placed.append(entrance)
+
+
+func _show_cave_cache(entrance: Prop) -> void:
+	entrance.prompt_text = "Enter the cave · Main chest opened"
+	if entrance.has_node("ClaimedChest"):
+		return
+	var marker := Sprite2D.new()
+	marker.name = "ClaimedChest"
+	marker.texture = ItemDB.icon(ItemDB.GOLD_ICON)
+	marker.position = Vector2(17, -32)
+	marker.scale = Vector2(0.45, 0.45)
+	marker.modulate = Color("c4b38c")
+	entrance.add_child(marker)
 
 
 func _build_portal(cell: Vector2i, key: String, level: int, random: RandomNumberGenerator, placed: Array) -> void:

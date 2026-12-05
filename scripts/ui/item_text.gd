@@ -26,6 +26,8 @@ const TOOL_TYPES := {"pickaxe": "Pickaxe", "hatchet": "Hatchet", "rod": "Fishing
 static func type_name(item: Item) -> String:
 	var def := item.definition()
 	var id := item.id
+	if id == "garden_hoe":
+		return "Garden tool"
 	if item.is_relic():
 		return "Relic"
 	if def.has("pet_gear"):

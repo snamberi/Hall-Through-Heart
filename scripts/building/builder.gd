@@ -29,6 +29,7 @@ var _player: Player
 var _item: Item
 var _item_id := ""
 var _kind := ""
+var _moving_chest: Dictionary = {}
 var _ghost: Sprite2D
 var _problem := ""
 var _material: ShaderMaterial
@@ -69,6 +70,7 @@ func held_id() -> String:
 
 
 func begin(item: Item) -> void:
+	_moving_chest = {}
 	_item = item
 	_item_id = item.id
 	_kind = item.definition()["place"]
@@ -91,8 +93,14 @@ func begin(item: Item) -> void:
 	_touch_at = Vector2.INF
 
 
+func begin_chest_move(record: Dictionary) -> void:
+	begin(Item.create("storage_chest"))
+	_moving_chest = record
+
+
 func cancel() -> void:
 	_item = null
+	_moving_chest = {}
 	_ghost.visible = false
 	_player.placing = false
 	queue_redraw()
@@ -101,11 +109,11 @@ func cancel() -> void:
 func _process(_delta: float) -> void:
 	if _item == null:
 		return
-	if _player.is_dead() or not _item in _player.inventory.items:
+	if _player.is_dead() or (_moving_chest.is_empty() and not _item in _player.inventory.items):
 		cancel()
 		return
 	var at := _target()
-	_problem = _buildings.placement_problem(_kind, at)
+	_problem = _buildings.placement_problem(_kind, at) if _moving_chest.is_empty() else _buildings.chest_move_problem(_moving_chest, at)
 	# Dragging lays a run of walls or ground, one tile at a time.
 	if _painting and _kind in ["ground", "wall"]:
 		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
@@ -166,8 +174,11 @@ func _draw() -> void:
 		how = "R: rotate (%s)  ·  %s" % [["south", "east", "north", "west"][_facing], how]
 	var first := "Click: place  ·  %d left" % left if _problem == "" else _problem
 	var second := how + "Esc / right-click: cancel"
+	if not _moving_chest.is_empty():
+		first = "Click: move chest" if _problem == "" else _problem
 	if TouchControls.active:
-		first = "Tap again to place  ·  %d left" % left if _problem == "" else _problem
+		var action := "Tap again to move chest" if not _moving_chest.is_empty() else "Tap again to place  ·  %d left" % left
+		first = action if _problem == "" else _problem
 		second = "Tap the ground to move it  ·  Back: put away"
 	var font := UITheme.body_bold()
 	var view := get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()
@@ -190,6 +201,10 @@ func _draw() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.ctrl_pressed and event.physical_keycode == KEY_Z and not ChatBox.typing and not _player.is_dead():
+		if not _player.get_parent().get_node("Menus").is_open() and _buildings.undo_placement() == "":
+			get_viewport().set_input_as_handled()
+			return
 	if _item == null:
 		return
 	if TouchControls.active:
@@ -245,9 +260,16 @@ func _show_facing() -> void:
 ## Places the item at a position if it is allowed there. Returns whether it
 ## was. With more of the same item in the bag, it stays in hand.
 func confirm(at: Vector2) -> bool:
+	if not _moving_chest.is_empty():
+		if _buildings.move_chest(_moving_chest, at) != "":
+			return false
+		cancel()
+		Audio.play("hit", -8.0)
+		return true
 	if _item == null or _buildings.placement_problem(_kind, at) != "":
 		return false
-	_player.inventory.take(_item_id, 1)
+	if not _player.inventory.take(_item_id, 1):
+		return false
 	_buildings.place(_kind, at, _item_id, _flip, _facing if _turnable() else 0)
 	Audio.play("hit", -8.0)
 	RingBurst.spawn(get_parent(), at, Color(0.5, 0.85, 1.0), 26.0)

@@ -209,7 +209,7 @@ func is_placeable() -> bool:
 
 
 func is_stackable() -> bool:
-	return not is_equipment() and not is_tool() and not is_backpack() and not is_relic() and not is_belt()
+	return id != "garden_hoe" and not is_equipment() and not is_tool() and not is_backpack() and not is_relic() and not is_belt()
 
 
 ## Colour to tint the icon with (white for icons drawn in their own colours).

@@ -105,10 +105,14 @@ func _on_op_requested(op: Dictionary, peer: int) -> void:
 	if buildings == null:
 		return
 	var record: Dictionary = op.get("record", {})
-	if not str(op.get("op", "")) in ["build", "unbuild"] or record.is_empty():
+	if not str(op.get("op", "")) in ["build", "unbuild", "move_chest"] or record.is_empty():
 		return
 	if op["op"] == "build" and not Buildings.KINDS.has(str(record.get("kind", ""))):
 		return
+	if op["op"] == "move_chest":
+		var existing := buildings._record_by_id(int(record.get("id", 0)))
+		if not Buildings.owns_record(existing, Net.name_of(peer)) or not Buildings.valid_chest_destination(existing, record):
+			return
 	if peer != Net.my_id():
 		buildings.apply_remote(op)
 	Net.broadcast_op(op)

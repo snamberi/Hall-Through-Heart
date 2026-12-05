@@ -231,6 +231,18 @@ func _on_op(op: Dictionary, peer: int) -> void:
 			var kept := record.duplicate(true)
 			kept["owner"] = Net.name_of(peer)
 			records.append(kept)
+		"move_chest":
+			var moved := false
+			for existing: Variant in records:
+				if existing is Dictionary and int(existing.get("id", 0)) == rid:
+					if not Buildings.owns_record(existing, Net.name_of(peer)) or not Buildings.valid_chest_destination(existing, record):
+						return
+					existing["x"] = record["x"]
+					existing["y"] = record["y"]
+					moved = true
+					break
+			if not moved:
+				return
 		"unbuild":
 			var gone := {}
 			for other: Variant in records:

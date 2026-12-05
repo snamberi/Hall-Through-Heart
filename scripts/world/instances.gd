@@ -123,7 +123,7 @@ func leave(at: Variant = null) -> void:
 
 ## A cavern grown from a seed: winding floor, ore, monsters, and a chest at
 ## the far end. `lair` adds a mini-boss guarding the chest.
-func enter_cave(cave_seed: int, level: int, lair: bool, on_chest: Callable) -> void:
+func enter_cave(cave_seed: int, level: int, lair: bool, on_chest: Callable, cache_key: String = "") -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = cave_seed
 	var theme_ids: Array = CAVE_THEMES.keys()
@@ -227,7 +227,7 @@ func enter_cave(cave_seed: int, level: int, lair: bool, on_chest: Callable) -> v
 		var rank := Enemy.Rank.ELITE if random.randf() < 0.12 else Enemy.Rank.NORMAL
 		cave.enemies.append(_spawner.spawn_at(cave.cell_position(cell), level, rank, options[random.randi_range(0, options.size() - 1)]))
 	var chest_cell: Vector2i = far[0]
-	_add_chest(cave, chest_cell, level, 2.0 if lair else 1.0, on_chest)
+	_add_chest(cave, chest_cell, level, 2.0 if lair else 1.0, on_chest, cache_key)
 	if lair:
 		cave.enemies.append(_spawner.spawn_at(cave.cell_position(far[mini(3, far.size() - 1)]), level, Enemy.Rank.MINIBOSS, theme["boss"]))
 	elif random.randf() < 0.3:
@@ -850,16 +850,25 @@ func add_room_chest(in_room: Room, cell: Vector2i, level: int, richness: float) 
 	_add_chest(in_room, cell, level, richness, func() -> void: pass)
 
 
-func _add_chest(in_room: Room, cell: Vector2i, level: int, richness: float, on_open: Callable) -> void:
-	var contents: Array = []
+func _add_chest(in_room: Room, cell: Vector2i, level: int, richness: float, on_open: Callable, cache_key: String = "") -> void:
+	var structures: Structures = get_parent().get_node_or_null("Structures")
+	var persistent := structures != null and cache_key != ""
+	var opened := persistent and structures.chests.has(cache_key)
+	var contents: Array = structures.chests[cache_key] if opened else []
 	# Made first, then given its action: a lambda captures variables when it
 	# is made, so one written inside create() would only ever see null.
 	var chest := Prop.create(Prop.Art.CHEST, in_room.cell_position(cell), 12.0, "Open the chest")
 	chest.set_chest_grade(Prop.grade_for(richness))
+	chest.set_meta("rolled", opened)
+	if opened:
+		chest.set_art(Prop.Art.CHEST_OPEN)
 	chest.on_interact = func(_p: Player) -> void:
 		if not chest.get_meta("rolled", false):
 			contents.append_array(Structures.roll_chest(level, richness))
 			chest.set_meta("rolled", true)
+			if persistent:
+				structures.chests[cache_key] = contents
+				SaveGame.request_save()
 			if on_open.is_valid():
 				on_open.call()
 		chest.set_art(Prop.Art.CHEST_OPEN)

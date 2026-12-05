@@ -113,6 +113,7 @@ var _unstick_left := 0.0
 var indoors := false
 ## Share of normal speed the ground underfoot allows.
 var _ground_speed := 1.0
+var _on_road := false
 ## Won for good in the Trial of Panic (FlightTrial). While flying the
 ## player rides the air above the land: faster, over water and cliffs and
 ## everything that stands on the ground.
@@ -785,7 +786,7 @@ static func item_feature(item: Item) -> String:
 		return "mounts"
 	if item.id == "taming_treat":
 		return "pets"
-	if Crops.by_seed(item.id) != "":
+	if Crops.by_seed(item.id) != "" or item.id == "garden_hoe":
 		return "farming"
 	if definition.has("treasure_map"):
 		return "treasure_maps"
@@ -825,6 +826,8 @@ func use_item(item: Item) -> String:
 		if problem == "":
 			inventory.take(item.id, 1)
 		return problem
+	if item.id == "garden_hoe" and item in inventory.items and not is_dead():
+		return get_parent().get_node("Buildings").hoe_plot(self)
 	if Crops.by_seed(item.id) != "" and item in inventory.items:
 		# Sow the nearest empty plot.
 		var buildings: Buildings = get_parent().get_node("Buildings")
@@ -918,6 +921,7 @@ func quick_potion() -> void:
 ## Looks at the tile underfoot: how fast it lets the player go, and whether
 ## they are swimming.
 func _read_ground() -> void:
+	_on_road = false
 	if _world == null:
 		_world = get_parent().get_node_or_null("World")
 	if flying and indoors:
@@ -932,6 +936,7 @@ func _read_ground() -> void:
 		swimming = false
 		return
 	var tile := _world.tile_type_at_position(global_position)
+	_on_road = tile in [TerrainTiles.Type.PATH, TerrainTiles.Type.TRACK, TerrainTiles.Type.FLAGSTONE] or (tile == TerrainTiles.Type.PLANK and _world.generator.on_road(_world.world_to_cell(global_position)))
 	_ground_speed = TerrainTiles.speed(tile)
 	if Atmosphere.weather in ["Rain", "Thunderstorm"] and tile in [TerrainTiles.Type.MUD, TerrainTiles.Type.BOG, TerrainTiles.Type.TAR, TerrainTiles.Type.DEAD_GRASS]:
 		# Rain turns soft ground to mire.
@@ -1752,7 +1757,7 @@ func _process_move(delta: float, allow_actions: bool = true) -> void:
 			if GameSettings.sprint_mode == "toggle":
 				sprint_toggled.emit(false)
 		else:
-			stamina.spend(SPRINT_STAMINA * stats.get_stat("stamina_cost_multiplier") * delta)
+			stamina.spend(SPRINT_STAMINA * stats.get_stat("stamina_cost_multiplier") * (0.8 if _on_road else 1.0) * delta)
 			if GameSettings.low_stamina_sound and not _sprint_warned and stamina.current <= stamina.max_value * 0.15:
 				_sprint_warned = true
 				Audio.play_note("ui_click", 0.8, -18.0)

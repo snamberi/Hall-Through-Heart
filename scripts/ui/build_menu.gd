@@ -44,12 +44,23 @@ var _primary: Button
 var _secondary: Button
 
 
+var _undo_build: Button
+
+
 func _build() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 14)
 	head.alignment = BoxContainer.ALIGNMENT_CENTER
 	content.add_child(head)
 	head.add_child(UITheme.heading("BUILD", 30))
+	_undo_build = UITheme.button("Undo placement", func() -> void:
+		var buildings: Buildings = player.get_parent().get_node("Buildings")
+		var problem := buildings.undo_placement()
+		if problem != "":
+			Events.pickup_noted.emit(problem, 1, UITheme.DIM)
+		refresh()
+	, 162.0)
+	head.add_child(_undo_build)
 	_note = UITheme.label("Make things at a crafting table, then place them in the world.", 15, UITheme.DIM)
 	_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(_note)
@@ -171,6 +182,10 @@ func state_of(id: String) -> String:
 
 
 func refresh() -> void:
+	var buildings: Buildings = player.get_parent().get_node("Buildings")
+	var problem := buildings.undo_problem()
+	_undo_build.disabled = problem != ""
+	_undo_build.tooltip_text = "Return the last unused piece to your bag (Ctrl+Z)." if problem == "" else problem
 	var near_table := player.near_crafting_table()
 	for child in _table.get_children():
 		child.queue_free()

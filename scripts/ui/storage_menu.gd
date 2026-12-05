@@ -22,6 +22,7 @@ var _tip: ItemTooltip
 var _keys: HBoxContainer
 var _store_buttons: Array[Button] = []
 var _rename: LineEdit
+var _move: Button
 ## The saved dictionaries behind the chest grid, slot by slot.
 var _saved: Array = []
 
@@ -96,6 +97,9 @@ func _build() -> void:
 	_rename.max_length = 24
 	_rename.text_submitted.connect(_name_chest)
 	bottom.add_child(_rename)
+	_move = UITheme.button("Move chest", _move_chest, 110.0)
+	_move.tooltip_text = "Choose a new spot up to four tiles away."
+	bottom.add_child(_move)
 	_store_buttons = [sort, matching, materials]
 	_message = UITheme.reason("")
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -106,6 +110,15 @@ func _build() -> void:
 			_tip.hide_tip()
 	)
 	player.inventory.changed.connect(refresh_if_open)
+
+
+func _move_chest() -> void:
+	var buildings: Buildings = player.get_parent().get_node("Buildings")
+	if not buildings.can_begin_chest_move(chest):
+		return
+	var builder: Builder = player.get_tree().get_first_node_in_group("builder")
+	builder.begin_chest_move(chest)
+	PauseMenu.close_menus(self)
 
 
 func _name_chest(text: String) -> void:
@@ -142,6 +155,8 @@ func refresh() -> void:
 	_heading.text = str(chest.get("name", chest.get("title", "Storage"))).to_upper()
 	_title.text = "This can only be taken from." if take_only else ""
 	_rename.visible = chest.get("kind", "") == "chest"
+	var buildings: Buildings = player.get_parent().get_node_or_null("Buildings")
+	_move.visible = buildings != null and buildings.can_begin_chest_move(chest)
 	if not _rename.has_focus():
 		_rename.text = str(chest.get("name", ""))
 	_saved = []
