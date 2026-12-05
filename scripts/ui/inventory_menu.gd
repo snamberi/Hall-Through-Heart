@@ -40,6 +40,7 @@ const INSPECTOR := 340.0
 
 var _count: Label
 var _gold: Label
+var _boss_rewards: Button
 var _bag_buttons: Array[Button] = []
 var _bag_counts: Array[Label] = []
 var _bag_locks: Array[TextureRect] = []
@@ -125,9 +126,12 @@ func _build() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(title)
-	var balance := Control.new()
-	balance.custom_minimum_size.x = 330.0
-	title_row.add_child(balance)
+	var rewards_slot := HBoxContainer.new()
+	rewards_slot.alignment = BoxContainer.ALIGNMENT_END
+	rewards_slot.custom_minimum_size.x = purse.custom_minimum_size.x
+	title_row.add_child(rewards_slot)
+	_boss_rewards = UITheme.button("Boss rewards", _open_boss_rewards, 160.0)
+	rewards_slot.add_child(_boss_rewards)
 
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 14)
@@ -543,6 +547,9 @@ func _refresh_sets() -> void:
 
 
 func refresh() -> void:
+	var rewards := player.boss_rewards.pending.size()
+	_boss_rewards.visible = rewards > 0
+	_boss_rewards.text = "Boss rewards (%d)" % rewards
 	_refresh_sets()
 	var inventory := player.inventory
 	# Forget a selection that no longer exists (discarded, used up, salvaged).
@@ -879,7 +886,50 @@ func _report(result: String) -> void:
 		_message.add_theme_color_override("font_color", UITheme.DIM)
 
 
-## A small window listing the gems in the bag that fit the selected item.
+func _open_boss_rewards() -> void:
+	var popup := PopupPanel.new()
+	popup.add_theme_stylebox_override("panel", UITheme.get_theme().get_stylebox("panel", "PanelContainer"))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	popup.add_child(box)
+	box.add_child(UITheme.heading("First-clear weapons", 20))
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(480, 240)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	var message := UITheme.label("Choose one weapon from each boss.", 14, UITheme.DIM)
+	for boss_id: String in player.boss_rewards.pending:
+		var choices: Array = player.boss_rewards.pending[boss_id]
+		list.add_child(UITheme.heading(BossDB.BOSSES[boss_id]["name"], 17))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		list.add_child(row)
+		for index in mini(choices.size(), BossRewards.WEAPONS.size()):
+			var option := Item.from_dict(choices[index])
+			if option == null:
+				continue
+			var label: String = ["Melee", "Ranged", "Magic"][index]
+			var button := UITheme.button(label + "\n" + option.display_name(), func() -> void:
+				if player.boss_rewards.claim_weapon(player.inventory, boss_id, index):
+					popup.hide()
+					refresh()
+				else:
+					message.text = "Make room in your bag to claim this weapon."
+			, 150.0)
+			button.custom_minimum_size.y = 58
+			button.icon = option.icon()
+			button.tooltip_text = "%s · Level %d" % [option.display_name(), option.level]
+			row.add_child(button)
+	box.add_child(message)
+	box.add_child(UITheme.button("Close", popup.hide, 0.0))
+	add_child(popup)
+	popup.popup_hide.connect(popup.queue_free)
+	popup.popup_centered()
+
+
 ## Materials in the bag that can be worked into the chosen piece.
 func _open_infusions() -> void:
 	var item := _selected

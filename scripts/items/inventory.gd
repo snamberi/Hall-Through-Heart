@@ -3,6 +3,7 @@ extends Node
 ## The player's bag and gold.
 
 signal changed
+signal item_added(item: Item)
 
 ## Slots in the bag itself; a backpack adds more.
 const BASE := 200
@@ -95,6 +96,7 @@ func add(item: Item, arriving: bool = true) -> bool:
 		if arriving and GameSettings.auto_junk and item.is_equipment() and item.rarity == 0 and not item.is_unique() and item.set_id == "" and not item.locked:
 			item.junk = true
 		items.append(item)
+	item_added.emit(item)
 	changed.emit()
 	SaveGame.request_save()
 	return true

@@ -24,6 +24,8 @@ var _peak := 0.0
 ## The monster the mouse rests on (kept a moment after it moves off).
 var _hovered: Variant = null
 var _cave_exit := Vector2.INF
+var _incoming := Vector2.INF
+var _incoming_label := ""
 
 
 func setup(player: Player) -> void:
@@ -59,6 +61,29 @@ func _menus_open() -> bool:
 
 func _physics_process(_delta: float) -> void:
 	_cave_exit = _hidden_cave_exit()
+	_find_incoming_attack()
+
+
+func _find_incoming_attack() -> void:
+	_incoming = Vector2.INF
+	if _player.is_dead() or _menus_open():
+		return
+	var view := get_viewport().get_visible_rect()
+	var transform := get_viewport().get_canvas_transform()
+	var best := 1.4
+	for group: String in ["heavy_enemy_shots", "enemies"]:
+		for source: Node2D in get_tree().get_nodes_in_group(group):
+			if view.has_point(transform * source.global_position):
+				continue
+			var seconds: float = source.threat_seconds(_player) if source is EnemyProjectile else source.incoming_charge_seconds(_player.global_position)
+			if seconds >= best:
+				continue
+			var ray := PhysicsRayQueryParameters2D.create(source.global_position, _player.global_position, TerrainTiles.WALL_COLLISION)
+			if not _player.get_world_2d().direct_space_state.intersect_ray(ray).is_empty():
+				continue
+			best = seconds
+			_incoming = source.global_position
+			_incoming_label = "Incoming shot!" if source is EnemyProjectile else "Incoming charge!"
 
 
 func _hidden_cave_exit() -> Vector2:
@@ -88,6 +113,8 @@ func _draw_all() -> void:
 				_draw_arrow(target[0], target[1], target[2])
 		elif _cave_exit != Vector2.INF:
 			_draw_arrow(_cave_exit, Color("c0d5cc"), "Cave exit", true)
+	if _incoming != Vector2.INF:
+		_draw_arrow(_incoming, Enemy.telegraph_color(), _incoming_label, false, false)
 	if GameSettings.enemy_info and _hovered != null and is_instance_valid(_hovered):
 		_draw_enemy_card(_hovered)
 	if GameSettings.dps_meter:
@@ -128,7 +155,7 @@ func _targets() -> Array:
 
 ## An arrow at the edge of the screen pointing toward a place off it, with
 ## its name and distance; nothing when the place is in view.
-func _draw_arrow(target: Vector2, color: Color, label: String, obstructed: bool = false) -> void:
+func _draw_arrow(target: Vector2, color: Color, label: String, obstructed: bool = false, show_distance: bool = true) -> void:
 	var view := _canvas.size
 	var screen := _player.get_viewport().get_canvas_transform() * target
 	var inner := Rect2(Vector2(EDGE, EDGE_TOP), view - Vector2(EDGE * 2.0, EDGE_TOP + EDGE_BOTTOM))
@@ -151,7 +178,7 @@ func _draw_arrow(target: Vector2, color: Color, label: String, obstructed: bool 
 	_canvas.draw_colored_polygon(shape, color)
 	var tiles := roundi(_player.global_position.distance_to(target) / TerrainTiles.TILE_SIZE)
 	var font := UITheme.body_bold()
-	var words := "%s  %d" % [label, tiles]
+	var words := "%s  %d" % [label, tiles] if show_distance else label
 	var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 	var text_at := at - dir * 26.0 - Vector2(width / 2.0, -4.0)
 	text_at.x = clampf(text_at.x, 6.0, view.x - width - 6.0)

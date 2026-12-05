@@ -506,6 +506,7 @@ func enter_rift(rift_seed: int, level: int, boss_id: String, affixes: Array[Stri
 	var run := RiftRun.new()
 	run.setup(rift, _player, self, rifts)
 	run.level = level
+	run.boss_id = boss_id
 	run.affixes = affixes
 	run.limit = HeartRift.time_limit(rects.size())
 	var options := CAVE_MONSTERS.filter(func(id: String) -> bool: return EnemyDB.ENEMIES[id]["min_level"] <= level + 3)
@@ -644,7 +645,7 @@ func _spawn_wave_boss() -> void:
 		if room == null:
 			return
 		Events.boss_defeated.emit(boss_id)
-		for saved: Dictionary in BossDB.drops(boss_id, level + 2):
+		for saved: Dictionary in BossDB.drops(boss_id, level + 2, _player):
 			var item := Item.from_dict(saved)
 			if item:
 				_loot.drop_item(item, _enemy.global_position + Vector2(randf_range(-40, 40), randf_range(-30, 30)))

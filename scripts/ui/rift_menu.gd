@@ -64,7 +64,8 @@ func refresh() -> void:
 	stats.add_theme_constant_override("separation", 40)
 	_body.add_child(stats)
 	for pair: Array in [["Depth", str(rifts.depth)], ["Monster level", str(level)], ["Time to beat", "about " + RaceCourse.clock_text(HeartRift.time_limit(5))],
-			["Best this week", RaceCourse.clock_text(rifts.best_this_week()) if rifts.best_this_week() >= 0.0 else "-"]]:
+			["Best this week", RaceCourse.clock_text(rifts.best_this_week()) if rifts.best_this_week() >= 0.0 else "-"],
+			["Depth best", RaceCourse.clock_text(rifts.best_at_depth(rifts.depth)) if rifts.best_at_depth(rifts.depth) >= 0.0 else "-"]]:
 		var cell := VBoxContainer.new()
 		cell.add_theme_constant_override("separation", 0)
 		stats.add_child(cell)

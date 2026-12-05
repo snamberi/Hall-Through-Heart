@@ -137,6 +137,8 @@ var _bow_release_aim := Vector2.ZERO
 var _practice_dummy: Enemy
 ## status id -> {"time", "power", "tick"} for damage over time on the player.
 var _afflictions: Dictionary = {}
+var _hazard_statuses: Dictionary = {}
+var boss_rewards := BossRewards.new()
 ## Seconds until the Unbreakable talent can save the player again.
 var _unbreakable_left := 0.0
 ## Parry: a short window in which a blow is turned aside and its attacker
@@ -224,6 +226,7 @@ const BOAT_SPEED := 1.35
 
 func _ready() -> void:
 	SaveGame.register("character", self)
+	inventory.item_added.connect(boss_rewards.remember_piece)
 	health.healed.connect(_show_healing)
 	if not SaveGame.get_section("character").has("appearance"):
 		# A new world: the look and the class chosen when it was made.
@@ -1259,6 +1262,7 @@ func _die() -> void:
 	camera.offset = Vector2.ZERO
 	gather_target = null
 	_afflictions.clear()
+	_hazard_statuses.clear()
 	buffs.clear_all()
 	_visual.modulate.a = 1.0
 	_animator.play_death()
@@ -1268,7 +1272,18 @@ func _die() -> void:
 
 
 ## Burn, poison, and bleed tick here; they ignore armour and dodging.
+func offer_hazard_status(id: String, duration: float, power: float) -> void:
+	var current: Vector2 = _hazard_statuses.get(id, Vector2.ZERO)
+	if power > current.x or (is_equal_approx(power, current.x) and duration > current.y):
+		_hazard_statuses[id] = Vector2(power, duration)
+
+
 func _process_afflictions(delta: float) -> void:
+	for id: String in _hazard_statuses:
+		var effect: Vector2 = _hazard_statuses[id]
+		if effect.x >= float(_afflictions.get(id, {}).get("power", 0.0)):
+			apply_status(id, effect.y, effect.x)
+	_hazard_statuses.clear()
 	for id: String in _afflictions.keys():
 		var affliction: Dictionary = _afflictions[id]
 		affliction["time"] -= delta
@@ -1450,7 +1465,7 @@ func take_up_magic(school: String) -> String:
 
 
 func save_data() -> Dictionary:
-	return {"evolution_path": evolution_path, "evolution_stage": evolution_stage, "magic_school": magic_school, "magic_schools": magic_schools.duplicate(), "class_id": class_id, "second_class": second_class, "show_helmet": show_helmet, "class_chosen_at": class_chosen_at, "class_ranks": class_ranks.duplicate(), "class_level": class_level, "class_xp": class_xp, "appearance": appearance.duplicate(), "flight_unlocked": flight_unlocked, "pinned_recipe": pinned_recipe}
+	return {"evolution_path": evolution_path, "evolution_stage": evolution_stage, "magic_school": magic_school, "magic_schools": magic_schools.duplicate(), "class_id": class_id, "second_class": second_class, "show_helmet": show_helmet, "class_chosen_at": class_chosen_at, "class_ranks": class_ranks.duplicate(), "class_level": class_level, "class_xp": class_xp, "appearance": appearance.duplicate(), "flight_unlocked": flight_unlocked, "pinned_recipe": pinned_recipe, "boss_rewards": boss_rewards.save_data()}
 
 
 ## Sleeps on a bedroll till morning, if it is night and no monster is
@@ -1645,6 +1660,7 @@ func set_appearance(changes: Dictionary) -> void:
 
 
 func load_data(data: Dictionary) -> void:
+	boss_rewards.load_data(data.get("boss_rewards", {}))
 	flight_unlocked = bool(data.get("flight_unlocked", false))
 	pinned_recipe = str(data.get("pinned_recipe", ""))
 	class_id = str(data.get("class_id", class_id))

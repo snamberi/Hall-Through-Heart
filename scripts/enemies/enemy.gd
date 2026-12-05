@@ -153,6 +153,8 @@ var _data: Dictionary
 var _attack: Dictionary
 var _traits: Array = []
 var _state_time_left := 0.0
+var _elite_heavy_left := 0.0
+var _elite_retry_left := 0.0
 var _direction := Vector2.ZERO
 var _has_hit := false
 var _flash_tween: Tween
@@ -255,6 +257,7 @@ var _resisted_hits: Dictionary = {}
 ## Where the copy is heading, and when it last heard.
 var _net_goal := Vector2.INF
 var _net_heard := 0.0
+var _net_charge_left := 0.0
 ## Its rank's outline and the way it dies (MonsterLook).
 var _look: ShaderMaterial
 
@@ -466,6 +469,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_combat_clock += delta
 	_state_time_left = maxf(_state_time_left - delta, 0.0)
+	_elite_heavy_left = maxf(_elite_heavy_left - delta, 0.0)
+	_elite_retry_left = maxf(_elite_retry_left - delta, 0.0)
 	revive_shield = maxf(revive_shield - delta, 0.0)
 	_since_hurt += delta
 	_stagger_cooldown = maxf(_stagger_cooldown - delta, 0.0)
@@ -1270,9 +1275,7 @@ func _strike(has_target: bool) -> void:
 		"slam", "cloud":
 			_blast()
 			if _attack["kind"] == "cloud":
-				HazardZone.spawn(get_parent(), global_position, target, _attack["radius"], _attack["linger"], _attack["color"], _attack["status"], _current_damage())
-				if SharedWorld.current:
-					SharedWorld.current.share_strike(self, {"k": "cloud", "r": _attack["radius"], "l": _attack["linger"], "c": _attack["color"], "st": _attack["status"]})
+				_spawn_ground_hazard(global_position, _attack["radius"], _attack["linger"], _attack["color"], _attack["status"], _current_damage())
 			_enter(State.RECOVER, _attack["recover"])
 		"explode":
 			_blast()
@@ -1420,6 +1423,9 @@ func _pursue(to_target: Vector2, distance: float, delta: float) -> void:
 	var close_enough := distance <= float(_attack["range"]) * 0.9 if shooter else _in_attack_range(distance)
 	var mask := TerrainTiles.WALL_COLLISION if shooter else collision_mask
 	if close_enough and not _backing_up and not _flanking and not _holding_position and _clear_line(global_position, target.global_position, mask):
+		if _wait_for_elite_attack():
+			velocity = Vector2.ZERO
+			return
 		_chase_time = 0.0
 		_reset_pursuit()
 		_enter(State.WINDUP, windup_time)
@@ -1443,6 +1449,39 @@ func _pursue(to_target: Vector2, distance: float, delta: float) -> void:
 	var push := Vector2.ZERO if _holding_position else _chase_push.limit_length(pace * (0.4 if _chase_waypoints.is_empty() else 0.12))
 	velocity = (heading * pace + push) * _ground_speed
 	_try_blink(delta, to_target, distance)
+
+
+func _is_elite_heavy() -> bool:
+	return rank in [Rank.ELITE, Rank.CHAMPION] and (is_area_attack() or _attack["kind"] in ["charge", "spit", "pounce", "combo"])
+
+
+func _wait_for_elite_attack() -> bool:
+	if not _is_elite_heavy():
+		return false
+	if _elite_retry_left > 0.0:
+		return true
+	for other: Node in get_tree().get_nodes_in_group("enemies"):
+		var ally := other as Enemy
+		if ally == self or ally.target != target or not ally._is_elite_heavy() or ally.state == State.DEAD:
+			continue
+		if ally.global_position.distance_squared_to(global_position) > 330.0 * 330.0:
+			continue
+		if ally._elite_heavy_left > 0.0 or ally.state in [State.WINDUP, State.LUNGE]:
+			_elite_retry_left = 0.18
+			return true
+	_elite_heavy_left = windup_time + 0.45
+	return false
+
+
+func incoming_charge_seconds(at: Vector2) -> float:
+	if dormant or state in [State.DEAD, State.STAGGER]:
+		return INF
+	if brain:
+		var left := _net_charge_left if net_puppet else brain.charge_left()
+		return EnemyProjectile.approach_time(at - global_position, velocity, body_radius + 20.0, left)
+	if _attack["kind"] == "charge" and state == State.LUNGE and not _has_hit:
+		return EnemyProjectile.approach_time(at - global_position, velocity, body_radius + 13.0, _state_time_left)
+	return INF
 
 
 func _is_shooter() -> bool:
@@ -1599,7 +1638,7 @@ func _update_modifiers(delta: float) -> void:
 		_molten_left -= delta
 		if _molten_left <= 0.0:
 			_molten_left = 0.7
-			HazardZone.spawn(get_parent(), global_position, target, 34.0, 3.0, MODIFIERS["molten"]["color"], {"status": "burn", "duration": 2.0, "power": 0.25}, _damage * 0.5)
+			_spawn_ground_hazard(global_position, 34.0, 3.0, MODIFIERS["molten"]["color"], {"status": "burn", "duration": 2.0, "power": 0.25}, _damage * 0.5, brain != null)
 	if "summoner" in modifiers and has_target and state == State.CHASE:
 		_summon_left -= delta
 		if _summon_left <= 0.0 and _minions < SUMMON_LIMIT:
@@ -1637,6 +1676,15 @@ func _sound_life(delta: float) -> void:
 			_stride = 0.0
 			_voice("step", -17.0 if rank < Rank.MINIBOSS else -9.0)
 			Footsteps.print_for(enemy_id, global_position, velocity)
+
+
+func _spawn_ground_hazard(at: Vector2, radius: float, duration: float, color: Color, status: Dictionary, damage: float, share: bool = true) -> void:
+	var zone := HazardZone.spawn(get_parent(), at, target, radius, duration, color, status, damage)
+	if brain:
+		brain.track_hazard(zone)
+	if share and SharedWorld.current:
+		SharedWorld.current.share_strike(self, {"k": "cloud", "p": at, "r": radius, "l": duration, "c": color,
+			"st": status, "dmg": damage, "boss_source": net_id if brain else 0})
 
 
 func _death_effects() -> void:
@@ -2128,7 +2176,7 @@ func net_spec() -> Dictionary:
 func net_state() -> Array:
 	return [net_id, snappedf(global_position.x, 0.1), snappedf(global_position.y, 0.1), roundf(velocity.x), roundf(velocity.y), int(state),
 		snappedf(_state_time_left, 0.01), snappedf(health.current, 0.1), snappedf(health.max_health, 0.1), signf(_visual.scale.x),
-		snappedf(shield, 0.1), snappedf(_direction.x, 0.01), snappedf(_direction.y, 0.01)]
+		snappedf(shield, 0.1), snappedf(_direction.x, 0.01), snappedf(_direction.y, 0.01), snappedf(brain.charge_left(), 0.01) if brain else 0.0]
 
 
 ## Everything a game needs to take over running it.
@@ -2163,10 +2211,12 @@ func hear_state(line: Array) -> void:
 		_visual.scale.x = absf(_visual.scale.x) * float(line[9])
 	shield = float(line[10])
 	_direction = Vector2(float(line[11]), float(line[12]))
+	_net_charge_left = float(line[13]) if line.size() > 13 else 0.0
 	_net_heard = Time.get_ticks_msec() / 1000.0
 
 
 func _puppet_step(delta: float) -> void:
+	_net_charge_left = maxf(_net_charge_left - delta, 0.0)
 	if state == State.DEAD:
 		return
 	_state_time_left = maxf(_state_time_left - delta, 0.0)

@@ -152,11 +152,11 @@ static func make_unique(level: int, item_id: String = "") -> Item:
 
 
 ## A piece of a named set at Epic power. Leave set_id empty for any set.
-static func make_set_piece(level: int, set_id: String = "") -> Item:
+static func make_set_piece(level: int, set_id: String = "", piece_id: String = "") -> Item:
 	var sets: Array = ItemDB.ITEM_SETS.keys()
 	var chosen: String = set_id if set_id != "" else sets[randi() % sets.size()]
 	var pieces: Array = ItemDB.ITEM_SETS[chosen]["pieces"]
-	var item := make_equipment(level, 3, pieces[randi() % pieces.size()])
+	var item := make_equipment(level, 3, piece_id if piece_id in pieces else str(pieces.pick_random()))
 	item.set_id = chosen
 	return item
 

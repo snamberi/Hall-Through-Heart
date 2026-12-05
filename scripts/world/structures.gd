@@ -866,7 +866,7 @@ func _build_boss(cell: Vector2i, key: String, level: int, random: RandomNumberGe
 		var now: int = (get_parent().get_node("DayNight") as DayNight).day
 		boss_days[key] = now
 		var chest_key := "%s:%d" % [key, now]
-		var chest := _chest(cell, chest_key, level, 3.0, BossDB.drops(boss_id, level + 3))
+		var chest := _chest(cell, chest_key, level, 3.0, BossDB.drops(boss_id, level + 3, _player))
 		add_child(chest)
 		placed.append(chest)
 		LightPillar.spawn(get_parent(), _at(cell), data["color"])

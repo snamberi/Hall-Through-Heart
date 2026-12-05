@@ -277,9 +277,10 @@ func share_strike(enemy: Enemy, shape: Dictionary) -> void:
 	var effects: Array = [enemy._data.get("touch", {}), enemy._attack.get("status", {}) if not enemy._attack["kind"] in ["shoot", "spit"] else {}]
 	for modifier in enemy.modifiers:
 		effects.append(Enemy.MODIFIERS[modifier].get("touch", {}))
-	shape["p"] = enemy.global_position
+	shape.get_or_add("p", enemy.global_position)
+	shape["enemy"] = enemy.net_id
 	shape["d"] = enemy._direction
-	shape["dmg"] = enemy._current_damage()
+	shape.get_or_add("dmg", enemy._current_damage())
 	shape["lv"] = enemy.level
 	shape["el"] = Elements.attack_element(enemy.enemy_id)
 	shape["fx"] = effects.filter(func(effect: Variant) -> bool: return effect is Dictionary and not (effect as Dictionary).is_empty())
@@ -287,11 +288,11 @@ func share_strike(enemy: Enemy, shape: Dictionary) -> void:
 	Net.sync_near("sk", shape, enemy.global_position, instance_key())
 
 
-func share_shot(enemy: Enemy, at: Vector2, direction: Vector2, speed: float, damage: float, attack: Dictionary) -> void:
+func share_shot(enemy: Enemy, at: Vector2, direction: Vector2, speed: float, damage: float, attack: Dictionary, heavy: bool = false) -> void:
 	if enemy.net_puppet or enemy.net_id == 0:
 		return
 	Net.sync_near("sp", {"p": at, "d": direction, "s": speed, "dmg": damage, "lv": enemy.level, "st": attack.get("status", {}),
-		"spr": int(attack["sprite"]), "col": attack.get("color", Color.WHITE), "el": Elements.attack_element(enemy.enemy_id)}, at, instance_key())
+		"spr": int(attack["sprite"]), "col": attack.get("color", Color.WHITE), "el": Elements.attack_element(enemy.enemy_id), "heavy": heavy}, at, instance_key())
 
 
 ## This player's arrow or bolt: seen flying in the others' games.
@@ -325,7 +326,17 @@ func _feel_strike(shape: Dictionary) -> void:
 		"cloud":
 			# The cloud hurts this game's player by itself if they stand in it.
 			var status: Dictionary = shape.get("st", {}) if shape.get("st") is Dictionary else {}
-			HazardZone.spawn(_spawner, at, _player, reach, float(shape.get("l", 4.0)), color, status, float(shape.get("dmg", 5.0)))
+			var zone := HazardZone.spawn(_spawner, at, _player, reach, float(shape.get("l", 4.0)), color, status, float(shape.get("dmg", 5.0)))
+			var source := int(shape.get("boss_source", 0))
+			if source != 0:
+				zone.set_meta("boss_source", source)
+				zone.add_to_group("remote_boss_hazards")
+			return
+		"retire_clouds":
+			var source := int(shape.get("enemy", 0))
+			for zone: HazardZone in get_tree().get_nodes_in_group("remote_boss_hazards"):
+				if int(zone.get_meta("boss_source", 0)) == source:
+					zone.retire()
 			return
 	if not hit or _player.is_dead():
 		return
@@ -576,7 +587,7 @@ func _on_msg(kind: String, data: Variant, from: int) -> void:
 		"sp":
 			EnemyProjectile.fire_copy(_spawner, message.get("p", Vector2.ZERO), message.get("d", Vector2.RIGHT), _player, float(message.get("s", 400.0)),
 				float(message.get("dmg", 5.0)), int(message.get("lv", 1)), message.get("st", {}) if message.get("st") is Dictionary else {},
-				int(message.get("spr", 0)), message.get("col", Color.WHITE), str(message.get("el", "")))
+				int(message.get("spr", 0)), message.get("col", Color.WHITE), str(message.get("el", "")), bool(message.get("heavy", false)))
 		"pp":
 			Projectile.fire_copy(_player.get_parent(), message.get("p", Vector2.ZERO), message.get("d", Vector2.RIGHT), message.get("c", {}) if message.get("c") is Dictionary else {})
 		"lspec":

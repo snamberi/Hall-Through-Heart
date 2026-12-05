@@ -43,6 +43,7 @@ const LEVELS_PER_DEPTH := 2
 var depth := 1
 ## Week number -> best time that week.
 var best: Dictionary = {}
+var best_depths: Dictionary = {}
 var clears := 0
 var timed_clears := 0
 
@@ -107,9 +108,16 @@ func best_this_week() -> float:
 	return float(best.get(str(week()), -1.0))
 
 
+func best_at_depth(at: int) -> float:
+	return float(best_depths.get(str(at), -1.0))
+
+
 ## Notes a cleared rift: deeper if timed. Returns the shards earned.
 func record(seconds: float, timed: bool) -> int:
 	clears += 1
+	var previous := best_at_depth(depth)
+	if previous < 0.0 or seconds < previous:
+		best_depths[str(depth)] = seconds
 	var key := str(week())
 	if not best.has(key) or seconds < float(best[key]):
 		best[key] = seconds
@@ -131,11 +139,12 @@ func fall_back() -> void:
 
 
 func save_data() -> Dictionary:
-	return {"depth": depth, "best": best.duplicate(), "clears": clears, "timed": timed_clears}
+	return {"depth": depth, "best": best.duplicate(), "best_depths": best_depths.duplicate(), "clears": clears, "timed": timed_clears}
 
 
 func load_data(data: Dictionary) -> void:
 	depth = maxi(int(data.get("depth", 1)), 1)
 	best = data.get("best", {}).duplicate()
+	best_depths = data.get("best_depths", {}).duplicate()
 	clears = int(data.get("clears", 0))
 	timed_clears = int(data.get("timed", 0))
