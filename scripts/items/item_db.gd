@@ -377,6 +377,8 @@ const ITEMS := {
 	"garnet_4": {"name": "Flawless Garnet", "icon": 59, "tint": Color("f07030"), "gem": "garnet", "grade": 4, "material_rarity": 3, "value": 200, "text": "A gem for a socket."},
 	"garnet_5": {"name": "Perfect Garnet", "icon": 59, "tint": Color("f07030"), "gem": "garnet", "grade": 5, "material_rarity": 4, "value": 600, "text": "A gem for a socket."},
 	# --- armor
+	"wooden_buckler": {"name": "Wooden Buckler", "icon": 5, "slot": "off_hand", "drop_weight": 0.0, "armor": 3.0,
+		"tint": Color("bd9872"), "text": "A light wooden shield for a free hand."},
 	"shield": {"name": "Shield", "icon": 5, "slot": "off_hand", "tiered": true, "drop_weight": 6.0, "armor": 8.0},
 	"helmet": {"name": "Helm", "icon": 6, "slot": "helmet", "tiered": true, "drop_weight": 8.0, "armor": 4.0},
 	"chestplate": {"name": "Chestplate", "icon": 7, "slot": "chest", "tiered": true, "drop_weight": 8.0, "armor": 8.0},

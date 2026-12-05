@@ -263,6 +263,7 @@ func harvest(player: Player, perfects := 0) -> void:
 		var item := Item.create_rolled(item_id, count, luck)
 		if player.inventory.add(item):
 			Events.pickup_noted.emit(item.display_name(), count, item.tint().lightened(0.3))
+			player.leveling.add_xp(2 + maxi(int(_data.get("level", 1)), 1), "gathering")
 			Events.resource_gathered.emit({"resource": resource_id, "item": item_id, "count": count, "kind": kind()})
 		else:
 			player.pickup_full_feedback()

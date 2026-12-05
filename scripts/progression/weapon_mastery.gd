@@ -60,6 +60,8 @@ const COMBO_DAMAGE := 1.6
 const MAX_DAMAGE_BONUS := 0.15
 const XP_PER_DAMAGE := 0.05
 const XP_PER_KILL := 15.0
+const FAMILIARITY_CAP := 15
+const FAMILIARITY_SHARE := 0.25
 
 ## Weapon key -> level and progress. A key is an item id, "unarmed" (the
 ## bare hands and combat styles) or "magic" (the magic hand).
@@ -150,9 +152,22 @@ func best_of_kind(kind: String) -> int:
 	return best
 
 
+func seed_weapon(key: String) -> void:
+	if levels.has(key) or not ItemDB.ITEMS.has(key) or not ItemDB.ITEMS[key].has("weapon"):
+		return
+	var kind := kind_of(key)
+	var inherited := mini(1 + floori((best_of_kind(kind) - 1) * FAMILIARITY_SHARE), FAMILIARITY_CAP)
+	if inherited <= level_of(key):
+		return
+	levels[key] = inherited
+	xp[key] = 0.0
+	SaveGame.request_save()
+
+
 func add_xp(key: String, amount: float) -> void:
 	if is_kind(key) or amount <= 0.0:
 		return
+	seed_weapon(key)
 	if not levels.has(key):
 		levels[key] = level_of(key)
 		xp[key] = 0.0

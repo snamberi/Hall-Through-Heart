@@ -587,7 +587,8 @@ func _reward(quest: Dictionary) -> void:
 		else:
 			item = Item.create(entry[0], entry[1])
 		given.append(item)
-		_player.inventory.add(item)
+		if not _player.inventory.add(item):
+			_player.get_parent().get_node("Loot").drop_item(item, _player.global_position)
 	rewarded.emit(quest, given)
 	Events.rewards_given.emit("QUEST COMPLETE", quest["title"], int(rewards["xp"]), int(rewards["gold"]), given)
 

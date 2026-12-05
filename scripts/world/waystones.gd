@@ -68,7 +68,13 @@ func fee(key: String) -> int:
 	if is_waygate(key) and is_waygate(current):
 		return 0
 	var from := _world.world_to_cell(_player.global_position)
-	return 5 + roundi(Vector2(cell_of(key) - from).length() / 25.0)
+	return fare_for_distance(Vector2(cell_of(key) - from).length())
+
+
+static func fare_for_distance(distance: float) -> int:
+	const FULL_RATE_DISTANCE := 250.0
+	var beyond := maxf(distance - FULL_RATE_DISTANCE, 0.0)
+	return 5 + roundi(minf(distance, FULL_RATE_DISTANCE) / 25.0 + beyond / 55.0)
 
 
 func travel(key: String) -> String:

@@ -12,6 +12,7 @@ var level := 1
 var mods: Array[Dictionary] = []
 ## Blacksmith upgrade level; each adds ItemDB.UPGRADE_POWER to base power.
 var upgrade := 0
+var upgrade_metals: Dictionary = {}
 ## The enchantment on this item: one modifier {"stat", "kind", "value"}, or empty.
 var enchant: Dictionary = {}
 ## Gem ids set into this item; "" is an empty socket.
@@ -80,6 +81,11 @@ static func from_dict(data: Dictionary) -> Item:
 		item.rarity = int(ItemDB.ITEMS[item_id].get("material_rarity", 0))
 	item.level = maxi(int(data.get("level", 1)), 1)
 	item.upgrade = maxi(int(data.get("upgrade", 0)), 0)
+	var saved_metals: Variant = data.get("upgrade_metals", {})
+	if saved_metals is Dictionary:
+		for metal: String in saved_metals:
+			if metal in ItemDB.TIER_INGOTS.values() and int(saved_metals[metal]) > 0:
+				item.upgrade_metals[metal] = int(saved_metals[metal])
 	var saved_enchant: Variant = data.get("enchant", {})
 	if saved_enchant is Dictionary and saved_enchant.has("stat") and saved_enchant.has("value"):
 		item.enchant = {
@@ -133,6 +139,8 @@ func to_dict() -> Dictionary:
 			plain["junk"] = true
 		return plain
 	var data := {"id": id, "rarity": rarity, "level": level, "upgrade": upgrade, "mods": mods.duplicate(true), "enchant": enchant.duplicate()}
+	if not upgrade_metals.is_empty():
+		data["upgrade_metals"] = upgrade_metals.duplicate()
 	if not sockets.is_empty():
 		data["sockets"] = sockets.duplicate()
 	if set_id != "":

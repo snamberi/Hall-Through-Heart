@@ -485,7 +485,7 @@ func _fill_trade_page(trades: Node) -> void:
 		var have := player.inventory.gold if gold_order else player.inventory.count_of(order["item"])
 		var what := "Invest %d gold" % int(order["count"]) if gold_order else "%d %s" % [int(order["count"]), ItemDB.ITEMS[order["item"]]["name"]]
 		words.add_child(UITheme.strong("%s  ·  %s" % [TRADES.LIST[order["trade"]]["name"], what], 15))
-		words.add_child(UITheme.label("Done" if order["done"] else "You have %d  ·  pays %d XP%s" % [have, int(order["xp"]), ("" if gold_order else ", %d gold" % int(order["gold"]))], 13, UITheme.DIM))
+		words.add_child(UITheme.label("Done" if order["done"] else "You have %d  ·  pays %d XP%s" % [have, int(trades.order_xp(order)), ("" if gold_order else ", %d gold" % int(order["gold"])) + ("  ·  First-order bonus" if trades.first_order(order["trade"]) else "")], 13, UITheme.DIM))
 		if not order["done"]:
 			var hand := UITheme.button("Hand in", func() -> void:
 				if trades.fill(index):

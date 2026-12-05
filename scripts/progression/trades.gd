@@ -132,6 +132,7 @@ var xp: Dictionary = {}
 ## Today's work orders: [{"trade", "item", "count", "xp", "gold", "done"}], and the day they came.
 var orders: Array = []
 var orders_day := -1
+var first_orders: Dictionary = {}
 var _player: Player
 
 
@@ -337,6 +338,21 @@ func can_fill(index: int) -> bool:
 	return _player.inventory.count_of(order["item"]) >= int(order["count"])
 
 
+func first_order(id: String) -> bool:
+	return not first_orders.has(id)
+
+
+func order_xp(order: Dictionary) -> float:
+	var ordinary := float(order["xp"])
+	var id: String = order["trade"]
+	if not first_order(id):
+		return ordinary
+	var early_levels := -float(xp.get(id, 0.0))
+	for from_level in range(maxi(level(id), 1), 4):
+		early_levels += xp_required(from_level)
+	return maxf(ordinary * 2.0, early_levels)
+
+
 ## Hands an order in: the goods go, experience and gold come.
 func fill(index: int) -> bool:
 	if not can_fill(index):
@@ -346,20 +362,23 @@ func fill(index: int) -> bool:
 		_player.inventory.add_gold(-int(order["count"]))
 	elif not _player.inventory.take(order["item"], int(order["count"])):
 		return false
+	var first := first_order(order["trade"])
+	var paid_xp := order_xp(order)
+	first_orders[order["trade"]] = true
 	order["done"] = true
 	if order["item"] != "gold":
 		_player.inventory.add_gold(int(order["gold"]))
-	practice(order["trade"], float(order["xp"]))
+	practice(order["trade"], paid_xp)
 	_player.inventory.changed.emit()
 	Events.codex_event.emit("work_orders", 1)
-	Events.announcement.emit("WORK ORDER DONE", "+%d %s XP%s" % [int(order["xp"]), LIST[order["trade"]]["name"], ("  ·  +%d gold" % int(order["gold"])) if order["item"] != "gold" else ""])
+	Events.announcement.emit("FIRST WORK ORDER DONE" if first else "WORK ORDER DONE", "+%d %s XP%s" % [int(paid_xp), LIST[order["trade"]]["name"], ("  ·  +%d gold" % int(order["gold"])) if order["item"] != "gold" else ""])
 	changed.emit()
 	SaveGame.request_save()
 	return true
 
 
 func save_data() -> Dictionary:
-	return {"main": main, "sides": sides.duplicate(), "levels": levels.duplicate(), "xp": xp.duplicate(), "orders": orders.duplicate(true), "orders_day": orders_day}
+	return {"main": main, "sides": sides.duplicate(), "levels": levels.duplicate(), "xp": xp.duplicate(), "orders": orders.duplicate(true), "orders_day": orders_day, "first_orders": first_orders.duplicate()}
 
 
 func load_data(data: Dictionary) -> void:
@@ -371,6 +390,11 @@ func load_data(data: Dictionary) -> void:
 	xp = (data.get("xp", {}) as Dictionary).duplicate()
 	orders = (data.get("orders", []) as Array).duplicate(true) if data.get("orders") is Array else []
 	orders_day = int(data.get("orders_day", -1))
+	first_orders = data.get("first_orders", {}).duplicate()
+	if not data.has("first_orders"):
+		for order: Dictionary in orders:
+			if order.get("done", false):
+				first_orders[order["trade"]] = true
 	_apply()
 	changed.emit()
 

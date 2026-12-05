@@ -71,6 +71,14 @@ func learn(id: String) -> bool:
 	return true
 
 
+func reset() -> void:
+	_leveling.talent_points += spent_points()
+	ranks.clear()
+	_apply()
+	changed.emit()
+	SaveGame.request_save()
+
+
 func save_data() -> Dictionary:
 	return {"ranks": ranks.duplicate()}
 

@@ -824,6 +824,9 @@ func _costs(item: Item) -> String:
 	if item.is_upgradable() and item.upgrade < ItemDB.MAX_UPGRADE:
 		var cost := Crafting.upgrade_cost(item)
 		parts.append("Upgrade: %d %s, %d gold" % [cost["ingots"], ItemDB.ITEMS[cost["ingot"]]["name"], cost["gold"]])
+		var tier_comparison := Crafting.next_tier_comparison(item)
+		if tier_comparison != "":
+			parts.append(tier_comparison)
 	var enchant := Crafting.enchant_cost(item)
 	parts.append("Enchant: %d dust, %d essence" % [enchant["dust"], enchant["essence"]])
 	return "\n".join(parts)

@@ -295,6 +295,20 @@ def shield():
     return icon
 
 
+@item("wooden_buckler")
+def wooden_buckler():
+    icon = Icon()
+    rim = ramp(DARK_IRON)
+    planks = ramp(WOOD)
+    icon.ellipse((3, 3, 29, 29), rim)
+    icon.ellipse((6, 6, 26, 26), planks)
+    icon.line([(11, 8), (11, 24)], 1, ramp(DARK_LEATHER))
+    icon.line([(20, 8), (20, 24)], 1, ramp(DARK_LEATHER))
+    icon.ellipse((12, 12, 21, 21), ramp(IRON))
+    _dots(icon, [(16, 5), (5, 16), (27, 16), (16, 27), (15, 14)], rim[0])
+    return icon
+
+
 # ----------------------------------------------------------------- jewellery
 
 @item("ring")

@@ -354,7 +354,7 @@ func _card(entry: Dictionary) -> Button:
 	name_label.clip_text = true
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	words.add_child(name_label)
-	var kind := "%s  ·  level %d" % [ItemDB.RARITIES[item.rarity]["name"], item.level] if item.is_equipment() else ("Always in stock" if entry["endless"] else "Only one")
+	var kind := "%s  ·  level %d" % [ItemDB.RARITIES[item.rarity]["name"], item.level] if item.is_equipment() else ("Always in stock" if entry["endless"] else "Bundle of %d" % item.count if item.count > 1 else "Only one")
 	var duplicate: bool = not entry.get("back", false) and _already_owns(item)
 	if entry.get("back", false):
 		kind = "You sold this" + ("  ·  x%d" % item.count if item.count > 1 else "")

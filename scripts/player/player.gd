@@ -188,6 +188,7 @@ var pinned_recipe := "":
 		pinned_recipe = value
 		pinned_changed.emit()
 signal pinned_changed
+var early_respec_used := false
 ## Standing with merchants (see Trade).
 var trade: Trade
 ## Saddle, barding and race records (see Stable).
@@ -1465,7 +1466,7 @@ func take_up_magic(school: String) -> String:
 
 
 func save_data() -> Dictionary:
-	return {"evolution_path": evolution_path, "evolution_stage": evolution_stage, "magic_school": magic_school, "magic_schools": magic_schools.duplicate(), "class_id": class_id, "second_class": second_class, "show_helmet": show_helmet, "class_chosen_at": class_chosen_at, "class_ranks": class_ranks.duplicate(), "class_level": class_level, "class_xp": class_xp, "appearance": appearance.duplicate(), "flight_unlocked": flight_unlocked, "pinned_recipe": pinned_recipe, "boss_rewards": boss_rewards.save_data()}
+	return {"evolution_path": evolution_path, "evolution_stage": evolution_stage, "magic_school": magic_school, "magic_schools": magic_schools.duplicate(), "class_id": class_id, "second_class": second_class, "show_helmet": show_helmet, "class_chosen_at": class_chosen_at, "class_ranks": class_ranks.duplicate(), "class_level": class_level, "class_xp": class_xp, "appearance": appearance.duplicate(), "flight_unlocked": flight_unlocked, "pinned_recipe": pinned_recipe, "boss_rewards": boss_rewards.save_data(), "early_respec_used": early_respec_used}
 
 
 ## Sleeps on a bedroll till morning, if it is night and no monster is
@@ -1661,6 +1662,7 @@ func set_appearance(changes: Dictionary) -> void:
 
 func load_data(data: Dictionary) -> void:
 	boss_rewards.load_data(data.get("boss_rewards", {}))
+	early_respec_used = bool(data.get("early_respec_used", false))
 	flight_unlocked = bool(data.get("flight_unlocked", false))
 	pinned_recipe = str(data.get("pinned_recipe", ""))
 	class_id = str(data.get("class_id", class_id))
@@ -2080,6 +2082,7 @@ func _on_equipment_changed() -> void:
 		stats.set_modifiers_quietly("combat_style", {})
 	_animator.update_equipment(equipment, show_helmet)
 	stats.weapon_type = weapon_type
+	mastery.seed_weapon(mastery_key())
 	stats.mastery_key = mastery_key()
 	stats.set_modifiers_quietly("mastery_passive", mastery.passive_modifiers(mastery_key()))
 	stats.set_modifiers("equipment", equipment.modifiers())

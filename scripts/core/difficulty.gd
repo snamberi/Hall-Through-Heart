@@ -5,7 +5,7 @@ extends RefCounted
 
 const LEVELS: Array[String] = ["peaceful", "easy", "normal", "hard", "insane"]
 const DATA := {
-	"peaceful": {"name": "Peaceful", "text": "Monsters keep to themselves unless you strike first, and barely hurt. Dying costs nothing.",
+	"peaceful": {"name": "Peaceful", "text": "Monsters keep to themselves unless you strike first, and barely hurt. Quests, gathering and exploration give full XP. Dying costs nothing.",
 		"damage": 0.25, "health": 0.5, "speed": 0.9, "elites": 0.4, "xp": 0.75, "loot": 1.0, "death_loss": 0.0, "passive": true},
 	"easy": {"name": "Easy", "text": "Gentler monsters and a light penalty for dying.",
 		"damage": 0.6, "health": 0.75, "speed": 0.95, "elites": 0.7, "xp": 0.9, "loot": 1.0, "death_loss": 0.1, "passive": false},
