@@ -39,7 +39,8 @@ static func fire(player: Player, direction: Vector2, config: Dictionary, multipl
 		config = config.duplicate()
 		config["speed"] = float(config.get("speed", 600.0)) * aim
 		config["range"] = float(config.get("range", 520.0)) * aim
-	projectile._config = config
+	projectile._config = config.duplicate()
+	projectile._config["weapon_type"] = player.weapon_type
 	projectile._multiplier = multiplier
 	projectile.position = player.global_position + Vector2(0, -14) + direction * 18.0
 	projectile.z_index = 30
@@ -87,7 +88,7 @@ func _physics_process(delta: float) -> void:
 			if not _config.get("pierce", false):
 				_finish()
 				return
-	for node in get_tree().get_nodes_in_group("enemies"):
+	for node in get_tree().get_nodes_in_group("combat_targets"):
 		var enemy := node as Enemy
 		if enemy == null or enemy in _hit:
 			continue
@@ -109,7 +110,7 @@ func _physics_process(delta: float) -> void:
 
 func _strike(enemy: Enemy) -> void:
 	_hit.append(enemy)
-	_player.hit_enemy(enemy, _multiplier, _direction * _config.get("knockback", 200.0))
+	_player.hit_enemy(enemy, _multiplier, _direction * _config.get("knockback", 200.0), _config)
 	_apply_status(enemy)
 
 
@@ -120,7 +121,7 @@ func _apply_status(enemy: Enemy) -> void:
 	var power: float = effect["power"]
 	if effect["status"] != "chill":
 		power *= _player.stats.get_stat("physical_damage") * _multiplier
-	enemy.apply_status(effect["status"], effect["duration"], power, _player.weapon_type)
+	enemy.apply_status(effect["status"], effect["duration"], power, _config["weapon_type"])
 
 
 func _finish() -> void:

@@ -62,7 +62,8 @@ func summon(spec: Dictionary, colour: Color) -> void:
 		minion.position = _player.global_position + Vector2.from_angle(TAU * i / maxf(float(spec.get("count", 1)), 1.0) + randf()) * randf_range(40.0, 70.0)
 		_player.get_parent().add_child(minion)
 		minions.append(minion)
-	Events.codex_event.emit("summons", int(spec.get("count", 1)))
+	if not _player.is_practicing():
+		Events.codex_event.emit("summons", int(spec.get("count", 1)))
 
 
 func damage_of(kind: String) -> float:
@@ -204,9 +205,10 @@ class Minion:
 	func _pick_target(player: Player) -> Enemy:
 		var best: Enemy = null
 		var best_distance := 360.0
-		for node in get_tree().get_nodes_in_group("enemies"):
+		var group := "combat_targets" if player.is_practicing() else "enemies"
+		for node in get_tree().get_nodes_in_group(group):
 			var enemy := node as Enemy
-			if enemy == null or enemy.state == Enemy.State.DEAD or enemy.is_wild():
+			if enemy == null or enemy.state == Enemy.State.DEAD or (not enemy.practice_dummy and enemy.is_wild()):
 				continue
 			var distance := enemy.global_position.distance_to(player.global_position)
 			if distance < best_distance:

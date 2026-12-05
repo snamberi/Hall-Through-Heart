@@ -95,9 +95,9 @@ static func aim_for(player: Player) -> Vector2:
 		return drag_aim.normalized()
 	var best: Node2D = null
 	var best_distance := AUTO_AIM
-	for node in player.get_tree().get_nodes_in_group("enemies"):
+	for node in player.get_tree().get_nodes_in_group("combat_targets"):
 		var enemy := node as Enemy
-		if enemy == null or enemy.state == Enemy.State.DEAD or enemy.is_wild() or enemy._at_peace():
+		if enemy == null or enemy.state == Enemy.State.DEAD or (not enemy.practice_dummy and (enemy.is_wild() or enemy._at_peace())):
 			continue
 		var distance := enemy.global_position.distance_to(player.global_position)
 		if distance < best_distance:
@@ -247,6 +247,7 @@ func _input(event: InputEvent) -> void:
 				_move(Vector2.ZERO)
 			else:
 				if held == "attack":
+					_player.keep_bow_release_aim(drag_aim)
 					drag_aim = Vector2.ZERO
 				_send(_buttons[held]["action"], false)
 			get_viewport().set_input_as_handled()

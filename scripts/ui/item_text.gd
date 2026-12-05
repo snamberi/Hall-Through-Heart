@@ -183,6 +183,13 @@ static func describe(item: Item, player: Player, bare: bool = false) -> String:
 		lines.append("[color=#%s]%.2fs between %s %d[/color]" % [dim, weapon["cooldown"], action, roundi(weapon["range"])])
 	if def.has("armor") and not bare:
 		lines.append("[color=#%s]Armor[/color]  [font_size=20]%d[/font_size]%s" % [text, roundi(item.base_power("armor")), _delta(item, player, "armor")])
+	match def.get("weapon", {}).get("type", ""):
+		"spears":
+			lines.append("The tip of a thrust deals %d%% more damage." % roundi((Player.SPEAR_TIP_DAMAGE - 1.0) * 100.0))
+		"daggers":
+			lines.append("Three quick hits from behind open an armored foe to your daggers.")
+		"bows":
+			lines.append("Tap Attack for a quick shot, or hold until the draw meter fills and release to pierce %d%% of monster armor." % roundi(Player.BOW_ARMOR_PIERCE * 100.0))
 	if item.forged_tier > 0 or not is_equal_approx(item.quality, 1.0):
 		var metal := ItemDB.tier_name(item.forged_tier) if item.forged_tier > 0 else "fine materials"
 		lines.append("[color=#%s]Forged from %s  -  %d%% strength[/color]" % [dim, metal, roundi(item.quality * 100.0)])

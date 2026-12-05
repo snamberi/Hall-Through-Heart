@@ -233,10 +233,16 @@ func _hand_over(enemy: Enemy, peer: int) -> void:
 
 
 ## A blow on a copy: shown here at once, and sent to the game that runs it.
-func strike_copy(enemy: Enemy, amount: float, knockback: Vector2, critical: bool, weapon_type: String, element: String) -> float:
+func strike_copy(enemy: Enemy, amount: float, knockback: Vector2, critical: bool, weapon_type: String, element: String,
+	source_at: Vector2 = Vector2.INF, armor_pierce: float = 0.0) -> float:
 	if amount <= 0.0:
 		return 0.0
-	Net.sync_ask("hit", {"id": enemy.net_id, "a": amount, "kb": knockback, "c": critical, "w": weapon_type, "el": element})
+	var hit := {"id": enemy.net_id, "a": amount, "kb": knockback, "c": critical, "w": weapon_type, "el": element}
+	if source_at.is_finite() and weapon_type == "daggers" and element == "":
+		hit["at"] = source_at
+	if armor_pierce > 0.0:
+		hit["ap"] = armor_pierce
+	Net.sync_ask("hit", hit)
 	var color := Elements.color(element) if element != "" else (Color(1.0, 0.8, 0.25) if critical else Color(0.95, 0.9, 0.75))
 	DamageNumber.spawn(enemy.get_parent(), enemy.global_position + Vector2(randf_range(-6, 6), 0), amount, color, critical, enemy.health.max_health)
 	if element == "":
@@ -546,7 +552,11 @@ func _on_msg(kind: String, data: Variant, from: int) -> void:
 			var mine: Enemy = _owned.get(id)
 			if is_instance_valid(mine) and mine.state != Enemy.State.DEAD:
 				mine.net_last_peer = from
-				mine.take_damage(float(message.get("a", 0.0)), message.get("kb", Vector2.ZERO), bool(message.get("c", false)), str(message.get("w", "")), str(message.get("el", "")), from)
+				var weapon := str(message.get("w", ""))
+				var origin: Variant = message.get("at")
+				var pierce := clampf(float(message.get("ap", 0.0)), 0.0, Player.BOW_ARMOR_PIERCE) if weapon == "bows" else 0.0
+				mine.take_damage(float(message.get("a", 0.0)), message.get("kb", Vector2.ZERO), bool(message.get("c", false)), weapon,
+					str(message.get("el", "")), from, origin if origin is Vector2 else Vector2.INF, pierce)
 				if is_instance_valid(mine) and mine.state != Enemy.State.DEAD:
 					mine.net_last_peer = 0
 		"status":

@@ -126,6 +126,15 @@ var _world: World
 ## Consecutive basic attacks, for the mastery combo finisher.
 var _combo_count := 0
 var _combo_left := 0.0
+const COMBO_DEFENSE_GRACE := 1.0
+const SPEAR_TIP_START := 0.72
+const SPEAR_TIP_DAMAGE := 1.20
+const BOW_DRAW_SECONDS := 0.55
+const BOW_ARMOR_PIERCE := 0.30
+var _bow_draw_weapon: Item
+var _bow_draw_time := 0.0
+var _bow_release_aim := Vector2.ZERO
+var _practice_dummy: Enemy
 ## status id -> {"time", "power", "tick"} for damage over time on the player.
 var _afflictions: Dictionary = {}
 ## Seconds until the Unbreakable talent can save the player again.
@@ -151,7 +160,6 @@ const BLOCK_ARC := 0.26
 ## How fast you move behind a raised shield.
 const BLOCK_SPEED := 0.45
 ## Share of a blocked blow paid in stamina instead.
-const BLOCK_STAMINA := 0.35
 
 @onready var health: Health = $Health
 @onready var stamina: ResourcePool = $Stamina
@@ -387,6 +395,10 @@ func _physics_process(delta: float) -> void:
 		State.GATHER:
 			_process_gather(delta)
 
+	if _bow_draw_weapon != null and (state != State.MOVE or deep_water or weapon_type != "bows"):
+		cancel_bow_draw()
+	if _practice_dummy != null and not is_practicing():
+		_practice_dummy = null
 	if flying:
 		# Hovering: lifted off the ground, bobbing gently.
 		_visual.position.y = -14.0 + sin(Time.get_ticks_msec() / 260.0) * 1.5
@@ -399,8 +411,22 @@ func is_dead() -> bool:
 	return state == State.DEAD or state == State.REVIVING
 
 
+func is_practicing() -> bool:
+	return not indoors and is_instance_valid(_practice_dummy) and global_position.distance_to(_practice_dummy.global_position) <= 280.0
+
+
+func practice_at(dummy: Enemy) -> void:
+	if _foe_within(250.0):
+		DamageNumber.spawn_text(get_parent(), global_position, "Finish the fight before practising", UITheme.ON_WORLD_BAD, 13)
+		return
+	_practice_dummy = dummy
+	mana.fill()
+	stamina.fill()
+	DamageNumber.spawn_text(get_parent(), global_position, "Practice · no XP", UITheme.ON_WORLD_INFO, 13)
+
+
 ## Swings at everything in an arc in front of the player.
-func attack(direction: Vector2) -> void:
+func attack(direction: Vector2, fully_drawn: bool = false) -> void:
 	facing = direction
 	_face_visual(direction.x)
 	state = State.ATTACK
@@ -431,6 +457,8 @@ func attack(direction: Vector2) -> void:
 	if weapon.has("projectile"):
 		var config: Dictionary = weapon["projectile"].duplicate()
 		config["knockback"] = weapon["knockback"]
+		if fully_drawn and weapon["type"] == "bows":
+			config["armor_pierce"] = BOW_ARMOR_PIERCE
 		Projectile.fire(self, direction, config, _weapon_multiplier() * multiplier)
 		var extra := Uniques.extra_projectiles(self)
 		for index in extra:
@@ -441,21 +469,21 @@ func attack(direction: Vector2) -> void:
 	_slash.play_weapon(str(weapon["type"]), SlashEffect.element_of(equipment.weapon()), direction, reach,
 		deg_to_rad(weapon["arc"] * (1.2 if multiplier > 1.0 else 1.0)), 0.24, weapon_color(),
 		equipment.weapon().rarity if equipment.weapon() else 0)
-	strike_arc(direction, reach, weapon["arc"], multiplier, weapon["knockback"])
+	strike_arc(direction, reach, weapon["arc"], multiplier, weapon["knockback"], null, weapon["type"] == "spears")
 
 
 ## Damages every enemy in a cone in front of the player. `multiplier` scales
 ## the player's physical damage. Returns how many enemies were hit.
 func strike_arc(
 	direction: Vector2, reach: float, arc_degrees: float, multiplier: float, knockback: float,
-	already_hit: Variant = null
+	already_hit: Variant = null, spear_tip: bool = false
 ) -> int:
 	# Pass an array to collect who was hit and to skip anyone already in it.
 	if already_hit == null:
 		already_hit = []
 	var half_arc := deg_to_rad(arc_degrees) / 2.0
 	var hits := 0
-	for node in get_tree().get_nodes_in_group("enemies"):
+	for node in get_tree().get_nodes_in_group("combat_targets"):
 		var enemy := node as Enemy
 		if enemy == null or enemy in already_hit:
 			continue
@@ -468,7 +496,8 @@ func strike_arc(
 		# No hitting through walls.
 		if not has_line_to(enemy.global_position):
 			continue
-		hit_enemy(enemy, multiplier, direction * knockback)
+		var scale_damage := SPEAR_TIP_DAMAGE if spear_tip and offset.length() - enemy.body_radius >= reach * SPEAR_TIP_START else 1.0
+		hit_enemy(enemy, multiplier * scale_damage, direction * knockback)
 		already_hit.append(enemy)
 		hits += 1
 	# With fighting between players allowed, rivals in the swing are hit.
@@ -480,7 +509,8 @@ func strike_arc(
 		if to_rival.length() > reach + 12.0 or (to_rival.length() > 12.0 and absf(direction.angle_to(to_rival)) > half_arc):
 			continue
 		if has_line_to(rival.global_position):
-			hit_rival(rival, multiplier)
+			var scale_damage := SPEAR_TIP_DAMAGE if spear_tip and to_rival.length() - 12.0 >= reach * SPEAR_TIP_START else 1.0
+			hit_rival(rival, multiplier * scale_damage)
 			already_hit.append(rival)
 			hits += 1
 	# Crates and barrels in the swing break open.
@@ -528,7 +558,7 @@ func strike_circle(
 	if already_hit == null:
 		already_hit = []
 	var hits := 0
-	for node in get_tree().get_nodes_in_group("enemies"):
+	for node in get_tree().get_nodes_in_group("combat_targets"):
 		var enemy := node as Enemy
 		if enemy == null or enemy in already_hit:
 			continue
@@ -640,7 +670,7 @@ func play_attack_animation(duration: float, heavy: bool = false) -> void:
 
 ## One blow against one enemy: rolls a critical, deals the damage, and
 ## applies the weapon's effects, life steal, and mastery credit.
-func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2) -> void:
+func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2, projectile: Dictionary = {}) -> void:
 	var critical := randf() < stats.get_stat("critical_chance")
 	if enemy.exposed_left > 0.0:
 		# A finisher on a reeling foe: a sure, crushing blow, and the end of
@@ -661,7 +691,7 @@ func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2) -> void:
 		slow_motion(0.25, 0.1)
 	var damage := stats.get_stat("physical_damage") * multiplier
 	var codex_node: Node = get_parent().get_node_or_null("Codex")
-	if codex_node:
+	if codex_node and not enemy.practice_dummy:
 		# The Hunter's Mark: well-studied prey takes a little more.
 		damage *= codex_node.damage_bonus(enemy.enemy_id)
 	if critical:
@@ -670,19 +700,24 @@ func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2) -> void:
 		damage *= 1.4
 	if talents.has("executioner") and enemy.health.current < enemy.health.max_health * 0.3:
 		damage *= 1.4
-	var type := weapon_type
-	var dealt := enemy.take_damage(damage, knockback, critical, type)
+	var type := str(projectile.get("weapon_type", weapon_type))
+	var origin := global_position if projectile.is_empty() else Vector2.INF
+	var dealt := enemy.take_damage(damage, knockback, critical, type, "", 0, origin, float(projectile.get("armor_pierce", 0.0)))
 	if dealt <= 0.0:
 		return
-	struck.emit(enemy, dealt)
+	if not enemy.practice_dummy:
+		struck.emit(enemy, dealt)
 	# Elemental damage rides on top of the blow, against the monster's
 	# weaknesses and resistances.
 	for element in Elements.LIST:
 		var extra := stats.get_stat(element + "_damage")
 		if extra <= 0.0 or enemy.health.is_dead():
 			continue
-		extra *= multiplier * (stats.get_stat("critical_damage") if critical else 1.0) * Elements.multiplier(enemy.enemy_id, element)
+		extra *= multiplier * (stats.get_stat("critical_damage") if critical else 1.0)
 		dealt += enemy.take_damage(extra, Vector2.ZERO, critical, type, element)
+	if enemy.practice_dummy:
+		_apply_weapon_status(enemy, damage, type)
+		return
 	Uniques.on_hit(self, enemy, damage)
 	# The weight of the blow: hit-stop, a shove of the camera along the
 	# blow, dust where it lands and a deeper sound, all scaled by how heavy
@@ -712,6 +747,15 @@ func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2) -> void:
 	if weight >= 1.3 or critical or killed:
 		Gore.spray(get_parent(), enemy.global_position + Vector2(0, 10), "_dust", away, 4 if killed else 3, false)
 	Events.damage_dealt.emit(mastery_key(), dealt)
+	_apply_weapon_status(enemy, damage, type)
+	var weapon := equipment.get_item("main_hand")
+	var life_steal: float = stats.get_stat("life_steal") + (weapon.definition().get("life_steal", 0.0) if weapon else 0.0)
+	if life_steal > 0.0:
+		# Capped so one enormous hit cannot refill the health bar.
+		health.heal(minf(dealt * life_steal, health.max_health * 0.05))
+
+
+func _apply_weapon_status(enemy: Enemy, damage: float, type: String) -> void:
 	var weapon := equipment.get_item("main_hand")
 	var def: Dictionary = weapon.definition() if weapon else {}
 	if weapon == null and fighting_bare() and styles.data().has("on_hit"):
@@ -720,10 +764,6 @@ func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2) -> void:
 		var effect: Dictionary = def["on_hit"]
 		var power: float = effect["power"] if effect["status"] == "chill" else effect["power"] * damage
 		enemy.apply_status(effect["status"], effect["duration"], power, type)
-	var life_steal: float = stats.get_stat("life_steal") + def.get("life_steal", 0.0)
-	if life_steal > 0.0:
-		# Capped so one enormous hit cannot refill the health bar.
-		health.heal(minf(dealt * life_steal, health.max_health * 0.05))
 
 
 ## Uses a consumable from the bag. Returns "" on success or why it failed.
@@ -1166,11 +1206,15 @@ func take_damage(amount: float, source_position: Vector2, attacker_level: int = 
 	HitSpark.spawn(get_parent(), global_position + Vector2(0, -16), Color(0.95, 0.3, 0.3))
 	last_harm = element if element != "" else "blow"
 	_log_harm(source_position, amount, element)
-	health.take_damage(amount)
+	var harmed := health.take_damage(amount)
 	DamageNumber.spawn(get_parent(), global_position, amount, Color(0.95, 0.3, 0.3), false, health.max_health)
 	if health.is_dead():
 		_die()
 		return true
+	if harmed > 0.0:
+		cancel_bow_draw()
+		abilities.interrupt_windup()
+		_practice_dummy = null
 	_invulnerable_left = maxf(_invulnerable_left, hurt_invulnerability)
 	if mount_id != "" and not Mount.MOUNTS[mount_id].get("steady", false) and not stable.steady():
 		dismount()
@@ -1206,6 +1250,8 @@ func apply_status(id: String, duration: float, power: float) -> void:
 
 
 func _die() -> void:
+	cancel_bow_draw()
+	_practice_dummy = null
 	state = State.DEAD
 	velocity = Vector2.ZERO
 	land()
@@ -1653,6 +1699,7 @@ func _process_move(delta: float, allow_actions: bool = true) -> void:
 	if ChatBox.typing:
 		# Words, not steps: the keys are typing a message.
 		velocity = velocity.move_toward(Vector2.ZERO, acceleration * delta)
+		cancel_bow_draw()
 		return
 	var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	# Auto-run: on with its key, it keeps you walking the way you last
@@ -1733,9 +1780,51 @@ func _process_move(delta: float, allow_actions: bool = true) -> void:
 	elif Input.is_action_just_pressed("recall_home"):
 		Events.recall_requested.emit()
 	elif Input.is_action_just_pressed("attack") and not placing and (TouchControls.active or not HudMenuButton.hovered) and _try_work():
-		pass
+		cancel_bow_draw()
+	elif weapon_type == "bows":
+		_bow_input(delta)
 	elif Input.is_action_pressed("attack") and _attack_cooldown_left == 0.0 and not placing and (TouchControls.active or not HudMenuButton.hovered) and not blocking:
 		attack(aim_direction())
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED:
+		cancel_bow_draw()
+
+
+func cancel_bow_draw() -> void:
+	_bow_draw_weapon = null
+	_bow_draw_time = 0.0
+	_bow_release_aim = Vector2.ZERO
+
+
+func keep_bow_release_aim(direction: Vector2) -> void:
+	if _bow_draw_weapon != null:
+		_bow_release_aim = direction.normalized()
+
+
+func bow_draw_share() -> float:
+	return clampf(_bow_draw_time / BOW_DRAW_SECONDS, 0.0, 1.0)
+
+
+func _bow_input(delta: float) -> void:
+	var weapon := equipment.weapon()
+	if weapon == null or placing or blocking or parry_left > 0.0 or (not TouchControls.active and HudMenuButton.hovered):
+		cancel_bow_draw()
+		return
+	if _bow_draw_weapon != null and weapon != _bow_draw_weapon:
+		cancel_bow_draw()
+	if _bow_draw_weapon != null and not Input.is_action_pressed("attack"):
+		var fully_drawn := bow_draw_share() >= 1.0
+		var direction := _bow_release_aim if _bow_release_aim != Vector2.ZERO else aim_direction()
+		cancel_bow_draw()
+		attack(direction, fully_drawn)
+	elif _bow_draw_weapon != null:
+		_bow_draw_time = minf(BOW_DRAW_SECONDS, _bow_draw_time + delta)
+		face(aim_direction())
+	elif _attack_cooldown_left == 0.0 and Input.is_action_just_pressed("attack"):
+		_bow_draw_weapon = weapon
+		_bow_draw_time = delta
 
 
 ## The shield worn in the off hand, if any (not while both hands hold a
@@ -1795,11 +1884,13 @@ func _shield_covers(source_position: Vector2) -> bool:
 ## A blow on the raised shield: it stops it for stamina. Returns false if
 ## the stamina ran out and the guard broke instead.
 func _blocked(amount: float, source_position: Vector2) -> bool:
-	var cost := maxf(4.0, amount * BLOCK_STAMINA) * stats.get_stat("stamina_cost_multiplier")
+	var pressure := clampf(amount * Difficulty.damage_to_player() / maxf(health.max_health, 1.0), 0.0, 1.25)
+	var cost := maxf(2.0, stamina.max_value * pressure * (0.17 + 0.28 * pressure)) * stats.get_stat("stamina_cost_multiplier")
 	if not stamina.spend(cost):
 		_end_block()
 		_block_cooldown = 1.2
 		stamina.current = 0.0
+		stamina.changed.emit(stamina.current, stamina.max_value)
 		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -46), "Guard broken", UITheme.BAD, 14)
 		Audio.play("hit", -2.0, 0.05)
 		shake_camera(5.0)
@@ -1828,6 +1919,7 @@ func _start_parry() -> void:
 ## A blow caught in the parry window: no damage, and the attacker reels.
 func _parried(source_position: Vector2) -> void:
 	parry_left = 0.0
+	_keep_combo()
 	_parry_cooldown = 0.15
 	stamina.current = minf(stamina.current + PARRY_STAMINA, stamina.max_value)
 	var attacker: Enemy = null
@@ -1913,6 +2005,7 @@ var _dodge_flash := 0.0
 
 
 func _dodged() -> void:
+	_keep_combo()
 	_dodge_flash = 0.18
 	dodged_attack.emit()
 	var now := Time.get_ticks_msec() / 1000.0
@@ -1922,6 +2015,11 @@ func _dodged() -> void:
 	DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -44), "Dodged", Color(0.75, 0.9, 1.0), 13)
 	HitSpark.spawn(get_parent(), global_position + Vector2(0, -16), Color(0.7, 0.88, 1.0))
 	Audio.play("swing", -10.0, 0.25)
+
+
+func _keep_combo() -> void:
+	if _combo_count > 0 and _combo_left > 0.0:
+		_combo_left = maxf(_combo_left, COMBO_DEFENSE_GRACE)
 
 
 ## While the player cannot be hurt they are see-through; during a dodge

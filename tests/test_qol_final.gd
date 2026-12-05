@@ -14,6 +14,8 @@ func test_other_players_damage_filter(t: TestContext) -> void:
 	var spawner: EnemySpawner = main.get_node("Enemies")
 	var enemy := spawner.spawn_at(player.position + Vector2(160, 0), 10)
 	enemy.modifiers.clear()
+	enemy.shield = 0.0
+	enemy.shield_max = 0.0
 	var shared := NetWorld.new()
 	shared._owned[1] = enemy
 	var before := enemy.health.current

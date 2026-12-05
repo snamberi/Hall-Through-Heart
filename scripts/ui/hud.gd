@@ -329,6 +329,16 @@ func _process(_delta: float) -> void:
 func _draw_gather() -> void:
 	var font := UITheme.get_theme().default_font
 	var width := _gather.size.x
+	var draw_share := _player.bow_draw_share()
+	if draw_share > 0.0:
+		var label := "Armor-piercing shot" if draw_share >= 1.0 else "Drawing bow"
+		var color := UITheme.ON_WORLD_GOLD if draw_share >= 1.0 else UITheme.ON_WORLD
+		_gather.draw_string_outline(font, Vector2(0, 16), label, HORIZONTAL_ALIGNMENT_CENTER, width, 14, 4, Color.BLACK)
+		_gather.draw_string(font, Vector2(0, 16), label, HORIZONTAL_ALIGNMENT_CENTER, width, 14, color)
+		var draw_bar := Rect2(Vector2((width - 84.0) * 0.5, 20.0), Vector2(84, 8))
+		_gather.draw_rect(draw_bar, Color(0.08, 0.06, 0.04, 0.92))
+		_gather.draw_rect(Rect2(draw_bar.position + Vector2(2, 2), Vector2(80.0 * draw_share, 4)), color)
+		return
 	if _player.state == Player.State.GATHER and _player.gather_seconds > 0.0:
 		var share := clampf(_player.gather_progress / _player.gather_seconds, 0.0, 1.0)
 		_gather.draw_rect(Rect2(0, 22, width, 12), Color(0.071, 0.054, 0.040, 0.9))

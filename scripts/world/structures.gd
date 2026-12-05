@@ -349,8 +349,9 @@ func is_reserved(cell: Vector2i) -> bool:
 func _on_chunk_built(chunk: Vector2i) -> void:
 	var placed: Array = []
 	var bounds := Rect2i(chunk * World.CHUNK_SIZE, Vector2i(World.CHUNK_SIZE, World.CHUNK_SIZE))
+	var practice_stand: Prop
 	if bounds.has_point(Vector2i.ZERO):
-		_build_temple(placed)
+		practice_stand = _build_temple(placed)
 	var site := site_for(chunk)
 	if not site.is_empty():
 		var random := RandomNumberGenerator.new()
@@ -366,6 +367,12 @@ func _on_chunk_built(chunk: Vector2i) -> void:
 	if not placed.is_empty():
 		PropSpacing.untangle(placed, {}, func(c: Vector2i) -> bool: return _world.generator.is_dry_land(c))
 		Prop.join_runs(placed)
+	if is_instance_valid(practice_stand):
+		var dummy := _spawner.enemy_scene.instantiate() as Enemy
+		dummy.set_script(preload("res://scripts/enemies/practice_dummy.gd"))
+		dummy.position = practice_stand.position
+		practice_stand.on_interact = func(player: Player) -> void: player.practice_at(dummy)
+		placed.append(dummy)
 	for node: Node in placed:
 		if node.get_parent() == null:
 			add_child(node)
@@ -448,7 +455,7 @@ func _decor(placed: Array, art: Prop.Decor, cell: Vector2i, solid: float = 0.0, 
 
 
 ## The Sanctuary: paving, a ring of pillars, statues, braziers, and the altar.
-func _build_temple(placed: Array) -> void:
+func _build_temple(placed: Array) -> Prop:
 	_floor(placed, Vector2i(0, -1), 3, "temple")
 	for index in 10:
 		var angle := TAU * index / 10.0 + 0.3
@@ -472,6 +479,9 @@ func _build_temple(placed: Array) -> void:
 	rift.add_light(0.9, 1.6, Color(1.0, 0.3, 0.4))
 	placed.append(rift)
 	# (A new character's first weapon now comes in its class's starter kit.)
+	var stand := Prop.create_decor(Prop.Decor.SCARECROW, _at(Vector2i(4, 2)), 0.0, "Practice dummy · train without XP")
+	placed.append(stand)
+	return stand
 
 
 ## Somewhere to rest: heals, and becomes where the player wakes after dying.

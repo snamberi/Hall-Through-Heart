@@ -242,6 +242,16 @@ var net_id := 0
 var net_puppet := false
 ## The player whose blow landed last (0: this game's own player).
 var net_last_peer := 0
+var practice_dummy := false
+const ARMOR_REDUCTION := 0.35
+const DAGGER_CHAIN_SECONDS := 2.5
+const DAGGER_OPEN_SECONDS := 3.5
+const DAGGER_ARMOR_PIERCE := 0.45
+const RESIST_HIT_WINDOW := 4.0
+const RESIST_PIERCE := 0.35
+var _combat_clock := 0.0
+var _dagger_openings: Dictionary = {}
+var _resisted_hits: Dictionary = {}
 ## Where the copy is heading, and when it last heard.
 var _net_goal := Vector2.INF
 var _net_heard := 0.0
@@ -262,6 +272,7 @@ func configure(p_level: int, p_rank: Rank = Rank.NORMAL, p_id: String = "husk") 
 
 func _ready() -> void:
 	add_to_group("enemies")
+	add_to_group("combat_targets")
 	SunShadow.follow(_animator)
 	if boss_id != "":
 		rank = Rank.BOSS
@@ -453,6 +464,7 @@ func _physics_process(delta: float) -> void:
 	if dormant:
 		velocity = Vector2.ZERO
 		return
+	_combat_clock += delta
 	_state_time_left = maxf(_state_time_left - delta, 0.0)
 	revive_shield = maxf(revive_shield - delta, 0.0)
 	_since_hurt += delta
@@ -856,13 +868,14 @@ func _cower(delta: float, to_target: Vector2, distance: float) -> void:
 
 ## Returns the health actually removed, so callers can reward real damage only.
 func take_damage(
-	amount: float, knockback: Vector2, critical: bool = false, weapon_type: String = "", element: String = "", source_peer: int = 0
+	amount: float, knockback: Vector2, critical: bool = false, weapon_type: String = "", element: String = "", source_peer: int = 0,
+	source_at: Vector2 = Vector2.INF, armor_pierce: float = 0.0
 ) -> float:
 	if state == State.DEAD:
 		return 0.0
 	if net_puppet:
 		# Someone else's game runs it: the blow goes to them.
-		return SharedWorld.current.strike_copy(self, amount, knockback, critical, weapon_type, element) if SharedWorld.current else 0.0
+		return SharedWorld.current.strike_copy(self, amount, knockback, critical, weapon_type, element, source_at, armor_pierce) if SharedWorld.current else 0.0
 	# Striking one of a faction at peace ends the treaty.
 	if faction != "" and element == "":
 		var factions: Factions = get_tree().get_first_node_in_group("factions")
@@ -870,11 +883,12 @@ func take_damage(
 			factions.break_treaty(faction)
 	if revive_shield > 0.0:
 		return 0.0
-	var other_player := source_peer != 0 and source_peer != Net.my_id()
+	var peer := source_peer if source_peer != 0 else Net.my_id()
+	var other_player := peer != Net.my_id()
 	if element != "":
 		# Elemental damage riding on a blow: its own coloured number, and no
 		# extra shove, dodge, or thorns.
-		amount *= 1.0 - float(wards.get(element, 0.0))
+		amount *= _element_multiplier(element, peer) if amount > 0.0 else 0.0
 		# The weather feeds or starves an element (rain and lightning...).
 		amount *= Atmosphere.element_bonus(element)
 		if _glanced:
@@ -890,8 +904,12 @@ func take_damage(
 		DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-10, 10), -12), amount, Elements.color(element), critical, health.max_health, other_player)
 		_since_hurt = 0.0
 		return health.take_damage(amount)
+	var dagger := weapon_type == "daggers" and source_at.distance_to(global_position) <= 100.0 + body_radius and has_trait("armored")
 	if has_trait("armored"):
-		amount *= 0.65
+		var opening: Dictionary = _dagger_openings.get(peer, {})
+		if dagger and float(opening.get("open_until", 0.0)) > _combat_clock:
+			armor_pierce = maxf(armor_pierce, DAGGER_ARMOR_PIERCE)
+		amount *= 1.0 - ARMOR_REDUCTION * (1.0 - clampf(armor_pierce, 0.0, 1.0))
 	_glanced = false
 	if has_trait("masked"):
 		amount = _masked_blow(amount, knockback, critical)
@@ -941,6 +959,8 @@ func take_damage(
 	Audio.play("hit", -4.0)
 	HitSpark.spawn(get_parent(), global_position + Vector2(0, -16), Color(1.0, 0.85, 0.4) if critical else Color(1.0, 0.95, 0.85), critical)
 	var dealt := health.take_damage(amount)
+	if dagger and dealt > 0.0 and not health.is_dead():
+		_note_dagger_hit(peer, source_at)
 	Gore.spray(get_parent(), global_position, enemy_id, knockback.normalized(), 9 if health.is_dead() else (6 if critical else 3), health.is_dead() or critical)
 	_animator.flinch(knockback)
 	if health.is_dead():
@@ -966,6 +986,44 @@ func take_damage(
 		velocity += shove * 0.15
 	_flash()
 	return dealt
+
+
+func _note_dagger_hit(peer: int, source_at: Vector2) -> void:
+	var heading := Vector2(signf(_visual.scale.x), 0.0)
+	if has_trait("masked"):
+		heading = _mask_facing
+	elif state in [State.WINDUP, State.LUNGE] and _direction != Vector2.ZERO:
+		heading = _direction
+	elif velocity.length_squared() > 225.0:
+		heading = velocity.normalized()
+	if global_position.direction_to(source_at).dot(heading) > -0.6:
+		return
+	var current: Dictionary = _dagger_openings.get(peer, {})
+	if float(current.get("open_until", 0.0)) > _combat_clock:
+		return
+	var hits := 1
+	if float(current.get("expires", 0.0)) > _combat_clock:
+		hits += int(current.get("hits", 0))
+	if hits < 3:
+		_dagger_openings[peer] = {"hits": hits, "expires": _combat_clock + DAGGER_CHAIN_SECONDS}
+	else:
+		_dagger_openings[peer] = {"open_until": _combat_clock + DAGGER_OPEN_SECONDS}
+		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -46), "Armor opened", UITheme.ON_WORLD_GOLD, 13)
+
+
+func _element_multiplier(element: String, peer: int) -> float:
+	var factor := Elements.multiplier(enemy_id, element) * (1.0 - float(wards.get(element, 0.0)))
+	if factor > 0.6:
+		return factor
+	var key := "%d:%s" % [peer, element]
+	var recent: Dictionary = _resisted_hits.get(key, {})
+	var hits := int(recent.get("hits", 0)) if float(recent.get("expires", 0.0)) > _combat_clock else 0
+	if hits >= 3:
+		_resisted_hits.erase(key)
+		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -43), "Resistance pierced", Elements.color(element), 12)
+		return lerpf(factor, 1.0, RESIST_PIERCE)
+	_resisted_hits[key] = {"hits": hits + 1, "expires": _combat_clock + RESIST_HIT_WINDOW}
+	return factor
 
 
 ## A blow on a boss or miniboss fills its stagger meter: heavy weapons and
