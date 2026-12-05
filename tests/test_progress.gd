@@ -340,6 +340,7 @@ func test_pet_talents_and_gear(t: TestContext) -> void:
 	var player: Player = main.get_node("Player")
 	var pets := player.pets
 	pets._adopt("husk", "monster", "Gristle")
+	var swap_dialog := pets._swap_dialog
 	var index := pets.pets.size() - 1
 	var pet: Dictionary = pets.pets[index]
 	pet["level"] = 10
@@ -349,6 +350,10 @@ func test_pet_talents_and_gear(t: TestContext) -> void:
 	t.check(pets.damage(pet) > plain, "ferocity makes it hit harder")
 	t.check(pets.learn(index, "nonsense") == "", "an unknown talent is ignored")
 	pets._adopt("rabbit", "critter", "Bun")
+	if swap_dialog:
+		t.check(pets._swap_dialog == swap_dialog and pets._swap_dialog.get_parent() == pets, "repeated adoption reuses the pet-owned dialog")
+		t.check("Bun" in swap_dialog.dialog_text, "the dialog offers the latest pet")
+		swap_dialog.hide()
 	var bunny: Dictionary = pets.pets[pets.pets.size() - 1]
 	t.check(not "ferocity" in pets.talents_for(bunny), "a critter cannot learn to fight")
 	var collar := Item.create("spiked_collar")

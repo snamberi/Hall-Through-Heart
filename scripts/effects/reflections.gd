@@ -103,6 +103,7 @@ func setup(player: Player, world: World, ground: GroundFX) -> void:
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_view)
 	_view_camera = Camera2D.new()
+	_view_camera.process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS
 	_view.add_child(_view_camera)
 	_view_camera.make_current()
 	_holder = Node2D.new()

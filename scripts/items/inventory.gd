@@ -40,17 +40,26 @@ func free_slots() -> int:
 	return capacity() - items.size()
 
 
-func has_room_for(item: Item) -> bool:
+func has_room_for(item: Item, spending_from: Item = null) -> bool:
 	if item.definition().get("currency", false) or _to_satchel(item):
 		return true
+	var slots := free_slots() + int(spending_from != null and spending_from.count == 1)
 	if not item.is_stackable():
-		return free_slots() > 0
+		return slots > 0
 	# Room left on stacks of it, and in empty slots, must hold all of it.
-	var room := free_slots() * ItemDB.MAX_STACK
+	var room := slots * ItemDB.MAX_STACK
 	for stack in items:
 		if stack.id == item.id and stack.rarity == item.rarity:
-			room += maxi(ItemDB.MAX_STACK - stack.count, 0)
+			var spending := stack == spending_from
+			if not spending or stack.count > 1:
+				room += maxi(ItemDB.MAX_STACK - stack.count + int(spending), 0)
 	return room >= item.count
+
+
+## Checks the same stack take() will spend from, including the satchel.
+func has_room_after_spending_one(item: Item, spent_id: String) -> bool:
+	var sources := _take_sources(spent_id, false)
+	return not sources.is_empty() and has_room_for(item, sources[0][1])
 
 
 ## Adds an item, merging stackables. Returns false if the bag is full.
@@ -242,15 +251,7 @@ func withdraw(item_id: String, rarity: int, amount: int) -> int:
 func take(item_id: String, amount: int, best_first: bool = false) -> bool:
 	if count_of(item_id) < amount:
 		return false
-	# Every stack of it, in the bag and in the satchel, worst first (or best).
-	var sources: Array = []
-	for item in items:
-		if item.id == item_id:
-			sources.append([item.rarity, item, ""])
-	for key: String in materials:
-		if key.get_slice("|", 0) == item_id:
-			sources.append([int(key.get_slice("|", 1)), null, key])
-	sources.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0] if best_first else a[0] < b[0])
+	var sources := _take_sources(item_id, best_first)
 	var total := 0.0
 	var taken := amount
 	for source: Array in sources:
@@ -276,6 +277,19 @@ func take(item_id: String, amount: int, best_first: bool = false) -> bool:
 	changed.emit()
 	SaveGame.request_save()
 	return true
+
+
+func _take_sources(item_id: String, best_first: bool) -> Array:
+	# Every stack of it, in the bag and in the satchel, worst first (or best).
+	var sources: Array = []
+	for item in items:
+		if item.id == item_id:
+			sources.append([item.rarity, item, ""])
+	for key: String in materials:
+		if key.get_slice("|", 0) == item_id:
+			sources.append([int(key.get_slice("|", 1)), null, key])
+	sources.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0] if best_first else a[0] < b[0])
+	return sources
 
 
 ## Average rarity of the last thing taken (see take()).

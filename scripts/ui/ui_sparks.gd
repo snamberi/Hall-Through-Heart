@@ -29,7 +29,7 @@ static func forge(target: Control, tint_color: Color = Color(1.0, 0.75, 0.35)) -
 		return
 	for k in 28:
 		var angle := randf() * TAU
-		fx._sparks.append({"pos": fx.size / 2.0, "vel": Vector2.from_angle(angle) * randf_range(60.0, 170.0) + Vector2(0, -40),
+		fx._sparks.append({"pos": target.size / 2.0, "vel": Vector2.from_angle(angle) * randf_range(60.0, 170.0) + Vector2(0, -40),
 			"life": randf_range(0.6, 1.05), "ember": k % 4 == 0})
 
 
@@ -40,10 +40,9 @@ static func _lay(target: Control, what: String, tint_color: Color) -> UiSparks:
 	fx.kind = what
 	fx.tint = tint_color
 	fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fx.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fx.z_index = 5
 	target.add_child(fx)
-	fx.size = target.size
+	fx.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return fx
 
 

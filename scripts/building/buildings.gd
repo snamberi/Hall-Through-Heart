@@ -213,15 +213,34 @@ func _plot_prompt(record: Dictionary) -> String:
 func tend_plot(player: Player, record: Dictionary, seed_id: String = "", replant: bool = false) -> String:
 	var crop: String = record.get("crop", "")
 	if crop == "":
+		var day := _day()
 		if seed_id == "":
+			var has_seeds := false
 			for item in player.inventory.items:
-				if item and Crops.by_seed(item.id) != "":
+				if item == null:
+					continue
+				var available := Crops.by_seed(item.id)
+				if available == "":
+					continue
+				has_seeds = true
+				if Crops.in_season(available, day):
 					seed_id = item.id
 					break
+			if seed_id == "":
+				for id: String in Crops.CROPS:
+					var seed: String = Crops.CROPS[id]["seed"]
+					if player.inventory.satchel_count_of(seed) <= 0:
+						continue
+					has_seeds = true
+					if Crops.in_season(id, day):
+						seed_id = seed
+						break
+			if seed_id == "":
+				return "None of your seeds are in season." if has_seeds else "You have no seeds."
 		var planting := Crops.by_seed(seed_id)
 		if planting == "":
 			return "You have no seeds."
-		if not Crops.in_season(planting, _day()):
+		if not Crops.in_season(planting, day):
 			return "%s are out of season." % Crops.CROPS[planting]["name"]
 		if not player.inventory.take(seed_id, 1):
 			return "You have no seeds."
@@ -238,13 +257,18 @@ func tend_plot(player: Player, record: Dictionary, seed_id: String = "", replant
 			var extra: float = player.trades.bonus("harvest") * count
 			count += int(extra) + (1 if randf() < extra - int(extra) else 0)
 		var harvest := Item.create(data["item"], count)
-		if not player.inventory.has_room_for(harvest):
-			return "Make room in your bag for the harvest."
 		if replant:
 			if not Crops.in_season(crop, _day()):
 				return "Harvest it by hand. It is out of season for replanting."
-			if not player.inventory.take(data["seed"], 1):
-				return "You need %s to replant." % ItemDB.ITEMS[data["seed"]]["name"].to_lower()
+			var seed: String = data["seed"]
+			if player.inventory.count_of(seed) == 0:
+				return "You need %s to replant." % ItemDB.ITEMS[seed]["name"].to_lower()
+			if not player.inventory.has_room_after_spending_one(harvest, seed):
+				return "Make room in your bag for the harvest."
+			if not player.inventory.take(seed, 1):
+				return "You need %s to replant." % ItemDB.ITEMS[seed]["name"].to_lower()
+		elif not player.inventory.has_room_for(harvest):
+			return "Make room in your bag for the harvest."
 		player.inventory.add(harvest)
 		if randf() < 0.6:
 			player.inventory.add(Item.create(data["seed"], randi_range(1, 2)))

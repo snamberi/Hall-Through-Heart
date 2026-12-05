@@ -116,6 +116,62 @@ func test_move_named_chest_and_undo_unused_placement(t: TestContext) -> void:
 	t.close_game()
 
 
+func test_sowing_skips_out_of_season_seeds(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var buildings: Buildings = main.get_node("Buildings")
+	var sky: DayNight = main.get_node("DayNight")
+	sky.day = 19 # The first day of winter.
+	player.inventory.items.clear()
+	player.inventory.materials.clear()
+	player.inventory.satchel = false
+	player.inventory.add(Item.create("pumpkin_seeds"))
+	player.inventory.add(Item.create("wheat_seeds"))
+	var plot := {"id": 990001, "crop": "", "growth": 0.0}
+	t.check("out of season" in buildings.tend_plot(player, plot, "pumpkin_seeds"), "choosing pumpkin seeds still reports the season restriction")
+	t.equal(buildings.tend_plot(player, plot), "", "default sowing skips an out-of-season seed")
+	t.equal(plot["crop"], "wheat", "the in-season crop is planted")
+	t.equal(player.inventory.count_of("pumpkin_seeds"), 1, "the pumpkins remain in the bag")
+	plot["crop"] = ""
+	player.inventory.satchel = true
+	player.inventory.store_material(Item.create("wheat_seeds"))
+	t.equal(buildings.tend_plot(player, plot), "", "default sowing also finds an eligible seed in the satchel")
+	t.equal(plot["crop"], "wheat", "the satchel seed grows the matching crop")
+	t.close_game()
+
+
+func test_hoe_uses_the_slot_freed_by_the_last_seed(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var buildings: Buildings = main.get_node("Buildings")
+	var sky: DayNight = main.get_node("DayNight")
+	sky.day = 1
+	var inventory := player.inventory
+	inventory.items.clear()
+	inventory.materials.clear()
+	inventory.satchel = false
+	var tool := Item.create("garden_hoe")
+	player.leveling.level = 100
+	inventory.items.append(tool)
+	for i in inventory.capacity() - 2:
+		inventory.items.append(Item.create("sword"))
+	var seeds := Item.create("wheat_seeds", 2)
+	inventory.items.append(seeds)
+	var at := player.global_position
+	var plot := {"id": 990002, "kind": "plot", "where": "world", "x": at.x + 55.0, "y": at.y, "crop": "wheat", "growth": 1.0, "items": []}
+	buildings.records.append(plot)
+	t.equal(inventory.free_slots(), 0, "the bag is full")
+	t.equal(player.use_item(tool), "Make room in your bag for the harvest.", "spending from a larger seed stack does not make a slot")
+	t.equal(seeds.count, 2, "a refused harvest spends no seeds")
+	t.equal(plot["growth"], 1.0, "a refused harvest leaves the crop ripe")
+	seeds.count = 1
+	t.equal(player.use_item(tool), "", "spending the last seed frees a slot for the harvest")
+	t.equal(inventory.count_of("wheat_seeds"), 0, "the last seed was replanted")
+	t.check(inventory.count_of("wheat") >= 3, "the harvest went into the freed slot")
+	t.equal(plot["growth"], 0.0, "the crop was replanted")
+	t.close_game()
+
+
 func test_hoe_grace_breeding_and_raid_direction(t: TestContext) -> void:
 	var main := await t.game()
 	var player: Player = main.get_node("Player")

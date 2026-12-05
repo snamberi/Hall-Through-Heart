@@ -54,6 +54,8 @@ var _player: Player
 var _sprite: AnimatedSprite2D
 var _critter: Sprite2D
 var _next_id := 1
+var _swap_dialog: ConfirmationDialog
+var _swap_pet: Dictionary = {}
 var _attack_left := 1.0
 var _lunge: Tween
 var _velocity := Vector2.ZERO
@@ -145,20 +147,28 @@ func _adopt(species: String, kind: String, name: Variant) -> String:
 func _offer_swap(index: int) -> void:
 	if not is_inside_tree() or DisplayServer.get_name() == "headless":
 		return
+	if not is_instance_valid(_swap_dialog):
+		_swap_dialog = ConfirmationDialog.new()
+		_swap_dialog.title = "New pet"
+		_swap_dialog.process_mode = Node.PROCESS_MODE_ALWAYS
+		_swap_dialog.confirmed.connect(_accept_swap)
+		_swap_dialog.canceled.connect(func() -> void: _swap_pet = {})
+		add_child(_swap_dialog)
+	_swap_pet = pets[index]
 	var current_name: String = pets[active]["name"]
-	var dialog := ConfirmationDialog.new()
-	dialog.title = "New pet"
-	dialog.dialog_text = "%s is tamed. Make it your follower?\n%s would go home (you can swap any time in Pets & Mounts)." % [pets[index]["name"], current_name]
-	dialog.ok_button_text = "Follow me, %s" % pets[index]["name"]
-	dialog.cancel_button_text = "Keep %s" % current_name
-	dialog.process_mode = Node.PROCESS_MODE_ALWAYS
-	dialog.confirmed.connect(func() -> void: set_active(index))
-	dialog.visibility_changed.connect(func() -> void:
-		if not dialog.visible:
-			dialog.queue_free()
-	)
-	get_tree().root.add_child(dialog)
-	dialog.popup_centered()
+	var new_name: String = _swap_pet["name"]
+	_swap_dialog.dialog_text = "%s is tamed. Make it your follower?\n%s would go home (you can swap any time in Pets & Mounts)." % [new_name, current_name]
+	_swap_dialog.ok_button_text = "Follow me, %s" % new_name
+	_swap_dialog.cancel_button_text = "Keep %s" % current_name
+	if not _swap_dialog.visible:
+		_swap_dialog.popup_centered()
+
+
+func _accept_swap() -> void:
+	var index := pets.find(_swap_pet)
+	_swap_pet = {}
+	if index >= 0:
+		set_active(index)
 
 
 func set_active(index: int) -> void:
