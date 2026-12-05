@@ -252,6 +252,7 @@ static func _upgrade_metals(item: Item) -> Dictionary:
 		return item.upgrade_metals.duplicate()
 	# Old pieces have a rank but no receipt. Use the metal of their saved level.
 	var rank_count := mini(item.upgrade, ItemDB.MAX_UPGRADE)
+	@warning_ignore("integer_division")
 	return {ItemDB.tier_ingot(item.level): rank_count * (rank_count + 1) / 2}
 
 
@@ -289,6 +290,7 @@ static func salvage_yield(player: Player, item: Item) -> Dictionary:
 		result[ItemDB.tier_ingot(item.level)] = ingots
 	var invested := _upgrade_metals(item)
 	for ingot: String in invested:
+		@warning_ignore("integer_division")
 		var recovered := int(invested[ingot]) / 3
 		if recovered > 0:
 			result[ingot] = int(result.get(ingot, 0)) + recovered

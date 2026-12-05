@@ -292,6 +292,7 @@ static func _all_nodes() -> Dictionary:
 		for step in BRIDGE_LENGTH:
 			var share := (step + 1.0) / (BRIDGE_LENGTH + 1.0)
 			var side := 0.12 + (span - 0.24) * share
+			@warning_ignore("integer_division")
 			var middle := step == BRIDGE_LENGTH / 2
 			var id := "%s_%s_bridge_%d" % [here, next, step]
 			if middle:

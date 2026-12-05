@@ -337,9 +337,9 @@ func _build() -> void:
 		belt.add_child(button)
 		_slot_buttons[slot] = button
 		if index == 3:
-			var gap := Control.new()
-			gap.custom_minimum_size.x = 6.0
-			belt.add_child(gap)
+			var pocket_spacer := Control.new()
+			pocket_spacer.custom_minimum_size.x = 6.0
+			belt.add_child(pocket_spacer)
 	# The supplies and food on the hotbar, and the quick item, beside them.
 	var supply_title := UITheme.heading("Supplies & quick", 15)
 	supply_title.tooltip_text = "What hotbar keys 8, 9 and 0 hold, and the quick item (%s)." % GameSettings.describe("quick_use").split(" / ")[0]
@@ -360,9 +360,9 @@ func _build() -> void:
 		key.add_theme_constant_override("outline_size", 3)
 		button.add_child(key)
 		if index < 0:
-			var gap := Control.new()
-			gap.custom_minimum_size.x = 6.0
-			supplies.add_child(gap)
+			var pocket_spacer := Control.new()
+			pocket_spacer.custom_minimum_size.x = 6.0
+			supplies.add_child(pocket_spacer)
 		supplies.add_child(button)
 		_supply_buttons.append([button, index])
 	var hint := UITheme.label("Hover: 1-9 hotbar, %s quick use, %s junk, %s lock  ·  Shift-click equips  ·  Ctrl-click splits" % [GameSettings.describe("quick_use").split(" / ")[0], GameSettings.describe("mark_junk").split(" / ")[0], GameSettings.describe("lock_item").split(" / ")[0]], 14, UITheme.DIM)
@@ -652,6 +652,7 @@ static func _short_count(number: int) -> String:
 	if number >= 1000000:
 		return "%.1fm" % (number / 1000000.0)
 	if number >= 10000:
+		@warning_ignore("integer_division")
 		return "%dk" % (number / 1000)
 	return str(number)
 
@@ -955,22 +956,22 @@ func _open_infusions() -> void:
 	list.add_theme_constant_override("separation", 4)
 	scroll.add_child(list)
 	var seen := {}
-	for material in player.inventory.items:
-		if material == null or seen.has(material.id) or not Infusions.MATERIALS.has(material.id):
+	for ingredient in player.inventory.items:
+		if ingredient == null or seen.has(ingredient.id) or not Infusions.MATERIALS.has(ingredient.id):
 			continue
-		seen[material.id] = true
-		var have := player.inventory.count_of(material.id)
-		var button := UITheme.button("%s (%d)  ->  %s: %s" % [material.display_name(), have, Infusions.MATERIALS[material.id]["name"], Infusions.describe(material.id, item.level)], func() -> void:
-			var result := Infusions.infuse(player, item, material.id)
+		seen[ingredient.id] = true
+		var have := player.inventory.count_of(ingredient.id)
+		var button := UITheme.button("%s (%d)  ->  %s: %s" % [ingredient.display_name(), have, Infusions.MATERIALS[ingredient.id]["name"], Infusions.describe(ingredient.id, item.level)], func() -> void:
+			var result := Infusions.infuse(player, item, ingredient.id)
 			_report(result)
 			if result == "":
 				_forged("infuse")
 			popup.hide()
 		, 400.0)
-		button.icon = material.icon()
-		button.add_theme_color_override("icon_normal_color", material.tint())
-		button.disabled = Infusions.problem(player, item, material.id) != ""
-		button.tooltip_text = Infusions.problem(player, item, material.id)
+		button.icon = ingredient.icon()
+		button.add_theme_color_override("icon_normal_color", ingredient.tint())
+		button.disabled = Infusions.problem(player, item, ingredient.id) != ""
+		button.tooltip_text = Infusions.problem(player, item, ingredient.id)
 		list.add_child(button)
 	if seen.is_empty():
 		list.add_child(UITheme.label("No parts to infuse. Hunt animals and monsters: hides, horns,\nfeathers, silk, cores and more all work.", 14, UITheme.DIM))
@@ -1130,8 +1131,8 @@ func _build_trinket_view() -> Control:
 		var cell := VBoxContainer.new()
 		cell.add_theme_constant_override("separation", 0)
 		var button := _item_button(DOLL_SLOT)
-		var name := str(TRINKETS.SLOT_NAMES.get(slot, Equipment.BELT_NAMES.get(slot, ItemDB.SLOT_NAMES.get(slot, slot))))
-		_wire(button, func() -> Item: return player.equipment.get_item(slot), name)
+		var slot_name := str(TRINKETS.SLOT_NAMES.get(slot, Equipment.BELT_NAMES.get(slot, ItemDB.SLOT_NAMES.get(slot, slot))))
+		_wire(button, func() -> Item: return player.equipment.get_item(slot), slot_name)
 		cell.add_child(button)
 		# A thin bar along the slot's foot: how near the trinket is to its next level.
 		var bar := Control.new()
@@ -1148,7 +1149,7 @@ func _build_trinket_view() -> Control:
 			bar.draw_rect(Rect2(r.position, Vector2(roundf(r.size.x * share), r.size.y)), UITheme.GOLD if need > 0 else UITheme.GOOD))
 		button.add_child(bar)
 		_trinket_bars.append(bar)
-		var label := UITheme.label(name.replace(" charm", ""), 12, Color("a89a80"))
+		var label := UITheme.label(slot_name.replace(" charm", ""), 12, Color("a89a80"))
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.custom_minimum_size.x = DOLL_SLOT + 6.0
 		cell.add_child(label)
@@ -1235,6 +1236,7 @@ func _wire(button: Button, item_of: Callable, empty_text: String = "") -> void:
 			return
 		# Ctrl-click: split a stack in half.
 		if item != null and Input.is_key_pressed(KEY_CTRL) and item in player.inventory.items:
+			@warning_ignore("integer_division")
 			var problem := player.inventory.split(item, item.count / 2)
 			_report(problem)
 			if problem == "":

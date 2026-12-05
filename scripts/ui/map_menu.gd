@@ -367,11 +367,11 @@ func _fill_window() -> void:
 	var head_h := maxf(_head.get_combined_minimum_size().y, 36.0) if _head else 44.0
 	var hover_h := maxf(_hover.get_combined_minimum_size().y, 20.0)
 	var room := whole - pad - Vector2(SIDE + 12.0, head_h + 14.0 + hover_h + 4.0)
-	var size := Vector2(maxf(room.x, VIEW.x), maxf(room.y, VIEW.y)).floor()
+	var map_size := Vector2(maxf(room.x, VIEW.x), maxf(room.y, VIEW.y)).floor()
 	custom_minimum_size = whole
-	if _view.custom_minimum_size != size:
-		_view.custom_minimum_size = size
-		_hover.custom_minimum_size.x = size.x
+	if _view.custom_minimum_size != map_size:
+		_view.custom_minimum_size = map_size
+		_hover.custom_minimum_size.x = map_size.x
 		_dirty = true
 
 
@@ -591,10 +591,10 @@ func _toggle_pin() -> void:
 			_picked["kind"] = ""
 			_picked["name"] = TerrainTiles.display_name(_world.generator.tile_type_at(tile)) if _exploration.is_tile_seen(tile) else "Unexplored"
 	else:
-		var name := _pin_name.text.strip_edges()
-		if name == "":
-			name = str(_picked.get("name", "Pin"))
-		pins.append({"tile": [tile.x, tile.y], "name": name, "style": _pin_style, "tracked": false, "note": _pin_note.text.strip_edges()})
+		var pin_name := _pin_name.text.strip_edges()
+		if pin_name == "":
+			pin_name = str(_picked.get("name", "Pin"))
+		pins.append({"tile": [tile.x, tile.y], "name": pin_name, "style": _pin_style, "tracked": false, "note": _pin_note.text.strip_edges()})
 	SaveGame.request_save()
 	_fill_pin_fields()
 	_show_picked()
@@ -616,33 +616,33 @@ func _toggle_track() -> void:
 
 ## A map pin: a round head in its colour on a short dark point, with a
 ## mark of its kind in the head.
-static func _draw_pin_shape(canvas: CanvasItem, at: Vector2, style: int, scale: float = 1.0) -> void:
+static func _draw_pin_shape(canvas: CanvasItem, at: Vector2, style: int, pin_scale: float = 1.0) -> void:
 	var color: Color = PIN_STYLES[style][1]
-	var head := at + Vector2(0, -12) * scale
-	canvas.draw_colored_polygon(PackedVector2Array([head + Vector2(-5, 3) * scale, head + Vector2(5, 3) * scale, at]), Color(0.05, 0.04, 0.06))
-	canvas.draw_circle(head, 7.5 * scale, Color(0.05, 0.04, 0.06))
-	canvas.draw_circle(head, 6.0 * scale, color)
-	canvas.draw_circle(head + Vector2(-2, -2) * scale, 2.0 * scale, color.lightened(0.45))
+	var head := at + Vector2(0, -12) * pin_scale
+	canvas.draw_colored_polygon(PackedVector2Array([head + Vector2(-5, 3) * pin_scale, head + Vector2(5, 3) * pin_scale, at]), Color(0.05, 0.04, 0.06))
+	canvas.draw_circle(head, 7.5 * pin_scale, Color(0.05, 0.04, 0.06))
+	canvas.draw_circle(head, 6.0 * pin_scale, color)
+	canvas.draw_circle(head + Vector2(-2, -2) * pin_scale, 2.0 * pin_scale, color.lightened(0.45))
 	var ink := Color(0.08, 0.06, 0.1)
 	match style:
 		0:
-			canvas.draw_colored_polygon(PackedVector2Array([head + Vector2(0, -3.5) * scale, head + Vector2(1.2, -0.8) * scale, head + Vector2(3.5, -0.8) * scale,
-				head + Vector2(1.6, 1.0) * scale, head + Vector2(2.3, 3.5) * scale, head + Vector2(0, 2.0) * scale, head + Vector2(-2.3, 3.5) * scale,
-				head + Vector2(-1.6, 1.0) * scale, head + Vector2(-3.5, -0.8) * scale, head + Vector2(-1.2, -0.8) * scale]), ink)
+			canvas.draw_colored_polygon(PackedVector2Array([head + Vector2(0, -3.5) * pin_scale, head + Vector2(1.2, -0.8) * pin_scale, head + Vector2(3.5, -0.8) * pin_scale,
+				head + Vector2(1.6, 1.0) * pin_scale, head + Vector2(2.3, 3.5) * pin_scale, head + Vector2(0, 2.0) * pin_scale, head + Vector2(-2.3, 3.5) * pin_scale,
+				head + Vector2(-1.6, 1.0) * pin_scale, head + Vector2(-3.5, -0.8) * pin_scale, head + Vector2(-1.2, -0.8) * pin_scale]), ink)
 		1:
-			canvas.draw_line(head + Vector2(-3, -3) * scale, head + Vector2(3, 3) * scale, ink, 1.6 * scale)
-			canvas.draw_line(head + Vector2(3, -3) * scale, head + Vector2(-3, 3) * scale, ink, 1.6 * scale)
+			canvas.draw_line(head + Vector2(-3, -3) * pin_scale, head + Vector2(3, 3) * pin_scale, ink, 1.6 * pin_scale)
+			canvas.draw_line(head + Vector2(3, -3) * pin_scale, head + Vector2(-3, 3) * pin_scale, ink, 1.6 * pin_scale)
 		2:
-			canvas.draw_colored_polygon(PackedVector2Array([head + Vector2(0, -4) * scale, head + Vector2(4, 0) * scale, head + Vector2(2.5, 0) * scale,
-				head + Vector2(2.5, 3.5) * scale, head + Vector2(-2.5, 3.5) * scale, head + Vector2(-2.5, 0) * scale, head + Vector2(-4, 0) * scale]), ink)
+			canvas.draw_colored_polygon(PackedVector2Array([head + Vector2(0, -4) * pin_scale, head + Vector2(4, 0) * pin_scale, head + Vector2(2.5, 0) * pin_scale,
+				head + Vector2(2.5, 3.5) * pin_scale, head + Vector2(-2.5, 3.5) * pin_scale, head + Vector2(-2.5, 0) * pin_scale, head + Vector2(-4, 0) * pin_scale]), ink)
 		3:
-			canvas.draw_rect(Rect2(head + Vector2(-3.5, -2) * scale, Vector2(7, 5) * scale), ink)
-			canvas.draw_rect(Rect2(head + Vector2(-0.8, -1) * scale, Vector2(1.6, 2) * scale), color)
+			canvas.draw_rect(Rect2(head + Vector2(-3.5, -2) * pin_scale, Vector2(7, 5) * pin_scale), ink)
+			canvas.draw_rect(Rect2(head + Vector2(-0.8, -1) * pin_scale, Vector2(1.6, 2) * pin_scale), color)
 		4:
-			canvas.draw_rect(Rect2(head + Vector2(-0.9, -4) * scale, Vector2(1.8, 5) * scale), ink)
-			canvas.draw_rect(Rect2(head + Vector2(-0.9, 2.2) * scale, Vector2(1.8, 1.6) * scale), ink)
+			canvas.draw_rect(Rect2(head + Vector2(-0.9, -4) * pin_scale, Vector2(1.8, 5) * pin_scale), ink)
+			canvas.draw_rect(Rect2(head + Vector2(-0.9, 2.2) * pin_scale, Vector2(1.8, 1.6) * pin_scale), ink)
 		_:
-			canvas.draw_circle(head, 2.0 * scale, ink)
+			canvas.draw_circle(head, 2.0 * pin_scale, ink)
 
 
 func _toggle_waypoint() -> void:
@@ -715,8 +715,7 @@ func save_data() -> Dictionary:
 
 
 func load_data(data: Dictionary) -> void:
-	var spot: Variant = data.get("waypoint", [])
-	waypoint = Vector2(float(spot[0]), float(spot[1])) if spot is Array and spot.size() == 2 else null
+	waypoint = _load_world_point(data.get("waypoint"))
 	hidden_groups = {}
 	var saved_pins: Variant = data.get("pins", [])
 	pins = []
@@ -724,12 +723,17 @@ func load_data(data: Dictionary) -> void:
 		for pin: Variant in saved_pins:
 			if pin is Dictionary and pin.get("tile") is Array and (pin["tile"] as Array).size() == 2:
 				pins.append({"tile": pin["tile"], "name": str(pin.get("name", "Pin")), "style": clampi(int(pin.get("style", 0)), 0, PIN_STYLES.size() - 1), "tracked": bool(pin.get("tracked", false))})
-	var fell: Variant = data.get("last_death", [])
-	last_death = Vector2(float(fell[0]), float(fell[1])) if fell is Array and fell.size() == 2 else null
-	var hidden: Variant = data.get("hidden", [])
-	if hidden is Array:
-		for group: Variant in hidden:
+	last_death = _load_world_point(data.get("last_death"))
+	var hidden_pins: Variant = data.get("hidden", [])
+	if hidden_pins is Array:
+		for group: Variant in hidden_pins:
 			hidden_groups[str(group)] = true
+
+
+static func _load_world_point(point: Variant) -> Variant:
+	if point is Array and point.size() == 2:
+		return Vector2(float(point[0]), float(point[1]))
+	return null
 
 
 ## Picks the marker under a point, or else the spot itself.
@@ -788,42 +792,44 @@ func _describe(point: Vector2) -> void:
 
 
 func _draw_view() -> void:
-	var scale := _scale()
-	var need := Vector2i((_view.size / scale).ceil()) + Vector2i(2, 2)
+	var map_scale := _scale()
+	var need := Vector2i((_view.size / map_scale).ceil()) + Vector2i(2, 2)
 	var need_origin := Vector2i((_center - Vector2(need) / 2.0).floor())
 	# As fine as one sample a tile, never more than two screen pixels each
 	# way to a sample at the closer zooms.
-	var sub := clampi(ceili(scale / 2.0), 1, Exploration.CELL)
+	var sub := clampi(ceili(map_scale / 2.0), 1, Exploration.CELL)
 	var drawn := Rect2i(_drawn_origin, _drawn_cells)
 	if _dirty or (not _rendering and _rendered_revision != _exploration.revision) or sub != _drawn_sub or not drawn.encloses(Rect2i(need_origin, need)):
 		_dirty = false
 		# Drawn with a quarter of a view to spare on every side, so a drag
 		# slides over land already drawn.
+		@warning_ignore("integer_division")
 		_drawn_cells = need + need / 2
+		@warning_ignore("integer_division")
 		_drawn_origin = need_origin - need / 4
 		_drawn_sub = sub
-		_render(_drawn_origin, _drawn_cells, sub, scale >= 2.0)
+		_render(_drawn_origin, _drawn_cells, sub, map_scale >= 2.0)
 	var origin := _drawn_origin
 	var cells := _drawn_cells
-	var offset := ((Vector2(origin) - _center) * scale + _view.size / 2.0).round()
+	var offset := ((Vector2(origin) - _center) * map_scale + _view.size / 2.0).round()
 	_ground.texture = _texture
 	_ground.visible = not _rendering
 	_ground.position = offset
-	_ground.size = Vector2(cells) * scale
+	_ground.size = Vector2(cells) * map_scale
 	if _rendering:
 		_view.draw_rect(Rect2(Vector2.ZERO, _view.size), Color(0.08, 0.084, 0.1))
 		_view.draw_string(UITheme.body(), Vector2(14, 24), "Loading map...", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UITheme.TEXT)
-	_collect_icons(origin, offset, scale)
-	_draw_veins(origin, offset, scale)
+	_collect_icons(origin, offset, map_scale)
+	_draw_veins(origin, offset, map_scale)
 	for icon: Array in _icons:
 		_draw_icon(icon[0], icon[1])
 	# The player, pointing the way they face.
 	var tile := _world.world_to_cell(player.global_position if not player.indoors else player.get_parent().get_node("Instances").return_position())
-	var at := (Vector2(tile) / Exploration.CELL - _center) * scale + _view.size / 2.0
+	var at := (Vector2(tile) / Exploration.CELL - _center) * map_scale + _view.size / 2.0
 	# Living things near the player: beasts, monsters, companions, people.
 	if not player.indoors and not hidden_groups.has("life"):
 		var to_map := func(world_position: Vector2) -> Vector2:
-			return (world_position / TerrainTiles.TILE_SIZE / Exploration.CELL - _center) * scale + _view.size / 2.0
+			return (world_position / TerrainTiles.TILE_SIZE / Exploration.CELL - _center) * map_scale + _view.size / 2.0
 		for node in get_tree().get_nodes_in_group("enemies"):
 			var enemy := node as Enemy
 			if enemy and not enemy.health.is_dead():
@@ -833,7 +839,7 @@ func _draw_view() -> void:
 		if player.pets and player.pets.active >= 0:
 			MapIcons.draw(_view, to_map.call(player.pets.global_position), "pet", 13.0)
 	var tile_to_view := func(spot_tile: Vector2i) -> Vector2:
-		return (Vector2(spot_tile) / Exploration.CELL - _center) * scale + _view.size / 2.0
+		return (Vector2(spot_tile) / Exploration.CELL - _center) * map_scale + _view.size / 2.0
 	# The waypoint: a dashed line from you, a flag and how far.
 	if waypoint != null:
 		var flag: Vector2 = tile_to_view.call(_world.world_to_cell(waypoint))
@@ -848,7 +854,7 @@ func _draw_view() -> void:
 	MapIcons.draw_player(_view, at, player.facing, 22.0)
 	_draw_compass(Vector2(_view.size.x - 36.0, 46.0))
 	if not _marker.is_empty():
-		var spot := (Vector2(_marker[0]) / Exploration.CELL - _center) * scale + _view.size / 2.0
+		var spot := (Vector2(_marker[0]) / Exploration.CELL - _center) * map_scale + _view.size / 2.0
 		_view.draw_arc(spot, 20.0, 0.0, TAU, 32, Color(0, 0, 0, 0.6), 5.0)
 		_view.draw_arc(spot, 20.0, 0.0, TAU, 32, UITheme.GOLD, 2.5)
 		var font := UITheme.body_bold()
@@ -936,6 +942,7 @@ func _render(origin: Vector2i, cells: Vector2i, sub: int, detailed_places: bool)
 				return
 			slice_start = Time.get_ticks_usec()
 		var x := index % wide
+		@warning_ignore("integer_division")
 		var y := index / wide
 		var here := kinds[index]
 		var edge := false
@@ -966,13 +973,13 @@ func _render(origin: Vector2i, cells: Vector2i, sub: int, detailed_places: bool)
 
 
 ## The Heartroots' veins, red lines between bound roots (grey where gnawed).
-func _draw_veins(origin: Vector2i, offset: Vector2, scale: float) -> void:
+func _draw_veins(origin: Vector2i, offset: Vector2, map_scale: float) -> void:
 	var roots: Heartroots = player.get_parent().get_node_or_null("Heartroots")
 	if roots == null or hidden_groups.has("sights"):
 		return
 	for link: Dictionary in roots.links:
-		var a := (Vector2(Heartroots.cell_from(link["a"])) / Exploration.CELL - Vector2(origin)) * scale + offset
-		var b := (Vector2(Heartroots.cell_from(link["b"])) / Exploration.CELL - Vector2(origin)) * scale + offset
+		var a := (Vector2(Heartroots.cell_from(link["a"])) / Exploration.CELL - Vector2(origin)) * map_scale + offset
+		var b := (Vector2(Heartroots.cell_from(link["b"])) / Exploration.CELL - Vector2(origin)) * map_scale + offset
 		var colour := Color(0.6, 0.6, 0.6, 0.8) if link["cut"] else Color(0.85, 0.15, 0.2, 0.9)
 		_view.draw_line(a, b, Color(0, 0, 0, 0.6), 4.0)
 		_view.draw_line(a, b, colour, 2.0)
@@ -1023,17 +1030,17 @@ func _seen_place(region: Vector2i, locate: Callable, kind: String) -> Array:
 	return [[tile, kind]] if tile != null and _exploration.is_tile_seen(tile) else []
 
 
-func _collect_icons(origin: Vector2i, offset: Vector2, scale: float) -> void:
+func _collect_icons(origin: Vector2i, offset: Vector2, map_scale: float) -> void:
 	_icons.clear()
 	var to_view := func(tile: Vector2i) -> Vector2:
-		return (Vector2(tile) / Exploration.CELL - Vector2(origin)) * scale + offset
+		return (Vector2(tile) / Exploration.CELL - Vector2(origin)) * map_scale + offset
 	if not _rendering:
 		for place: Array in _discovered_places:
 			_add_icon(to_view, place[0], place[1])
 	var generator := _world.generator
 	# Caravans on the roads near you.
 	var caravans: Caravans = player.get_parent().get_node_or_null("Caravans")
-	if caravans and scale >= 2.0 and not player.indoors:
+	if caravans and map_scale >= 2.0 and not player.indoors:
 		for pair: Array in caravans.caravans_near(_world.world_to_cell(player.global_position)):
 			_add_icon(to_view, _world.world_to_cell(caravans.position_at(pair[0], pair[1])), "caravan")
 	# Gates standing open in the world.
@@ -1106,15 +1113,15 @@ func _collect_icons(origin: Vector2i, offset: Vector2, scale: float) -> void:
 
 
 ## Where you fell: a small pale skull.
-static func _draw_skull(canvas: CanvasItem, at: Vector2, scale: float) -> void:
+static func _draw_skull(canvas: CanvasItem, at: Vector2, icon_scale: float) -> void:
 	var bone := Color("ece4d2")
 	var ink := Color(0.08, 0.05, 0.07)
-	canvas.draw_circle(at + Vector2(0, 1) * scale, 8.0 * scale, Color(0, 0, 0, 0.5))
-	canvas.draw_circle(at + Vector2(0, -1) * scale, 6.0 * scale, bone)
-	canvas.draw_rect(Rect2(at + Vector2(-3.5, 2) * scale, Vector2(7, 4) * scale), bone)
-	canvas.draw_circle(at + Vector2(-2.3, -1) * scale, 1.7 * scale, ink)
-	canvas.draw_circle(at + Vector2(2.3, -1) * scale, 1.7 * scale, ink)
-	canvas.draw_rect(Rect2(at + Vector2(-0.6, 4) * scale, Vector2(1.2, 2) * scale), ink)
+	canvas.draw_circle(at + Vector2(0, 1) * icon_scale, 8.0 * icon_scale, Color(0, 0, 0, 0.5))
+	canvas.draw_circle(at + Vector2(0, -1) * icon_scale, 6.0 * icon_scale, bone)
+	canvas.draw_rect(Rect2(at + Vector2(-3.5, 2) * icon_scale, Vector2(7, 4) * icon_scale), bone)
+	canvas.draw_circle(at + Vector2(-2.3, -1) * icon_scale, 1.7 * icon_scale, ink)
+	canvas.draw_circle(at + Vector2(2.3, -1) * icon_scale, 1.7 * icon_scale, ink)
+	canvas.draw_rect(Rect2(at + Vector2(-0.6, 4) * icon_scale, Vector2(1.2, 2) * icon_scale), ink)
 
 
 ## A small compass rose: north is up.
@@ -1161,13 +1168,13 @@ func _draw_icon(at: Vector2, kind: String) -> void:
 		_draw_skull(_view, at, 1.0)
 		return
 	# A dark pad under each picture keeps it clear of the land's colours.
-	var size := 24.0 if kind in ["village", "temple", "boss", "home"] else 20.0
-	_view.draw_circle(at + Vector2(0, 1), size * 0.5, Color(0, 0, 0, 0.45))
-	MapIcons.draw(_view, at, kind, size)
+	var icon_size := 24.0 if kind in ["village", "temple", "boss", "home"] else 20.0
+	_view.draw_circle(at + Vector2(0, 1), icon_size * 0.5, Color(0, 0, 0, 0.45))
+	MapIcons.draw(_view, at, kind, icon_size)
 	# Where merchants trade, a small tag: minutes until new wares.
 	if kind in ["village", "merchant"] and _scale() >= 3.0:
 		var words := "%dm" % ceili(Npc.restock_in() / 60.0)
 		var font := UITheme.body_bold()
-		var spot := at + Vector2(size * 0.45, size * 0.55)
+		var spot := at + Vector2(icon_size * 0.45, icon_size * 0.55)
 		_view.draw_rect(Rect2(spot + Vector2(-2, -12), Vector2(font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 4, 15)), Color(0.071, 0.054, 0.040, 0.85))
 		_view.draw_string(font, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UITheme.GOLD)

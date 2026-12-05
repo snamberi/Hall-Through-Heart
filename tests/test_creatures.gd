@@ -145,7 +145,6 @@ func test_new_beasts_and_wolf_packs(t: TestContext) -> void:
 		t.check(ItemDB.LOOT_TABLES.has(id), "%s leaves something behind" % id)
 	var main := await t.game()
 	var spawner = main.get_node("Enemies")
-	var before := main.get_tree().get_nodes_in_group("enemies").size()
 	# On dry ground near the player, whatever this world's rivers and seas.
 	var world = main.get_node("World")
 	var player: Player = main.get_node("Player")

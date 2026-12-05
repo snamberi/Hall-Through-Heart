@@ -23,9 +23,7 @@ static var _bounds: Dictionary = {}
 
 var _book: QuestBook
 var _canvas: Control
-var _chapter_buttons: Dictionary = {}
 var _chapter_pick: OptionButton
-var _strip_buttons: Dictionary = {}
 var _zoom_label: Label
 var _progress_label: Label
 var _progress_bar: ProgressBar
@@ -796,10 +794,10 @@ func _ensure_layout() -> void:
 		return widths[id]
 	var place := func(id: String, left: float, depth: int, direction: float, self_ref: Callable) -> void:
 		_layout[id] = Vector2((left + widths[id] / 2.0) * STEP.x, direction * depth * STEP.y)
-		var cursor := left
+		var row_cursor := left
 		for child: String in children[id]:
-			self_ref.call(child, cursor, depth + 1, direction, self_ref)
-			cursor += widths[child]
+			self_ref.call(child, row_cursor, depth + 1, direction, self_ref)
+			row_cursor += widths[child]
 	# Each chapter: its first branches alternate up and down from the spine.
 	var spans := {}
 	for chapter: String in by_chapter:
@@ -922,8 +920,8 @@ func _node_at(point: Vector2) -> String:
 	for quest in QuestBookDB.all():
 		var at: Vector2 = _layout[quest["id"]]
 		if absf(at.x - map_point.x) < reach and absf(at.y - map_point.y) < reach:
-			var size := (BIG if quest["big"] else NODE) / 2.0 + 2.0
-			if absf(at.x - map_point.x) < size and absf(at.y - map_point.y) < size:
+			var marker_radius := (BIG if quest["big"] else NODE) / 2.0 + 2.0
+			if absf(at.x - map_point.x) < marker_radius and absf(at.y - map_point.y) < marker_radius:
 				return quest["id"]
 	return ""
 
@@ -970,17 +968,17 @@ func _texture(spec: Dictionary) -> Texture2D:
 
 
 func _draw_map() -> void:
-	var size := _canvas.size
-	_canvas.draw_rect(Rect2(Vector2.ZERO, size), Color(0.079, 0.060, 0.044))
+	var canvas_size := _canvas.size
+	_canvas.draw_rect(Rect2(Vector2.ZERO, canvas_size), Color(0.079, 0.060, 0.044))
 	# A faint grid of dots, moving with the map.
 	var grid := 32.0 * _zoom
 	if grid > 6.0:
 		var origin := _to_screen(Vector2.ZERO)
 		var start := Vector2(fposmod(origin.x, grid), fposmod(origin.y, grid))
 		var y := start.y
-		while y < size.y:
+		while y < canvas_size.y:
 			var x := start.x
-			while x < size.x:
+			while x < canvas_size.x:
 				_canvas.draw_rect(Rect2(Vector2(x, y), Vector2(1.5, 1.5)), Color(0.35, 0.3, 0.5, 0.18))
 				x += grid
 			y += grid
@@ -1002,7 +1000,7 @@ func _draw_map() -> void:
 			if from_quest["chapter"] != quest["chapter"]:
 				continue
 			var from := _to_screen(_layout[need])
-			if not _visible_segment(from, to, size):
+			if not _visible_segment(from, to, canvas_size):
 				first = false
 				continue
 			var state := _book.state(quest["id"])
@@ -1028,7 +1026,7 @@ func _draw_map() -> void:
 		var id: String = quest["id"]
 		var center := _to_screen(_layout[id])
 		var half := (BIG if quest["big"] else NODE) * _zoom / 2.0
-		if center.x < -half or center.y < -half or center.x > size.x + half or center.y > size.y + half:
+		if center.x < -half or center.y < -half or center.x > canvas_size.x + half or center.y > canvas_size.y + half:
 			continue
 		var state := _book.state(id)
 		var faded: bool = quest["chapter"] != _chapter
@@ -1110,7 +1108,7 @@ func _draw_map() -> void:
 			if quest.is_empty() or not _layout.has(id):
 				continue
 			var at := _to_screen(_layout[id])
-			if at.x < -80.0 or at.y < -40.0 or at.x > size.x + 80.0 or at.y > size.y + 20.0:
+			if at.x < -80.0 or at.y < -40.0 or at.x > canvas_size.x + 80.0 or at.y > canvas_size.y + 20.0:
 				continue
 			var state := _book.state(id)
 			var text: String = quest["title"]
@@ -1136,7 +1134,7 @@ func _draw_map() -> void:
 				_canvas.draw_rect(pill, Color(1, 1, 1, 0.7), false, 1.0)
 			var color := Color.WHITE if id == _selected else (UITheme.TEXT if state == "open" else Color(0.98, 0.84, 0.5) if state == "done" else UITheme.DIM)
 			_canvas.draw_string(font, pill.position + Vector2(5, 14), text, HORIZONTAL_ALIGNMENT_LEFT, max_width, 14, color)
-	_draw_overview(size)
+	_draw_overview(canvas_size)
 	# Chapter names on little banners by their roots.
 	for chapter in QuestBookDB.CHAPTERS:
 		var root: String = _roots.get(chapter["id"], "")
@@ -1166,34 +1164,34 @@ func _draw_map() -> void:
 		_canvas.draw_string(font, box.position + Vector2(8, 16), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UITheme.TEXT)
 	# A soft dark edge.
 	for i in 4:
-		_canvas.draw_rect(Rect2(Vector2(i * 3, i * 3), size - Vector2(i * 6, i * 6)), Color(0, 0, 0, 0.12), false, 3.0)
+		_canvas.draw_rect(Rect2(Vector2(i * 3, i * 3), canvas_size - Vector2(i * 6, i * 6)), Color(0, 0, 0, 0.12), false, 3.0)
 
 
 ## A small picture of the whole chapter in the corner: every quest a dot
 ## in its state's colour, and a frame round what the map shows now.
-func _draw_overview(size: Vector2) -> void:
+func _draw_overview(canvas_size: Vector2) -> void:
 	var bounds: Rect2 = (_bounds.get(_chapter, Rect2()) as Rect2).grow(60.0)
 	if bounds.size.x < 1.0 or bounds.size.y < 1.0:
 		return
-	var box := Rect2(size - Vector2(150, 92), Vector2(140, 82))
+	var box := Rect2(canvas_size - Vector2(150, 92), Vector2(140, 82))
 	_canvas.draw_rect(box, Color(0.050, 0.038, 0.028, 0.92))
 	_canvas.draw_rect(box, Color(0.4, 0.36, 0.52), false, 1.0)
-	var scale := minf((box.size.x - 8.0) / bounds.size.x, (box.size.y - 8.0) / bounds.size.y)
-	var origin := box.get_center() - bounds.get_center() * scale
+	var overview_scale := minf((box.size.x - 8.0) / bounds.size.x, (box.size.y - 8.0) / bounds.size.y)
+	var origin := box.get_center() - bounds.get_center() * overview_scale
 	for quest in QuestBookDB.all():
 		if quest["chapter"] != _chapter:
 			continue
 		var state := _book.state(quest["id"])
-		var dot: Vector2 = origin + (_layout[quest["id"]] as Vector2) * scale
+		var dot: Vector2 = origin + (_layout[quest["id"]] as Vector2) * overview_scale
 		var color := Color(0.98, 0.8, 0.38) if state == "done" else PURPLE.lightened(0.3) if state == "open" else Color(0.4, 0.4, 0.48)
 		_canvas.draw_rect(Rect2(dot - Vector2(1.5, 1.5), Vector2(3, 3)), Color.WHITE if quest["id"] == _selected else color)
-	var view := Rect2(origin + _to_map(Vector2.ZERO) * scale, size / _zoom * scale).intersection(box)
+	var view := Rect2(origin + _to_map(Vector2.ZERO) * overview_scale, canvas_size / _zoom * overview_scale).intersection(box)
 	if view.size.x > 2.0 and view.size.y > 2.0:
 		_canvas.draw_rect(view, Color(1, 1, 1, 0.75), false, 1.0)
 
 
-func _visible_segment(a: Vector2, b: Vector2, size: Vector2) -> bool:
-	return not ((a.x < 0 and b.x < 0) or (a.y < 0 and b.y < 0) or (a.x > size.x and b.x > size.x) or (a.y > size.y and b.y > size.y))
+func _visible_segment(a: Vector2, b: Vector2, canvas_size: Vector2) -> bool:
+	return not ((a.x < 0 and b.x < 0) or (a.y < 0 and b.y < 0) or (a.x > canvas_size.x and b.x > canvas_size.x) or (a.y > canvas_size.y and b.y > canvas_size.y))
 
 
 # --- the details panel
@@ -1294,9 +1292,9 @@ func _xp_chip(amount: int) -> HBoxContainer:
 func _item_chip(entry: Array) -> HBoxContainer:
 	if entry[0] == QuestBookDB.GEAR:
 		var rarity: Dictionary = ItemDB.RARITIES[int(entry[1])]
-		var chip := _reward_chip(ItemDB.icon(7), rarity["name"] + " gear", rarity["color"], rarity["color"].lightened(0.3))
-		chip.tooltip_text = "A piece of %s gear at your level, rolled when the quest is won." % str(rarity["name"]).to_lower()
-		return chip
+		var gear_chip := _reward_chip(ItemDB.icon(7), rarity["name"] + " gear", rarity["color"], rarity["color"].lightened(0.3))
+		gear_chip.tooltip_text = "A piece of %s gear at your level, rolled when the quest is won." % str(rarity["name"]).to_lower()
+		return gear_chip
 	var item := Item.create(entry[0])
 	var chip := _reward_chip(item.icon(), "x%d" % entry[1], UITheme.TEXT, item.icon_tint())
 	chip.tooltip_text = item.display_name()

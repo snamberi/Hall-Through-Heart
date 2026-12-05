@@ -326,6 +326,7 @@ func _open_ground_near(target: Vector2i, room: int, max_radius: int) -> Vector2i
 func _has_room(cell: Vector2i, room: int) -> bool:
 	if village_near(cell) != null or Vector2(cell).length() < SANCTUARY_OUTER + 30.0:
 		return false
+	@warning_ignore("integer_division")
 	var step := maxi(room / 3, 1)
 	for y in range(-room, room + 1, step):
 		for x in range(-room, room + 1, step):

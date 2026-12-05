@@ -28,7 +28,7 @@ static func _on_way(cell: Vector2i, rect: Rect2i) -> bool:
 
 
 ## Cuts a shape into a room's floor cells. Returns the shape's name.
-static func shape(floor_cells: Dictionary, rect: Rect2i, random: RandomNumberGenerator, floor_type: int) -> String:
+static func shape(floor_cells: Dictionary, rect: Rect2i, random: RandomNumberGenerator, _floor_type: int) -> String:
 	var kind: String = SHAPES[random.randi_range(0, SHAPES.size() - 1)]
 	var inner := Rect2i(rect.position + Vector2i(1, 1), rect.size - Vector2i(2, 2))
 	match kind:
@@ -39,11 +39,11 @@ static func shape(floor_cells: Dictionary, rect: Rect2i, random: RandomNumberGen
 					if (x - rect.position.x) % 3 == 2 and (y - rect.position.y) % 3 == 2 and not _on_way(cell, rect):
 						floor_cells[cell] = T.WALL
 		"flooded":
-			var seed := random.randi()
+			var room_seed := random.randi()
 			for y in range(inner.position.y, inner.end.y):
 				for x in range(inner.position.x, inner.end.x):
 					var cell := Vector2i(x, y)
-					var wave := sin(x * 0.9 + seed % 7) + cos(y * 1.1 + seed % 5)
+					var wave := sin(x * 0.9 + room_seed % 7) + cos(y * 1.1 + room_seed % 5)
 					if wave > 0.6:
 						floor_cells[cell] = T.SHALLOW_WATER
 		"chasm":

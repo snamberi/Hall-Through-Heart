@@ -51,6 +51,7 @@ func refresh() -> void:
 	if day_night:
 		var hours := fposmod(float(day_night.time) * 24.0, 24.0)
 		clock = "  ·  Day %d, %02d:%02d" % [int(day_night.day), int(hours), int(fmod(hours, 1.0) * 60.0)]
+	@warning_ignore("integer_division")
 	(content.get_node("World") as Label).text = "%s  ·  %s%s\nPlayed %d h %02d min  ·  Seed %s" % [meta.get("name", "World"), Difficulty.display_name(), clock,
 		played / 3600, (played / 60) % 60, str(SaveGame.get_section("world").get("seed", "?"))]
 	_show_saved()
@@ -71,6 +72,7 @@ func _show_saved(just_now: bool = false) -> void:
 		_status.text = "Not saved yet this session. The game saves itself every %d seconds." % roundi(SaveGame.AUTOSAVE_SECONDS)
 		return
 	var ago := roundi(Time.get_unix_time_from_system() - SaveGame.last_saved_at)
+	@warning_ignore("integer_division")
 	var when := "just now" if ago < 5 else ("%d seconds ago" % ago if ago < 60 else ("%d minute%s ago" % [ago / 60, "" if ago / 60 == 1 else "s"]))
 	_status.text = ("Saved. " if just_now else "") + "Last saved %s. Autosaves every %d seconds." % [when, roundi(SaveGame.AUTOSAVE_SECONDS)]
 

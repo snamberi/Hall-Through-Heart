@@ -47,9 +47,9 @@ func refresh() -> void:
 			row.add_theme_constant_override("separation", 8)
 			box.add_child(row)
 			var leader: bool = who == party["leader"]
-			var name := UITheme.strong(("♛ " if leader else "") + who + ("  (you)" if who == clans.my_name() else ""), 16, UITheme.GOLD if leader else UITheme.TEXT)
-			name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(name)
+			var name_label := UITheme.strong(("♛ " if leader else "") + who + ("  (you)" if who == clans.my_name() else ""), 16, UITheme.GOLD if leader else UITheme.TEXT)
+			name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(name_label)
 			var peer := _peer_named(who)
 			if peer != 0:
 				row.add_child(UITheme.label("Lv %d" % int(Net.roster[peer].get("level", 1)), 14, UITheme.DIM))
@@ -89,9 +89,9 @@ func refresh() -> void:
 		row.add_theme_constant_override("separation", 8)
 		list.add_child(row)
 		var tag := clans.tag_of(who)
-		var name := UITheme.label(("[%s] " % tag if tag != "" else "") + who, 15)
-		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(name)
+		var name_label := UITheme.label(("[%s] " % tag if tag != "" else "") + who, 15)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(name_label)
 		row.add_child(UITheme.label("Lv %d" % int(Net.roster[peer].get("level", 1)), 14, UITheme.DIM))
 		if clans.same_party(who):
 			row.add_child(UITheme.badge("In party", "good"))

@@ -55,6 +55,7 @@ func _draw() -> void:
 			draw_rect(Rect2(dir * k, Vector2.ONE), c)
 	if t < 0.5:
 		var core := 2 if big else 1
+		@warning_ignore("integer_division")
 		draw_rect(Rect2(Vector2(-core / 2, -core / 2) - Vector2(0.5, 0.5).floor(), Vector2(core + 1, core + 1)), Color(1, 1, 1, 1.0 - t * 2.0))
 	for chip: Array in _chips:
 		draw_rect(Rect2((chip[0] as Vector2).floor(), Vector2(2, 2) if big else Vector2.ONE), Color(colour, fade))

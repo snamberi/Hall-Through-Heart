@@ -204,8 +204,8 @@ static func load_world(id: String) -> Dictionary:
 	var previous: Variant = read_json(path_of(id, "world.json") + ".prev")
 	if previous is Dictionary:
 		return previous
-	for backup: String in backups(id):
-		var copy: Variant = read_json(path_of(id, "backups").path_join(backup))
+	for backup_path: String in backups(id):
+		var copy: Variant = read_json(path_of(id, "backups").path_join(backup_path))
 		if copy is Dictionary:
 			return copy
 	return {}

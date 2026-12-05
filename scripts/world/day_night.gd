@@ -155,6 +155,7 @@ func is_night_outside() -> bool:
 ## The hour of the day as "HH:MM" (midnight at 0).
 func clock() -> String:
 	var minutes := int(time * 24.0 * 60.0) % (24 * 60)
+	@warning_ignore("integer_division")
 	return "%02d:%02d" % [minutes / 60, minutes % 60]
 
 

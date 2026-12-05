@@ -22,6 +22,7 @@ static var _sold: Dictionary = {}
 
 
 static func period() -> int:
+	@warning_ignore("integer_division")
 	return day / PERIOD_DAYS
 
 

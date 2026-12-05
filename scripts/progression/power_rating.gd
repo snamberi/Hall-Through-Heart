@@ -37,10 +37,10 @@ static func of(player: Node) -> Dictionary:
 	var ranks := int(player.get("class_level")) if player.get("class_level") != null else 0
 	var evolution := int(player.get("evolution_stage")) if player.get("evolution_stage") != null else 0
 	parts.append(["Class and race", ranks * 20 + evolution * 150])
-	var total := 0
+	var points := 0
 	for part: Array in parts:
-		total += int(part[1])
-	return {"total": total, "parts": parts}
+		points += int(part[1])
+	return {"total": points, "parts": parts}
 
 
 static func total(player: Node) -> int:

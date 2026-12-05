@@ -17,8 +17,8 @@ var _next: Button
 ## Opens a conversation. `choices` are [label, Callable] pairs shown after the
 ## last line; a choice's Callable runs after the screen closes (unless it
 ## starts another conversation). With no choices, "Farewell" closes it.
-static func talk(player: Player, who: String, lines: Array, choices: Array = [], look: Dictionary = {}) -> void:
-	var menus: Node = player.get_parent().get_node("Menus")
+static func talk(speaker_player: Player, who: String, lines: Array, choices: Array = [], look: Dictionary = {}) -> void:
+	var menus: Node = speaker_player.get_parent().get_node("Menus")
 	var menu: DialogueMenu = menus.get_menu("dialogue")
 	menu.talk_data = {"who": who, "look": look, "lines": lines, "choices": choices}
 	menu._index = 0

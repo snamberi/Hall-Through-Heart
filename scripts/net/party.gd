@@ -137,7 +137,7 @@ func _process(delta: float) -> void:
 		var sprite := _player.get_node_or_null("Visual/Sprite") as AnimatedSprite2D
 		Net.send_state({
 			"p": _player.global_position, "v": _player.velocity, "fx": _player.facing.x,
-			"a": sprite.animation if sprite else "idle",
+			"a": sprite.animation if sprite else &"idle",
 			"hp": _player.health.current, "mhp": _player.health.max_health,
 			"lv": _player.leveling.level, "d": _player.is_dead(), "in": _instances.is_inside(),
 			"ik": SharedWorld.current.instance_key() if SharedWorld.current else "",

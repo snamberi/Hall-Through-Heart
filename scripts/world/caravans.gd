@@ -209,6 +209,7 @@ func _hail(caravan: Dictionary, player: Player) -> void:
 
 
 func share_price() -> int:
+	@warning_ignore("integer_division")
 	return SHARE * maxi(_player.leveling.level / 4, 1)
 
 
@@ -360,6 +361,7 @@ func _ambush(at: Vector2) -> void:
 func _arrived() -> void:
 	var caravan: Dictionary = escort["caravan"]
 	done[caravan["key"]] = "arrived"
+	@warning_ignore("integer_division")
 	var pay := 30 * maxi(_player.leveling.level / 3, 1)
 	_player.inventory.add_gold(pay)
 	_player.leveling.add_xp(50 * maxi(_player.leveling.level, 1), "quest")

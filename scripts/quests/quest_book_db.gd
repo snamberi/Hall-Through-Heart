@@ -483,7 +483,7 @@ static func _combat() -> void:
 			["combat_%s_50" % weapon, "%s Master" % name, "Train any one of your %s to mastery 50." % name.to_lower(), {"atlas": weapons[weapon]}, [_o("mastery", {"weapon": weapon, "level": 50})], 10.0],
 		])
 	# Fighting styles: fists first, then the masters in their dojos.
-	var masters := _chain(root, [
+	_chain(root, [
 		["combat_fists", "Bare Knuckles", "Empty both weapon slots and fight with your fists.", {"ability": "st_fist_0"}, [_stat("kills", 3, "Defeat monsters")], 1.0],
 		["combat_style_1", "Seek a Master", "Masters of the old fighting styles live in dojos far out in the wilds. Find one and learn from them.", {"atlas": 6}, [_o("styles", {"count": 2})], 5.0],
 		["combat_style_3", "Three Ways to Fight", "Learn three fighting styles.", {"atlas": 6}, [_o("styles", {"count": 3})], 8.0],
@@ -623,7 +623,7 @@ static func _equipment() -> void:
 		["equipment_salvage_25", "Scrapper", "Salvage 25 pieces of gear.", {"atlas": 2}, [_stat("salvages", 25, "Salvage gear")], 5.0],
 		["equipment_salvage_100", "Reclaimer", "Salvage 100 pieces of gear.", {"atlas": 2}, [_stat("salvages", 100, "Salvage gear")], 9.0],
 	])
-	var sets := _chain(root, [
+	_chain(root, [
 		["equipment_set_found", "Part of a Whole", "Find a piece of a named set.", {"atlas": 7}, [_stat("set_pieces", 1, "Find set pieces")], 5.0],
 		["equipment_set_2", "Matched Pair", "Wear 2 pieces of one set.", {"atlas": 7}, [_o("set_worn", {"count": 2})], 7.0],
 		["equipment_set_3", "Kit", "Wear 3 pieces of one set.", {"atlas": 7}, [_o("set_worn", {"count": 3})], 9.0],
@@ -643,7 +643,7 @@ static func _equipment() -> void:
 static func _crafting() -> void:
 	_chapter = "crafting"
 	var root := _q("crafting_root", "Workbench", "Craft a crafting table.", {"atlas": 54}, ["main_first_step"], [_o("craft", {"item": "crafting_table", "count": 1})], 1.0, [], true)
-	var home := _chain(root, [
+	_chain(root, [
 		["crafting_chest", "Somewhere to Put Things", "Craft a storage chest.", {"atlas": 55}, [_o("craft", {"item": "storage_chest", "count": 1})], 2.0],
 		["crafting_bed", "A Place to Sleep", "Craft a bed.", {"atlas": 57}, [_o("craft", {"item": "bed", "count": 1})], 2.5],
 		["crafting_house", "House Kit", "Craft a house kit.", {"atlas": 56}, [_o("craft", {"item": "house_kit", "count": 1})], 4.0],
@@ -721,7 +721,6 @@ static func _mining() -> void:
 static func _farming() -> void:
 	_chapter = "farming"
 	var root := _q("farming_root", "Seeds of Hope", "Place a farm plot outdoors.", {"item": "farm_plot"}, ["main_roof"], [_o("place", {"kind": "plot", "count": 1})], 1.5, [["wheat_seeds", 5], ["carrot_seeds", 3]], true)
-	var last := root
 	for crop: String in Crops.CROPS:
 		var data: Dictionary = Crops.CROPS[crop]
 		_chain(root, [
@@ -791,7 +790,7 @@ static func _hunting() -> void:
 			_q("hunting_cook_" + dish, ItemDB.ITEMS[dish]["name"], "Cook %s." % ItemDB.ITEMS[dish]["name"].to_lower(), {"item": dish}, [first], [_o("craft", {"item": dish, "count": 1})], 2.5)
 	_q("hunting_feast", "Hunter's Feast", "Cook a hunter's feast.", {"item": "hunters_feast"}, ["hunting_cook_roast_venison", "hunting_cook_grilled_pork", "hunting_cook_roast_pheasant"],
 		[_o("craft", {"item": "hunters_feast", "count": 1})], 9.0, [], true)
-	var leather := _chain(root, [
+	_chain(root, [
 		["hunting_leather", "Tanner", "Tan hides into leather.", {"item": "leather"}, [_o("craft_any", {"items": ["leather", "leather_from_pig", "leather_from_hare"], "count": 1, "label": "Tan leather"})], 2.0],
 		["hunting_fur", "Fur Mantle", "Make a fur mantle from snow fox pelts.", {"item": "fur_cloak"}, [_o("craft", {"item": "fur_cloak", "count": 1})], 6.0],
 	])
@@ -804,7 +803,7 @@ static func _hunting() -> void:
 		["hunting_meals_10", "Hearty Appetite", "Eat 10 meals.", {"atlas": 48}, [_stat("meals", 10, "Eat meals")], 2.0],
 		["hunting_meals_100", "Gourmand", "Eat 100 meals.", {"atlas": 48}, [_stat("meals", 100, "Eat meals")], 6.0],
 	])
-	var pets := _chain(root, [
+	_chain(root, [
 		["hunting_treat", "A Tasty Treat", "Cook a taming treat.", {"item": "taming_treat"}, [_o("craft", {"item": "taming_treat", "count": 1})], 2.0],
 		["hunting_pet", "A Friend", "Tame a pet.", {"atlas": 39}, [_stat("pets", 1, "Tame pets")], 3.0],
 		["hunting_pet_10", "Growing Up", "Raise a pet to level 10.", {"atlas": 39}, [_o("pet_level", {"count": 10})], 5.0],
@@ -864,7 +863,7 @@ static func _raids() -> void:
 	var settlers := _q("raids_settlers", "Neighbours", "Have a settler move to your home.", {"atlas": 56}, [root], [_stat("settlers", 1, "Settlers")], 4.0)
 	for role: String in Settlers.ROLES:
 		_q("raids_settler_" + role, Settlers.ROLES[role]["title"], "Have a %s settle at your home." % Settlers.ROLES[role]["title"].to_lower(), {"atlas": 56}, [settlers], [_o("settler", {"role": role})], 5.0)
-	var bounties := _chain(root, [
+	_chain(root, [
 		["raids_bounty_1", "Wanted", "Collect a bounty.", {"atlas": 53}, [_stat("bounties", 1, "Collect bounties")], 4.0],
 		["raids_bounty_10", "Bounty Hunter", "Collect 10 bounties.", {"atlas": 53}, [_stat("bounties", 10, "Collect bounties")], 8.0],
 		["raids_bounty_30", "Headsman", "Collect 30 bounties.", {"atlas": 53}, [_stat("bounties", 30, "Collect bounties")], 12.0],

@@ -237,8 +237,8 @@ func _draw() -> void:
 	if _naming and _card == null:
 		var font := UITheme.body_bold()
 		var words := item.display_name() if item.count == 1 else "%s x%d" % [item.display_name(), item.count]
-		var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-		var at := Vector2(-roundf(width / 2.0), -22.0)
+		var hint_width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		var at := Vector2(-roundf(hint_width / 2.0), -22.0)
 		draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 4, Color(0, 0, 0, 0.85))
 		draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, item.color())
 	var pulse := 0.8 + 0.2 * sin(_age * 3.0)

@@ -603,8 +603,8 @@ func _factions(codex: Codex) -> void:
 		return
 	_left.add_child(UITheme.label("What the monsters have learned of you", 15, UITheme.TEXT))
 	for id: String in Factions.LIST:
-		var data: Dictionary = Factions.LIST[id]
-		var met := (data["members"] as Array).any(func(kind: String) -> bool: return codex.kills_of(kind) > 0)
+		var faction_data: Dictionary = Factions.LIST[id]
+		var met := (faction_data["members"] as Array).any(func(kind: String) -> bool: return codex.kills_of(kind) > 0)
 		var button := Button.new()
 		button.custom_minimum_size = Vector2(520, 58)
 		for state: String in ["normal", "pressed"]:
@@ -620,9 +620,9 @@ func _factions(codex: Codex) -> void:
 		lines.add_theme_constant_override("separation", 0)
 		lines.position = Vector2(12, 6)
 		button.add_child(lines)
-		var name := UITheme.strong(data["name"] if met else "An unknown faction", 16, data["color"] if met else UITheme.DIM)
-		name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lines.add_child(name)
+		var name_label := UITheme.strong(faction_data["name"] if met else "An unknown faction", 16, faction_data["color"] if met else UITheme.DIM)
+		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lines.add_child(name_label)
 		var view := UITheme.label(factions.describe(id) if met else "Meet its kind to learn of it.", 13, UITheme.TEXT if met else UITheme.DIM)
 		view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		lines.add_child(view)
@@ -662,9 +662,9 @@ func _factions(codex: Codex) -> void:
 func _knowledge_bar(title: String, share: float, tint: Color) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	var name := UITheme.label(title, 14, UITheme.TEXT)
-	name.custom_minimum_size.x = 150.0
-	row.add_child(name)
+	var name_label := UITheme.label(title, 14, UITheme.TEXT)
+	name_label.custom_minimum_size.x = 150.0
+	row.add_child(name_label)
 	var back := ColorRect.new()
 	back.color = Color(0.088, 0.067, 0.049)
 	back.custom_minimum_size = Vector2(160, 10)

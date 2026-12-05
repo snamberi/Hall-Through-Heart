@@ -271,8 +271,12 @@ func _coord(word: String, base: int) -> Variant:
 		var rest := word.substr(1)
 		if rest == "":
 			return base
-		return base + int(rest) if rest.is_valid_int() else null
-	return int(word) if word.is_valid_int() else null
+		if rest.is_valid_int():
+			return base + int(rest)
+		return null
+	if word.is_valid_int():
+		return int(word)
+	return null
 
 
 func _tp(args: PackedStringArray) -> bool:
@@ -508,6 +512,7 @@ func set_level(target: int) -> void:
 	var old := leveling.level
 	if target > old:
 		_player.attributes.grant_points((target - old) * Leveling.STAT_POINTS_PER_LEVEL)
+		@warning_ignore("integer_division")
 		leveling.talent_points += target / Leveling.LEVELS_PER_TALENT_POINT - old / Leveling.LEVELS_PER_TALENT_POINT
 	leveling.level = target
 	leveling.xp = 0

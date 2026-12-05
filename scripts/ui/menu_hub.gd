@@ -98,12 +98,12 @@ func _process(delta: float) -> void:
 		return
 	if _opened < 1.0:
 		_opened = minf(_opened + delta * 6.0, 1.0)
-		var ease := 1.0 - pow(1.0 - _opened, 3.0)
-		_body.modulate.a = ease
+		var open_progress := 1.0 - pow(1.0 - _opened, 3.0)
+		_body.modulate.a = open_progress
 		for index in LEFT.size():
-			(_buttons[LEFT[index]] as Control).position.x = -40.0 * (1.0 - ease) + 4.0
+			(_buttons[LEFT[index]] as Control).position.x = -40.0 * (1.0 - open_progress) + 4.0
 		for index in RIGHT.size():
-			(_buttons[RIGHT[index]] as Control).position.x = DESIGN.x - BUTTON - 4.0 + 40.0 * (1.0 - ease)
+			(_buttons[RIGHT[index]] as Control).position.x = DESIGN.x - BUTTON - 4.0 + 40.0 * (1.0 - open_progress)
 
 
 # --- building ----------------------------------------------------------------
@@ -273,8 +273,8 @@ func _build_stats() -> void:
 		icon.atlas = icons
 		icon.region = Rect2(index * 32, 0, 32, 32)
 		_picture(icon, Vector2(18.0, 5.0), false, row)
-		var name := _text(Attributes.NAMES[id], 21, STONE_INK, true, row)
-		name.position = Vector2(66.0, 7.0)
+		var name_label := _text(Attributes.NAMES[id], 21, STONE_INK, true, row)
+		name_label.position = Vector2(66.0, 7.0)
 		var about := _text(Attributes.TEXT[id], 14, STONE_DIM, false, row)
 		about.position = Vector2(230.0, 12.0)
 		var value := _text("0", 22, STONE_INK, true, row)

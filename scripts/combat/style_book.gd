@@ -70,12 +70,12 @@ func save_data() -> Dictionary:
 	return {"learned": learned.duplicate(), "equipped": equipped}
 
 
-func load_data(data: Dictionary) -> void:
+func load_data(saved_data: Dictionary) -> void:
 	learned = ["fist"]
-	for style: Variant in data.get("learned", []):
+	for style: Variant in saved_data.get("learned", []):
 		if CombatStyles.STYLES.has(str(style)) and not str(style) in learned:
 			learned.append(str(style))
-	equipped = str(data.get("equipped", "fist"))
+	equipped = str(saved_data.get("equipped", "fist"))
 	if not equipped in learned:
 		equipped = "fist"
 	changed.emit()

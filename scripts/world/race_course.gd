@@ -37,10 +37,10 @@ var _done := false
 static func plan(world: World, centre: Vector2i, post_at: Vector2, inner := 20.0, outer := 32.0) -> Array[Vector2]:
 	var random := RandomNumberGenerator.new()
 	random.seed = hash(Vector3i(centre.x, centre.y, 7177))
-	var start := (post_at - world.cell_to_world(centre)).angle()
+	var start_angle := (post_at - world.cell_to_world(centre)).angle()
 	var result: Array[Vector2] = []
 	for index in GATES - 1:
-		var angle := start + TAU * (index + 1) / GATES + random.randf_range(-0.2, 0.2)
+		var angle := start_angle + TAU * (index + 1) / GATES + random.randf_range(-0.2, 0.2)
 		var radius := random.randf_range(inner, outer)
 		var placed := false
 		for attempt in 6:
@@ -176,6 +176,7 @@ func _end(message: String) -> void:
 ## "0:31.4"
 static func clock_text(seconds: float) -> String:
 	var whole := maxf(seconds, 0.0)
+	@warning_ignore("integer_division")
 	return "%d:%04.1f" % [int(whole) / 60, fmod(whole, 60.0)]
 
 

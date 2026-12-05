@@ -574,6 +574,7 @@ static func icon(id: String) -> Texture2D:
 			return ItemDB.icon(0)
 		var atlas := AtlasTexture.new()
 		atlas.atlas = ICON_SHEET
+		@warning_ignore("integer_division")
 		atlas.region = Rect2(index % ICON_COLUMNS * ICON_SIZE, index / ICON_COLUMNS * ICON_SIZE, ICON_SIZE, ICON_SIZE)
 		_icons[id] = atlas
 	return _icons[id]
@@ -724,6 +725,7 @@ static func rank(id: String, level: int) -> int:
 	var unlock := unlock_level(id)
 	if level < unlock:
 		return 0
+	@warning_ignore("integer_division")
 	return mini(1 + (level - unlock) / RANK_EVERY, MAX_RANK)
 
 

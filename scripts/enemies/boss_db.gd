@@ -98,14 +98,14 @@ static func for_tile(tile: int) -> String:
 ## The boss for an arena or crypt here: any whose land this is and whose
 ## level the area has reached, chosen by the place's own seed so it stays
 ## the same each visit.
-static func for_site(tile: int, level: int, seed: int) -> String:
+static func for_site(tile: int, level: int, world_seed: int) -> String:
 	var options: Array[String] = []
 	for id: String in BOSSES:
 		if tile in BOSSES[id]["tiles"] and level >= int(BOSSES[id].get("min_level", 1)):
 			options.append(id)
 	if options.is_empty():
 		return for_tile(tile)
-	return options[posmod(seed, options.size())]
+	return options[posmod(world_seed, options.size())]
 
 
 ## What a boss leaves: a set piece of its own set, often its unique, gems,

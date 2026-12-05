@@ -75,7 +75,6 @@ var _wave := 0
 var _toll_wait := 0.0
 var _tolls := 0
 var _command := ""
-var _commanded := false
 var _bell: Node2D
 var _candles: Array[Vector2] = []
 var _altar: Prop

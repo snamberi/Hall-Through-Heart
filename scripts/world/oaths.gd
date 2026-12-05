@@ -74,6 +74,7 @@ func setup(world: World, player: Player, day_night: DayNight) -> void:
 
 
 func rank() -> int:
+	@warning_ignore("integer_division")
 	return 1 + total_kept() / 3
 
 
@@ -139,6 +140,7 @@ func _offers(village: Vector2i) -> Array:
 				offer["text"] = KINDS[kind]["text"] % [offer["need"], _ordinal(nights)]
 			"elite":
 				var nights := 3
+				@warning_ignore("integer_division")
 				offer["need"] = 1 + r / 2
 				offer["until"] = day + nights
 				offer["text"] = KINDS[kind]["text"] % [offer["need"], _ordinal(nights)]
@@ -231,6 +233,7 @@ func _keep() -> void:
 	kept[theme] = mini(int(kept.get(theme, 0)) + 1, 999)
 	var gain := rank()
 	marks += gain
+	@warning_ignore("integer_division")
 	var gold := 40 * gain * maxi(_player.leveling.level / 5, 1)
 	_player.inventory.add_gold(gold)
 	_player.leveling.add_xp(80 * maxi(_player.leveling.level, 1), "quest")

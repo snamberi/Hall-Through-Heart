@@ -54,6 +54,7 @@ static func _frames_for(sheet_kind: String) -> SpriteFrames:
 		frames.add_animation("burn")
 		frames.set_animation_speed("burn", 10.0)
 		frames.set_animation_loop("burn", true)
+		@warning_ignore("integer_division")
 		var width := sheet.get_width() / count
 		for index in count:
 			var atlas := AtlasTexture.new()

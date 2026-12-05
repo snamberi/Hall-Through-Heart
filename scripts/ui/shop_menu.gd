@@ -266,7 +266,7 @@ func refresh() -> void:
 		_picking = false
 		_bag_grid.marked.clear()
 	_gold.text = "%s gold" % InventoryMenu._thousands(player.inventory.gold)
-	_restock.text = "New in %d min" % ceili(npc.restock_in() / 60.0)
+	_restock.text = "New in %d min" % ceili(Npc.restock_in() / 60.0)
 	_show_standing()
 	for child in _wares.get_children():
 		child.queue_free()
@@ -359,12 +359,12 @@ func _card(entry: Dictionary) -> Button:
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	words.add_child(name_label)
 	var kind := "%s  ·  level %d" % [ItemDB.RARITIES[item.rarity]["name"], item.level] if item.is_equipment() else ("Always in stock" if entry["endless"] else "Bundle of %d" % item.count if item.count > 1 else "Only one")
-	var duplicate: bool = not entry.get("back", false) and _already_owns(item)
+	var already_owned: bool = not entry.get("back", false) and _already_owns(item)
 	if entry.get("back", false):
 		kind = "You sold this" + ("  ·  x%d" % item.count if item.count > 1 else "")
-	if duplicate:
+	if already_owned:
 		kind = "Already owned"
-	var kind_label := UITheme.label(kind, 14, UITheme.GOLD if duplicate else UITheme.DIM)
+	var kind_label := UITheme.label(kind, 14, UITheme.GOLD if already_owned else UITheme.DIM)
 	kind_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	words.add_child(kind_label)
 	var affordable := player.inventory.gold >= price
@@ -429,6 +429,7 @@ func _most() -> int:
 		return maxi(item.count, 1)
 	if not _choice["entry"].get("endless", false):
 		return 1
+	@warning_ignore("integer_division")
 	return clampi(player.inventory.gold / maxi(int(_choice["price"]), 1), 1, 99)
 
 
@@ -461,8 +462,8 @@ func _show() -> void:
 	_quantity = clampi(_quantity, 1, _most())
 	_amount.text = str(_quantity)
 	var badges: Array = [["Selling from your bag", "gold"]] if selling else [["Buying back" if _choice["back"] else "Buying", "good"]]
-	var duplicate: bool = not selling and not _choice["back"] and _already_owns(item)
-	if duplicate:
+	var already_owned: bool = not selling and not _choice["back"] and _already_owns(item)
+	if already_owned:
 		badges.append(["Already owned", "gold"])
 	_inspector.show_item(item, player, badges)
 	# A buy-back returns the whole stack that was sold, at what was paid.
@@ -474,7 +475,7 @@ func _show() -> void:
 		InventoryMenu._thousands(gold), InventoryMenu._thousands(after)]
 	_deal.add_theme_color_override("font_color", UITheme.BAD if after < 0 else UITheme.TEXT)
 	_action.text = "%s %s for %s gold" % ["Sell" if selling else "Buy", "it" if _quantity == 1 else str(_quantity), InventoryMenu._thousands(total)]
-	if duplicate and _confirm_buy == item:
+	if already_owned and _confirm_buy == item:
 		_action.text = "Buy anyway for %s gold" % InventoryMenu._thousands(total)
 	# Say why a deal cannot be done, beside the button that would do it.
 	var problem := ""

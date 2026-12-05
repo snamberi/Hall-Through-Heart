@@ -166,10 +166,10 @@ func _on_fact(kind: String, key: String, value: Variant) -> void:
 
 ## Who may come in, beyond the password and the room.
 func _admit(info: Dictionary) -> String:
-	var name := str(info.get("name", ""))
-	if config.get("permadeath", false) and name in world.get("fallen", []):
-		return "%s fell in this world, and permadeath is on." % name
-	if not config.get("allow_friends", true) and name != str(config.get("owner", name)):
+	var hero_name := str(info.get("name", ""))
+	if config.get("permadeath", false) and hero_name in world.get("fallen", []):
+		return "%s fell in this world, and permadeath is on." % hero_name
+	if not config.get("allow_friends", true) and hero_name != str(config.get("owner", hero_name)):
 		return "This world is not taking visitors."
 	return ""
 
@@ -206,11 +206,11 @@ func _keep_player(peer: int) -> void:
 func _on_deed(peer: int, kind: String, _data: Dictionary) -> void:
 	if kind == "died" and config.get("permadeath", false):
 		var fallen: Array = world.get("fallen", [])
-		var name := Net.name_of(peer)
-		if not name in fallen:
-			fallen.append(name)
+		var peer_name := Net.name_of(peer)
+		if not peer_name in fallen:
+			fallen.append(peer_name)
 			world["fallen"] = fallen
-			ServerStore.log_line(id, "%s fell, and may not return (permadeath)." % name)
+			ServerStore.log_line(id, "%s fell, and may not return (permadeath)." % peer_name)
 			save()
 
 
@@ -250,8 +250,8 @@ func _on_op(op: Dictionary, peer: int) -> void:
 					gone = other
 			if gone.is_empty():
 				return
-			var owner := str(gone.get("owner", ""))
-			if owner != "" and owner != Net.name_of(peer):
+			var owner_name := str(gone.get("owner", ""))
+			if owner_name != "" and owner_name != Net.name_of(peer):
 				return
 			records.erase(gone)
 			if str(gone.get("kind", "")) == "house":

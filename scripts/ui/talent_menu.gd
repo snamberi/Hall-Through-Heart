@@ -20,7 +20,6 @@ var _dragging := false
 var _dragged := 0.0
 var _hovered := ""
 var _font: Font
-var _icons: Dictionary = {}
 
 
 func _build() -> void:
@@ -277,9 +276,9 @@ func _draw_node(id: String) -> void:
 		if node["kind"] == "milestone":
 			_canvas.draw_arc(at, radius + 6.0 * _zoom, 0.0, TAU, 32, Color(rim, 0.6), 1.5)
 	var icon := ItemDB.icon(node["icon"])
-	var size := radius * 1.3
+	var icon_size := radius * 1.3
 	var shade := Color.WHITE if rank > 0 else Color(0.75, 0.75, 0.8) if reachable else Color(0.35, 0.35, 0.4)
-	_canvas.draw_texture_rect(icon, Rect2(at - Vector2(size, size) / 2.0, Vector2(size, size)), false, shade)
+	_canvas.draw_texture_rect(icon, Rect2(at - Vector2(icon_size, icon_size) / 2.0, Vector2(icon_size, icon_size)), false, shade)
 	# Out of reach for now: a small padlock.
 	if rank == 0 and not reachable and _zoom >= 0.9:
 		var lock_size := 12.0

@@ -283,7 +283,7 @@ func _draw_veins() -> void:
 		_draw_vein(from, view, false, 77, true)
 
 
-func _draw_vein(a: Vector2, b: Vector2, cut: bool, seed: int, thread := false) -> void:
+func _draw_vein(a: Vector2, b: Vector2, cut: bool, vein_seed: int, thread := false) -> void:
 	var length := a.distance_to(b)
 	var steps := maxi(int(length / 2.0), 2)
 	var side := (b - a).normalized().orthogonal()
@@ -294,12 +294,14 @@ func _draw_vein(a: Vector2, b: Vector2, cut: bool, seed: int, thread := false) -
 	var view := _player.global_position
 	for k in steps:
 		var t := float(k) / steps
-		var at := (a.lerp(b, t) + side * (sin(t * length / 37.0 + seed) * 7.0 + sin(t * length / 13.0 + seed * 0.3) * 2.0)).round()
+		var at := (a.lerp(b, t) + side * (sin(t * length / 37.0 + vein_seed) * 7.0 + sin(t * length / 13.0 + vein_seed * 0.3) * 2.0)).round()
 		if at.distance_squared_to(view) > 900.0 * 900.0:
 			continue
+		@warning_ignore("integer_division")
 		if thread and (k / 2) % 2 == 1:
 			continue
 		# A gnawed vein is broken in places.
+		@warning_ignore("integer_division")
 		if cut and (k / 3) % 4 == 0:
 			continue
 		_veins.draw_rect(Rect2(at - Vector2(1, 1), Vector2(4, 4)), rim)
@@ -313,6 +315,7 @@ func _draw_vein(a: Vector2, b: Vector2, cut: bool, seed: int, thread := false) -
 				_veins.draw_rect(Rect2(at, Vector2(1, 1)), Color(0.85, 0.25, 0.25, 0.9))
 		# Small rootlets off to the sides.
 		if k % 23 == 7 and not thread:
+			@warning_ignore("integer_division")
 			var out := side * (1.0 if (k / 23) % 2 == 0 else -1.0)
 			for r in 4:
 				_veins.draw_rect(Rect2((at + out * (2 + r * 2) + Vector2(r, 0)).round(), Vector2(2, 1)), rim)

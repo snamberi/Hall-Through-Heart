@@ -449,6 +449,7 @@ func _courses(rect: Rect2, look: Dictionary, random: RandomNumberGenerator, cour
 			line.append(last + Vector2(random.randf_range(-3.0, 3.0), -random.randf_range(3.0, 5.0)))
 		if _inside(line[line.size() - 1], outline):
 			draw_polyline(line, look["seam"], 1.0)
+			@warning_ignore("integer_division")
 			var fork := line[line.size() / 2]
 			draw_line(fork, fork + Vector2((4.0 if random.randf() < 0.5 else -4.0), -3.0), look["seam"], 1.0)
 

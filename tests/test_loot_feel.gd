@@ -22,8 +22,8 @@ func test_drops_are_tossed_and_land(t: TestContext) -> void:
 func test_compare_verdict(t: TestContext) -> void:
 	var main := await t.game()
 	var player: Player = main.get_node("Player")
-	var worn := LootGenerator.make_equipment(5, 0, "helmet")
-	player.equipment.equip_directly(worn) if player.equipment.has_method("equip_directly") else null
+	var worn := LootGenerator.make_equipment(1, 0, "helmet")
+	t.equal(player.equipment.equip(worn), "", "a baseline helmet is equipped before comparing")
 	var better := LootGenerator.make_equipment(40, 3, "helmet")
 	var text := ItemText.compare(better, player)
 	t.check("Upgrade" in text and ItemText.ARROW_UP in text, "better gear says Upgrade, with an arrow")

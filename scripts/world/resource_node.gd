@@ -190,10 +190,10 @@ func profession() -> String:
 
 ## "Mine Copper Vein", "Mine Rich Iron Vein", "Fish Teeming Fishing Spot".
 func prompt() -> String:
-	var name := GatherDB.display_name(resource_id)
+	var resource_name := GatherDB.display_name(resource_id)
 	if rich:
-		name = ("Teeming " if kind() == "fish" else "Rich ") + name
-	return "%s %s" % [_kind["verb"], name]
+		resource_name = ("Teeming " if kind() == "fish" else "Rich ") + resource_name
+	return "%s %s" % [_kind["verb"], resource_name]
 
 
 ## Why the player cannot gather this, or "".
@@ -249,6 +249,7 @@ func harvest(player: Player, perfects := 0) -> void:
 			var rain := Atmosphere.weather in ["Rain", "Thunderstorm"]
 			item_id = _roll_fish(skill + (perfects * 12 if rich else 0) + (10 if rain else 0))
 			if rich:
+				@warning_ignore("integer_division")
 				count += perfects / 2
 			if rain and randf() < 0.25:
 				count += 1
@@ -374,14 +375,15 @@ class Marks:
 					colour = WOOD[3]
 				draw_rect(Rect2(x, y, 1, 1), colour)
 		# Chips round the foot on the cut side.
-		var seed := absi(hash(node.cell))
+		var cell_seed := absi(hash(node.cell))
 		for k in stage * 3:
-			var cx := (left - 2 - (seed >> k) % 7) if side < 0.0 else (right + 2 + (seed >> k) % 7)
-			draw_rect(Rect2(cx, (seed >> (k + 3)) % 4 - 1, 1, 1), WOOD[k % 2])
+			var cx := (left - 2 - (cell_seed >> k) % 7) if side < 0.0 else (right + 2 + (cell_seed >> k) % 7)
+			draw_rect(Rect2(cx, (cell_seed >> (k + 3)) % 4 - 1, 1, 1), WOOD[k % 2])
 
 	func _mask(frame: int) -> Image:
 		if not _masks.has(frame):
 			var sheet := SHEET.get_image()
+			@warning_ignore("integer_division")
 			var size := sheet.get_width() / FRAMES
 			_masks[frame] = sheet.get_region(Rect2i(frame * size, 0, size, sheet.get_height()))
 		return _masks[frame]
@@ -391,6 +393,7 @@ class Marks:
 		var w := mask.get_width()
 		var h := mask.get_height()
 		# The picture's top-left, as _sprite() places it.
+		@warning_ignore("integer_division")
 		var origin := Vector2i(-w / 2, -22 - h / 2)
 		var solid := func(x: int, y: int) -> bool:
 			if x < 0 or y < 0 or x >= w or y >= h:
@@ -401,6 +404,7 @@ class Marks:
 		random.seed = hash(node.cell)
 		for crack in stage:
 			# Start on the rock's crown, somewhere along its top.
+			@warning_ignore("integer_division")
 			var x := w / 2 + random.randi_range(-10, 10)
 			var y := 0
 			while y < h and not solid.call(x, y):
@@ -416,6 +420,7 @@ class Marks:
 				x += random.randi_range(-1, 1)
 		if stage >= 3:
 			# A chunk knocked out of its shoulder, and grit at its foot.
+			@warning_ignore("integer_division")
 			var cx := w / 2 + 6
 			var cy := 0
 			while cy < h and not solid.call(cx, cy):

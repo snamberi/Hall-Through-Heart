@@ -4,6 +4,9 @@ extends Node
 ## Systems announce what happened here and other systems react, so leveling,
 ## mastery, quests, and the interface never need to know about each other.
 
+# Signals on this bus are emitted and connected by other scripts.
+@warning_ignore_start("unused_signal")
+
 ## The player hurt something. `amount` is health actually removed.
 signal damage_dealt(weapon_type: String, amount: float)
 ## An enemy died. Keys: id, name, level, rank, xp, position, weapon_type.

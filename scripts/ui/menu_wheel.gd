@@ -89,10 +89,10 @@ func _index_at(point: Vector2) -> int:
 	var offset := point - size / 2.0
 	if offset.length() < INNER or offset.length() > OUTER + 4.0:
 		return -1
-	var step := TAU / entries.size()
+	var angle_step := TAU / entries.size()
 	# Wedge 0 is centred on straight up.
-	var angle := fposmod(offset.angle() + PI / 2.0 + step / 2.0, TAU)
-	return int(angle / step) % entries.size()
+	var angle := fposmod(offset.angle() + PI / 2.0 + angle_step / 2.0, TAU)
+	return int(angle / angle_step) % entries.size()
 
 
 func _draw() -> void:
@@ -100,7 +100,7 @@ func _draw() -> void:
 	var count := entries.size()
 	if count == 0:
 		return
-	var step := TAU / count
+	var angle_step := TAU / count
 	var font := UITheme.get_theme().default_font
 	var fade := _opened
 	var art := Vector2(ART.get_width(), ART.get_height())
@@ -112,7 +112,7 @@ func _draw() -> void:
 	if _hovered >= 0 and _hovered < count:
 		draw_texture_rect_region(LIT, Rect2(corner, art), Rect2(Vector2(_hovered * art.x, 0), art), Color(1, 1, 1, fade))
 	for index in count:
-		var middle := -PI / 2.0 + index * step
+		var middle := -PI / 2.0 + index * angle_step
 		var lift: float = _lift[index] if index < _lift.size() else 0.0
 		var spot := center + Vector2.from_angle(middle) * SOCKETS - Vector2(0, SOCKET_RISE)
 		var icon_size := 44.0

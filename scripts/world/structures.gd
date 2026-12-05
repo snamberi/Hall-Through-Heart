@@ -256,6 +256,7 @@ const SITE_ROLL := 0.99
 
 func _candidate_of(block: Vector2i) -> Vector2i:
 	var h := absi(hash(Vector3i(block.x, block.y, _world.generator.world_seed + 515)))
+	@warning_ignore("integer_division")
 	return block * SPREAD + Vector2i(h % SPREAD, (h / SPREAD) % SPREAD)
 
 
@@ -384,6 +385,7 @@ func _on_chunk_built(chunk: Vector2i) -> void:
 		random.seed = site["seed"]
 		var shape := absi(hash(str(site["key"]) + "layout"))
 		_layout = shape % 3
+		@warning_ignore("integer_division")
 		_mirror = (shape / 3) % 2 == 1 and not site["kind"] in NEVER_MIRRORED
 		_mirror_x = (site["cell"] as Vector2i).x
 		call("_build_" + site["kind"], site["cell"], site["key"], site["level"], random, placed)
@@ -645,7 +647,7 @@ func _build_altar(cell: Vector2i, _key: String, _level: int, random: RandomNumbe
 			_decor(placed, Prop.Decor.CANDLES, spot, 0.0, true)
 	for i in 3:
 		_decor(placed, Prop.Decor.RUBBLE, cell + Vector2i(random.randi_range(-4, 4), random.randi_range(3, 5)))
-	var altar := Prop.create(Prop.Art.ALTAR, _at(cell), 14.0, "Commune with the altar", func(_player: Player) -> void:
+	var altar := Prop.create(Prop.Art.ALTAR, _at(cell), 14.0, "Commune with the altar", func(_interactor: Player) -> void:
 		Events.screen_requested.emit("magic")
 	)
 	altar.add_light(1.1, 2.6)
@@ -853,7 +855,7 @@ func _build_portal(cell: Vector2i, key: String, level: int, random: RandomNumber
 	_decor(placed, Prop.Decor.CANDLES, cell + Vector2i(1, 2))
 	var arena_seed := random.randi()
 	var portal := Prop.create(Prop.Art.PORTAL, _at(cell), 0.0, "Step into the void portal")
-	portal.on_interact = func(_player: Player) -> void:
+	portal.on_interact = func(_interactor: Player) -> void:
 		_instances.enter_arena(arena_seed, level, func() -> void:
 			used[key] = true
 			SaveGame.request_save()
@@ -885,12 +887,12 @@ func _build_boss(cell: Vector2i, key: String, level: int, random: RandomNumberGe
 		_decor(placed, Prop.Decor.BONES, cell + Vector2i(random.randi_range(-4, 4), random.randi_range(-4, 4)))
 	var day: int = (get_parent().get_node("DayNight") as DayNight).day
 	var beaten: int = int(boss_days.get(key, -999))
-	var sign := Prop.create_decor(Prop.Decor.SIGNPOST, _at(cell + Vector2i(0, 7)), 0.0, "%s's arena" % data["name"] if day - beaten >= BossDB.RESPAWN_DAYS else "%s returns in %d days" % [data["name"], BossDB.RESPAWN_DAYS - (day - beaten)])
-	placed.append(sign)
+	var signpost := Prop.create_decor(Prop.Decor.SIGNPOST, _at(cell + Vector2i(0, 7)), 0.0, "%s's arena" % data["name"] if day - beaten >= BossDB.RESPAWN_DAYS else "%s returns in %d days" % [data["name"], BossDB.RESPAWN_DAYS - (day - beaten)])
+	placed.append(signpost)
 	# The arena lies quiet until world bosses (or the Keeper) open (Unlocks).
 	var feature := "sword_keeper" if boss_id == "sword_keeper" else "world_bosses"
 	if not Unlocks.is_open(_player, feature):
-		sign.prompt_text = "%s's arena lies quiet (opens at level %d)" % [data["name"], Unlocks.level_of(feature)]
+		signpost.prompt_text = "%s's arena lies quiet (opens at level %d)" % [data["name"], Unlocks.level_of(feature)]
 		return
 	if day - beaten < BossDB.RESPAWN_DAYS:
 		# Treasure left behind is still waiting.
@@ -1095,7 +1097,7 @@ func _build_dungeon(cell: Vector2i, key: String, level: int, random: RandomNumbe
 	_decor(placed, Prop.Decor.BRAZIER, cell + Vector2i(-1, 2), 8.0, true)
 	_decor(placed, Prop.Decor.BRAZIER, cell + Vector2i(1, 2), 8.0, true)
 	var cleared := used.has(key + ":cleared")
-	var entrance := Prop.create_structure("crypt", _at(cell), true, "Descend into the crypt" + ("  (cleared)" if cleared else ""), func(_player: Player) -> void:
+	var entrance := Prop.create_structure("crypt", _at(cell), true, "Descend into the crypt" + ("  (cleared)" if cleared else ""), func(_interactor: Player) -> void:
 		_instances.enter_dungeon(dungeon_seed, level + 1, boss_id, func() -> void:
 			used[key + ":cleared"] = true
 			SaveGame.request_save()
@@ -1233,7 +1235,7 @@ func _build_colossus(cell: Vector2i, key: String, _level: int, random: RandomNum
 	# (In an array: a lambda keeps its own copy of a plain number.)
 	var words := [0]
 	var face := Prop.create_ruin(Prop.Ruin.COLOSSUS_FACE, _at(cell + Vector2i(-1, 0)), 34.0, "Look upon the fallen face")
-	face.on_interact = func(_player: Player) -> void:
+	face.on_interact = func(_interactor: Player) -> void:
 		Events.announcement.emit("THE FALLEN COLOSSUS", COLOSSUS_WORDS[words[0] % COLOSSUS_WORDS.size()])
 		words[0] += 1
 		if not used.has(key):
@@ -1313,7 +1315,7 @@ func _build_farmstead(cell: Vector2i, key: String, level: int, random: RandomNum
 ## table lit by candles, and one book still worth reading.
 ## A master's shrine: a quiet paved square with braziers and banners where
 ## a master of one legendary combat style waits to teach it.
-func _build_dojo(cell: Vector2i, key: String, level: int, random: RandomNumberGenerator, placed: Array) -> void:
+func _build_dojo(cell: Vector2i, key: String, _level: int, _random: RandomNumberGenerator, placed: Array) -> void:
 	_floor(placed, cell, 3, "shrine")
 	var legendary: Array = CombatStyles.STYLES.keys().filter(func(id: String) -> bool: return id != "fist")
 	var style: String = legendary[absi(hash(key)) % legendary.size()]
@@ -1388,7 +1390,7 @@ func _build_battlefield(cell: Vector2i, key: String, level: int, random: RandomN
 
 ## A hunter's lodge: a hide tent by a fire, pelts drying, a trophy stand,
 ## firewood and a chest of what the hunt brought in.
-func _build_hunters_lodge(cell: Vector2i, key: String, level: int, random: RandomNumberGenerator, placed: Array) -> void:
+func _build_hunters_lodge(cell: Vector2i, key: String, level: int, _random: RandomNumberGenerator, placed: Array) -> void:
 	placed.append(_tent(cell + Vector2i(-2, -2), key, level, "Hunter's lodge"))
 	var fire := Prop.create(Prop.Art.CAMPFIRE, _at(cell + Vector2i(1, 1)), 11.0)
 	fire.add_light(1.0, 2.0)
@@ -1403,7 +1405,7 @@ func _build_hunters_lodge(cell: Vector2i, key: String, level: int, random: Rando
 
 ## A witch's hut: a patched tent, a cauldron that bubbles day and night,
 ## herbs drying and jars on a shelf. Once a day the brew may be tasted.
-func _build_witch_hut(cell: Vector2i, key: String, level: int, random: RandomNumberGenerator, placed: Array) -> void:
+func _build_witch_hut(cell: Vector2i, key: String, level: int, _random: RandomNumberGenerator, placed: Array) -> void:
 	placed.append(_tent(cell + Vector2i(-2, -3), key, level + 1, "Witch's hut"))
 	_decor(placed, Prop.Decor.HERB_RACK, cell + Vector2i(2, -3), 10.0)
 	_decor(placed, Prop.Decor.JAR_SHELF, cell + Vector2i(3, -1), 10.0)
@@ -1437,7 +1439,7 @@ func _build_witch_hut(cell: Vector2i, key: String, level: int, random: RandomNum
 ## rack, a lantern still hanging; inside, the dark goes a long way down.
 func _build_old_mine(cell: Vector2i, key: String, level: int, random: RandomNumberGenerator, placed: Array) -> void:
 	var mine_seed := random.randi()
-	placed.append(Prop.create(Prop.Art.CAVE, _at(cell), 0.0, "Go down the old mine", func(_player: Player) -> void:
+	placed.append(Prop.create(Prop.Art.CAVE, _at(cell), 0.0, "Go down the old mine", func(_interactor: Player) -> void:
 		_instances.enter_cave(mine_seed, level + 1, false, func() -> void: pass)
 	))
 	_decor(placed, Prop.Decor.CART, cell + Vector2i(3, 2), 14.0)
@@ -1457,7 +1459,7 @@ func _build_old_mine(cell: Vector2i, key: String, level: int, random: RandomNumb
 ##   frozen sentinel (snow), sun dial (sand, salt), drowned bell (mud, bog,
 ##   tar), ember forge (ash, cinder), witch ring (gloomwood, thorn, crimson,
 ##   spores), void spire (voidscar), barrow of the old king (elsewhere).
-func _build_landmark(cell: Vector2i, key: String, level: int, random: RandomNumberGenerator, placed: Array) -> void:
+func _build_landmark(cell: Vector2i, key: String, level: int, _random: RandomNumberGenerator, placed: Array) -> void:
 	var tile := _world.generator.tile_type_at(cell)
 	var kind := "barrow"
 	if tile in [T.SNOW, T.FROSTPINE, T.PEAK]:
@@ -1559,7 +1561,7 @@ func _chest(cell: Vector2i, key: String, level: int, richness: float, contents: 
 	var emptied := chests.has(key) and (chests[key] as Array).is_empty()
 	var chest := Prop.create(Prop.Art.CHEST_OPEN if emptied else Prop.Art.CHEST, _at(cell), 12.0, "Open the chest")
 	chest.set_chest_grade(Prop.grade_for(richness))
-	chest.on_interact = func(_player: Player) -> void:
+	chest.on_interact = func(_interactor: Player) -> void:
 		if not chests.has(key):
 			chests[key] = contents if not contents.is_empty() else roll_chest(level, richness)
 			used[key] = true

@@ -78,6 +78,20 @@ func test_clans_in_game(t: TestContext) -> void:
 	menus.open("clans")
 	await main.get_tree().process_frame
 	t.check(menus.open_id() == "clans", "the clan screen opens")
+	var clan_menu: ClansMenu = menus._menus["clans"]
+	var editor_panel := VBoxContainer.new()
+	clan_menu.add_child(editor_panel)
+	clan_menu._banner_page(editor_panel, clans.my_clan(), clans)
+	var banner_row := editor_panel.get_child(0)
+	var editor := banner_row.get_child(0) as BannerEditor
+	var raise_banner := banner_row.get_child(1) as Button
+	var next_banner := editor.spec.duplicate()
+	next_banner["field"] = "crimson" if next_banner["field"] != "crimson" else "sky"
+	editor.spec = next_banner
+	editor.changed.emit(next_banner)
+	raise_banner.pressed.emit()
+	t.equal(clans.my_clan()["banner"]["field"], next_banner["field"], "raising the banner saves the latest design")
+	editor_panel.queue_free()
 	menus.open("titles")
 	await main.get_tree().process_frame
 	t.check(menus.open_id() == "titles", "the titles screen opens")

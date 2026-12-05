@@ -25,15 +25,15 @@ static func smelt_seconds(ore_id: String) -> float:
 	return 5.0 + 1.5 * float(SMELTS.keys().find(ore_id))
 
 
-static func ore_in(record: Dictionary) -> Dictionary:
-	if not record.has("ore"):
-		record["ore"] = {"id": "", "rarity": 0, "count": 0}
-	return record["ore"]
+static func ore_in(furnace_record: Dictionary) -> Dictionary:
+	if not furnace_record.has("ore"):
+		furnace_record["ore"] = {"id": "", "rarity": 0, "count": 0}
+	return furnace_record["ore"]
 
 
 ## Whether it is burning: ore inside and fuel to burn.
-static func working(record: Dictionary) -> bool:
-	return int(ore_in(record)["count"]) > 0 and (int(record.get("burns", 0)) > 0 or int(record.get("coal", 0)) > 0)
+static func working(furnace_record: Dictionary) -> bool:
+	return int(ore_in(furnace_record)["count"]) > 0 and (int(furnace_record.get("burns", 0)) > 0 or int(furnace_record.get("coal", 0)) > 0)
 
 
 func _ready() -> void:

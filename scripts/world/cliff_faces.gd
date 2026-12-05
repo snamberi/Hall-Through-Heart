@@ -176,10 +176,10 @@ static func _waterfall_material(left: bool, right: bool) -> ShaderMaterial:
 		var shader: Shader = (_fall_materials.values()[0] as ShaderMaterial).shader if not _fall_materials.is_empty() else Shader.new()
 		if shader.code == "":
 			shader.code = WATERFALL_SHADER
-		var material := ShaderMaterial.new()
-		material.shader = shader
-		material.set_shader_parameter("edges", Vector2(1.0 if left else 0.0, 1.0 if right else 0.0))
-		_fall_materials[key] = material
+		var cliff_material := ShaderMaterial.new()
+		cliff_material.shader = shader
+		cliff_material.set_shader_parameter("edges", Vector2(1.0 if left else 0.0, 1.0 if right else 0.0))
+		_fall_materials[key] = cliff_material
 	return _fall_materials[key]
 
 
@@ -473,12 +473,12 @@ func _stone_look(above: int) -> Array:
 
 ## A wandering line, the same wherever it is asked for, so neighbouring
 ## tiles join without a seam (in steps of two pixels, as the art is drawn).
-static func _wave(wx: float, seed: float, size: float) -> float:
-	var v := sin(wx * 0.045 + seed) * 0.6 + sin(wx * 0.13 + seed * 2.3) * 0.4
+static func _wave(wx: float, wave_seed: float, size: float) -> float:
+	var v := sin(wx * 0.045 + wave_seed) * 0.6 + sin(wx * 0.13 + wave_seed * 2.3) * 0.4
 	return roundf(v * size / 2.0) * 2.0
 
 
-func _cliff(at: Vector2, drop: int, above: int, x: int, y: int) -> void:
+func _cliff(at: Vector2, _drop: int, above: int, x: int, y: int) -> void:
 	var stones := _stone_look(above)
 	var rocky := level(above) > 0
 	# The ground's map colour is darker and duller than it looks: lift it.
@@ -801,6 +801,7 @@ func _ore(at: Vector2, tops: Array[float], bottoms: Array[float], above: int, ra
 		T.SALT:
 			kind = "salt"
 		_:
+			@warning_ignore("integer_division")
 			kind = "copper" if posmod(hash(Vector2i(origin.x / 8, origin.y / 8)), 3) == 0 else "iron"
 	var ore: Array = ORES[kind]
 	# The vein: wandering down and across the face.

@@ -159,11 +159,11 @@ func _item(index: int) -> Item:
 
 ## A sunken pixel-art slot in the item's rarity look (see
 ## UITheme.rarity_slot), lit up while hovered; the chosen item's is gold.
-static func frame_style(item: Item, chosen: bool, kind: String = "", skin: String = "") -> StyleBoxTexture:
+static func frame_style(item: Item, chosen: bool, kind: String = "", frame_skin: String = "") -> StyleBoxTexture:
 	# In a container's own look, plain things sit in its slots; finer ones
 	# keep their rarity's frame.
-	if skin != "" and (item == null or item.rarity == 0 or chosen or kind == "slot_active"):
-		var skinned := UITheme.skin_slot(skin, kind if kind != "" else ("slot_active" if chosen else "slot"))
+	if frame_skin != "" and (item == null or item.rarity == 0 or chosen or kind == "slot_active"):
+		var skinned := UITheme.skin_slot(frame_skin, kind if kind != "" else ("slot_active" if chosen else "slot"))
 		skinned.set_content_margin_all(5)
 		return skinned
 	if item and not chosen and kind in ["", "slot_hover"]:
@@ -179,11 +179,11 @@ static func frame_style(item: Item, chosen: bool, kind: String = "", skin: Strin
 ## Dresses any button as an item slot, with the same four states everywhere:
 ## hover lifts the fill and brightens the edge, pressed sinks it, disabled
 ## greys it.
-static func style_slot(button: Button, item: Item, chosen: bool = false, skin: String = "") -> void:
-	var style := frame_style(item, chosen, "", skin)
-	var hover := frame_style(item, chosen, "slot_active" if chosen else "slot_hover", skin)
-	var pressed := frame_style(item, chosen, "slot_active", skin)
-	var disabled := frame_style(item, chosen, "", skin)
+static func style_slot(button: Button, item: Item, chosen: bool = false, frame_skin: String = "") -> void:
+	var style := frame_style(item, chosen, "", frame_skin)
+	var hover := frame_style(item, chosen, "slot_active" if chosen else "slot_hover", frame_skin)
+	var pressed := frame_style(item, chosen, "slot_active", frame_skin)
+	var disabled := frame_style(item, chosen, "", frame_skin)
 	disabled.modulate_color = Color(0.6, 0.6, 0.65)
 	button.add_theme_stylebox_override("normal", style)
 	button.add_theme_stylebox_override("pressed", pressed)

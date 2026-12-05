@@ -212,14 +212,14 @@ func ask(kind: String, op: Dictionary) -> void:
 		Net.sync_ask(kind, op)
 
 
-func found(name: String, tag: String, motto: String, banner: Variant = {}) -> String:
+func found(clan_name: String, tag: String, motto: String, banner: Variant = {}) -> String:
 	if not my_clan().is_empty():
 		return "You already belong to a clan."
 	if _player and _player.inventory.gold < FOUND_COST:
 		return "Founding a clan costs %d gold." % FOUND_COST
 	_pending_found = true
 	var design := ClanBanner.normalize(banner if banner is Dictionary else {"colour": str(banner)})
-	ask("clan", _with_me({"op": "create", "name": name, "tag": tag, "motto": motto, "colour": ClanBanner.COLOURS[design["field"]], "banner": design}))
+	ask("clan", _with_me({"op": "create", "name": clan_name, "tag": tag, "motto": motto, "colour": ClanBanner.COLOURS[design["field"]], "banner": design}))
 	return ""
 
 

@@ -161,6 +161,7 @@ func _on_chunk_built(chunk: Vector2i) -> void:
 			# Woods felled again and again: first some trees are only stumps,
 			# then the whole patch is an open clearing with a few stumps left.
 			var felled := memory.count(cell, "chops") if memory else 0
+			@warning_ignore("integer_division")
 			var cut_down := felled >= WorldMemory.STUMPS and absi(hash(Vector3i(cell.x, cell.y, 909))) % 100 \
 					< (felled - WorldMemory.STUMPS + 1) * 100 / (WorldMemory.CLEARING - WorldMemory.STUMPS + 1)
 			if roll < tree_chance and not biome["trees"].is_empty() and cut_down:
@@ -199,6 +200,7 @@ func _on_chunk_built(chunk: Vector2i) -> void:
 			var detail := absi(hash(Vector3i(cell.x, cell.y, 77)))
 			if detail % 100 < 7 and biome.has("decals"):
 				var decals: Array = biome["decals"]
+				@warning_ignore("integer_division")
 				cover.decals.append([_world.cell_to_world(cell) + Vector2(detail % 23 - 11, detail / 23 % 19 - 9), decals[detail / 437 % decals.size()], detail % 2 == 0])
 			if used.has(cell):
 				continue
@@ -227,6 +229,7 @@ func _on_chunk_built(chunk: Vector2i) -> void:
 		if biome.is_empty() or biome["critters"].is_empty() or random.randf() < 0.4:
 			continue
 		# Peaceful creatures keep away from where blood was spilled.
+		@warning_ignore("integer_division")
 		if memory and memory.count(cell, "kills") >= WorldMemory.BLOODY / 2:
 			continue
 		var kind: String = biome["critters"][random.randi_range(0, biome["critters"].size() - 1)]
@@ -444,14 +447,14 @@ class Rubble:
 	const STONE := [Color("2e2c30"), Color("4a464c"), Color("67626a"), Color("858088"), Color("a29ea4")]
 
 	func _draw() -> void:
-		var seed := absi(hash(position))
+		var position_seed := absi(hash(position))
 		for y in range(-2, 3):
 			var half := floorf(14.0 * sqrt(1.0 - y * y / 9.0))
 			draw_rect(Rect2(-half + 1, y, half * 2.0, 1.0), Color(0.02, 0.02, 0.05, 0.25))
 		var chunks: Array = [[-8, -4, 6, 5], [3, -5, 7, 6], [-2, -8, 5, 4], [-12, -1, 4, 3], [9, -1, 4, 3]]
 		for k in chunks.size():
 			var c: Array = chunks[k]
-			var jitter := (seed >> (k * 3)) % 3 - 1
+			var jitter := (position_seed >> (k * 3)) % 3 - 1
 			var x: int = c[0] + jitter
 			var y: int = c[1]
 			var w: int = c[2]
@@ -466,12 +469,14 @@ class Rubble:
 			# A fresh-broken face, and a fleck of the ore.
 			if k % 2 == 0:
 				draw_rect(Rect2(x + 1, y + 1, 2, 1), STONE[4])
+			@warning_ignore("integer_division")
 			draw_rect(Rect2(x + w / 2, y + h / 2, 1, 1), tint)
 			if w > 5:
+				@warning_ignore("integer_division")
 				draw_rect(Rect2(x + w / 2 + 1, y + h / 2 - 1, 1, 1), tint.lightened(0.3))
 		for k in 9:
-			var gx := (seed >> k) % 26 - 13
-			var gy := (seed >> (k + 4)) % 5 - 2
+			var gx := (position_seed >> k) % 26 - 13
+			var gy := (position_seed >> (k + 4)) % 5 - 2
 			draw_rect(Rect2(gx, gy, 1, 1), STONE[1] if k % 3 else STONE[3])
 
 

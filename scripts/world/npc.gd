@@ -194,13 +194,13 @@ func restock_if_due(player: Player) -> void:
 	pool = pool.filter(func(entry: Array) -> bool: return entry[0] in SPECIAL or ItemDB.ITEMS.has(entry[0]))
 	# The loot tables roll with the global dice; pin them for this shelf.
 	seed(hash(_shelf_key()))
-	var sold := _sold_here()
+	var sold_items := _sold_here()
 	var shelf: int = (Trade.TIERS[standing]["shelf"] if player.trade else SHELF) + extra_shelf
 	_rarity_bonus = float(Trade.TIERS[standing]["rarity"]) if player.trade else 0.0
 	if stock_kind == "general":
 		var staple := staple_at(period)
 		pool = pool.filter(func(entry: Array) -> bool: return entry[0] != staple)
-		if not sold.has(STAPLE_SLOT):
+		if not sold_items.has(STAPLE_SLOT):
 			var bundle := _make_offer(staple, level, random)
 			bundle["item"].count = 3
 			bundle["price"] *= 3
@@ -223,7 +223,7 @@ func restock_if_due(player: Player) -> void:
 		# Only arms and armour may come up twice on one shelf.
 		if not chosen[0] in ["gear", "fine_gear"]:
 			pool.erase(chosen)
-		if not sold.has(slot):
+		if not sold_items.has(slot):
 			stock.append(_price_offer(player, offer_entry, slot))
 	randomize()
 
@@ -232,19 +232,19 @@ func staple_at(period: int) -> String:
 	return STAPLES[posmod(period + hash(Vector2i(global_position)), STAPLES.size())]
 
 
-func _price_offer(player: Player, offer: Dictionary, slot: int) -> Dictionary:
-	offer["slot"] = slot
-	offer["base_price"] = offer["price"]
+func _price_offer(player: Player, trade_offer: Dictionary, slot: int) -> Dictionary:
+	trade_offer["slot"] = slot
+	trade_offer["base_price"] = trade_offer["price"]
 	if player.trade:
-		offer["price"] = player.trade.buy_price(int(offer["price"]))
+		trade_offer["price"] = player.trade.buy_price(int(trade_offer["price"]))
 	if discount > 0.0:
-		offer["price"] = maxi(roundi(int(offer["price"]) * (1.0 - discount)), 1)
-	if village != null and offer["item"] is Item:
+		trade_offer["price"] = maxi(roundi(int(trade_offer["price"]) * (1.0 - discount)), 1)
+	if village != null and trade_offer["item"] is Item:
 		# What the village has plenty of sells cheap; what it wants, dear.
-		var demand := TradeDemand.factor(village, (offer["item"] as Item).id)
+		var demand := TradeDemand.factor(village, (trade_offer["item"] as Item).id)
 		if demand != 1.0:
-			offer["price"] = maxi(roundi(int(offer["price"]) * (demand if demand < 1.0 else 1.0 + (demand - 1.0) / 2.0)), 1)
-	return offer
+			trade_offer["price"] = maxi(roundi(int(trade_offer["price"]) * (demand if demand < 1.0 else 1.0 + (demand - 1.0) / 2.0)), 1)
+	return trade_offer
 
 
 const SPECIAL: Array[String] = ["gear", "fine_gear", "gem", "rare_gem", "set_piece"]

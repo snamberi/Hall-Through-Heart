@@ -471,6 +471,7 @@ func attack(direction: Vector2, fully_drawn: bool = false) -> void:
 		Projectile.fire(self, direction, config, _weapon_multiplier() * multiplier)
 		var extra := Uniques.extra_projectiles(self)
 		for index in extra:
+			@warning_ignore("integer_division")
 			var spread := deg_to_rad(12.0) * (1 if index % 2 == 0 else -1) * (index / 2 + 1)
 			Projectile.fire(self, direction.rotated(spread), config, _weapon_multiplier() * multiplier * 0.6)
 		return
@@ -820,11 +821,11 @@ func meal_replacement(item: Item) -> String:
 		current_effects, item.display_name(), _short_food_effects(item.definition()["use"]["mods"], food_potency())]
 
 
-static func _short_food_effects(mods: Dictionary, scale: float = 1.0) -> String:
+static func _short_food_effects(mods: Dictionary, effect_scale: float = 1.0) -> String:
 	var words: PackedStringArray = []
 	for stat: String in mods:
 		for kind: String in mods[stat]:
-			words.append(ItemDB.describe_modifier({"stat": stat, "kind": kind, "value": float(mods[stat][kind]) * scale}))
+			words.append(ItemDB.describe_modifier({"stat": stat, "kind": kind, "value": float(mods[stat][kind]) * effect_scale}))
 	return ", ".join(words) if not words.is_empty() else "no bonus"
 
 
@@ -1751,6 +1752,7 @@ func load_data(data: Dictionary) -> void:
 	if class_id != "adventurer" and class_level <= 0:
 		# Chosen before class levels: a class level for every few levels since.
 		var now := leveling.level if leveling != null else class_chosen_at
+		@warning_ignore("integer_division")
 		class_level = clampi(1 + maxi(now - class_chosen_at, 0) / 3, 1, HeroClasses.MAX_CLASS_LEVEL)
 	show_helmet = bool(data.get("show_helmet", true))
 	var saved_look: Variant = data.get("appearance", SaveGame.get_section("meta").get("appearance", {}))
@@ -2052,8 +2054,8 @@ func shake_camera_toward(direction: Vector2, strength: float) -> void:
 
 
 ## Briefly slows the whole game for weight on a big moment.
-func slow_motion(scale: float, seconds: float) -> void:
-	Engine.time_scale = scale
+func slow_motion(time_scale: float, seconds: float) -> void:
+	Engine.time_scale = time_scale
 	get_tree().create_timer(seconds, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
 
 

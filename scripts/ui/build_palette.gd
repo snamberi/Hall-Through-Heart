@@ -43,17 +43,17 @@ func toggle() -> void:
 	set_active(not active)
 
 
-func set_active(on: bool) -> void:
-	if on == active:
+func set_active(enabled: bool) -> void:
+	if enabled == active:
 		return
-	active = on
-	BuildPalette.on = on
-	visible = on
-	if not on and _builder.is_active():
+	active = enabled
+	BuildPalette.on = enabled
+	visible = enabled
+	if not enabled and _builder.is_active():
 		_builder.cancel()
 	HudMenuButton.hovered = false
 	_refresh()
-	toggled.emit(on)
+	toggled.emit(enabled)
 
 
 func _refresh() -> void:

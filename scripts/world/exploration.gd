@@ -34,6 +34,7 @@ func _physics_process(_delta: float) -> void:
 	if cell == _last:
 		return
 	_last = cell
+	@warning_ignore("integer_division")
 	var reach := SIGHT / CELL
 	for dy in range(-reach, reach + 1):
 		for dx in range(-reach, reach + 1):
@@ -62,6 +63,7 @@ func is_tile_seen(tile: Vector2i) -> bool:
 ## Marks every map cell within `radius` tiles of a tile as seen (obelisks).
 func reveal(center: Vector2i, radius: int) -> void:
 	var middle := _map_cell(center)
+	@warning_ignore("integer_division")
 	var reach := radius / CELL
 	for y in range(-reach, reach + 1):
 		for x in range(-reach, reach + 1):
@@ -74,6 +76,7 @@ func _mark(map_cell: Vector2i) -> void:
 	var block := Vector2i((Vector2(map_cell) / BLOCK).floor())
 	if not _blocks.has(block):
 		var empty := PackedByteArray()
+		@warning_ignore("integer_division")
 		empty.resize(BLOCK * BLOCK / 8)
 		_blocks[block] = empty
 	var index := (map_cell.y - block.y * BLOCK) * BLOCK + (map_cell.x - block.x * BLOCK)
@@ -100,6 +103,7 @@ func seen_cells_in(bounds: Rect2i) -> Array[Vector2i]:
 				if (bits[byte] & (1 << bit)) == 0:
 					continue
 				var index := byte * 8 + bit
+				@warning_ignore("integer_division")
 				var cell := origin + Vector2i(index % BLOCK, index / BLOCK)
 				if bounds.has_point(cell):
 					cells.append(cell)

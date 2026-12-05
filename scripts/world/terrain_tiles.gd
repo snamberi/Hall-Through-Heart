@@ -179,6 +179,7 @@ static func priority(type: int) -> int:
 ## a feature, so features stay a surprise rather than a pattern.
 static func pick_variant(cell_hash: int) -> int:
 	var roll := posmod(cell_hash, 100)
+	@warning_ignore("integer_division")
 	var other := posmod(cell_hash / 100, 1000)
 	if roll < FEATURE_CHANCE:
 		return PLAIN_VARIANTS + other % (VARIANTS - PLAIN_VARIANTS)

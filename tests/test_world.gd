@@ -406,6 +406,11 @@ func test_flight_is_won_in_the_trial_of_panic(t: TestContext) -> void:
 	trial.enter(player)
 	await t.frames(3)
 	t.check(instances.is_inside() and instances.room.title == "Puzzlementson", "the shrine opens on Puzzlementson")
+	t.equal(trial._chambers[2]["lamps"].size(), 3, "all three puzzle lamps are built")
+	t.equal(trial._chambers[3]["orbs"].size(), 4, "all four chime indicators are built")
+	t.equal(trial._chambers[6]["fires"].size(), 4, "all four brazier indicators are built")
+	t.equal(trial._chambers[8]["orbs"].size(), 4, "all four echo indicators are built")
+	t.equal(trial._chambers[9]["orbs"].size(), 4, "all four colour indicators are built")
 	t.equal(trial.solved, 0, "no puzzle solved yet")
 	# Out of order does nothing; dying loses the way.
 	trial._solve(3)
@@ -631,8 +636,8 @@ func test_heartroots_wake_bind_gnaw_and_mend(t: TestContext) -> void:
 				pair = [Heartroots.key_of(a), Heartroots.key_of(b)]
 	t.check(not pair.is_empty(), "two roots near enough to bind")
 	for key: String in pair:
-		var want: Array = roots.craving_of(key)
-		player.inventory.add(Item.create(want[0], want[1]))
+		var candidate_craving: Array = roots.craving_of(key)
+		player.inventory.add(Item.create(candidate_craving[0], candidate_craving[1]))
 		roots._use(key, player)
 		t.check(roots.woken.has(key), "fed what it craves, the root wakes")
 	roots._use(pair[0], player)
@@ -730,6 +735,7 @@ func test_one_thing_to_a_tile(t: TestContext) -> void:
 			if not structures.site_for(Vector2i(cx, cy)).is_empty():
 				chunks.append(Vector2i(cx, cy))
 	for chunk: Vector2i in chunks:
+		@warning_ignore("integer_division")
 		player.global_position = world.cell_to_world(chunk * World.CHUNK_SIZE + Vector2i.ONE * (World.CHUNK_SIZE / 2))
 		world.load_around_now(player.global_position)
 		await t.frames(2)

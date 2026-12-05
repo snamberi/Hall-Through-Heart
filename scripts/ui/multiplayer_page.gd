@@ -255,8 +255,8 @@ func _process(_delta: float) -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		card.add_child(row)
-		var owner := ("%s (server)" % game["name"]) if game.get("dedicated", false) else ("%s's world" % game["name"])
-		var words := UITheme.label("%s  %s   -   %d/%d players   -   %s" % [owner, game["world"], game["players"], game["most"], game["address"]], 15)
+		var world_title := ("%s (server)" % game["name"]) if game.get("dedicated", false) else ("%s's world" % game["name"])
+		var words := UITheme.label("%s  %s   -   %d/%d players   -   %s" % [world_title, game["world"], game["players"], game["most"], game["address"]], 15)
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(words)
 		if game.get("dedicated", false):

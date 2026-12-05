@@ -103,10 +103,10 @@ func _draw() -> void:
 			continue
 		var origin := Vector2(cell) * size
 		var below := _is_open(cell + Vector2i.DOWN)
-		var seed := absi(hash(cell))
+		var cell_seed := absi(hash(cell))
 		# Built rooms cap their walls (beams, slabs) instead of showing raw rock.
 		if colors.has("top"):
-			_cap(Rect2(origin, Vector2(size, size * (1.0 - FACE) if below else size)), colors, seed)
+			_cap(Rect2(origin, Vector2(size, size * (1.0 - FACE) if below else size)), colors, cell_seed)
 		if below:
 			var top := origin.y + size * (1.0 - FACE)
 			var face := Rect2(origin.x, top, size, size * FACE)
@@ -122,7 +122,7 @@ func _draw() -> void:
 				draw_texture_rect_region(CliffFaces.FACES, Rect2(origin.x, face_top, size, tall), Rect2(sx, row + CliffFaces.FACE_TOP, size, tall))
 			else:
 				draw_rect(face, colors["face"])
-				_face_detail(face, colors, seed)
+				_face_detail(face, colors, cell_seed)
 			draw_line(Vector2(face.position.x, top), Vector2(face.end.x, top), colors["rim"], 2.0)
 			draw_line(Vector2(face.position.x, face.end.y - 1), Vector2(face.end.x, face.end.y - 1), colors["dark"], 2.0)
 			# The shadow the wall casts onto the floor in front of it.
@@ -151,7 +151,7 @@ func _draw() -> void:
 
 
 ## The top of a wall seen from above.
-func _cap(rect: Rect2, colors: Dictionary, seed: int) -> void:
+func _cap(rect: Rect2, colors: Dictionary, wall_seed: int) -> void:
 	draw_rect(rect, colors["top"])
 	match style:
 		"wood":
@@ -160,8 +160,8 @@ func _cap(rect: Rect2, colors: Dictionary, seed: int) -> void:
 				var y := rect.position.y + 11.0 * k
 				if y < rect.end.y:
 					draw_line(Vector2(rect.position.x, y), Vector2(rect.end.x, y), colors["seam"], 1.0)
-			if seed % 3 == 0:
-				draw_rect(Rect2(rect.position + Vector2(seed % 30 + 4, 3), Vector2(2, 2)), Color(colors["face"], 0.5))
+			if wall_seed % 3 == 0:
+				draw_rect(Rect2(rect.position + Vector2(wall_seed % 30 + 4, 3), Vector2(2, 2)), Color(colors["face"], 0.5))
 		"cloth":
 			# Canvas overhead: seams running across, sagging a little.
 			for k in range(1, 3):
@@ -169,17 +169,18 @@ func _cap(rect: Rect2, colors: Dictionary, seed: int) -> void:
 				if y < rect.end.y:
 					draw_line(Vector2(rect.position.x, y), Vector2(rect.end.x, y + 1.0), colors["seam"], 1.0)
 		"stone":
-			var x := rect.position.x + (22.0 if seed % 2 else 0.0)
+			var x := rect.position.x + (22.0 if wall_seed % 2 else 0.0)
 			draw_line(Vector2(x, rect.position.y), Vector2(x, rect.end.y), colors["seam"], 1.0)
 			draw_line(Vector2(rect.position.x, rect.position.y + 1), Vector2(rect.end.x, rect.position.y + 1), Color(colors["face"], 0.35), 1.0)
 		"void":
-			if seed % 4 == 0:
-				draw_rect(Rect2(rect.position + Vector2(seed % 34 + 4, (seed / 7) % maxi(int(rect.size.y) - 4, 1) + 2), Vector2(2, 2)), Color(colors["rim"], 0.6))
+			if wall_seed % 4 == 0:
+				@warning_ignore("integer_division")
+				draw_rect(Rect2(rect.position + Vector2(wall_seed % 34 + 4, (wall_seed / 7) % maxi(int(rect.size.y) - 4, 1) + 2), Vector2(2, 2)), Color(colors["rim"], 0.6))
 
 
-func _face_detail(face: Rect2, colors: Dictionary, seed: int) -> void:
+func _face_detail(face: Rect2, colors: Dictionary, wall_seed: int) -> void:
 	var random := RandomNumberGenerator.new()
-	random.seed = seed
+	random.seed = wall_seed
 	match style:
 		"wood":
 			# Stacked logs with dark seams and round ends.

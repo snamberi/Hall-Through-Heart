@@ -240,11 +240,11 @@ func _break_out(gate: Dictionary, at: Vector2) -> void:
 
 
 ## The three kinds of monster a gate holds.
-func _theme(seed: int, red: bool) -> Array:
+func _theme(gate_seed: int, red: bool) -> Array:
 	if red:
 		return RED_POOL.duplicate()
 	var random := RandomNumberGenerator.new()
-	random.seed = seed * 7919 + 13
+	random.seed = gate_seed * 7919 + 13
 	var level := _player.leveling.level + 4
 	var options := POOL.filter(func(id: String) -> bool: return int(EnemyDB.ENEMIES[id]["min_level"]) <= level)
 	var out: Array = []
@@ -446,6 +446,7 @@ func _on_master_fallen(enemy: Enemy, rank: String, red: bool) -> void:
 	var rank_index := ORDER.find(rank)
 	if _loot:
 		_loot.drop_gold(roundi((40 + level * 5) * (1.0 + rank_index * 0.4) * (1.4 if red else 1.0)), at)
+		@warning_ignore("integer_division")
 		for i in 1 + rank_index / 3 + (1 if red else 0):
 			_loot.drop_item(LootGenerator.make_equipment(level, clampi(rank_index, 1, 5)), at + Vector2(randf_range(-50, 50), randf_range(-30, 30)))
 		if randf() < 0.15 + 0.05 * rank_index:

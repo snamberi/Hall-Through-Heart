@@ -127,6 +127,7 @@ func hand_in(festival: String, item_id: String) -> int:
 	var lot: int = int(FESTIVALS[festival]["contest"].get(item_id, 0))
 	if lot <= 0:
 		return 0
+	@warning_ignore("integer_division")
 	var lots := _player.inventory.count_of(item_id) / lot
 	if lots <= 0:
 		return 0

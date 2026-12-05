@@ -47,7 +47,6 @@ func _process(_delta: float) -> void:
 		return
 	var body: AnimatedSprite2D = _player.get_node("Visual/Sprite")
 	var sources: Array[AnimatedSprite2D] = []
-	var behind: Array[bool] = []
 	# Same order the game draws them: layers behind the body, body, the rest.
 	for child in body.get_children():
 		if child is AnimatedSprite2D and child.visible and child.show_behind_parent:

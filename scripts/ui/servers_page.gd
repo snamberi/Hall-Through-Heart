@@ -78,8 +78,8 @@ func _ready() -> void:
 
 
 func _show(view: String) -> void:
-	for name in _views:
-		_views[name].visible = name == view
+	for view_id in _views:
+		_views[view_id].visible = view_id == view
 	_seen = ""
 	_refresh_left = 0.0
 
@@ -229,6 +229,7 @@ func _server_card(server: Dictionary) -> Control:
 	if state == "running":
 		var up := int(Time.get_unix_time_from_system() - float(status.get("started", 0.0)))
 		var names: Array = status.get("players", [])
+		@warning_ignore("integer_division")
 		text.add_child(UITheme.label("Day %d  -  %s  -  up %dh %02dm  -  address %s" % [
 			int(status.get("day", 1)), ("%d on: %s" % [names.size(), ", ".join(names)]) if not names.is_empty() else "nobody on (resting)",
 			up / 3600, (up / 60) % 60, ", ".join(status.get("addresses", []))], 14, UITheme.GOOD))
@@ -539,8 +540,8 @@ func _on_from_changed() -> void:
 	var slot := _from_slots[_from.selected] if _from.selected >= 0 and _from.selected < _from_slots.size() else ""
 	if _editing == "":
 		_shown_field("seed", slot == "")
-		var name := _fields["world_name"] as LineEdit
-		name.placeholder_text = "named after the server" if slot == "" else "as it is called now"
+		var name_field := _fields["world_name"] as LineEdit
+		name_field.placeholder_text = "named after the server" if slot == "" else "as it is called now"
 
 
 func _on_mode_changed() -> void:

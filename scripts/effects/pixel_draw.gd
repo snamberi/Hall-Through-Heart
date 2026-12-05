@@ -117,6 +117,7 @@ static func _line_pixels(into: Dictionary, a: Vector2, b: Vector2, width: int) -
 	var sx := 1 if x0 < x1 else -1
 	var sy := 1 if y0 < y1 else -1
 	var err := dx + dy
+	@warning_ignore("integer_division")
 	var lo := -(width - 1) / 2
 	while true:
 		for ox in range(lo, lo + width):

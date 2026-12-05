@@ -19,6 +19,7 @@ static func build(sheet: Texture2D, frame_size: int, rows: Array[Dictionary]) ->
 		var first: int = rows[row].get("col", 0)
 		# A long animation carries on in a row of its own ("wrap_row") once
 		# it reaches the sheet's edge.
+		@warning_ignore("integer_division")
 		var per_row: int = sheet.get_width() / frame_size
 		for column: int in rows[row]["frames"]:
 			var frame := AtlasTexture.new()

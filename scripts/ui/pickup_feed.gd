@@ -70,23 +70,23 @@ func _place_feed() -> void:
 
 
 ## Adds `count` of something to the feed, merging with a showing line.
-func note(name: String, count: int, color: Color) -> void:
+func note(item_name: String, count: int, color: Color) -> void:
 	for line: Dictionary in _lines:
-		if line["key"] == name and float(line["age"]) < SHOW_FOR:
+		if line["key"] == item_name and float(line["age"]) < SHOW_FOR:
 			line["count"] = int(line["count"]) + count
-			line["total"] = _carried(name)
+			line["total"] = _carried(item_name)
 			line["age"] = 0.0
 			line["bump"] = 0.25
 			queue_redraw()
 			return
-	_lines.append({"key": name, "name": name, "count": count, "color": color, "age": 0.0, "bump": 0.25, "total": _carried(name)})
+	_lines.append({"key": item_name, "name": item_name, "count": count, "color": color, "age": 0.0, "bump": 0.25, "total": _carried(item_name)})
 	while _lines.size() > LINES:
 		_lines.pop_front()
 	queue_redraw()
 
 
 ## How many of a thing (by its shown name) the player carries in all.
-func _carried(name: String) -> int:
+func _carried(item_name: String) -> int:
 	if not is_inside_tree():
 		return 0
 	var player := get_tree().get_first_node_in_group("player") as Player
@@ -94,7 +94,7 @@ func _carried(name: String) -> int:
 		return 0
 	var total := 0
 	for item in player.inventory.items:
-		if item and item.is_stackable() and item.display_name() == name:
+		if item and item.is_stackable() and item.display_name() == item_name:
 			total += item.count
 	return total
 

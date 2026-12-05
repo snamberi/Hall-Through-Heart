@@ -28,6 +28,9 @@ func test_boss_stagger_breaks(t: TestContext) -> void:
 	await main.get_tree().process_frame
 	boss.health.set_max_health(1000000.0)
 	boss.health.heal_full()
+	# Isolate the stagger meter from random shields and evasion.
+	boss.modifiers.clear()
+	boss.shield = 0.0
 	var hits := 0
 	while boss.broken_left <= 0.0 and hits < 60:
 		boss.take_damage(10.0, Vector2.ZERO, true, "greatswords")

@@ -153,15 +153,15 @@ func colour_of(peer: int) -> Color:
 	return COLOURS[maxi(index, 0) % COLOURS.size()]
 
 
-static func describe_character(meta: Dictionary, fallback_name: String) -> Dictionary:
+func describe_character(meta: Dictionary, fallback_name: String) -> Dictionary:
 	# The character's own name first, then the name set for playing
 	# together, then whatever the caller offers.
-	var name := str(meta.get("hero_name", "")).strip_edges()
-	if name == "":
-		name = str(GameSettings.player_name).strip_edges()
-	if name == "":
-		name = fallback_name
-	return {"name": name.left(20), "look": meta.get("appearance", {}), "class": str(meta.get("class", meta.get("class_id", "warrior"))), "level": int(meta.get("level", 1))}
+	var hero_name := str(meta.get("hero_name", "")).strip_edges()
+	if hero_name == "":
+		hero_name = str(GameSettings.player_name).strip_edges()
+	if hero_name == "":
+		hero_name = fallback_name
+	return {"name": hero_name.left(20), "look": meta.get("appearance", {}), "class": str(meta.get("class", meta.get("class_id", "warrior"))), "level": int(meta.get("level", 1))}
 
 
 # --- hosting
@@ -380,10 +380,10 @@ func _on_peer_disconnected(peer: int) -> void:
 		referee.peer_left(peer)
 	if not roster.has(peer):
 		return
-	var name := name_of(peer)
+	var peer_name := name_of(peer)
 	roster.erase(peer)
 	roster_changed.emit()
-	chat_received.emit("", "%s left." % name, UITheme.DIM)
+	chat_received.emit("", "%s left." % peer_name, UITheme.DIM)
 	if is_host():
 		_gone.rpc(peer)
 

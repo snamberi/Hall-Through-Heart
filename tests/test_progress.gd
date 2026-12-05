@@ -200,20 +200,20 @@ func test_every_quest_pays_in_goods(t: TestContext) -> void:
 func test_villagers_and_their_errands(t: TestContext) -> void:
 	var seen := {}
 	for index in 7:
-		var person := VillagerLife.make(Vector2i(40, -30), index, 12345)
-		t.check(VillagerLife.JOBS.has(person["job"]), "a villager with an unknown trade")
-		t.check(Appearance.RACES.has(person["look"]["race"]), "a villager of an unknown race")
-		t.check(not seen.has(person["name"]), "two villagers named %s" % person["name"])
-		seen[person["name"]] = true
+		var candidate := VillagerLife.make(Vector2i(40, -30), index, 12345)
+		t.check(VillagerLife.JOBS.has(candidate["job"]), "a villager with an unknown trade")
+		t.check(Appearance.RACES.has(candidate["look"]["race"]), "a villager of an unknown race")
+		t.check(not seen.has(candidate["name"]), "two villagers named %s" % candidate["name"])
+		seen[candidate["name"]] = true
 	t.equal(VillagerLife.make(Vector2i(40, -30), 0, 12345)["job"], "guard", "every village has a guard")
 	for job: String in VillagerLife.JOBS:
 		var data: Dictionary = VillagerLife.JOBS[job]
 		for entry: Array in data["fetch"] + data["pays"]:
 			t.check(entry[0] == "@gear" or ItemDB.ITEMS.has(entry[0]), "%s deals in an unknown item %s" % [job, entry[0]])
 		for day in 6:
-			var errand := Errands.make("villager:1,1:%s" % job, job, "Test", 10, day, 0)
-			t.check(errand["kind"] in ["fetch", "cull"], "%s asks for something odd" % job)
-			t.check(int(errand["need"]) > 0 and int(errand["gold"]) > 0, "%s's errand asks or pays nothing" % job)
+			var daily_errand := Errands.make("villager:1,1:%s" % job, job, "Test", 10, day, 0)
+			t.check(daily_errand["kind"] in ["fetch", "cull"], "%s asks for something odd" % job)
+			t.check(int(daily_errand["need"]) > 0 and int(daily_errand["gold"]) > 0, "%s's errand asks or pays nothing" % job)
 	var main := await t.game()
 	var player: Player = main.get_node("Player")
 	var errands: Errands = main.get_node("Errands")
@@ -291,7 +291,7 @@ func test_a_new_pet_does_not_push_out_the_follower(t: TestContext) -> void:
 
 
 func test_map_waypoint_and_filters_are_saved(t: TestContext) -> void:
-	var main: Node = await t.game()
+	await t.game()
 	var menu := MapMenu.new()
 	MapMenu.waypoint = Vector2(320, -96)
 	MapMenu.hidden_groups = {"life": true}

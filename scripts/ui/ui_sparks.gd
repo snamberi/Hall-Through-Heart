@@ -59,13 +59,13 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if kind == "glint":
 		# A diagonal line, two pixels thick, crossing from the top left.
-		var t := _age / GLINT_SECONDS
+		var glint_progress := _age / GLINT_SECONDS
 		var reach := size.x + size.y
-		var at := -size.y + reach * t
+		var at := -size.y + reach * glint_progress
 		for y in int(size.y):
 			var x := roundf(at + y * 0.6)
 			if x >= 2.0 and x < size.x - 3.0 and y >= 2 and y < size.y - 2.0:
-				draw_rect(Rect2(x, y, 2, 1), Color(tint, tint.a * (1.0 - t * 0.6)))
+				draw_rect(Rect2(x, y, 2, 1), Color(tint, tint.a * (1.0 - glint_progress * 0.6)))
 		return
 	var t := _age / FORGE_SECONDS
 	var c := (size / 2.0).round()

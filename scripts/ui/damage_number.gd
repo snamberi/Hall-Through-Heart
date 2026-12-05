@@ -111,11 +111,11 @@ class PixelHit extends Node2D:
 
 
 static func spawn_text(
-	parent: Node, world_position: Vector2, text: String, color: Color, font_size: int = 14, pop: bool = false
+	parent: Node, world_position: Vector2, words: String, color: Color, font_size: int = 14, pop: bool = false
 ) -> void:
 	var stacked := _stack_at(world_position)
 	var label := DamageNumber.new()
-	label.text = text
+	label.text = words
 	label.add_theme_font_override("font", UITheme.bold())
 	label.add_theme_font_size_override("font_size", roundi((font_size + 2) * GameSettings.damage_number_size))
 	label.add_theme_color_override("font_color", color)

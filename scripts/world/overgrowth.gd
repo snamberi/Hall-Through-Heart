@@ -108,6 +108,7 @@ func _weeds() -> void:
 		var lean := 1.0 if bits % 2 == 0 else -1.0
 		for y in int(tall):
 			var at := Vector2(roundf(x + lean * floorf(y / 4.0)), -y - 1)
+			@warning_ignore("integer_division")
 			draw_rect(Rect2(at, Vector2(1, 1)), LEAF[1 + (y * 2) / int(tall) if y < tall - 1 else 3])
 		if bits % 5 == 0:
 			var head := Vector2(roundf(x + lean * floorf(tall / 4.0)), -tall - 2)

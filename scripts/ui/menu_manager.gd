@@ -595,7 +595,7 @@ func _input(event: InputEvent) -> void:
 		# so every screen can be worked from the keyboard.
 		for action: String in ["ui_focus_next", "ui_focus_prev", "ui_up", "ui_down", "ui_left", "ui_right"]:
 			if event.is_action_pressed(action, true):
-				var root: Control = _hub if _open_id == "wheel" else _menus[_open_id]
+				var root := (_hub as Control) if _open_id == "wheel" else (_menus[_open_id] as Control)
 				if UITheme.focus_first(root):
 					get_viewport().set_input_as_handled()
 				break

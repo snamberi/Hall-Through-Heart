@@ -92,8 +92,8 @@ func _enter_world(id: String, as_guest: bool) -> void:
 
 func show_page(page: String) -> void:
 	_armed_delete = ""
-	for name in _pages:
-		_pages[name].visible = name == page
+	for page_id in _pages:
+		_pages[page_id].visible = page_id == page
 	if page == "load":
 		_fill_save_list()
 
@@ -102,30 +102,30 @@ func _draw() -> void:
 	# The night over the land, at the largest whole scale that fills the
 	# window (cropped evenly), so each art pixel is a square of screen ones.
 	var now := Time.get_ticks_msec() / 1000.0
-	var scale := ceilf(maxf(size.y / SKY_SIZE.y, size.x / SKY_SIZE.x))
-	var view := SKY_SIZE * scale
+	var sky_scale := ceilf(maxf(size.y / SKY_SIZE.y, size.x / SKY_SIZE.x))
+	var view := SKY_SIZE * sky_scale
 	var origin := ((size - view) / 2.0).floor()
 	draw_rect(Rect2(Vector2.ZERO, size), Color("05070e"))
 	draw_texture_rect(SKY, Rect2(origin, view), false)
 	# A faint glow low in the sky, beating with the heart under the land.
 	var beat := _beat(now)
-	var middle := Vector2(size.x / 2.0, origin.y + 168.0 * scale)
+	var middle := Vector2(size.x / 2.0, origin.y + 168.0 * sky_scale)
 	for ring in 7:
-		draw_circle(middle, (150.0 - ring * 18.0 + beat * 4.0) * scale, Color(0.5, 0.08, 0.14, 0.025 + 0.012 * beat))
+		draw_circle(middle, (150.0 - ring * 18.0 + beat * 4.0) * sky_scale, Color(0.5, 0.08, 0.14, 0.025 + 0.012 * beat))
 	for layer: Array in LAYERS:
 		var picture: Texture2D = layer[0]
-		var width := LAYER_WIDTH * scale
-		var shift := fmod(floorf(now * float(layer[1]) * scale), width)
+		var width := LAYER_WIDTH * sky_scale
+		var shift := fmod(floorf(now * float(layer[1]) * sky_scale), width)
 		var x := origin.x - shift
 		while x < size.x:
 			draw_texture_rect(picture, Rect2(Vector2(x, origin.y), Vector2(width, view.y)), false)
 			x += width
 	# Embers rising from the woods.
 	for index in 24:
-		var seed := float(index) * 37.13
-		var drift := fmod(now * (0.02 + fmod(seed, 0.03)) + fmod(seed, 1.0), 1.0)
-		var at := Vector2(fmod(seed * 91.7, size.x), size.y * 0.92 - drift * size.y * 0.7)
-		draw_rect(Rect2(at.floor(), Vector2(scale, scale)), Color(1.0, 0.55, 0.3, 0.55 * (1.0 - drift)))
+		var star_seed := float(index) * 37.13
+		var drift := fmod(now * (0.02 + fmod(star_seed, 0.03)) + fmod(star_seed, 1.0), 1.0)
+		var at := Vector2(fmod(star_seed * 91.7, size.x), size.y * 0.92 - drift * size.y * 0.7)
+		draw_rect(Rect2(at.floor(), Vector2(sky_scale, sky_scale)), Color(1.0, 0.55, 0.3, 0.55 * (1.0 - drift)))
 
 
 ## The heartbeat: two quick thumps, then a rest (0 to 1).

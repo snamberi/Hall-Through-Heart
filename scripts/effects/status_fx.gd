@@ -27,13 +27,13 @@ var _ids: Array = []
 var _time := 0.0
 
 
-static func attach(owner: Node2D, statuses: Callable, p_height: float, p_width: float) -> StatusFX:
+static func attach(target: Node2D, statuses: Callable, p_height: float, p_width: float) -> StatusFX:
 	var fx := StatusFX.new()
 	fx.source = statuses
 	fx.height = p_height
 	fx.width = p_width
 	fx.z_index = 2
-	owner.add_child(fx)
+	target.add_child(fx)
 	return fx
 
 

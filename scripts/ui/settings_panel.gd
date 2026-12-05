@@ -156,9 +156,9 @@ func show_tab(tab: String, remember: bool = true) -> void:
 	var focused := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	if focused != null and focused in _tab_buttons.values():
 		_tab_buttons[tab].grab_focus.call_deferred()
-	for name in _pages:
-		_pages[name].visible = name == tab
-		_tab_buttons[name].set_pressed_no_signal(name == tab)
+	for page_id in _pages:
+		_pages[page_id].visible = page_id == tab
+		_tab_buttons[page_id].set_pressed_no_signal(page_id == tab)
 	_refresh_bindings()
 
 
@@ -224,12 +224,12 @@ func _preset_row(page: Control) -> void:
 		buttons[preset] = button
 	var custom := UITheme.label("", 15, UITheme.DIM)
 	row.add_child(custom)
-	var show := func() -> void:
+	var show_hint := func() -> void:
 		for preset: String in buttons:
 			(buttons[preset] as Button).set_pressed_no_signal(GameSettings.graphics_preset == preset)
 		custom.text = "Custom" if GameSettings.graphics_preset == "custom" else ""
-	show.call()
-	_listeners.append(show)
+	show_hint.call()
+	_listeners.append(show_hint)
 
 
 func _page(holder: Control, fill: Callable) -> VBoxContainer:

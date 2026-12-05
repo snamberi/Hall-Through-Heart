@@ -215,9 +215,9 @@ func _rescan() -> void:
 	else:
 		_mask.update(image)
 	_mask_rect = Rect2(Vector2(corner) * size, Vector2(span) * size)
-	for material: ShaderMaterial in [_snow_material, _wash_material]:
-		material.set_shader_parameter("mask_origin", _mask_rect.position)
-		material.set_shader_parameter("mask_size", _mask_rect.size)
+	for overlay_material: ShaderMaterial in [_snow_material, _wash_material]:
+		overlay_material.set_shader_parameter("mask_origin", _mask_rect.position)
+		overlay_material.set_shader_parameter("mask_size", _mask_rect.size)
 	# Only near water is there anything to wash.
 	_wash_layer.visible = not _water.is_empty()
 	_wash_layer.queue_redraw()

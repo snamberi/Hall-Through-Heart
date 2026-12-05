@@ -43,6 +43,7 @@ func _physics_process(delta: float) -> void:
 		return
 	# Sample all pools on the same half-second boundary so overlapping effects
 	# can offer their strength before the next status damage tick.
+	@warning_ignore("integer_division")
 	if Engine.get_physics_frames() % maxi(Engine.physics_ticks_per_second / 2, 1) != 0:
 		return
 	if not _retired and is_instance_valid(_target) and not _target.is_dead() and not _status.is_empty():

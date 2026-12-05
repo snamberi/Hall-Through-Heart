@@ -67,6 +67,7 @@ static func _draw_trail(canvas: CanvasItem, center: Vector2, wear: int, grain: i
 	var at := center.round()
 	var edge := TerrainTiles.TILE_SIZE / 2.0
 	var reach := (20.0 if wear == 2 else 14.0) + float(grain % 3)
+	@warning_ignore("integer_division")
 	var open_tall := (16.0 if wear == 2 else 11.0) + float(grain / 3 % 3)
 	var top := edge if joined & 1 else open_tall
 	var bottom := edge if joined & 4 else open_tall

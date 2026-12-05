@@ -119,9 +119,9 @@ func _process(_delta: float) -> void:
 	# One step a frame: spawn what stands on the last chunk laid, or lay
 	# the next one's ground.
 	if not _to_announce.is_empty():
-		var ready: Vector2i = _to_announce.pop_front()
-		if _chunks.has(ready):
-			chunk_built.emit(ready)
+		var ready_cell: Vector2i = _to_announce.pop_front()
+		if _chunks.has(ready_cell):
+			chunk_built.emit(ready_cell)
 		return
 	_streaming = true
 	for i in chunks_per_frame:
