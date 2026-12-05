@@ -1866,8 +1866,9 @@ func _process_move(delta: float, allow_actions: bool = true) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PAUSED:
+	if what == NOTIFICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		cancel_bow_draw()
+		Input.action_release("attack")
 
 
 func cancel_bow_draw() -> void:

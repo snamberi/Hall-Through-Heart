@@ -88,6 +88,51 @@ func test_touch_controls_send_the_same_actions_as_keys(t: TestContext) -> void:
 	t.close_game()
 
 
+func test_interrupted_touch_does_not_leave_attack_held(t: TestContext) -> void:
+	var main := await t.game()
+	var touch: TouchControls = main.get_node("TouchControls")
+	var old := GameSettings.touch_controls
+	GameSettings.touch_controls = "on"
+	touch._apply()
+	await t.frames(1)
+
+	var tap := InputEventScreenTouch.new()
+	tap.index = 1
+	tap.position = touch._buttons["attack"]["at"]
+	tap.pressed = true
+	touch._input(tap)
+	Input.flush_buffered_events()
+	t.check(Input.is_action_pressed("attack"), "the attack tap is pressed")
+	tap.pressed = false
+	touch._input(tap)
+	# Disabling the controls must also clear a tap still waiting for its release.
+	GameSettings.touch_controls = "off"
+	touch._apply()
+	Input.flush_buffered_events()
+	t.check(not Input.is_action_pressed("attack"), "disabling touch during a quick tap leaves no held attack")
+	Input.action_release("attack")
+	GameSettings.touch_controls = old
+	touch._apply()
+	t.close_game()
+
+
+func test_focus_loss_finishes_one_attack_without_restarting_it(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var swings: Array[StringName] = []
+	player._animator.animation_finished.connect(func() -> void: swings.append(player._animator.animation))
+	Input.action_press("attack")
+	player.attack(Vector2.RIGHT)
+	var cooldown := player._attack_cooldown_left
+	player.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	t.check(not Input.is_action_pressed("attack"), "losing focus clears the held attack")
+	await t.tree.create_timer(cooldown + 0.65).timeout
+	t.equal(swings.size(), 1, "the attack animation plays once")
+	t.check(String(player._animator.animation).begins_with("idle"), "the attack returns to idle")
+	Input.action_release("attack")
+	t.close_game()
+
+
 func test_a_guest_keeps_their_own_world_and_takes_their_character_home(t: TestContext) -> void:
 	t.check("inventory" in SaveGame.CARRIED and "leveling" in SaveGame.CARRIED and "equipment" in SaveGame.CARRIED, "what a character carries goes with them")
 	t.check(not "buildings" in SaveGame.CARRIED and not "world" in SaveGame.CARRIED and not "structures" in SaveGame.CARRIED, "the world's own things stay in the world")
