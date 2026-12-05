@@ -108,12 +108,12 @@ func _raise_the_corpse() -> void:
 	boss.died.connect(_on_corpse_fallen)
 
 
-func _on_corpse_fallen(_boss: Enemy) -> void:
+func _on_corpse_fallen(boss: Enemy) -> void:
 	_stage = "sleeping"
 	var day: int = (structures.get_parent().get_node("DayNight") as DayNight).day
 	structures.boss_days[key] = day
 	var chest_key := "%s:%d" % [key, day]
-	var hoard: Array = BossDB.drops("corpse_of_roots", level + 3)
+	var hoard: Array = BossDB.drops("corpse_of_roots", level + 3, boss.target)
 	# The graveyard's own extra: wood the roots grew from, and bone.
 	hoard.append(Item.create("heartwood", randi_range(2, 4)).to_dict())
 	hoard.append(Item.create("bone", randi_range(5, 10)).to_dict())

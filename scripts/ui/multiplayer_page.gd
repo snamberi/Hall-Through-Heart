@@ -14,6 +14,8 @@ signal create_character
 ## A world to load: the slot, and whether as a guest in someone else's.
 signal play(slot_id: String, as_guest: bool)
 
+const JOIN_ADDRESS_BUTTON := preload("res://scripts/ui/join_address_button.gd")
+
 var _name_field: LineEdit
 var _character: OptionButton
 var _slots: Array[Dictionary] = []
@@ -22,6 +24,7 @@ var _address: LineEdit
 var _password: LineEdit
 var _status: Label
 var _host_button: Button
+var _host_invite: JOIN_ADDRESS_BUTTON
 var _pvp: CheckBox
 var _seen := ""
 var _waiting_slot := ""
@@ -68,8 +71,12 @@ func _ready() -> void:
 	host_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	host_row.add_child(host_text)
 	host_text.add_child(UITheme.heading("Host", 20))
-	var addresses := Net.local_addresses()
-	host_text.add_child(UITheme.label("Opens the chosen character's world to friends nearby.%s" % (("  Your address: " + ", ".join(addresses)) if not addresses.is_empty() else ""), 14, UITheme.DIM))
+	var host_note := UITheme.label("Opens the chosen character's world to friends nearby.", 14, UITheme.DIM)
+	host_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	host_text.add_child(host_note)
+	_host_invite = JOIN_ADDRESS_BUTTON.new()
+	_host_invite.set_addresses(Net.local_addresses(), Net.PORT)
+	host_text.add_child(_host_invite)
 	_pvp = CheckBox.new()
 	_pvp.text = "PvP"
 	_pvp.tooltip_text = "Players' blows and shots can hurt one another (at 60%)."
@@ -130,6 +137,7 @@ func _on_shown() -> void:
 	if not visible:
 		return
 	_status.text = ""
+	_host_invite.set_addresses(Net.local_addresses(), Net.PORT)
 	_fill_characters()
 	Net.listen()
 

@@ -196,7 +196,7 @@ func _show_tip() -> void:
 			else:
 				_tip.show_text(AbilityDB.ABILITIES[id]["name"], _ability_text(id))
 		"quick":
-			var quick := _player.hotbar.quick_item()
+			var quick := _player.hotbar.quick_display_item()
 			if quick:
 				_tip.show_item(quick, _player, "[color=#%s]Quick-use: %s[/color]" % [UITheme.ON_WORLD_GOLD.to_html(false), _key("quick_use")])
 			else:
@@ -354,11 +354,17 @@ func _draw() -> void:
 			"ability":
 				_draw_ability(rect, spot[2], hovered)
 			"quick":
-				var quick := _player.hotbar.quick_item()
-				var quick_id := _player.hotbar.quick_id
-				_slot(rect, quick if quick else (Item.create(quick_id) if quick_id != "" else null), 44, quick == null, false, hovered, 0.0)
-				if quick_id != "":
-					_count(rect, _player.inventory.count_of(quick_id))
+				var quick := _player.hotbar.quick_display_item()
+				var held := _player.inventory.count_of(quick.id) if quick else 0
+				_slot(rect, quick, 44, held == 0, false, hovered, 0.0)
+				var timer := _player.hotbar.quick_cooldown_text()
+				if timer != "":
+					draw_rect(rect.grow(-6.0), Color(0.0, 0.0, 0.02, 0.54))
+					var at := rect.position + Vector2(0, rect.size.y / 2.0 + 5.0)
+					draw_string_outline(UITheme.bold(), at, timer, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 17, 4, Color.BLACK)
+					draw_string(UITheme.bold(), at, timer, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 17, Color.WHITE)
+				if quick:
+					_count(rect, held)
 				_key_badge(rect, _key("quick_use"))
 			"hotbar":
 				var hotbar := _player.hotbar

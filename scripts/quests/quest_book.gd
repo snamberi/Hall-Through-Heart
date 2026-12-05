@@ -8,6 +8,8 @@ extends Node
 
 signal changed
 signal completed(id: String)
+signal entry_updated(id: String, summary: String)
+signal entry_read
 ## A quest has paid out: what it gave, for the reward card.
 signal rewarded(quest: Dictionary, items: Array[Item])
 
@@ -15,6 +17,7 @@ const MAX_TRACKED := 3
 
 var done: Dictionary = {}
 var tracked: Array[String] = []
+var unread_entry := ""
 ## Previously located quest markers, stored as world tile coordinates.
 var _destinations: Dictionary = {}
 
@@ -118,6 +121,7 @@ func _physics_process(delta: float) -> void:
 		tracked.erase(quest["id"])
 		_destinations.erase(quest["id"])
 		completed.emit(quest["id"])
+		_note_entry(quest["id"], "%s complete" % quest["title"])
 	# Each pays out on its own reward card; a burst of several also gets a banner.
 	if finished.size() > 1:
 		Events.announcement.emit("%d QUESTS COMPLETE" % finished.size(), "Open the Quest Book (J) to see them")
@@ -161,7 +165,18 @@ func _note_progress() -> void:
 			_last_progress[key] = now
 			if before >= 0 and now > before:
 				flashed[key] = Time.get_ticks_msec()
-				Events.pickup_noted.emit("%s  %d/%d" % [describe(objective), now, goal(objective)], 0, Color(0.95, 0.82, 0.45))
+				_note_entry(id, "%s  %d/%d" % [describe(objective), now, goal(objective)])
+
+
+func _note_entry(id: String, summary: String) -> void:
+	unread_entry = id
+	entry_updated.emit(id, summary)
+
+
+func read_entry(id: String) -> void:
+	if not id.is_empty() and unread_entry == id:
+		unread_entry = ""
+		entry_read.emit()
 
 
 ## Where to go for a quest: the nearest place of its kind known to the
@@ -572,7 +587,8 @@ func _reward(quest: Dictionary) -> void:
 		else:
 			item = Item.create(entry[0], entry[1])
 		given.append(item)
-		_player.inventory.add(item)
+		if not _player.inventory.add(item):
+			_player.get_parent().get_node("Loot").drop_item(item, _player.global_position)
 	rewarded.emit(quest, given)
 	Events.rewards_given.emit("QUEST COMPLETE", quest["title"], int(rewards["xp"]), int(rewards["gold"]), given)
 

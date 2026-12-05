@@ -138,8 +138,8 @@ func _ready() -> void:
 	town.name = "MonsterTown"
 	add_child(town)
 	town.setup(_player, settlers, _day_night)
-	_day_night.day_changed.connect(func(_day: int) -> void:
-		buildings.dry_plots()
+	_day_night.day_changed.connect(func(day: int) -> void:
+		buildings.dry_plots(day)
 		settlers.morning()
 	)
 	Events.recall_requested.connect(func() -> void:

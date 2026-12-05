@@ -132,6 +132,7 @@ var modifiers: Array[String] = []
 var extra_modifiers: Array[String] = []
 ## Mini-bosses guard a spot and walk back to it rather than chase forever.
 var lair_home := Vector2.INF
+var raid_goal := Vector2.INF
 ## Asleep behind a sealed door (see BossChamber): stands still, takes no
 ## notice, until woken.
 var dormant := false
@@ -153,6 +154,8 @@ var _data: Dictionary
 var _attack: Dictionary
 var _traits: Array = []
 var _state_time_left := 0.0
+var _elite_heavy_left := 0.0
+var _elite_retry_left := 0.0
 var _direction := Vector2.ZERO
 var _has_hit := false
 var _flash_tween: Tween
@@ -231,7 +234,7 @@ var _combo_left := 0
 var _pounce_from := Vector2.ZERO
 var _pounce_to := Vector2.ZERO
 var _pouncing := false
-## status id -> {"time": seconds left, "power": float, "tick": seconds to next tick}
+## status id -> {"time": seconds left, "power": float, "tick": seconds to next tick, "peer": source id}
 var _statuses: Dictionary = {}
 
 # --- the shared world (see NetWorld)
@@ -242,9 +245,21 @@ var net_id := 0
 var net_puppet := false
 ## The player whose blow landed last (0: this game's own player).
 var net_last_peer := 0
+var boss_participant_count := 0
+var practice_dummy := false
+const ARMOR_REDUCTION := 0.35
+const DAGGER_CHAIN_SECONDS := 2.5
+const DAGGER_OPEN_SECONDS := 3.5
+const DAGGER_ARMOR_PIERCE := 0.45
+const RESIST_HIT_WINDOW := 4.0
+const RESIST_PIERCE := 0.35
+var _combat_clock := 0.0
+var _dagger_openings: Dictionary = {}
+var _resisted_hits: Dictionary = {}
 ## Where the copy is heading, and when it last heard.
 var _net_goal := Vector2.INF
 var _net_heard := 0.0
+var _net_charge_left := 0.0
 ## Its rank's outline and the way it dies (MonsterLook).
 var _look: ShaderMaterial
 
@@ -262,6 +277,7 @@ func configure(p_level: int, p_rank: Rank = Rank.NORMAL, p_id: String = "husk") 
 
 func _ready() -> void:
 	add_to_group("enemies")
+	add_to_group("combat_targets")
 	SunShadow.follow(_animator)
 	if boss_id != "":
 		rank = Rank.BOSS
@@ -390,6 +406,25 @@ func adopt_add(add: Enemy) -> void:
 ## and the moment is not announced twice.
 func wake_from_dormancy() -> void:
 	_engaged = true
+	lock_boss_health()
+
+
+func lock_boss_health() -> void:
+	if boss_participant_count != 0 or net_puppet or rank < Rank.MINIBOSS:
+		return
+	boss_participant_count = SharedWorld.current.boss_participants(self) if SharedWorld.current else 1
+	var scale := 1.0 + (boss_participant_count - 1) * 0.55
+	if scale > 1.0:
+		health.max_health *= scale
+		health.current *= scale
+		shield_max *= scale
+		shield *= scale
+		health.changed.emit(health.current, health.max_health)
+
+
+func _credit_damage(amount: float, peer: int) -> void:
+	if SharedWorld.current and amount > 0.0 and not health.godmode:
+		SharedWorld.current.credit_enemy(self, peer, "damage", minf(amount, health.current) / maxf(health.max_health, 1.0))
 
 
 ## Experience scaled by how far the foe's level is from yours: worth
@@ -453,7 +488,10 @@ func _physics_process(delta: float) -> void:
 	if dormant:
 		velocity = Vector2.ZERO
 		return
+	_combat_clock += delta
 	_state_time_left = maxf(_state_time_left - delta, 0.0)
+	_elite_heavy_left = maxf(_elite_heavy_left - delta, 0.0)
+	_elite_retry_left = maxf(_elite_retry_left - delta, 0.0)
 	revive_shield = maxf(revive_shield - delta, 0.0)
 	_since_hurt += delta
 	_stagger_cooldown = maxf(_stagger_cooldown - delta, 0.0)
@@ -491,6 +529,12 @@ func _physics_process(delta: float) -> void:
 	var has_target := target != null and not target.is_dead()
 	var to_target := target.global_position - global_position if has_target else Vector2.ZERO
 	var distance := to_target.length()
+	if raid_goal != Vector2.INF and _since_hurt > 3.0 and not state in [State.WINDUP, State.LUNGE, State.RECOVER, State.STAGGER] and (not has_target or distance > 230.0):
+		var approach := raid_goal - global_position
+		velocity = approach.normalized() * _speed * _ground_speed if approach.length_squared() > 38.0 * 38.0 else Vector2.ZERO
+		_avoid_getting_stuck(delta)
+		move_and_slide()
+		return
 	if is_wild() and _wild_turn(delta, has_target, to_target, distance):
 		if absf(velocity.x) > 1.0:
 			_visual.scale.x = absf(_visual.scale.x) * signf(velocity.x)
@@ -521,6 +565,7 @@ func _physics_process(delta: float) -> void:
 				# A boss turning on you is a moment worth saving before.
 				if rank >= Rank.BOSS and not _engaged:
 					_engaged = true
+					lock_boss_health()
 					Events.boss_engaged.emit(self)
 			elif _state_time_left == 0.0:
 				_pick_wander()
@@ -856,13 +901,14 @@ func _cower(delta: float, to_target: Vector2, distance: float) -> void:
 
 ## Returns the health actually removed, so callers can reward real damage only.
 func take_damage(
-	amount: float, knockback: Vector2, critical: bool = false, weapon_type: String = "", element: String = ""
+	amount: float, knockback: Vector2, critical: bool = false, weapon_type: String = "", element: String = "", source_peer: int = 0,
+	source_at: Vector2 = Vector2.INF, armor_pierce: float = 0.0
 ) -> float:
 	if state == State.DEAD:
 		return 0.0
 	if net_puppet:
 		# Someone else's game runs it: the blow goes to them.
-		return SharedWorld.current.strike_copy(self, amount, knockback, critical, weapon_type, element) if SharedWorld.current else 0.0
+		return SharedWorld.current.strike_copy(self, amount, knockback, critical, weapon_type, element, source_at, armor_pierce) if SharedWorld.current else 0.0
 	# Striking one of a faction at peace ends the treaty.
 	if faction != "" and element == "":
 		var factions: Factions = get_tree().get_first_node_in_group("factions")
@@ -870,10 +916,14 @@ func take_damage(
 			factions.break_treaty(faction)
 	if revive_shield > 0.0:
 		return 0.0
+	if not dormant:
+		lock_boss_health()
+	var peer := source_peer if source_peer != 0 else Net.my_id()
+	var other_player := peer != Net.my_id()
 	if element != "":
 		# Elemental damage riding on a blow: its own coloured number, and no
 		# extra shove, dodge, or thorns.
-		amount *= 1.0 - float(wards.get(element, 0.0))
+		amount *= _element_multiplier(element, peer) if amount > 0.0 else 0.0
 		# The weather feeds or starves an element (rain and lightning...).
 		amount *= Atmosphere.element_bonus(element)
 		if _glanced:
@@ -886,11 +936,16 @@ func take_damage(
 			amount -= soaked
 		if amount <= 0.0:
 			return 0.0
-		DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-10, 10), -12), amount, Elements.color(element), critical, health.max_health)
+		DamageNumber.spawn(get_parent(), global_position + Vector2(randf_range(-10, 10), -12), amount, Elements.color(element), critical, health.max_health, other_player)
 		_since_hurt = 0.0
+		_credit_damage(amount, peer)
 		return health.take_damage(amount)
+	var dagger := weapon_type == "daggers" and source_at.distance_to(global_position) <= 100.0 + body_radius and has_trait("armored")
 	if has_trait("armored"):
-		amount *= 0.65
+		var opening: Dictionary = _dagger_openings.get(peer, {})
+		if dagger and float(opening.get("open_until", 0.0)) > _combat_clock:
+			armor_pierce = maxf(armor_pierce, DAGGER_ARMOR_PIERCE)
+		amount *= 1.0 - ARMOR_REDUCTION * (1.0 - clampf(armor_pierce, 0.0, 1.0))
 	_glanced = false
 	if has_trait("masked"):
 		amount = _masked_blow(amount, knockback, critical)
@@ -929,17 +984,20 @@ func take_damage(
 			RingBurst.spawn(get_parent(), global_position + Vector2(0, -14), MODIFIERS["shielded"]["color"], 50.0)
 		queue_redraw()
 		if amount <= 0.0:
-			DamageNumber.spawn(get_parent(), global_position, absorbed, MODIFIERS["shielded"]["color"], false, health.max_health)
+			DamageNumber.spawn(get_parent(), global_position, absorbed, MODIFIERS["shielded"]["color"], false, health.max_health, other_player)
 			return 0.0
 	if broken_left > 0.0:
 		amount *= BROKEN_DAMAGE
 	var color := Color(1.0, 0.8, 0.25) if critical else Color(0.95, 0.9, 0.75)
-	DamageNumber.spawn(get_parent(), global_position, amount, color, critical, health.max_health)
+	DamageNumber.spawn(get_parent(), global_position, amount, color, critical, health.max_health, other_player)
 	_last_weapon_type = weapon_type
 	_since_hurt = 0.0
 	Audio.play("hit", -4.0)
 	HitSpark.spawn(get_parent(), global_position + Vector2(0, -16), Color(1.0, 0.85, 0.4) if critical else Color(1.0, 0.95, 0.85), critical)
+	_credit_damage(amount, peer)
 	var dealt := health.take_damage(amount)
+	if dagger and dealt > 0.0 and not health.is_dead():
+		_note_dagger_hit(peer, source_at)
 	Gore.spray(get_parent(), global_position, enemy_id, knockback.normalized(), 9 if health.is_dead() else (6 if critical else 3), health.is_dead() or critical)
 	_animator.flinch(knockback)
 	if health.is_dead():
@@ -965,6 +1023,44 @@ func take_damage(
 		velocity += shove * 0.15
 	_flash()
 	return dealt
+
+
+func _note_dagger_hit(peer: int, source_at: Vector2) -> void:
+	var heading := Vector2(signf(_visual.scale.x), 0.0)
+	if has_trait("masked"):
+		heading = _mask_facing
+	elif state in [State.WINDUP, State.LUNGE] and _direction != Vector2.ZERO:
+		heading = _direction
+	elif velocity.length_squared() > 225.0:
+		heading = velocity.normalized()
+	if global_position.direction_to(source_at).dot(heading) > -0.6:
+		return
+	var current: Dictionary = _dagger_openings.get(peer, {})
+	if float(current.get("open_until", 0.0)) > _combat_clock:
+		return
+	var hits := 1
+	if float(current.get("expires", 0.0)) > _combat_clock:
+		hits += int(current.get("hits", 0))
+	if hits < 3:
+		_dagger_openings[peer] = {"hits": hits, "expires": _combat_clock + DAGGER_CHAIN_SECONDS}
+	else:
+		_dagger_openings[peer] = {"open_until": _combat_clock + DAGGER_OPEN_SECONDS}
+		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -46), "Armor opened", UITheme.ON_WORLD_GOLD, 13)
+
+
+func _element_multiplier(element: String, peer: int) -> float:
+	var factor := Elements.multiplier(enemy_id, element) * (1.0 - float(wards.get(element, 0.0)))
+	if factor > 0.6:
+		return factor
+	var key := "%d:%s" % [peer, element]
+	var recent: Dictionary = _resisted_hits.get(key, {})
+	var hits := int(recent.get("hits", 0)) if float(recent.get("expires", 0.0)) > _combat_clock else 0
+	if hits >= 3:
+		_resisted_hits.erase(key)
+		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -43), "Resistance pierced", Elements.color(element), 12)
+		return lerpf(factor, 1.0, RESIST_PIERCE)
+	_resisted_hits[key] = {"hits": hits + 1, "expires": _combat_clock + RESIST_HIT_WINDOW}
+	return factor
 
 
 ## A blow on a boss or miniboss fills its stagger meter: heavy weapons and
@@ -993,7 +1089,7 @@ func _build_stagger(critical: bool, weapon_type: String) -> void:
 
 ## Inflicts a status (see ItemDB.STATUSES), or refreshes it if stronger.
 ## For burn, poison, and bleed, `power` is damage per second.
-func apply_status(id: String, duration: float, power: float, weapon_type: String = "") -> void:
+func apply_status(id: String, duration: float, power: float, weapon_type: String = "", source_peer: int = 0) -> void:
 	if state == State.DEAD:
 		return
 	if net_puppet:
@@ -1001,10 +1097,14 @@ func apply_status(id: String, duration: float, power: float, weapon_type: String
 			SharedWorld.current.forward(self, "status", {"s": id, "d": duration, "w": power, "t": weapon_type})
 		return
 	var current: Dictionary = _statuses.get(id, {})
+	var current_power := float(current.get("power", 0.0))
+	# The strongest application supplies the damage until the effect expires.
+	var replaces_damage := current.is_empty() or power > current_power or (power == current_power and duration >= float(current["time"]))
 	_statuses[id] = {
 		"time": maxf(duration, current.get("time", 0.0)),
-		"power": maxf(power, current.get("power", 0.0)),
+		"power": maxf(power, current_power),
 		"tick": current.get("tick", 0.5),
+		"peer": source_peer if replaces_damage else current.get("peer", 0),
 	}
 	if weapon_type != "":
 		_last_weapon_type = weapon_type
@@ -1100,7 +1200,7 @@ func lose_track() -> void:
 
 
 ## Parried: reeling and open to a finisher for a moment.
-func expose(seconds: float) -> void:
+func expose(seconds: float, source_peer: int = 0) -> void:
 	if state == State.DEAD:
 		return
 	if net_puppet:
@@ -1109,19 +1209,23 @@ func expose(seconds: float) -> void:
 			SharedWorld.current.forward(self, "expose", {"d": seconds})
 		return
 	exposed_left = seconds * (0.6 if rank >= Rank.MINIBOSS else 1.0)
-	stun(seconds * 0.8)
+	stun(seconds * 0.8, source_peer)
 	queue_redraw()
 
 
 ## Freezes the enemy in place. Bosses shake it off sooner.
-func stun(seconds: float) -> void:
+func stun(seconds: float, source_peer: int = 0) -> void:
 	if state == State.DEAD:
 		return
 	if net_puppet:
 		if SharedWorld.current:
 			SharedWorld.current.forward(self, "stun", {"d": seconds})
 		return
-	_enter(State.STAGGER, seconds * (0.4 if rank >= Rank.MINIBOSS else 1.0))
+	var effective := seconds * (0.4 if rank >= Rank.MINIBOSS else 1.0)
+	var extra := effective - (_state_time_left if state == State.STAGGER else 0.0)
+	if SharedWorld.current and extra > 0.0:
+		SharedWorld.current.credit_enemy(self, source_peer if source_peer != 0 else Net.my_id(), "control", minf(extra * 0.13, 0.26))
+	_enter(State.STAGGER, effective)
 	velocity = Vector2.ZERO
 	_visual.modulate = Color(0.7, 0.9, 1.3)
 	var tween := create_tween()
@@ -1207,9 +1311,7 @@ func _strike(has_target: bool) -> void:
 		"slam", "cloud":
 			_blast()
 			if _attack["kind"] == "cloud":
-				HazardZone.spawn(get_parent(), global_position, target, _attack["radius"], _attack["linger"], _attack["color"], _attack["status"], _current_damage())
-				if SharedWorld.current:
-					SharedWorld.current.share_strike(self, {"k": "cloud", "r": _attack["radius"], "l": _attack["linger"], "c": _attack["color"], "st": _attack["status"]})
+				_spawn_ground_hazard(global_position, _attack["radius"], _attack["linger"], _attack["color"], _attack["status"], _current_damage())
 			_enter(State.RECOVER, _attack["recover"])
 		"explode":
 			_blast()
@@ -1357,6 +1459,9 @@ func _pursue(to_target: Vector2, distance: float, delta: float) -> void:
 	var close_enough := distance <= float(_attack["range"]) * 0.9 if shooter else _in_attack_range(distance)
 	var mask := TerrainTiles.WALL_COLLISION if shooter else collision_mask
 	if close_enough and not _backing_up and not _flanking and not _holding_position and _clear_line(global_position, target.global_position, mask):
+		if _wait_for_elite_attack():
+			velocity = Vector2.ZERO
+			return
 		_chase_time = 0.0
 		_reset_pursuit()
 		_enter(State.WINDUP, windup_time)
@@ -1380,6 +1485,39 @@ func _pursue(to_target: Vector2, distance: float, delta: float) -> void:
 	var push := Vector2.ZERO if _holding_position else _chase_push.limit_length(pace * (0.4 if _chase_waypoints.is_empty() else 0.12))
 	velocity = (heading * pace + push) * _ground_speed
 	_try_blink(delta, to_target, distance)
+
+
+func _is_elite_heavy() -> bool:
+	return rank in [Rank.ELITE, Rank.CHAMPION] and (is_area_attack() or _attack["kind"] in ["charge", "spit", "pounce", "combo"])
+
+
+func _wait_for_elite_attack() -> bool:
+	if not _is_elite_heavy():
+		return false
+	if _elite_retry_left > 0.0:
+		return true
+	for other: Node in get_tree().get_nodes_in_group("enemies"):
+		var ally := other as Enemy
+		if ally == self or ally.target != target or not ally._is_elite_heavy() or ally.state == State.DEAD:
+			continue
+		if ally.global_position.distance_squared_to(global_position) > 330.0 * 330.0:
+			continue
+		if ally._elite_heavy_left > 0.0 or ally.state in [State.WINDUP, State.LUNGE]:
+			_elite_retry_left = 0.18
+			return true
+	_elite_heavy_left = windup_time + 0.45
+	return false
+
+
+func incoming_charge_seconds(at: Vector2) -> float:
+	if dormant or state in [State.DEAD, State.STAGGER]:
+		return INF
+	if brain:
+		var left := _net_charge_left if net_puppet else brain.charge_left()
+		return EnemyProjectile.approach_time(at - global_position, velocity, body_radius + 20.0, left)
+	if _attack["kind"] == "charge" and state == State.LUNGE and not _has_hit:
+		return EnemyProjectile.approach_time(at - global_position, velocity, body_radius + 13.0, _state_time_left)
+	return INF
 
 
 func _is_shooter() -> bool:
@@ -1536,7 +1674,7 @@ func _update_modifiers(delta: float) -> void:
 		_molten_left -= delta
 		if _molten_left <= 0.0:
 			_molten_left = 0.7
-			HazardZone.spawn(get_parent(), global_position, target, 34.0, 3.0, MODIFIERS["molten"]["color"], {"status": "burn", "duration": 2.0, "power": 0.25}, _damage * 0.5)
+			_spawn_ground_hazard(global_position, 34.0, 3.0, MODIFIERS["molten"]["color"], {"status": "burn", "duration": 2.0, "power": 0.25}, _damage * 0.5, brain != null)
 	if "summoner" in modifiers and has_target and state == State.CHASE:
 		_summon_left -= delta
 		if _summon_left <= 0.0 and _minions < SUMMON_LIMIT:
@@ -1574,6 +1712,15 @@ func _sound_life(delta: float) -> void:
 			_stride = 0.0
 			_voice("step", -17.0 if rank < Rank.MINIBOSS else -9.0)
 			Footsteps.print_for(enemy_id, global_position, velocity)
+
+
+func _spawn_ground_hazard(at: Vector2, radius: float, duration: float, color: Color, status: Dictionary, damage: float, share: bool = true) -> void:
+	var zone := HazardZone.spawn(get_parent(), at, target, radius, duration, color, status, damage)
+	if brain:
+		brain.track_hazard(zone)
+	if share and SharedWorld.current:
+		SharedWorld.current.share_strike(self, {"k": "cloud", "p": at, "r": radius, "l": duration, "c": color,
+			"st": status, "dmg": damage, "boss_source": net_id if brain else 0})
 
 
 func _death_effects() -> void:
@@ -1654,7 +1801,9 @@ func _update_statuses(delta: float) -> void:
 			if status["tick"] <= 0.0:
 				status["tick"] += 0.5
 				var amount: float = maxf(status["power"] * 0.5, 1.0)
-				DamageNumber.spawn(get_parent(), global_position, amount, ItemDB.STATUSES[id]["color"], false, health.max_health)
+				var peer := int(status.get("peer", 0))
+				DamageNumber.spawn(get_parent(), global_position, amount, ItemDB.STATUSES[id]["color"], false, health.max_health, peer != 0 and peer != Net.my_id())
+				_credit_damage(amount, peer if peer != 0 else Net.my_id())
 				health.take_damage(amount)
 				if health.is_dead():
 					return
@@ -2001,6 +2150,7 @@ func _on_died() -> void:
 		"fragment": is_fragment,
 		"modifiers": modifiers.size(),
 		"named": named_id,
+		"boss_id": boss_id,
 	}
 	# In a shared world, the kill (its experience, its drops) belongs to
 	# whoever struck last, in their own game.
@@ -2064,7 +2214,7 @@ func net_spec() -> Dictionary:
 func net_state() -> Array:
 	return [net_id, snappedf(global_position.x, 0.1), snappedf(global_position.y, 0.1), roundf(velocity.x), roundf(velocity.y), int(state),
 		snappedf(_state_time_left, 0.01), snappedf(health.current, 0.1), snappedf(health.max_health, 0.1), signf(_visual.scale.x),
-		snappedf(shield, 0.1), snappedf(_direction.x, 0.01), snappedf(_direction.y, 0.01)]
+		snappedf(shield, 0.1), snappedf(_direction.x, 0.01), snappedf(_direction.y, 0.01), snappedf(brain.charge_left(), 0.01) if brain else 0.0, boss_participant_count]
 
 
 ## Everything a game needs to take over running it.
@@ -2099,10 +2249,13 @@ func hear_state(line: Array) -> void:
 		_visual.scale.x = absf(_visual.scale.x) * float(line[9])
 	shield = float(line[10])
 	_direction = Vector2(float(line[11]), float(line[12]))
+	_net_charge_left = float(line[13]) if line.size() > 13 else 0.0
+	boss_participant_count = int(line[14]) if line.size() > 14 else boss_participant_count
 	_net_heard = Time.get_ticks_msec() / 1000.0
 
 
 func _puppet_step(delta: float) -> void:
+	_net_charge_left = maxf(_net_charge_left - delta, 0.0)
 	if state == State.DEAD:
 		return
 	_state_time_left = maxf(_state_time_left - delta, 0.0)
@@ -2156,6 +2309,7 @@ func become_owned(full: Dictionary, player: Player) -> void:
 		health.max_health = maxf(float(line[8]), 1.0)
 		health.current = clampf(float(line[7]), 1.0, health.max_health)
 		shield = float(line[10])
+		boss_participant_count = int(line[14]) if line.size() > 14 else boss_participant_count
 	fleeing = bool(full.get("fl", fleeing))
 	mask_left = int(full.get("ml", mask_left))
 	shield_max = maxf(shield_max, float(full.get("sm", shield_max)))

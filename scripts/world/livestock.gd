@@ -36,6 +36,8 @@ var _wander_left := 0.0
 var _sprite: AnimatedSprite2D
 var _time := 0.0
 var _save_left := 1.0
+var _breed_check_left := 0.0
+var _near_breeding_partner := false
 
 
 static func is_farm_animal(id: String) -> bool:
@@ -125,6 +127,10 @@ func _physics_process(delta: float) -> void:
 	_produce(delta)
 	if _love_left > 0.0:
 		_seek_partner()
+	_breed_check_left -= delta
+	if _breed_check_left <= 0.0:
+		_breed_check_left = 0.45
+		_near_breeding_partner = can_breed() and _nearby_partner() != null
 	_save_left -= delta
 	if _save_left <= 0.0:
 		_save_left = 1.0
@@ -141,10 +147,12 @@ func _home() -> Vector2:
 
 func _draw() -> void:
 	# Hearts over an animal in love, or following you for its food.
-	if _love_left > 0.0 or (following and _follow_left > 0.0):
+	if _love_left > 0.0 or (following and _follow_left > 0.0) or (can_breed() and _near_breeding_partner):
 		var bob := sin(_time * 4.0) * 2.0
 		var at := Vector2(0, -52.0 * float(info()["size"]) + bob)
 		var color := Color(1.0, 0.4, 0.5) if _love_left > 0.0 else Color(1.0, 0.75, 0.8, 0.8)
+		if _love_left <= 0.0 and not following:
+			color = Color(1.0, 0.68, 0.48, 0.82)
 		draw_circle(at + Vector2(-2.2, 0), 2.6, color)
 		draw_circle(at + Vector2(2.2, 0), 2.6, color)
 		draw_colored_polygon(PackedVector2Array([at + Vector2(-4.6, 0.8), at + Vector2(4.6, 0.8), at + Vector2(0, 6)]), color)
@@ -233,14 +241,23 @@ static func store(record: Dictionary, item_id: String, count: int) -> void:
 		items.append({"id": item_id, "count": count})
 
 
-func _seek_partner() -> void:
-	for node in get_tree().get_nodes_in_group("livestock"):
-		var other := node as Livestock
-		if other == self or other.species != species or other.is_baby() or other._love_left <= 0.0 or other.farm != farm:
+func can_breed() -> bool:
+	return not farm.is_empty() and not is_baby() and float(state.get("bred", 0.0)) <= 0.0
+
+
+func _nearby_partner(fed_only: bool = false) -> Livestock:
+	for other: Livestock in get_tree().get_nodes_in_group("livestock"):
+		if other == self or other.species != species or other.farm != farm or not other.can_breed():
 			continue
-		if other.global_position.distance_to(global_position) < 160.0:
-			_breed(other)
-			return
+		if (not fed_only or other._love_left > 0.0) and other.global_position.distance_squared_to(global_position) < 160.0 * 160.0:
+			return other
+	return null
+
+
+func _seek_partner() -> void:
+	var partner := _nearby_partner(true)
+	if can_breed() and partner:
+		_breed(partner)
 
 
 func _breed(partner: Livestock) -> void:

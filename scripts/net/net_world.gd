@@ -233,10 +233,16 @@ func _hand_over(enemy: Enemy, peer: int) -> void:
 
 
 ## A blow on a copy: shown here at once, and sent to the game that runs it.
-func strike_copy(enemy: Enemy, amount: float, knockback: Vector2, critical: bool, weapon_type: String, element: String) -> float:
+func strike_copy(enemy: Enemy, amount: float, knockback: Vector2, critical: bool, weapon_type: String, element: String,
+	source_at: Vector2 = Vector2.INF, armor_pierce: float = 0.0) -> float:
 	if amount <= 0.0:
 		return 0.0
-	Net.sync_ask("hit", {"id": enemy.net_id, "a": amount, "kb": knockback, "c": critical, "w": weapon_type, "el": element})
+	var hit := {"id": enemy.net_id, "a": amount, "kb": knockback, "c": critical, "w": weapon_type, "el": element}
+	if source_at.is_finite() and weapon_type == "daggers" and element == "":
+		hit["at"] = source_at
+	if armor_pierce > 0.0:
+		hit["ap"] = armor_pierce
+	Net.sync_ask("hit", hit)
 	var color := Elements.color(element) if element != "" else (Color(1.0, 0.8, 0.25) if critical else Color(0.95, 0.9, 0.75))
 	DamageNumber.spawn(enemy.get_parent(), enemy.global_position + Vector2(randf_range(-6, 6), 0), amount, color, critical, enemy.health.max_health)
 	if element == "":
@@ -252,6 +258,52 @@ func strike_copy(enemy: Enemy, amount: float, knockback: Vector2, critical: bool
 func forward(enemy: Enemy, kind: String, data: Dictionary) -> void:
 	data["id"] = enemy.net_id
 	Net.sync_ask(kind, data)
+
+
+func boss_participants(enemy: Enemy) -> int:
+	return count_boss_participants(Net.places, enemy.global_position, instance_key(), Net.my_id(), _player.global_position, _player.is_dead())
+
+
+static func count_boss_participants(places: Dictionary, at: Vector2, instance: String, local: int, local_at: Vector2, local_dead: bool) -> int:
+	const RANGE_SQUARED := 680.0 * 680.0
+	var count := 0 if local_dead or at.distance_squared_to(local_at) > RANGE_SQUARED else 1
+	for peer: int in places:
+		var position: Dictionary = places[peer]
+		if peer == local or position.get("i", "?") != instance or position.get("dead", false):
+			continue
+		if at.distance_squared_to(position["p"]) <= RANGE_SQUARED:
+			count += 1
+	return clampi(count, 1, 8)
+
+
+func credit_enemy(enemy: Enemy, peer: int, action: String, share: float) -> void:
+	if enemy.net_id != 0 and not enemy.net_puppet and Net.online() and share > 0.0:
+		Net.sync_ask("encounter_credit", {"id": enemy.net_id, "who": peer, "action": action, "share": share})
+
+
+func credit_guard(source: Vector2, amount: float) -> void:
+	if Clans.current and Clans.current.my_party().get("members", []).size() > 1:
+		Net.sync_ask("encounter_support", {"action": "guard", "source": source, "share": amount * Difficulty.damage_to_player() / maxf(_player.health.max_health, 1.0)})
+
+
+func share_healing(amount: float) -> void:
+	if not Clans.current or amount <= 0.0:
+		return
+	for peer: int in Net.roster:
+		if Clans.current.same_party(Net.name_of(peer)) and Net.instance_of(peer) == instance_key() and Net.place_of(peer).distance_to(_player.global_position) <= 175.0:
+			Net.sync_to(peer, "party_heal", {"amount": amount})
+
+
+func _receive_party_heal(from: int, amount: float) -> void:
+	if _player.is_dead() or not Clans.current or not Clans.current.same_party(Net.name_of(from)):
+		return
+	if Net.instance_of(from) != instance_key() or Net.place_of(from).distance_to(_player.global_position) > 215.0:
+		return
+	var before := _player.health.current
+	_player.health.heal(clampf(amount, 0.0, _player.health.max_health * 0.3))
+	var restored := (_player.health.current - before) / maxf(_player.health.max_health, 1.0)
+	if restored > 0.0:
+		Net.sync_ask("encounter_support", {"action": "healing", "who": from, "share": restored})
 
 
 ## One of this game's monsters has fallen: everyone's copy falls, and the
@@ -271,9 +323,10 @@ func share_strike(enemy: Enemy, shape: Dictionary) -> void:
 	var effects: Array = [enemy._data.get("touch", {}), enemy._attack.get("status", {}) if not enemy._attack["kind"] in ["shoot", "spit"] else {}]
 	for modifier in enemy.modifiers:
 		effects.append(Enemy.MODIFIERS[modifier].get("touch", {}))
-	shape["p"] = enemy.global_position
+	shape.get_or_add("p", enemy.global_position)
+	shape["enemy"] = enemy.net_id
 	shape["d"] = enemy._direction
-	shape["dmg"] = enemy._current_damage()
+	shape.get_or_add("dmg", enemy._current_damage())
 	shape["lv"] = enemy.level
 	shape["el"] = Elements.attack_element(enemy.enemy_id)
 	shape["fx"] = effects.filter(func(effect: Variant) -> bool: return effect is Dictionary and not (effect as Dictionary).is_empty())
@@ -281,11 +334,11 @@ func share_strike(enemy: Enemy, shape: Dictionary) -> void:
 	Net.sync_near("sk", shape, enemy.global_position, instance_key())
 
 
-func share_shot(enemy: Enemy, at: Vector2, direction: Vector2, speed: float, damage: float, attack: Dictionary) -> void:
+func share_shot(enemy: Enemy, at: Vector2, direction: Vector2, speed: float, damage: float, attack: Dictionary, heavy: bool = false) -> void:
 	if enemy.net_puppet or enemy.net_id == 0:
 		return
 	Net.sync_near("sp", {"p": at, "d": direction, "s": speed, "dmg": damage, "lv": enemy.level, "st": attack.get("status", {}),
-		"spr": int(attack["sprite"]), "col": attack.get("color", Color.WHITE), "el": Elements.attack_element(enemy.enemy_id)}, at, instance_key())
+		"spr": int(attack["sprite"]), "col": attack.get("color", Color.WHITE), "el": Elements.attack_element(enemy.enemy_id), "heavy": heavy}, at, instance_key())
 
 
 ## This player's arrow or bolt: seen flying in the others' games.
@@ -319,7 +372,17 @@ func _feel_strike(shape: Dictionary) -> void:
 		"cloud":
 			# The cloud hurts this game's player by itself if they stand in it.
 			var status: Dictionary = shape.get("st", {}) if shape.get("st") is Dictionary else {}
-			HazardZone.spawn(_spawner, at, _player, reach, float(shape.get("l", 4.0)), color, status, float(shape.get("dmg", 5.0)))
+			var zone := HazardZone.spawn(_spawner, at, _player, reach, float(shape.get("l", 4.0)), color, status, float(shape.get("dmg", 5.0)))
+			var source := int(shape.get("boss_source", 0))
+			if source != 0:
+				zone.set_meta("boss_source", source)
+				zone.add_to_group("remote_boss_hazards")
+			return
+		"retire_clouds":
+			var source := int(shape.get("enemy", 0))
+			for zone: HazardZone in get_tree().get_nodes_in_group("remote_boss_hazards"):
+				if int(zone.get_meta("boss_source", 0)) == source:
+					zone.retire()
 			return
 	if not hit or _player.is_dead():
 		return
@@ -345,7 +408,7 @@ func share_pickup(pickup: Pickup) -> void:
 	_pickups[pickup.net_id] = pickup
 	pickup.tree_exiting.connect(_on_pickup_leaving.bind(pickup))
 	var at := pickup.landing if pickup.landing != Vector2.INF else pickup.global_position
-	Net.sync_ask("lreg", {"id": pickup.net_id, "data": {"item": pickup.item.to_dict() if pickup.item else null, "gold": pickup.gold}, "p": at, "i": instance_key()})
+	Net.sync_ask("lreg", {"id": pickup.net_id, "data": {"item": pickup.item.to_dict() if pickup.item else null, "gold": pickup.gold, "recipient": pickup.recipient_peer}, "p": at, "i": instance_key()})
 
 
 func _on_pickup_leaving(pickup: Pickup) -> void:
@@ -546,29 +609,43 @@ func _on_msg(kind: String, data: Variant, from: int) -> void:
 			var mine: Enemy = _owned.get(id)
 			if is_instance_valid(mine) and mine.state != Enemy.State.DEAD:
 				mine.net_last_peer = from
-				mine.take_damage(float(message.get("a", 0.0)), message.get("kb", Vector2.ZERO), bool(message.get("c", false)), str(message.get("w", "")), str(message.get("el", "")))
+				var weapon := str(message.get("w", ""))
+				var origin: Variant = message.get("at")
+				var pierce := clampf(float(message.get("ap", 0.0)), 0.0, Player.BOW_ARMOR_PIERCE) if weapon == "bows" else 0.0
+				mine.take_damage(float(message.get("a", 0.0)), message.get("kb", Vector2.ZERO), bool(message.get("c", false)), weapon,
+					str(message.get("el", "")), from, origin if origin is Vector2 else Vector2.INF, pierce)
 				if is_instance_valid(mine) and mine.state != Enemy.State.DEAD:
 					mine.net_last_peer = 0
 		"status":
 			var mine: Enemy = _owned.get(id)
 			if is_instance_valid(mine):
-				mine.apply_status(str(message.get("s", "")), float(message.get("d", 1.0)), float(message.get("w", 0.0)), str(message.get("t", "")))
+				mine.apply_status(str(message.get("s", "")), float(message.get("d", 1.0)), float(message.get("w", 0.0)), str(message.get("t", "")), from)
 		"stun":
 			var mine: Enemy = _owned.get(id)
 			if is_instance_valid(mine):
-				mine.stun(float(message.get("d", 1.0)))
+				mine.stun(clampf(float(message.get("d", 1.0)), 0.0, 8.0), from)
 		"expose":
 			var mine: Enemy = _owned.get(id)
 			if is_instance_valid(mine):
-				mine.expose(float(message.get("d", 1.0)))
+				mine.expose(clampf(float(message.get("d", 1.0)), 0.0, 8.0), from)
 		"sk":
 			_feel_strike(message)
 		"sp":
 			EnemyProjectile.fire_copy(_spawner, message.get("p", Vector2.ZERO), message.get("d", Vector2.RIGHT), _player, float(message.get("s", 400.0)),
 				float(message.get("dmg", 5.0)), int(message.get("lv", 1)), message.get("st", {}) if message.get("st") is Dictionary else {},
-				int(message.get("spr", 0)), message.get("col", Color.WHITE), str(message.get("el", "")))
+				int(message.get("spr", 0)), message.get("col", Color.WHITE), str(message.get("el", "")), bool(message.get("heavy", false)))
 		"pp":
 			Projectile.fire_copy(_player.get_parent(), message.get("p", Vector2.ZERO), message.get("d", Vector2.RIGHT), message.get("c", {}) if message.get("c") is Dictionary else {})
+		"party_heal":
+			_receive_party_heal(from, float(message.get("amount", 0.0)))
+		"encounter_reward":
+			if from != 1 or _player.is_dead():
+				return
+			var paid := maxi(int(message.get("xp", 0)), 0)
+			_player.leveling.add_xp(paid, "encounter")
+			DamageNumber.spawn_text(_spawner, _player.global_position + Vector2(0, -52), "+%d XP · Encounter credit" % paid, UITheme.GOOD, 12)
+			if message.get("boss", false):
+				_loot.drop_item(Item.create("heart_shard"), _player.global_position + Vector2(26, 0), Net.my_id())
 		"lspec":
 			if _pickups.has(id):
 				return
@@ -577,12 +654,17 @@ func _on_msg(kind: String, data: Variant, from: int) -> void:
 			var drop := Pickup.create(_player, item, int(info.get("gold", 0)))
 			drop.net_id = id
 			drop.net_replica = true
+			drop.reserve_for(int(message.get("recipient", 0)), float(message.get("remaining", 0.0)))
 			drop.position = message.get("p", _player.global_position)
 			_pickups[id] = drop
 			drop.tree_exiting.connect(_on_pickup_leaving.bind(drop))
 			_loot.add_child(drop)
 		"lyes":
 			_granted(id)
+		"lwait":
+			var drop: Pickup = _pickups.get(id)
+			if is_instance_valid(drop):
+				drop.wait_for_reservation(int(message.get("recipient", 0)), float(message.get("remaining", 0.0)))
 		"lno", "lgone":
 			_drop_quietly(id)
 		"fact":

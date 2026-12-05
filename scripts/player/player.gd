@@ -14,6 +14,7 @@ var hunger: Hunger
 ## The rebirth animation has ended and the player can move again.
 signal rebirth_finished
 signal class_changed
+signal sprint_toggled(active: bool)
 ## A blow landed on a foe (for evolution powers and the like).
 signal struck(enemy: Enemy, damage: float)
 ## An attack slipped by dodging.
@@ -112,6 +113,7 @@ var _unstick_left := 0.0
 var indoors := false
 ## Share of normal speed the ground underfoot allows.
 var _ground_speed := 1.0
+var _on_road := false
 ## Won for good in the Trial of Panic (FlightTrial). While flying the
 ## player rides the air above the land: faster, over water and cliffs and
 ## everything that stands on the ground.
@@ -125,8 +127,19 @@ var _world: World
 ## Consecutive basic attacks, for the mastery combo finisher.
 var _combo_count := 0
 var _combo_left := 0.0
+const COMBO_DEFENSE_GRACE := 1.0
+const SPEAR_TIP_START := 0.72
+const SPEAR_TIP_DAMAGE := 1.20
+const BOW_DRAW_SECONDS := 0.55
+const BOW_ARMOR_PIERCE := 0.30
+var _bow_draw_weapon: Item
+var _bow_draw_time := 0.0
+var _bow_release_aim := Vector2.ZERO
+var _practice_dummy: Enemy
 ## status id -> {"time", "power", "tick"} for damage over time on the player.
 var _afflictions: Dictionary = {}
+var _hazard_statuses: Dictionary = {}
+var boss_rewards := BossRewards.new()
 ## Seconds until the Unbreakable talent can save the player again.
 var _unbreakable_left := 0.0
 ## Parry: a short window in which a blow is turned aside and its attacker
@@ -150,7 +163,6 @@ const BLOCK_ARC := 0.26
 ## How fast you move behind a raised shield.
 const BLOCK_SPEED := 0.45
 ## Share of a blocked blow paid in stamina instead.
-const BLOCK_STAMINA := 0.35
 
 @onready var health: Health = $Health
 @onready var stamina: ResourcePool = $Stamina
@@ -177,6 +189,11 @@ var pinned_recipe := "":
 		pinned_recipe = value
 		pinned_changed.emit()
 signal pinned_changed
+var early_respec_used := false
+var favorite_recipes: Array[String] = []
+var recipe_sources: Dictionary = {}
+var _meal_confirm := ""
+var _meal_confirm_until := 0
 ## Standing with merchants (see Trade).
 var trade: Trade
 ## Saddle, barding and race records (see Stable).
@@ -196,6 +213,7 @@ var harm_log: Array = []
 ## The sprint key toggles between walking and sprinting (or, with the
 ## "hold" setting, sprints while held); sprinting burns stamina.
 var sprinting := false
+var _sprint_warned := false
 const SPRINT_SPEED := 1.4
 const SPRINT_STAMINA := 7.0
 var _mount: Mount
@@ -214,6 +232,7 @@ const BOAT_SPEED := 1.35
 
 func _ready() -> void:
 	SaveGame.register("character", self)
+	inventory.item_added.connect(boss_rewards.remember_piece)
 	health.healed.connect(_show_healing)
 	if not SaveGame.get_section("character").has("appearance"):
 		# A new world: the look and the class chosen when it was made.
@@ -319,6 +338,8 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _sprint_warned and stamina.current >= stamina.max_value * 0.25:
+		_sprint_warned = false
 	if state == State.DEAD or state == State.REVIVING:
 		return
 	_attack_cooldown_left = maxf(_attack_cooldown_left - delta, 0.0)
@@ -383,6 +404,10 @@ func _physics_process(delta: float) -> void:
 		State.GATHER:
 			_process_gather(delta)
 
+	if _bow_draw_weapon != null and (state != State.MOVE or deep_water or weapon_type != "bows"):
+		cancel_bow_draw()
+	if _practice_dummy != null and not is_practicing():
+		_practice_dummy = null
 	if flying:
 		# Hovering: lifted off the ground, bobbing gently.
 		_visual.position.y = -14.0 + sin(Time.get_ticks_msec() / 260.0) * 1.5
@@ -395,8 +420,22 @@ func is_dead() -> bool:
 	return state == State.DEAD or state == State.REVIVING
 
 
+func is_practicing() -> bool:
+	return not indoors and is_instance_valid(_practice_dummy) and global_position.distance_to(_practice_dummy.global_position) <= 280.0
+
+
+func practice_at(dummy: Enemy) -> void:
+	if _foe_within(250.0):
+		DamageNumber.spawn_text(get_parent(), global_position, "Finish the fight before practising", UITheme.ON_WORLD_BAD, 13)
+		return
+	_practice_dummy = dummy
+	mana.fill()
+	stamina.fill()
+	DamageNumber.spawn_text(get_parent(), global_position, "Practice · no XP", UITheme.ON_WORLD_INFO, 13)
+
+
 ## Swings at everything in an arc in front of the player.
-func attack(direction: Vector2) -> void:
+func attack(direction: Vector2, fully_drawn: bool = false) -> void:
 	facing = direction
 	_face_visual(direction.x)
 	state = State.ATTACK
@@ -427,6 +466,8 @@ func attack(direction: Vector2) -> void:
 	if weapon.has("projectile"):
 		var config: Dictionary = weapon["projectile"].duplicate()
 		config["knockback"] = weapon["knockback"]
+		if fully_drawn and weapon["type"] == "bows":
+			config["armor_pierce"] = BOW_ARMOR_PIERCE
 		Projectile.fire(self, direction, config, _weapon_multiplier() * multiplier)
 		var extra := Uniques.extra_projectiles(self)
 		for index in extra:
@@ -437,21 +478,21 @@ func attack(direction: Vector2) -> void:
 	_slash.play_weapon(str(weapon["type"]), SlashEffect.element_of(equipment.weapon()), direction, reach,
 		deg_to_rad(weapon["arc"] * (1.2 if multiplier > 1.0 else 1.0)), 0.24, weapon_color(),
 		equipment.weapon().rarity if equipment.weapon() else 0)
-	strike_arc(direction, reach, weapon["arc"], multiplier, weapon["knockback"])
+	strike_arc(direction, reach, weapon["arc"], multiplier, weapon["knockback"], null, weapon["type"] == "spears")
 
 
 ## Damages every enemy in a cone in front of the player. `multiplier` scales
 ## the player's physical damage. Returns how many enemies were hit.
 func strike_arc(
 	direction: Vector2, reach: float, arc_degrees: float, multiplier: float, knockback: float,
-	already_hit: Variant = null
+	already_hit: Variant = null, spear_tip: bool = false
 ) -> int:
 	# Pass an array to collect who was hit and to skip anyone already in it.
 	if already_hit == null:
 		already_hit = []
 	var half_arc := deg_to_rad(arc_degrees) / 2.0
 	var hits := 0
-	for node in get_tree().get_nodes_in_group("enemies"):
+	for node in get_tree().get_nodes_in_group("combat_targets"):
 		var enemy := node as Enemy
 		if enemy == null or enemy in already_hit:
 			continue
@@ -464,7 +505,8 @@ func strike_arc(
 		# No hitting through walls.
 		if not has_line_to(enemy.global_position):
 			continue
-		hit_enemy(enemy, multiplier, direction * knockback)
+		var scale_damage := SPEAR_TIP_DAMAGE if spear_tip and offset.length() - enemy.body_radius >= reach * SPEAR_TIP_START else 1.0
+		hit_enemy(enemy, multiplier * scale_damage, direction * knockback)
 		already_hit.append(enemy)
 		hits += 1
 	# With fighting between players allowed, rivals in the swing are hit.
@@ -476,7 +518,8 @@ func strike_arc(
 		if to_rival.length() > reach + 12.0 or (to_rival.length() > 12.0 and absf(direction.angle_to(to_rival)) > half_arc):
 			continue
 		if has_line_to(rival.global_position):
-			hit_rival(rival, multiplier)
+			var scale_damage := SPEAR_TIP_DAMAGE if spear_tip and to_rival.length() - 12.0 >= reach * SPEAR_TIP_START else 1.0
+			hit_rival(rival, multiplier * scale_damage)
 			already_hit.append(rival)
 			hits += 1
 	# Crates and barrels in the swing break open.
@@ -524,7 +567,7 @@ func strike_circle(
 	if already_hit == null:
 		already_hit = []
 	var hits := 0
-	for node in get_tree().get_nodes_in_group("enemies"):
+	for node in get_tree().get_nodes_in_group("combat_targets"):
 		var enemy := node as Enemy
 		if enemy == null or enemy in already_hit:
 			continue
@@ -636,7 +679,7 @@ func play_attack_animation(duration: float, heavy: bool = false) -> void:
 
 ## One blow against one enemy: rolls a critical, deals the damage, and
 ## applies the weapon's effects, life steal, and mastery credit.
-func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2) -> void:
+func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2, projectile: Dictionary = {}) -> void:
 	var critical := randf() < stats.get_stat("critical_chance")
 	if enemy.exposed_left > 0.0:
 		# A finisher on a reeling foe: a sure, crushing blow, and the end of
@@ -657,7 +700,7 @@ func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2) -> void:
 		slow_motion(0.25, 0.1)
 	var damage := stats.get_stat("physical_damage") * multiplier
 	var codex_node: Node = get_parent().get_node_or_null("Codex")
-	if codex_node:
+	if codex_node and not enemy.practice_dummy:
 		# The Hunter's Mark: well-studied prey takes a little more.
 		damage *= codex_node.damage_bonus(enemy.enemy_id)
 	if critical:
@@ -666,19 +709,24 @@ func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2) -> void:
 		damage *= 1.4
 	if talents.has("executioner") and enemy.health.current < enemy.health.max_health * 0.3:
 		damage *= 1.4
-	var type := weapon_type
-	var dealt := enemy.take_damage(damage, knockback, critical, type)
+	var type := str(projectile.get("weapon_type", weapon_type))
+	var origin := global_position if projectile.is_empty() else Vector2.INF
+	var dealt := enemy.take_damage(damage, knockback, critical, type, "", 0, origin, float(projectile.get("armor_pierce", 0.0)))
 	if dealt <= 0.0:
 		return
-	struck.emit(enemy, dealt)
+	if not enemy.practice_dummy:
+		struck.emit(enemy, dealt)
 	# Elemental damage rides on top of the blow, against the monster's
 	# weaknesses and resistances.
 	for element in Elements.LIST:
 		var extra := stats.get_stat(element + "_damage")
 		if extra <= 0.0 or enemy.health.is_dead():
 			continue
-		extra *= multiplier * (stats.get_stat("critical_damage") if critical else 1.0) * Elements.multiplier(enemy.enemy_id, element)
+		extra *= multiplier * (stats.get_stat("critical_damage") if critical else 1.0)
 		dealt += enemy.take_damage(extra, Vector2.ZERO, critical, type, element)
+	if enemy.practice_dummy:
+		_apply_weapon_status(enemy, damage, type)
+		return
 	Uniques.on_hit(self, enemy, damage)
 	# The weight of the blow: hit-stop, a shove of the camera along the
 	# blow, dust where it lands and a deeper sound, all scaled by how heavy
@@ -708,6 +756,15 @@ func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2) -> void:
 	if weight >= 1.3 or critical or killed:
 		Gore.spray(get_parent(), enemy.global_position + Vector2(0, 10), "_dust", away, 4 if killed else 3, false)
 	Events.damage_dealt.emit(mastery_key(), dealt)
+	_apply_weapon_status(enemy, damage, type)
+	var weapon := equipment.get_item("main_hand")
+	var life_steal: float = stats.get_stat("life_steal") + (weapon.definition().get("life_steal", 0.0) if weapon else 0.0)
+	if life_steal > 0.0:
+		# Capped so one enormous hit cannot refill the health bar.
+		health.heal(minf(dealt * life_steal, health.max_health * 0.05))
+
+
+func _apply_weapon_status(enemy: Enemy, damage: float, type: String) -> void:
 	var weapon := equipment.get_item("main_hand")
 	var def: Dictionary = weapon.definition() if weapon else {}
 	if weapon == null and fighting_bare() and styles.data().has("on_hit"):
@@ -716,10 +773,6 @@ func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2) -> void:
 		var effect: Dictionary = def["on_hit"]
 		var power: float = effect["power"] if effect["status"] == "chill" else effect["power"] * damage
 		enemy.apply_status(effect["status"], effect["duration"], power, type)
-	var life_steal: float = stats.get_stat("life_steal") + def.get("life_steal", 0.0)
-	if life_steal > 0.0:
-		# Capped so one enormous hit cannot refill the health bar.
-		health.heal(minf(dealt * life_steal, health.max_health * 0.05))
 
 
 ## Uses a consumable from the bag. Returns "" on success or why it failed.
@@ -737,11 +790,42 @@ static func item_feature(item: Item) -> String:
 		return "mounts"
 	if item.id == "taming_treat":
 		return "pets"
-	if Crops.by_seed(item.id) != "":
+	if Crops.by_seed(item.id) != "" or item.id == "garden_hoe":
 		return "farming"
 	if definition.has("treasure_map"):
 		return "treasure_maps"
 	return ""
+
+
+func remember_recipe_source(item_id: String, source: String) -> void:
+	if not ItemDB.ITEMS.has(item_id) or source == "":
+		return
+	var known: Array = recipe_sources.get_or_add(item_id, [])
+	if source in known or known.size() >= 3:
+		return
+	known.append(source)
+	SaveGame.request_save()
+
+
+func meal_replacement(item: Item) -> String:
+	var course := ItemDB.course_of(item.id)
+	if course == "":
+		return ""
+	var active: Dictionary = buffs.active.get("food_" + course, {})
+	if active.is_empty() or active.get("item", "") == item.id:
+		return ""
+	var current_name := str(active.get("item_name", active["name"]))
+	var current_effects := _short_food_effects(active.get("mods", {}))
+	return "%s · Current: %s (%s) → New: %s (%s)" % [ItemDB.COURSE_NAMES[course], current_name,
+		current_effects, item.display_name(), _short_food_effects(item.definition()["use"]["mods"], food_potency())]
+
+
+static func _short_food_effects(mods: Dictionary, scale: float = 1.0) -> String:
+	var words: PackedStringArray = []
+	for stat: String in mods:
+		for kind: String in mods[stat]:
+			words.append(ItemDB.describe_modifier({"stat": stat, "kind": kind, "value": float(mods[stat][kind]) * scale}))
+	return ", ".join(words) if not words.is_empty() else "no bonus"
 
 
 func use_item(item: Item) -> String:
@@ -777,6 +861,8 @@ func use_item(item: Item) -> String:
 		if problem == "":
 			inventory.take(item.id, 1)
 		return problem
+	if item.id == "garden_hoe" and item in inventory.items and not is_dead():
+		return get_parent().get_node("Buildings").hoe_plot(self)
 	if Crops.by_seed(item.id) != "" and item in inventory.items:
 		# Sow the nearest empty plot.
 		var buildings: Buildings = get_parent().get_node("Buildings")
@@ -807,7 +893,15 @@ func use_item(item: Item) -> String:
 	if is_dead() or not item.is_consumable() or not item in inventory.items:
 		return "This cannot be used."
 	var use: Dictionary = item.definition()["use"]
-	if not use.has("buff"):
+	var comparison := meal_replacement(item)
+	if comparison != "":
+		var key := item.id + comparison
+		if _meal_confirm != key or Time.get_ticks_msec() > _meal_confirm_until:
+			_meal_confirm = key
+			_meal_confirm_until = Time.get_ticks_msec() + 5000
+			return comparison + " · Use again to replace."
+	_meal_confirm = ""
+	if ItemDB.uses_potion_cooldown(item.id):
 		if potion_cooldown_left > 0.0:
 			return "Wait %.0fs before another potion." % ceilf(potion_cooldown_left)
 		# The Alchemist's Bandolier, grown, has the next ready sooner.
@@ -841,6 +935,9 @@ func use_item(item: Item) -> String:
 			# An Alchemist's potions last longer.
 			duration *= 1.0 + trades.bonus("potion")
 		buffs.add(buff_id, use["name"], duration, mods, item.icon(), course if course != "" else "potion")
+		if course != "":
+			buffs.active[buff_id]["item"] = item.id
+			buffs.active[buff_id]["item_name"] = item.display_name()
 	# Food fills the stomach: a meal well, a handful of berries a little.
 	if hunger:
 		if str(use.get("buff", "")) == "food":
@@ -862,7 +959,7 @@ func food_potency() -> float:
 ## Drinks a health potion if there is one (the quick-use key).
 func quick_potion() -> void:
 	for item in inventory.items:
-		if item.id == "health_potion":
+		if item.id == Hotbar.QUICK_POTION:
 			use_item(item)
 			return
 
@@ -870,6 +967,7 @@ func quick_potion() -> void:
 ## Looks at the tile underfoot: how fast it lets the player go, and whether
 ## they are swimming.
 func _read_ground() -> void:
+	_on_road = false
 	if _world == null:
 		_world = get_parent().get_node_or_null("World")
 	if flying and indoors:
@@ -884,6 +982,7 @@ func _read_ground() -> void:
 		swimming = false
 		return
 	var tile := _world.tile_type_at_position(global_position)
+	_on_road = tile in [TerrainTiles.Type.PATH, TerrainTiles.Type.TRACK, TerrainTiles.Type.FLAGSTONE] or (tile == TerrainTiles.Type.PLANK and _world.generator.on_road(_world.world_to_cell(global_position)))
 	_ground_speed = TerrainTiles.speed(tile)
 	if Atmosphere.weather in ["Rain", "Thunderstorm"] and tile in [TerrainTiles.Type.MUD, TerrainTiles.Type.BOG, TerrainTiles.Type.TAR, TerrainTiles.Type.DEAD_GRASS]:
 		# Rain turns soft ground to mire.
@@ -1133,9 +1232,13 @@ func take_damage(amount: float, source_position: Vector2, attacker_level: int = 
 	auto_running = false
 	if parry_left > 0.0:
 		_parried(source_position)
+		if SharedWorld.current:
+			SharedWorld.current.credit_guard(source_position, amount)
 		return false
 	if blocking and _shield_covers(source_position) and _invulnerable_left <= 0.0:
 		if _blocked(amount, source_position):
+			if SharedWorld.current:
+				SharedWorld.current.credit_guard(source_position, amount)
 			return false
 		# The guard broke under it: half the blow gets through.
 		amount *= 0.5
@@ -1162,11 +1265,15 @@ func take_damage(amount: float, source_position: Vector2, attacker_level: int = 
 	HitSpark.spawn(get_parent(), global_position + Vector2(0, -16), Color(0.95, 0.3, 0.3))
 	last_harm = element if element != "" else "blow"
 	_log_harm(source_position, amount, element)
-	health.take_damage(amount)
+	var harmed := health.take_damage(amount)
 	DamageNumber.spawn(get_parent(), global_position, amount, Color(0.95, 0.3, 0.3), false, health.max_health)
 	if health.is_dead():
 		_die()
 		return true
+	if harmed > 0.0:
+		cancel_bow_draw()
+		abilities.interrupt_windup()
+		_practice_dummy = null
 	_invulnerable_left = maxf(_invulnerable_left, hurt_invulnerability)
 	if mount_id != "" and not Mount.MOUNTS[mount_id].get("steady", false) and not stable.steady():
 		dismount()
@@ -1202,6 +1309,8 @@ func apply_status(id: String, duration: float, power: float) -> void:
 
 
 func _die() -> void:
+	cancel_bow_draw()
+	_practice_dummy = null
 	state = State.DEAD
 	velocity = Vector2.ZERO
 	land()
@@ -1209,6 +1318,7 @@ func _die() -> void:
 	camera.offset = Vector2.ZERO
 	gather_target = null
 	_afflictions.clear()
+	_hazard_statuses.clear()
 	buffs.clear_all()
 	_visual.modulate.a = 1.0
 	_animator.play_death()
@@ -1218,7 +1328,18 @@ func _die() -> void:
 
 
 ## Burn, poison, and bleed tick here; they ignore armour and dodging.
+func offer_hazard_status(id: String, duration: float, power: float) -> void:
+	var current: Vector2 = _hazard_statuses.get(id, Vector2.ZERO)
+	if power > current.x or (is_equal_approx(power, current.x) and duration > current.y):
+		_hazard_statuses[id] = Vector2(power, duration)
+
+
 func _process_afflictions(delta: float) -> void:
+	for id: String in _hazard_statuses:
+		var effect: Vector2 = _hazard_statuses[id]
+		if effect.x >= float(_afflictions.get(id, {}).get("power", 0.0)):
+			apply_status(id, effect.y, effect.x)
+	_hazard_statuses.clear()
 	for id: String in _afflictions.keys():
 		var affliction: Dictionary = _afflictions[id]
 		affliction["time"] -= delta
@@ -1400,7 +1521,7 @@ func take_up_magic(school: String) -> String:
 
 
 func save_data() -> Dictionary:
-	return {"evolution_path": evolution_path, "evolution_stage": evolution_stage, "magic_school": magic_school, "magic_schools": magic_schools.duplicate(), "class_id": class_id, "second_class": second_class, "show_helmet": show_helmet, "class_chosen_at": class_chosen_at, "class_ranks": class_ranks.duplicate(), "class_level": class_level, "class_xp": class_xp, "appearance": appearance.duplicate(), "flight_unlocked": flight_unlocked, "pinned_recipe": pinned_recipe}
+	return {"evolution_path": evolution_path, "evolution_stage": evolution_stage, "magic_school": magic_school, "magic_schools": magic_schools.duplicate(), "class_id": class_id, "second_class": second_class, "show_helmet": show_helmet, "class_chosen_at": class_chosen_at, "class_ranks": class_ranks.duplicate(), "class_level": class_level, "class_xp": class_xp, "appearance": appearance.duplicate(), "flight_unlocked": flight_unlocked, "pinned_recipe": pinned_recipe, "boss_rewards": boss_rewards.save_data(), "early_respec_used": early_respec_used, "favorite_recipes": favorite_recipes.duplicate(), "recipe_sources": recipe_sources.duplicate(true)}
 
 
 ## Sleeps on a bedroll till morning, if it is night and no monster is
@@ -1595,6 +1716,13 @@ func set_appearance(changes: Dictionary) -> void:
 
 
 func load_data(data: Dictionary) -> void:
+	boss_rewards.load_data(data.get("boss_rewards", {}))
+	early_respec_used = bool(data.get("early_respec_used", false))
+	favorite_recipes.clear()
+	for favorite: Variant in data.get("favorite_recipes", []):
+		if not RecipeDB.find(str(favorite)).is_empty() and not str(favorite) in favorite_recipes and favorite_recipes.size() < 8:
+			favorite_recipes.append(str(favorite))
+	recipe_sources = data.get("recipe_sources", {}).duplicate(true)
 	flight_unlocked = bool(data.get("flight_unlocked", false))
 	pinned_recipe = str(data.get("pinned_recipe", ""))
 	class_id = str(data.get("class_id", class_id))
@@ -1649,6 +1777,7 @@ func _process_move(delta: float, allow_actions: bool = true) -> void:
 	if ChatBox.typing:
 		# Words, not steps: the keys are typing a message.
 		velocity = velocity.move_toward(Vector2.ZERO, acceleration * delta)
+		cancel_bow_draw()
 		return
 	var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	# Auto-run: on with its key, it keeps you walking the way you last
@@ -1674,14 +1803,19 @@ func _process_move(delta: float, allow_actions: bool = true) -> void:
 		sprinting = Input.is_action_pressed("sprint") and stamina.current >= 1.0
 	elif Input.is_action_just_pressed("sprint"):
 		sprinting = not sprinting
-		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -50), "Sprinting" if sprinting else "Walking", UITheme.DIM, 12)
+		sprint_toggled.emit(sprinting)
 	var pace := 1.0
 	if sprinting and input != Vector2.ZERO and not swimming and mount_id == "" and parry_left == 0.0:
 		# Out of breath: drop back to a walk until stamina returns.
 		if stamina.current < 1.0:
 			sprinting = false
+			if GameSettings.sprint_mode == "toggle":
+				sprint_toggled.emit(false)
 		else:
-			stamina.spend(SPRINT_STAMINA * stats.get_stat("stamina_cost_multiplier") * delta)
+			stamina.spend(SPRINT_STAMINA * stats.get_stat("stamina_cost_multiplier") * (0.8 if _on_road else 1.0) * delta)
+			if GameSettings.low_stamina_sound and not _sprint_warned and stamina.current <= stamina.max_value * 0.15:
+				_sprint_warned = true
+				Audio.play_note("ui_click", 0.8, -18.0)
 			pace = SPRINT_SPEED
 	if blocking:
 		pace = BLOCK_SPEED
@@ -1724,9 +1858,52 @@ func _process_move(delta: float, allow_actions: bool = true) -> void:
 	elif Input.is_action_just_pressed("recall_home"):
 		Events.recall_requested.emit()
 	elif Input.is_action_just_pressed("attack") and not placing and (TouchControls.active or not HudMenuButton.hovered) and _try_work():
-		pass
+		cancel_bow_draw()
+	elif weapon_type == "bows":
+		_bow_input(delta)
 	elif Input.is_action_pressed("attack") and _attack_cooldown_left == 0.0 and not placing and (TouchControls.active or not HudMenuButton.hovered) and not blocking:
 		attack(aim_direction())
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		cancel_bow_draw()
+		Input.action_release("attack")
+
+
+func cancel_bow_draw() -> void:
+	_bow_draw_weapon = null
+	_bow_draw_time = 0.0
+	_bow_release_aim = Vector2.ZERO
+
+
+func keep_bow_release_aim(direction: Vector2) -> void:
+	if _bow_draw_weapon != null:
+		_bow_release_aim = direction.normalized()
+
+
+func bow_draw_share() -> float:
+	return clampf(_bow_draw_time / BOW_DRAW_SECONDS, 0.0, 1.0)
+
+
+func _bow_input(delta: float) -> void:
+	var weapon := equipment.weapon()
+	if weapon == null or placing or blocking or parry_left > 0.0 or (not TouchControls.active and HudMenuButton.hovered):
+		cancel_bow_draw()
+		return
+	if _bow_draw_weapon != null and weapon != _bow_draw_weapon:
+		cancel_bow_draw()
+	if _bow_draw_weapon != null and not Input.is_action_pressed("attack"):
+		var fully_drawn := bow_draw_share() >= 1.0
+		var direction := _bow_release_aim if _bow_release_aim != Vector2.ZERO else aim_direction()
+		cancel_bow_draw()
+		attack(direction, fully_drawn)
+	elif _bow_draw_weapon != null:
+		_bow_draw_time = minf(BOW_DRAW_SECONDS, _bow_draw_time + delta)
+		face(aim_direction())
+	elif _attack_cooldown_left == 0.0 and Input.is_action_just_pressed("attack"):
+		_bow_draw_weapon = weapon
+		_bow_draw_time = delta
 
 
 ## The shield worn in the off hand, if any (not while both hands hold a
@@ -1786,11 +1963,13 @@ func _shield_covers(source_position: Vector2) -> bool:
 ## A blow on the raised shield: it stops it for stamina. Returns false if
 ## the stamina ran out and the guard broke instead.
 func _blocked(amount: float, source_position: Vector2) -> bool:
-	var cost := maxf(4.0, amount * BLOCK_STAMINA) * stats.get_stat("stamina_cost_multiplier")
+	var pressure := clampf(amount * Difficulty.damage_to_player() / maxf(health.max_health, 1.0), 0.0, 1.25)
+	var cost := maxf(2.0, stamina.max_value * pressure * (0.17 + 0.28 * pressure)) * stats.get_stat("stamina_cost_multiplier")
 	if not stamina.spend(cost):
 		_end_block()
 		_block_cooldown = 1.2
 		stamina.current = 0.0
+		stamina.changed.emit(stamina.current, stamina.max_value)
 		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -46), "Guard broken", UITheme.BAD, 14)
 		Audio.play("hit", -2.0, 0.05)
 		shake_camera(5.0)
@@ -1819,6 +1998,7 @@ func _start_parry() -> void:
 ## A blow caught in the parry window: no damage, and the attacker reels.
 func _parried(source_position: Vector2) -> void:
 	parry_left = 0.0
+	_keep_combo()
 	_parry_cooldown = 0.15
 	stamina.current = minf(stamina.current + PARRY_STAMINA, stamina.max_value)
 	var attacker: Enemy = null
@@ -1904,6 +2084,7 @@ var _dodge_flash := 0.0
 
 
 func _dodged() -> void:
+	_keep_combo()
 	_dodge_flash = 0.18
 	dodged_attack.emit()
 	var now := Time.get_ticks_msec() / 1000.0
@@ -1913,6 +2094,11 @@ func _dodged() -> void:
 	DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -44), "Dodged", Color(0.75, 0.9, 1.0), 13)
 	HitSpark.spawn(get_parent(), global_position + Vector2(0, -16), Color(0.7, 0.88, 1.0))
 	Audio.play("swing", -10.0, 0.25)
+
+
+func _keep_combo() -> void:
+	if _combo_count > 0 and _combo_left > 0.0:
+		_combo_left = maxf(_combo_left, COMBO_DEFENSE_GRACE)
 
 
 ## While the player cannot be hurt they are see-through; during a dodge
@@ -1957,6 +2143,7 @@ func _on_equipment_changed() -> void:
 		stats.set_modifiers_quietly("combat_style", {})
 	_animator.update_equipment(equipment, show_helmet)
 	stats.weapon_type = weapon_type
+	mastery.seed_weapon(mastery_key())
 	stats.mastery_key = mastery_key()
 	stats.set_modifiers_quietly("mastery_passive", mastery.passive_modifiers(mastery_key()))
 	stats.set_modifiers("equipment", equipment.modifiers())

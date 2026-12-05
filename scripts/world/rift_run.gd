@@ -9,6 +9,7 @@ var rooms: Array = []          # [{"rect": Rect2i, "enemies": []}]
 var boss: Enemy
 var limit := 300.0
 var level := 1
+var boss_id := ""
 var affixes: Array[String] = []
 
 var _room: Room
@@ -68,14 +69,23 @@ func _physics_process(delta: float) -> void:
 func _finish() -> void:
 	_done = true
 	var timed := _clock <= limit
+	var cleared_depth := _rifts.depth
+	var previous := _rifts.best_at_depth(cleared_depth)
 	var shards := _rifts.record(_clock, timed)
+	var comparison := "First time at depth %d" % cleared_depth
+	if previous >= 0.0:
+		var difference := _clock - previous
+		var delta_text := "%s %s" % [RaceCourse.clock_text(absf(difference)), "faster" if difference < 0.0 else "slower"]
+		if absf(difference) < 0.05:
+			delta_text = "tied"
+		comparison = "%s · previous %s" % [delta_text, RaceCourse.clock_text(previous)]
 	var last: Dictionary = rooms[-1]
 	var center: Vector2 = _room.cell_position((last["rect"] as Rect2i).get_center())
 	LightPillar.spawn(_room, center, Color(1.0, 0.3, 0.4))
 	Events.codex_event.emit("rifts", 1)
 	Events.announcement.emit("RIFT CLOSED" if timed else "RIFT CLEARED, TOO SLOW", "%s  ·  +%d Rift Shards%s" % [
 		RaceCourse.clock_text(_clock), shards, "  ·  depth %d next" % _rifts.depth if timed else "  ·  beat %s to go deeper" % RaceCourse.clock_text(limit)])
-	_label.text = "Rift closed in %s" % RaceCourse.clock_text(_clock)
+	_label.text = "Depth %d in %s   ·   %s" % [cleared_depth, RaceCourse.clock_text(_clock), comparison]
 	var items: Array = [Item.create("rift_shard", shards).to_dict()]
 	for rune in (2 if timed else 1):
 		items.append(Item.create(LootGenerator.random_rune()).to_dict())
@@ -85,7 +95,8 @@ func _finish() -> void:
 	var finds := 3 if timed else 2
 	for index in finds:
 		var rarity := 4 if timed and index == 0 and randf() < 0.35 + 0.03 * _rifts.depth else 3
-		items.append(LootGenerator.make_equipment(level, rarity).to_dict())
+		if index != 0 or not _player.boss_rewards.reserve_first_weapon(boss_id, level, rarity):
+			items.append(LootGenerator.make_equipment(level, rarity).to_dict())
 	_player.inventory.add_gold(int(40 * level * (1.0 + 0.1 * _rifts.depth) * (1.0 if timed else 0.5)))
 	var chest := Prop.create(Prop.Art.CHEST, center + Vector2(0, -40), 12.0, "Open the rift's hoard")
 	chest.set_chest_grade(3)

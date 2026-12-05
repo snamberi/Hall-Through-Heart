@@ -41,6 +41,20 @@ const STORY: Array[Array] = [
 	["The Heart Stirs", ["main_pact", "main_gate", "main_level875", "main_wings"]],
 	["Heartbound", ["main_keeper", "main_level1100", "main_last_beat"]],
 ]
+const OPENING_REWARDS := {
+	"main_first_step": [65, 25, [["health_potion", 3], ["bandage", 3]]],
+	"main_torchlight": [50, 20, [["torch", 4]]],
+	"main_old_blade": [85, 35, [["bandage", 4], ["oak_wood", 5]]],
+	"main_awakening": [100, 40, [["health_potion", 3], ["jerky", 2]]],
+	"main_tools": [125, 55, [["copper_ore", 3], ["coal", 3]]],
+	"main_first_forge": [160, 65, [["copper_ingot", 2], ["coal", 3]]],
+	"main_wild": [205, 85, [["torch", 6], ["bread", 3]]],
+	"main_village": [265, 115, [["bandage", 4], ["health_potion", 3]]],
+	"main_merchant": [210, 90, [["health_potion", 2], ["mana_potion", 2]]],
+	"main_warden": [260, 115, [["stamina_tonic", 2], ["jerky", 3]]],
+	"main_elite": [410, 160, [["torch", 8], ["health_potion", 4]]],
+	"main_cave": [490, 200, [["copper_ingot", 3], ["bandage", 4]]],
+}
 const ROMAN: Array[String] = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"]
 
 
@@ -136,8 +150,12 @@ static func _rw(tier: float, items: Array = []) -> Dictionary:
 static func _q(id: String, title: String, text: String, icon: Dictionary, requires: Array, objectives: Array, tier: float, items: Array = [], big: bool = false) -> String:
 	if items.is_empty():
 		items = _goods(id, tier)
+	var rewards := _rw(tier, items)
+	if OPENING_REWARDS.has(id):
+		var opening: Array = OPENING_REWARDS[id]
+		rewards = {"xp": opening[0], "gold": opening[1], "items": (opening[2] as Array).duplicate(true)}
 	var quest := {"id": id, "chapter": _chapter, "title": title, "text": text, "icon": icon, "requires": requires,
-		"objectives": objectives, "rewards": _rw(tier, items), "big": big}
+		"objectives": objectives, "rewards": rewards, "big": big}
 	_quests.append(quest)
 	_by_id[id] = quest
 	return id

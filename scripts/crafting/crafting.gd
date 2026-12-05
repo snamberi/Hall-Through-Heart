@@ -88,6 +88,7 @@ static func craft(player: Player, recipe: Dictionary) -> String:
 			made.count += recipe["count"]
 			DamageNumber.spawn_text(player.get_parent(), player.global_position + Vector2(0, -56), "An extra serving!", UITheme.GOOD, 13)
 	player.inventory.add(made)
+	player.remember_recipe_source(made.id, "Recipe · " + RecipeDB.display_name(recipe))
 	player.professions.add_xp(recipe["profession"], recipe["xp"])
 	Events.item_crafted.emit(recipe["id"])
 	return ""
@@ -146,6 +147,8 @@ static func upgrade(player: Player, item: Item) -> String:
 	if not player.inventory.take(cost["ingot"], cost["ingots"]):
 		return "Needs %d %s." % [cost["ingots"], ItemDB.ITEMS[cost["ingot"]]["name"]]
 	player.inventory.add_gold(-cost["gold"])
+	item.upgrade_metals = _upgrade_metals(item)
+	item.upgrade_metals[cost["ingot"]] = int(item.upgrade_metals.get(cost["ingot"], 0)) + int(cost["ingots"])
 	item.upgrade += 1
 	player.professions.add_xp("blacksmithing", 15.0 + item.level * 2.0)
 	_item_changed(player)
@@ -244,6 +247,37 @@ static func enchant(player: Player, item: Item) -> String:
 
 # --- salvaging
 
+static func _upgrade_metals(item: Item) -> Dictionary:
+	if not item.upgrade_metals.is_empty() or item.upgrade <= 0:
+		return item.upgrade_metals.duplicate()
+	# Old pieces have a rank but no receipt. Use the metal of their saved level.
+	var rank_count := mini(item.upgrade, ItemDB.MAX_UPGRADE)
+	return {ItemDB.tier_ingot(item.level): rank_count * (rank_count + 1) / 2}
+
+
+static func next_tier_comparison(item: Item) -> String:
+	if not item.definition().get("tiered", false):
+		return ""
+	var next_level := 0
+	var current_tier := ItemDB.tier_start(item.tier_level())
+	for tier: Array in ItemDB.TIERS:
+		if int(tier[0]) > current_tier:
+			next_level = int(tier[0])
+	if next_level == 0:
+		return ""
+	var upgrade_preview := Item.from_dict(item.to_dict())
+	upgrade_preview.upgrade += 1
+	var replacement := Item.create(item.id)
+	replacement.level = maxi(item.level, next_level) if item.forged_tier > 0 else next_level
+	replacement.rarity = item.rarity
+	if item.forged_tier > 0:
+		replacement.forged_tier = next_level
+		replacement.quality = metal_quality(next_level, true)
+	var stat := "damage" if item.definition().has("damage") else "armor"
+	return "After upgrade: %d %s · %s Lv %d: %d" % [int(upgrade_preview.base_power(stat)), stat,
+		ItemDB.tier_name(next_level), replacement.level, int(replacement.base_power(stat))]
+
+
 ## What breaking an item down gives: {item id: count}.
 static func salvage_yield(player: Player, item: Item) -> Dictionary:
 	var result := {}
@@ -253,6 +287,11 @@ static func salvage_yield(player: Player, item: Item) -> Dictionary:
 		if player.professions.level("salvaging") >= 50:
 			ingots += 1
 		result[ItemDB.tier_ingot(item.level)] = ingots
+	var invested := _upgrade_metals(item)
+	for ingot: String in invested:
+		var recovered := int(invested[ingot]) / 3
+		if recovered > 0:
+			result[ingot] = int(result.get(ingot, 0)) + recovered
 	if item.rarity > 0 or not item.definition().get("tiered", false):
 		result["enchanted_dust"] = maxi(item.rarity, 1)
 	return result
@@ -261,10 +300,14 @@ static func salvage_yield(player: Player, item: Item) -> Dictionary:
 static func salvage(player: Player, item: Item) -> String:
 	if not item.is_equipment() or not item in player.inventory.items:
 		return "Only equipment in your bag can be salvaged."
+	if item.locked:
+		return "Unlock the item before salvaging."
 	var gains := salvage_yield(player, item)
 	player.inventory.remove(item)
 	for item_id: String in gains:
-		player.inventory.add(Item.create(item_id, gains[item_id]))
+		var material := Item.create(item_id, gains[item_id])
+		if not player.inventory.add(material):
+			player.get_parent().get_node("Loot").drop_item(material, player.global_position)
 	player.professions.add_xp("salvaging", 8.0 + item.level * 1.5 + item.rarity * 6.0)
 	Events.codex_event.emit("salvages", 1)
 	return ""

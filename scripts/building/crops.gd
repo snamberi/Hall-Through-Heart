@@ -11,10 +11,15 @@ const CROPS := {
 	"frostberry": {"name": "Frostberries", "seed": "frostberry_seeds", "item": "frostberry", "days": 1.5, "yield": [3, 6], "stalk": Color(0.4, 0.6, 0.6), "fruit": Color(0.6, 0.85, 1.0)},
 	"sunroot": {"name": "Sunroot", "seed": "sunroot_seeds", "item": "sunroot", "days": 2.5, "yield": [1, 2], "stalk": Color(0.7, 0.65, 0.3), "fruit": Color(1.0, 0.9, 0.35)},
 }
+const SEASONS := {"pumpkin": [0, 1, 2], "sunroot": [0, 1, 2], "frostberry": [0, 2, 3]}
 const WATERED := 1.5
 ## A scarecrow this close (in pixels) speeds the crops around it.
 const SCARECROW_REACH := 180.0
 const SCARECROW := 1.25
+
+
+static func in_season(crop: String, day: int) -> bool:
+	return not SEASONS.has(crop) or Seasons.index(day) in SEASONS[crop]
 
 
 static func by_seed(seed_id: String) -> String:

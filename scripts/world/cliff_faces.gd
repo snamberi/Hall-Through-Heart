@@ -103,6 +103,8 @@ func _ready() -> void:
 				run_start = -1
 	if body.get_child_count() > 0:
 		add_child(body)
+	else:
+		body.free()
 	# Waterfalls: where a river runs off higher ground, the water pours
 	# down the drop in an animated fall.
 	for y in size:

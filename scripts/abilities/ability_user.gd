@@ -24,6 +24,13 @@ var class_loadout: Array[String] = []
 ## Which set of four the keys use: 0 weapon, 1 universal, 2 class.
 var active_set := 0
 const COST_WARNING_SECONDS := 0.4
+const INTERRUPTED_MANA_REFUND := 0.60
+const INTERRUPTED_COOLDOWN := 0.75
+const WINDUP_SHAPES := ["arc", "slam", "shot", "chain"]
+var _windup_spell := ""
+var _windup_mana := 0.0
+var _windup_interrupted := false
+var _practice_cast := false
 var _cost_warning_left := 0.0
 var _cost_warning_slot := -1
 var _cost_warning_id := ""
@@ -331,15 +338,57 @@ func use(id: String, slot: int = -1) -> bool:
 			_cost_warning_left = COST_WARNING_SECONDS
 		return false
 	var ability: Dictionary = AbilityDB.ABILITIES[id]
+	var mana_price := mana_cost(id)
+	_windup_spell = id if mana_price > 0.0 and ability["shape"] in WINDUP_SHAPES else ""
+	_windup_mana = mana_price
+	_windup_interrupted = false
+	_practice_cast = _player.is_practicing()
 	_player.stamina.spend(stamina_cost(id))
-	_player.mana.spend(mana_cost(id))
+	_player.mana.spend(mana_price)
 	cooldowns[id] = ability["cooldown"]
 	changed.emit()
-	Events.codex_event.emit("abilities_used", 1)
-	_player.gain_class_xp(HeroClasses.XP_CLASS_ABILITY if ability.has("class") else HeroClasses.XP_ABILITY)
-	if ability.has("school"):
-		Events.codex_event.emit("spells_cast", 1)
+	if _windup_spell == "":
+		_record_use(ability)
 	_run(id, ability)
+	return true
+
+
+func interrupt_windup() -> void:
+	if _windup_spell == "" or _windup_interrupted:
+		return
+	_windup_interrupted = true
+	var pool := _player.mana
+	pool.current = minf(pool.max_value, pool.current + _windup_mana * INTERRUPTED_MANA_REFUND)
+	pool.changed.emit(pool.current, pool.max_value)
+	cooldowns[_windup_spell] = minf(cooldowns.get(_windup_spell, INTERRUPTED_COOLDOWN), INTERRUPTED_COOLDOWN)
+	changed.emit()
+	DamageNumber.spawn_text(_player.get_parent(), _player.global_position + Vector2(0, -54), "Cast interrupted", UITheme.ON_WORLD_INFO, 13)
+
+
+func _record_use(ability: Dictionary) -> void:
+	if not _practice_cast:
+		Events.codex_event.emit("abilities_used", 1)
+		_player.gain_class_xp(HeroClasses.XP_CLASS_ABILITY if ability.has("class") else HeroClasses.XP_ABILITY)
+		if ability.has("school"):
+			Events.codex_event.emit("spells_cast", 1)
+	if ability.has("heal"):
+		var amount := _player.health.max_health * float(ability["heal"])
+		_player.health.heal(amount)
+		if not _practice_cast:
+			var shared: Node = _player.get_parent().get_node_or_null("NetWorld")
+			if shared and Net.online():
+				shared.share_healing(amount * 0.65)
+		FX.play(_player.get_parent(), _player.global_position, "life", "aura", Color(0.6, 1.0, 0.6), 50.0, _player)
+
+
+func _release_after(seconds: float) -> bool:
+	var ready := await _wait(seconds)
+	var id := _windup_spell
+	_windup_spell = ""
+	if not ready or _windup_interrupted:
+		return false
+	if id != "":
+		_record_use(AbilityDB.ABILITIES[id])
 	return true
 
 
@@ -353,9 +402,6 @@ func _run(id: String, ability: Dictionary) -> void:
 	_player.face(direction)
 	if ability.has("crit"):
 		_player.stats.set_modifiers("ability_crit", {"critical_chance": {"flat": float(ability["crit"])}})
-	if ability.has("heal"):
-		_player.health.heal(_player.health.max_health * float(ability["heal"]))
-		FX.play(_player.get_parent(), _player.global_position, "life", "aura", Color(0.6, 1.0, 0.6), 50.0, _player)
 	match ability["shape"]:
 		"arc":
 			await _arc(ability, direction, damage, weapon)
@@ -389,12 +435,12 @@ func _run(id: String, ability: Dictionary) -> void:
 func _arc(ability: Dictionary, direction: Vector2, damage: float, weapon: Dictionary) -> void:
 	_player.begin_ability()
 	_player.play_attack_animation(0.4, true)
-	if not await _wait(0.18):
+	if not await _release_after(0.18):
 		return
 	var reach: float = weapon["range"] * ability["reach"]
 	_player.show_slash(direction, reach, ability["arc"], 0.32, _color(ability))
 	var hit: Array = []
-	if _player.strike_arc(direction, reach, ability["arc"], damage, ability["knockback"], hit) > 0:
+	if _player.strike_arc(direction, reach, ability["arc"], damage, ability["knockback"], hit, ability.get("weapon", "") == "spears") > 0:
 		_player.shake_camera(5.0)
 	_apply_status(ability, hit, damage)
 	await _wait(0.2)
@@ -434,7 +480,7 @@ func _spin(ability: Dictionary, damage: float) -> void:
 func _slam(ability: Dictionary, direction: Vector2, damage: float) -> void:
 	_player.begin_ability()
 	_player.play_attack_animation(0.55, true)
-	if not await _wait(0.3):
+	if not await _release_after(0.3):
 		return
 	_blast(_player.global_position + direction * ability["distance"], ability, damage)
 	await _wait(0.25)
@@ -477,7 +523,7 @@ func _leap(ability: Dictionary, direction: Vector2, damage: float) -> void:
 func _shot(ability: Dictionary, direction: Vector2, damage: float) -> void:
 	_player.begin_ability()
 	_player.play_attack_animation(0.3)
-	if not await _wait(0.12):
+	if not await _release_after(0.12):
 		return
 	var count: int = ability["count"]
 	var config: Dictionary = (ability["projectile"] as Dictionary).duplicate()
@@ -545,7 +591,7 @@ func _summon(ability: Dictionary) -> void:
 func _chain(ability: Dictionary, direction: Vector2, damage: float) -> void:
 	_player.begin_ability()
 	_player.play_attack_animation(0.3)
-	if not await _wait(0.12):
+	if not await _release_after(0.12):
 		return
 	var from := _player.global_position + Vector2(0, -14)
 	var search: Vector2 = _player.global_position + direction * ability["reach"] * 0.5
@@ -577,7 +623,7 @@ func _buff(id: String, ability: Dictionary) -> void:
 func _nearest_enemy(point: Vector2, reach: float, excluding: Array) -> Enemy:
 	var best: Enemy = null
 	var best_distance := reach
-	for node in get_tree().get_nodes_in_group("enemies"):
+	for node in get_tree().get_nodes_in_group("combat_targets"):
 		var enemy := node as Enemy
 		if enemy == null or enemy in excluding:
 			continue

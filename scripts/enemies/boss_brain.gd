@@ -1,6 +1,7 @@
 class_name BossBrain
 extends RefCounted
 const PX := preload("res://scripts/effects/pixel_draw.gd")
+const SharedWorld := preload("res://scripts/net/net_world.gd")
 ## How a world boss fights: it walks at the player and picks a move from its
 ## list, each with a clear warning drawn on the ground first. At two thirds
 ## and one third of its health it gains new moves and grows faster.
@@ -19,6 +20,7 @@ var _rest := 1.5
 var _aim := Vector2.ZERO
 var _target_point := Vector2.ZERO
 var _meteors: Array = []
+var _ground_hazards: Array[HazardZone] = []
 var _spiral_angle := 0.0
 var _shots_left := 0
 var _shot_timer := 0.0
@@ -40,6 +42,8 @@ func physics(delta: float) -> void:
 	var e := _enemy
 	var target := e.target
 	var has_target := target != null and not target.is_dead()
+	if has_target and e.global_position.distance_squared_to(target.global_position) <= 900.0 * 900.0:
+		e.lock_boss_health()
 	_check_phase()
 	if not has_target or e.global_position.distance_to(target.global_position) > 900.0:
 		e.velocity = e.velocity.move_toward(Vector2.ZERO, 800.0 * delta)
@@ -86,6 +90,7 @@ func revive() -> void:
 	e.revive_shield = 2.8
 	moves.append_array(info["moves"])
 	phase = 3
+	_clear_ground_hazards()
 	e.display_name = info["name"]
 	e.rise_again(info["tint"])
 	RingBurst.spawn(e.get_parent(), e.global_position + Vector2(0, -20), data["color"], 220.0)
@@ -100,11 +105,36 @@ func _check_phase() -> void:
 	var share := _enemy.health.current / _enemy.health.max_health
 	var wanted := 3 if share < 0.34 else 2 if share < 0.67 else 1
 	if wanted > phase:
+		for unlocked in range(phase + 1, wanted + 1):
+			moves.append_array(data.get("phase%d" % unlocked, []))
 		phase = wanted
-		moves.append_array(data.get("phase%d" % phase, []))
+		_clear_ground_hazards()
+		_enemy.velocity = Vector2.ZERO
+		_enemy._visual.modulate = _enemy._tint
+		_finish(0.65 * speed_scale())
 		Events.announcement.emit(data["name"].to_upper(), "grows furious" if phase == 2 else "is desperate")
 		RingBurst.spawn(_enemy.get_parent(), _enemy.global_position + Vector2(0, -20), data["color"], 160.0)
-		_enemy.target.shake_camera(8.0)
+		if is_instance_valid(_enemy.target):
+			_enemy.target.shake_camera(8.0)
+
+
+func _clear_ground_hazards() -> void:
+	for zone in _ground_hazards:
+		if is_instance_valid(zone):
+			zone.retire()
+	_ground_hazards.clear()
+	_meteors.clear()
+	if SharedWorld.current:
+		SharedWorld.current.share_strike(_enemy, {"k": "retire_clouds"})
+
+
+func track_hazard(zone: HazardZone) -> void:
+	_ground_hazards = _ground_hazards.filter(is_instance_valid)
+	_ground_hazards.append(zone)
+
+
+func charge_left() -> float:
+	return maxf(_time / speed_scale(), 0.0) if _stage == "act" and _move == "charge" and not _hit_done else 0.0
 
 
 func _begin(move: String, to_target: Vector2) -> void:
@@ -150,7 +180,7 @@ func _act(to_target: Vector2) -> void:
 		"pools":
 			for i in 3:
 				var spot := e.target.global_position + Vector2.from_angle(randf() * TAU) * randf_range(0.0, 90.0)
-				HazardZone.spawn(e.get_parent(), spot, e.target, 60.0, 6.0, data["color"], {"status": "poison", "duration": 3.0, "power": 0.3}, e._damage * 0.6)
+				e._spawn_ground_hazard(spot, 60.0, 6.0, data["color"], {"status": "poison", "duration": 3.0, "power": 0.3}, e._damage * 0.6)
 			_finish(0.8)
 		"nova":
 			# Everything outside a small ring round the boss is struck: get close.
@@ -176,7 +206,7 @@ func _play(delta: float, _to_target: Vector2) -> void:
 				_hit_done = true
 				e._hit_target(e._current_damage() * 1.3)
 			if _time <= 0.0:
-				_finish(0.9)
+				_finish(1.35 * speed_scale())
 		"spiral":
 			e.velocity = Vector2.ZERO
 			_shot_timer -= delta
@@ -187,7 +217,7 @@ func _play(delta: float, _to_target: Vector2) -> void:
 				_shoot(Vector2.from_angle(_spiral_angle))
 				_shoot(Vector2.from_angle(_spiral_angle + PI))
 			if _shots_left <= 0:
-				_finish(0.8)
+				_finish(1.55 * speed_scale())
 		_:
 			_finish(0.6)
 

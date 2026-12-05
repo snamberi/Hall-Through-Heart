@@ -377,6 +377,8 @@ const ITEMS := {
 	"garnet_4": {"name": "Flawless Garnet", "icon": 59, "tint": Color("f07030"), "gem": "garnet", "grade": 4, "material_rarity": 3, "value": 200, "text": "A gem for a socket."},
 	"garnet_5": {"name": "Perfect Garnet", "icon": 59, "tint": Color("f07030"), "gem": "garnet", "grade": 5, "material_rarity": 4, "value": 600, "text": "A gem for a socket."},
 	# --- armor
+	"wooden_buckler": {"name": "Wooden Buckler", "icon": 5, "slot": "off_hand", "drop_weight": 0.0, "armor": 3.0,
+		"tint": Color("bd9872"), "text": "A light wooden shield for a free hand."},
 	"shield": {"name": "Shield", "icon": 5, "slot": "off_hand", "tiered": true, "drop_weight": 6.0, "armor": 8.0},
 	"helmet": {"name": "Helm", "icon": 6, "slot": "helmet", "tiered": true, "drop_weight": 8.0, "armor": 4.0},
 	"chestplate": {"name": "Chestplate", "icon": 7, "slot": "chest", "tiered": true, "drop_weight": 8.0, "armor": 8.0},
@@ -753,6 +755,8 @@ const ITEMS := {
 	"stone_planter": {"name": "Stone Planter", "decor": Prop.Decor.STONE_PLANTER, "icon": 54, "material_rarity": 0, "place": "stone_planter", "value": 30, "text": "A square stone planter with a trimmed shrub. Use it to set it down."},
 	"trophy_stand": {"name": "Trophy Stand", "decor": Prop.Decor.TROPHY_STAND, "icon": 149, "material_rarity": 1, "place": "trophy_stand", "value": 120,
 		"text": "A stand for a beaten boss's trophy. Set it inside a house, then choose a trophy for it: each one on show gives a small lasting bonus."},
+	"garden_hoe": {"name": "Garden Hoe", "icon": 49, "material_rarity": 0, "value": 12,
+		"use": {"garden_hoe": true}, "text": "Use by a ripe plot to harvest and replant it with one matching seed from your bag."},
 	"storage_chest": {"name": "Storage Chest", "icon": 55, "material_rarity": 0, "place": "chest", "value": 50, "text": "Holds 24 stacks. Use it from your bag to set it down."},
 	"bed": {"name": "Bed", "icon": 57, "material_rarity": 0, "place": "bed", "value": 60, "text": "Sleep in it to make this place home. Use it from your bag to set it down."},
 	# --- shaping the land: each lays one tile of ground outdoors (taken up
@@ -1036,7 +1040,13 @@ static func tinted_icon(index: int, tint: Color) -> Texture2D:
 	return _tinted_cache[key]
 
 
-## Item level at which the tier of `level` begins (1, 10, 20, ...).
+## Whether using this item shares the potion timer.
+static func uses_potion_cooldown(item_id: String) -> bool:
+	var def: Dictionary = ITEMS.get(item_id, {})
+	var use: Dictionary = def.get("use", {})
+	return not use.is_empty() and not (use.has("buff") or use.has("orb") or use.has("gate_key"))
+
+
 ## Whether an item is a plain material (no slot, no use, nothing to place).
 static func is_material(item_id: String) -> bool:
 	var def: Dictionary = ITEMS.get(item_id, {})
@@ -1062,6 +1072,7 @@ static func roll_material_rarity(item_id: String, _luck := 0.0) -> int:
 	return int(ITEMS[item_id].get("material_rarity", 0))
 
 
+## Item level at which the tier of `level` begins (1, 10, 20, ...).
 static func tier_start(level: int) -> int:
 	for tier in TIERS:
 		if level >= tier[0]:

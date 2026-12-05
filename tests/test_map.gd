@@ -57,3 +57,50 @@ func test_map_reuses_terrain_and_reveals_new_land(t: TestContext) -> void:
 	t.check(map._image != image, "new exploration rebuilds terrain")
 	t.equal(map._rendered_revision, exploration.revision, "render includes the latest exploration")
 	menus.close()
+
+
+func test_map_pin_navigation_and_coordinates(t: TestContext) -> void:
+	var main := await t.game()
+	var menus := main.get_node("Menus")
+	var map: MapMenu = menus.get_menu("map")
+	var stones: Waystones = main.get_node("Waystones")
+	var old_waypoint: Variant = MapMenu.waypoint
+	MapMenu.waypoint = null
+	MapMenu.pins.clear()
+	menus.open("map")
+	t.check(map._pin_previous.disabled and map._copy_coords.disabled, "pin navigation and copying require a target")
+	var ruin := Vector2i(-8, 15)
+	var point := Vector2(180, 100)
+	map._icons = [[point, "ruin", ruin]]
+	map._select_at(point)
+	t.equal(map._pin_name.text, "Ruin", "a marker supplies the editable pin name")
+	map._pin_button.pressed.emit()
+	t.equal(MapMenu.pins[0]["name"], "Ruin", "the suggested name is saved")
+	var key := "waystone:test"
+	var coast := Vector2i(9, -26)
+	stones.known[key] = {"name": "Salt Coast", "cell": [coast.x, coast.y]}
+	map._icons = [[point, "waystone", coast]]
+	map._select_at(point)
+	t.equal(map._pin_name.text, "Salt Coast", "a named waystone supplies its destination name")
+	t.equal(map._travel_button.text, "Salt Coast · %d gold" % stones.fee(key), "the map travel button names the destination and fare")
+	map._pin_name.text = "Fishing shore"
+	map._pin_note.text = "Good for trout"
+	map._style_buttons[2].pressed.emit()
+	map._pin_button.pressed.emit()
+	t.equal(MapMenu.pins[1]["name"], "Fishing shore", "custom names override the suggestion")
+	t.equal(MapMenu.pins[1]["note"], "Good for trout", "changing the marker style keeps a draft note")
+	map._pin_next.pressed.emit()
+	t.equal(map._picked["tile"], ruin, "next wraps to the first pin")
+	t.equal(map._center, Vector2(ruin) / Exploration.CELL, "the map centers on the pin")
+	map._pin_previous.pressed.emit()
+	t.equal(map._picked["tile"], coast, "previous wraps to the last pin")
+	t.equal(map._pin_note.text, "Good for trout", "the selected pin's note follows the selection")
+	if DisplayServer.get_name() != "headless":
+		var before := DisplayServer.clipboard_get()
+		map._copy_coords.pressed.emit()
+		t.equal(DisplayServer.clipboard_get(), "9, -26", "the selected tile is copied in signed x, y order")
+		DisplayServer.clipboard_set(before)
+	stones.known.erase(key)
+	MapMenu.pins.clear()
+	MapMenu.waypoint = old_waypoint
+	menus.close()

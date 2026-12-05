@@ -11,10 +11,10 @@ var _status: Dictionary = {}
 var _damage := 1.0
 var _time_left := 3.0
 var _lifetime := 3.0
-var _tick_left := 0.0
+var _retired := false
 
 
-static func spawn(parent: Node, at: Vector2, target: Player, radius: float, seconds: float, color: Color, status: Dictionary, damage: float) -> void:
+static func spawn(parent: Node, at: Vector2, target: Player, radius: float, seconds: float, color: Color, status: Dictionary, damage: float) -> HazardZone:
 	var zone := HazardZone.new()
 	zone._target = target
 	zone._radius = radius
@@ -26,20 +26,29 @@ static func spawn(parent: Node, at: Vector2, target: Player, radius: float, seco
 	zone.position = at
 	zone.z_index = -1
 	parent.add_child(zone)
+	return zone
+
+
+func retire() -> void:
+	_retired = true
+	_time_left = minf(_time_left, 0.4)
+	_lifetime = 0.8
 
 
 func _physics_process(delta: float) -> void:
 	_time_left -= delta
-	_tick_left -= delta
 	queue_redraw()
 	if _time_left <= 0.0:
 		queue_free()
 		return
-	if _tick_left <= 0.0 and is_instance_valid(_target) and not _target.is_dead():
-		_tick_left = 0.5
-		if _target.global_position.distance_to(global_position) < _radius and not _status.is_empty():
+	# Sample all pools on the same half-second boundary so overlapping effects
+	# can offer their strength before the next status damage tick.
+	if Engine.get_physics_frames() % maxi(Engine.physics_ticks_per_second / 2, 1) != 0:
+		return
+	if not _retired and is_instance_valid(_target) and not _target.is_dead() and not _status.is_empty():
+		if _target.global_position.distance_squared_to(global_position) < _radius * _radius:
 			var power: float = _status["power"] if _status["status"] == "chill" else _status["power"] * _damage
-			_target.apply_status(_status["status"], _status["duration"], power)
+			_target.offer_hazard_status(_status["status"], _status["duration"], power)
 
 
 func _draw() -> void:

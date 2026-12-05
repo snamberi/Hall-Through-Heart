@@ -271,6 +271,10 @@ func refresh() -> void:
 	for child in _wares.get_children():
 		child.queue_free()
 	for entry in npc.stock:
+		var stocked: Item = entry["item"]
+		if stocked and not stocked.is_equipment():
+			var vendor := "Wandering merchant" if npc.wandering else str({"smith": "Smith", "alchemy": "Alchemist"}.get(npc.stock_kind, "Village merchant"))
+			player.remember_recipe_source(stocked.id, vendor)
 		_wares.add_child(_card(entry))
 	if npc.stock.is_empty():
 		_wares.add_child(UITheme.label("Sold out. Come back when the wares change.", 14, UITheme.DIM))
@@ -354,7 +358,7 @@ func _card(entry: Dictionary) -> Button:
 	name_label.clip_text = true
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	words.add_child(name_label)
-	var kind := "%s  ·  level %d" % [ItemDB.RARITIES[item.rarity]["name"], item.level] if item.is_equipment() else ("Always in stock" if entry["endless"] else "Only one")
+	var kind := "%s  ·  level %d" % [ItemDB.RARITIES[item.rarity]["name"], item.level] if item.is_equipment() else ("Always in stock" if entry["endless"] else "Bundle of %d" % item.count if item.count > 1 else "Only one")
 	var duplicate: bool = not entry.get("back", false) and _already_owns(item)
 	if entry.get("back", false):
 		kind = "You sold this" + ("  ·  x%d" % item.count if item.count > 1 else "")

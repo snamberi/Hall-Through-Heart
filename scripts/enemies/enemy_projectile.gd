@@ -17,7 +17,7 @@ var _level := 1
 var _status: Dictionary = {}
 var _owner_enemy: Enemy
 var _element := ""
-var _flying := false
+var _heavy := false
 var _travelled := 0.0
 
 
@@ -25,6 +25,7 @@ static func fire(from: Enemy, target: Player, attack: Dictionary, damage: float,
 	var shot := EnemyProjectile.new()
 	shot._target = target
 	shot._owner_enemy = from
+	shot._heavy = from.rank >= Enemy.Rank.ELITE and (attack.get("count", 1) > 1 or from.rank >= Enemy.Rank.MINIBOSS or damage >= target.health.max_health * 0.12)
 	shot._speed = attack["speed"]
 	shot._damage = damage
 	shot._level = from.level
@@ -36,13 +37,13 @@ static func fire(from: Enemy, target: Player, attack: Dictionary, damage: float,
 	from.get_parent().add_child(shot)
 	# Everyone near sees it fly, and it can hit them too.
 	if SharedWorld.current:
-		SharedWorld.current.share_shot(from, shot.position, shot._direction, shot._speed, damage, attack)
+		SharedWorld.current.share_shot(from, shot.position, shot._direction, shot._speed, damage, attack, shot._heavy)
 
 
 ## The same shot in another player's game, aimed at nobody in particular:
 ## it hurts this game's player if it reaches them.
 static func fire_copy(parent: Node, at: Vector2, direction: Vector2, target: Player, speed: float, damage: float, level: int,
-		status: Dictionary, sprite: int, color: Color, element: String) -> void:
+		status: Dictionary, sprite: int, color: Color, element: String, heavy: bool = false) -> void:
 	var shot := EnemyProjectile.new()
 	shot._target = target
 	shot._speed = speed
@@ -50,13 +51,32 @@ static func fire_copy(parent: Node, at: Vector2, direction: Vector2, target: Pla
 	shot._level = level
 	shot._status = status
 	shot._element = element
+	shot._heavy = heavy
 	shot.position = at
 	shot._direction = direction.normalized()
 	shot._dress(sprite, color)
 	parent.add_child(shot)
 
 
+static func approach_time(offset: Vector2, motion: Vector2, reach: float, limit: float) -> float:
+	if motion.length_squared() < 1.0:
+		return INF
+	var seconds := offset.dot(motion) / motion.length_squared()
+	if seconds <= 0.0 or seconds > limit or (offset - motion * seconds).length_squared() >= reach * reach:
+		return INF
+	return seconds
+
+
+func threat_seconds(player: Player) -> float:
+	if not _heavy or _target != player or is_queued_for_deletion():
+		return INF
+	var at := player.global_position + Vector2(0, -14)
+	return approach_time(at - global_position, _direction * _speed, 22.0, minf(1.4, (RANGE - _travelled) / _speed))
+
+
 func _dress(frame: int, color: Color) -> void:
+	if _heavy:
+		add_to_group("heavy_enemy_shots")
 	z_index = 30
 	# Drawn in whole pixels along its flight, in the monster's own colour.
 	var art: Node2D = BOLT_ART.new()

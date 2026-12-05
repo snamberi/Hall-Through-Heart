@@ -37,6 +37,15 @@ def _head_light(icon, pixels, tones):
             icon.colour[(x, y)] = tones[2]
 
 
+@item("garden_hoe")
+def garden_hoe():
+    icon = Icon()
+    _haft(icon, -23, 17, "9d693e")
+    icon.poly([(20, 8), (24, 4), (28, 8), (21, 15), (18, 12)], ramp(DARK_IRON))
+    icon.poly([(20, 9), (24, 5), (27, 8), (23, 12)], ramp(IRON))
+    return icon
+
+
 # ----------------------------------------------------------------- hatchets
 
 def _wedge(k, d, kc, reach, edge_half, neck, drop):

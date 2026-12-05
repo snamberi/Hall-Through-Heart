@@ -22,10 +22,13 @@ var local_name := ""
 
 var _tidy_left := TIDY_EVERY
 var _known_names: Array = []
+var _pin_sent_at: Dictionary = {}
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if Net.is_host() and Net.referee:
+		Net.referee.society = self
 	Net.asked.connect(_on_asked)
 	Net.roster_changed.connect(_on_roster)
 
@@ -47,6 +50,8 @@ func snapshot() -> Dictionary:
 
 ## A request from a player (by name; `peer` is theirs, 0 for the local one).
 func request(kind: String, op: Dictionary, who: String, peer: int = 0) -> String:
+	if kind == "party_pin":
+		return _share_pin(op, who, peer)
 	var problem := ""
 	match kind:
 		"clan":
@@ -85,9 +90,42 @@ func _level_changed() -> bool:
 
 
 func _on_asked(kind: String, data: Variant, from: int) -> void:
-	if not kind in ["clan", "party"] or not data is Dictionary:
+	if not kind in ["clan", "party", "party_pin"] or not data is Dictionary:
 		return
 	request(kind, data, Net.name_of(from), from)
+
+
+func party_peers(who: String) -> Array[int]:
+	var result: Array[int] = []
+	var id := parties.party_of(who)
+	if id == "":
+		return result
+	for member: String in parties.parties[id]["members"]:
+		if member != who:
+			var peer := _peer_named(member)
+			if peer != 0:
+				result.append(peer)
+	return result
+
+
+func _share_pin(data: Dictionary, who: String, peer: int) -> String:
+	var tile: Variant = data.get("tile")
+	var name := str(data.get("name", "Party pin")).replace("\n", " ").replace("\r", " ").strip_edges().left(28)
+	var recipients := party_peers(who)
+	if recipients.is_empty():
+		var problem := "Invite a teammate before sharing a pin."
+		_tell(peer, who, "refused", {"text": problem})
+		return problem
+	if not tile is Vector2i or absi(tile.x) > 2000000 or absi(tile.y) > 2000000:
+		return "Invalid map location."
+	var now := _now()
+	if now - float(_pin_sent_at.get(who, -INF)) < 1.0:
+		return "Wait a moment before sharing another pin."
+	_pin_sent_at[who] = now
+	for recipient in recipients:
+		_tell(recipient, Net.name_of(recipient), "party_pin", {"tile": tile, "name": name if name != "" else "Party pin", "from": who})
+	_tell(peer, who, "pin_sent", {})
+	return ""
 
 
 func _on_roster() -> void:
@@ -96,6 +134,7 @@ func _on_roster() -> void:
 	for who: String in _known_names:
 		if not who in names:
 			parties.gone(who)
+			_pin_sent_at.erase(who)
 	_known_names = names
 	_broadcast()
 

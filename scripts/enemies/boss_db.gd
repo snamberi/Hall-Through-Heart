@@ -110,13 +110,16 @@ static func for_site(tile: int, level: int, seed: int) -> String:
 
 ## What a boss leaves: a set piece of its own set, often its unique, gems,
 ## gold, and a trophy.
-static func drops(id: String, level: int) -> Array:
+static func drops(id: String, level: int, player: Player = null) -> Array:
 	var data: Dictionary = BOSSES[id]
 	var items: Array = [{"id": "gold_coins", "count": roundi(randf_range(80.0, 140.0) * pow(level, 0.9))}]
-	items.append(LootGenerator.make_set_piece(level, data["set"]).to_dict())
+	var set_piece := LootGenerator.make_set_piece(level, data["set"]) if player == null else player.boss_rewards.roll_set_piece(player, id, level, data["set"])
+	items.append(set_piece.to_dict())
 	if randf() < 0.35:
 		items.append(LootGenerator.make_unique(level, data["unique"]).to_dict())
-	items.append(LootGenerator.make_equipment(level, maxi(LootGenerator.roll_rarity(0.0, 10.0), 3)).to_dict())
+	var rarity := maxi(LootGenerator.roll_rarity(0.0, 10.0), 3)
+	if player == null or not player.boss_rewards.reserve_first_weapon(id, level, rarity):
+		items.append(LootGenerator.make_equipment(level, rarity).to_dict())
 	for i in 2:
 		items.append(Item.create(Gems.random_gem(level + 20)).to_dict())
 	items.append(Item.create("heart_shard", 3).to_dict())

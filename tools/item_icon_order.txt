@@ -431,3 +431,5 @@ wayfarers_anklet
 woodwrights_apron
 waygate
 clan_banner
+wooden_buckler
+garden_hoe

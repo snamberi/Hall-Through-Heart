@@ -23,6 +23,14 @@ var _hits: Array = []
 var _peak := 0.0
 ## The monster the mouse rests on (kept a moment after it moves off).
 var _hovered: Variant = null
+var _cave_exit := Vector2.INF
+var _incoming := Vector2.INF
+var _incoming_label := ""
+var _area_check_left := 0.0
+var _warned_area_level := 0
+var _chest_preview_left := 0.0
+var _previewed_chest: Dictionary = {}
+var _chest_lines: PackedStringArray = []
 
 
 func setup(player: Player) -> void:
@@ -40,7 +48,8 @@ func _on_damage(_kind: String, amount: float) -> void:
 	_hits.append([Time.get_ticks_msec() / 1000.0, amount])
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_update_chest_preview(delta)
 	var now := Time.get_ticks_msec() / 1000.0
 	while not _hits.is_empty() and now - float(_hits[0][0]) > WINDOW:
 		_hits.pop_front()
@@ -51,21 +60,186 @@ func _process(_delta: float) -> void:
 	_canvas.queue_redraw()
 
 
+func _update_chest_preview(delta: float) -> void:
+	_chest_preview_left -= delta
+	var hovered := _player.hover_record
+	if is_same(hovered, _previewed_chest) and _chest_preview_left > 0.0:
+		return
+	_previewed_chest = hovered
+	_chest_preview_left = 0.25
+	_chest_lines = chest_preview(hovered)
+
+
+static func chest_preview(record: Dictionary) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	if record.get("kind", "") != "chest":
+		return lines
+	var totals := {}
+	for item: Variant in record.get("items", []):
+		if item is Dictionary and ItemDB.ITEMS.has(item.get("id", "")):
+			var id: String = item["id"]
+			totals[id] = int(totals.get(id, 0)) + maxi(int(item.get("count", 1)), 1)
+	var ids: Array = totals.keys()
+	ids.sort_custom(func(a: String, b: String) -> bool: return totals[a] > totals[b] if totals[a] != totals[b] else a < b)
+	var title := str(record.get("name", "")).strip_edges()
+	lines.append(title if title != "" else "Storage chest")
+	for id: String in ids.slice(0, 3):
+		lines.append("%s ×%d" % [ItemDB.ITEMS[id]["name"], totals[id]])
+	if totals.is_empty():
+		lines.append("Empty")
+	return lines
+
+
+func _draw_chest_preview() -> void:
+	var font := UITheme.body_bold()
+	var width := 0.0
+	for line in _chest_lines:
+		width = maxf(width, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x)
+	var size := Vector2(width + 22.0, 14.0 + _chest_lines.size() * 19.0)
+	var cursor := _canvas.get_local_mouse_position() + Vector2(18, 17)
+	var at := Vector2(clampf(cursor.x, 0.0, maxf(_canvas.size.x - size.x, 0.0)), clampf(cursor.y, 0.0, maxf(_canvas.size.y - size.y, 0.0)))
+	_canvas.draw_style_box(UITheme.card("card", 6), Rect2(at, size))
+	for i in _chest_lines.size():
+		_canvas.draw_string(font, at + Vector2(11, 20 + i * 19), _chest_lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UITheme.GOLD if i == 0 else UITheme.TEXT)
+
+
 func _menus_open() -> bool:
 	var menus: Node = _player.get_parent().get_node_or_null("Menus")
 	return menus != null and menus.is_open()
 
 
+func _physics_process(delta: float) -> void:
+	_check_area_ahead(delta)
+	_cave_exit = _hidden_cave_exit()
+	_find_incoming_attack()
+
+
+func _check_area_ahead(delta: float) -> void:
+	_area_check_left -= delta
+	if _area_check_left > 0.0:
+		return
+	_area_check_left = 0.25
+	if _player.indoors or _player.is_dead() or _menus_open() or _player.velocity.length_squared() < 2500.0:
+		return
+	var world: World = _player.get_parent().get_node_or_null("World")
+	if world == null or world.generator == null:
+		return
+	var here := world.generator.enemy_level_at(world.world_to_cell(_player.global_position))
+	var ahead := _player.global_position + _player.velocity.normalized() * TerrainTiles.TILE_SIZE * 3.0
+	var next := world.generator.enemy_level_at(world.world_to_cell(ahead))
+	if next - here < maxi(4, roundi(here * 0.18)):
+		_warned_area_level = 0
+	elif _warned_area_level == 0:
+		_warned_area_level = next
+		Events.announcement.emit("DANGEROUS AREA AHEAD", "Enemy level %d · here %d" % [next, here])
+
+
+func _find_incoming_attack() -> void:
+	_incoming = Vector2.INF
+	if _player.is_dead() or _menus_open():
+		return
+	var view := get_viewport().get_visible_rect()
+	var transform := get_viewport().get_canvas_transform()
+	var best := 1.4
+	for group: String in ["heavy_enemy_shots", "enemies"]:
+		for source: Node2D in get_tree().get_nodes_in_group(group):
+			if view.has_point(transform * source.global_position):
+				continue
+			var seconds: float = source.threat_seconds(_player) if source is EnemyProjectile else source.incoming_charge_seconds(_player.global_position)
+			if seconds >= best:
+				continue
+			var ray := PhysicsRayQueryParameters2D.create(source.global_position, _player.global_position, TerrainTiles.WALL_COLLISION)
+			if not _player.get_world_2d().direct_space_state.intersect_ray(ray).is_empty():
+				continue
+			best = seconds
+			_incoming = source.global_position
+			_incoming_label = "Incoming shot!" if source is EnemyProjectile else "Incoming charge!"
+
+
+func _hidden_cave_exit() -> Vector2:
+	if not _player.indoors or _player.is_dead() or not GameSettings.quest_arrows:
+		return Vector2.INF
+	var instances: Instances = _player.get_parent().get_node("Instances")
+	var room := instances.room
+	if room == null or not is_instance_valid(room.cave_exit):
+		return Vector2.INF
+	var entry := room.cell_position(room.entry)
+	if _player.global_position.distance_to(entry) < 2.0 * TerrainTiles.TILE_SIZE:
+		return Vector2.INF
+	var at := room.cave_exit.global_position
+	var screen := get_viewport().get_canvas_transform() * at
+	if not get_viewport().get_visible_rect().has_point(screen):
+		return at
+	var ray := PhysicsRayQueryParameters2D.create(_player.global_position, entry, TerrainTiles.WALL_COLLISION)
+	return at if not _player.get_world_2d().direct_space_state.intersect_ray(ray).is_empty() else Vector2.INF
+
+
 func _draw_all() -> void:
 	if _player == null or _player.is_dead() or _menus_open():
 		return
-	if GameSettings.quest_arrows and not _player.indoors:
-		for target: Array in _targets():
-			_draw_arrow(target[0], target[1], target[2])
-	if GameSettings.enemy_info and _hovered != null and is_instance_valid(_hovered):
+	if GameSettings.quest_arrows:
+		if not _player.indoors:
+			for target: Array in _targets():
+				_draw_arrow(target[0], target[1], target[2])
+		elif _cave_exit != Vector2.INF:
+			_draw_arrow(_cave_exit, Color("c0d5cc"), "Cave exit", true)
+	if not _player.indoors:
+		var raids: Raids = _player.get_parent().get_node_or_null("Raids")
+		if raids and raids.active and raids.target_position != Vector2.INF:
+			_draw_arrow(raids.target_position, Color("f98b62"), raids.target_name)
+	if _incoming != Vector2.INF:
+		_draw_arrow(_incoming, Enemy.telegraph_color(), _incoming_label, false, false)
+	if not _chest_lines.is_empty() and not _player.placing and not TouchControls.active:
+		_draw_chest_preview()
+	elif GameSettings.enemy_info and _hovered != null and is_instance_valid(_hovered):
 		_draw_enemy_card(_hovered)
 	if GameSettings.dps_meter:
 		_draw_meter()
+	if Net.online() and Clans.current:
+		var instance := Net.instance_of(Net.my_id())
+		var rows := party_rows(Clans.current.my_party(), Clans.current.my_name(), instance, _player.global_position)
+		if not rows.is_empty():
+			_draw_party(rows)
+
+
+static func party_rows(party: Dictionary, self_name: String, instance: String, at: Vector2) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for peer: int in Net.roster:
+		var who := Net.name_of(peer)
+		if who == self_name or not who in party.get("members", []):
+			continue
+		var state: Dictionary = Net.places.get(peer, {})
+		var elsewhere := state.is_empty() or str(state.get("i", "?")) != instance
+		var hp := float(state.get("hp", 0.0))
+		var maximum := float(state.get("max_hp", 0.0))
+		var distance := -1 if elsewhere else roundi(at.distance_to(state["p"]) / TerrainTiles.TILE_SIZE)
+		rows.append({"name": who, "elsewhere": elsewhere, "known": not state.is_empty(), "hp": hp, "max_hp": maximum, "distance": distance})
+	return rows
+
+
+func _draw_party(rows: Array[Dictionary]) -> void:
+	var font := UITheme.body_bold()
+	var at := Vector2(15.0, 217.0)
+	var width := 181.0
+	_canvas.draw_style_box(UITheme.card("card", 6), Rect2(at, Vector2(width, rows.size() * 38.0 + 8.0)))
+	for row in rows:
+		var color := UITheme.DIM if row["elsewhere"] else UITheme.TEXT
+		var name := str(row["name"]).left(19)
+		_canvas.draw_string(font, at + Vector2(8, 17), name, HORIZONTAL_ALIGNMENT_LEFT, 105, 13, color)
+		var where := "Another area" if row["known"] else "Connecting"
+		if not row["elsewhere"]:
+			where = "%d tiles" % row["distance"]
+		_canvas.draw_string(font, at + Vector2(94, 17), where, HORIZONTAL_ALIGNMENT_RIGHT, 79, 11, color)
+		var maximum := float(row["max_hp"])
+		var fraction := clampf(float(row["hp"]) / maxf(maximum, 1.0), 0.0, 1.0)
+		var bar := Rect2(at + Vector2(8, 22), Vector2(width - 16, 9))
+		_canvas.draw_rect(bar, Color("332326"))
+		_canvas.draw_rect(Rect2(bar.position, Vector2(bar.size.x * fraction, bar.size.y)), Color("866065") if row["elsewhere"] else Color("d85c5b"))
+		if maximum > 0.0:
+			var label := "%d / %d" % [int(row["hp"]), int(maximum)]
+			_canvas.draw_string_outline(font, at + Vector2(38, 31), label, HORIZONTAL_ALIGNMENT_CENTER, 106, 10, 2, Color.BLACK)
+			_canvas.draw_string(font, at + Vector2(38, 31), label, HORIZONTAL_ALIGNMENT_CENTER, 106, 10, color)
+		at.y += 38.0
 
 
 ## Where the arrows point: [world position, colour, label].
@@ -102,11 +276,11 @@ func _targets() -> Array:
 
 ## An arrow at the edge of the screen pointing toward a place off it, with
 ## its name and distance; nothing when the place is in view.
-func _draw_arrow(target: Vector2, color: Color, label: String) -> void:
+func _draw_arrow(target: Vector2, color: Color, label: String, obstructed: bool = false, show_distance: bool = true) -> void:
 	var view := _canvas.size
 	var screen := _player.get_viewport().get_canvas_transform() * target
 	var inner := Rect2(Vector2(EDGE, EDGE_TOP), view - Vector2(EDGE * 2.0, EDGE_TOP + EDGE_BOTTOM))
-	if inner.has_point(screen):
+	if not obstructed and inner.has_point(screen):
 		return
 	var middle := inner.get_center()
 	var way := screen - middle
@@ -125,7 +299,7 @@ func _draw_arrow(target: Vector2, color: Color, label: String) -> void:
 	_canvas.draw_colored_polygon(shape, color)
 	var tiles := roundi(_player.global_position.distance_to(target) / TerrainTiles.TILE_SIZE)
 	var font := UITheme.body_bold()
-	var words := "%s  %d" % [label, tiles]
+	var words := "%s  %d" % [label, tiles] if show_distance else label
 	var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 	var text_at := at - dir * 26.0 - Vector2(width / 2.0, -4.0)
 	text_at.x = clampf(text_at.x, 6.0, view.x - width - 6.0)
@@ -215,7 +389,7 @@ func _draw_meter() -> void:
 	var words := "DPS %s   best %s" % [InventoryMenu._thousands(roundi(dps)), InventoryMenu._thousands(roundi(_peak))]
 	var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 	# Above the pickup feed (bottom right), never over it.
-	var feed_top := _canvas.size.y - 120.0 - PickupFeed.LINES * PickupFeed.LINE_HEIGHT
+	var feed_top := _canvas.size.y - PickupFeed.bottom_margin() - PickupFeed.LINES * PickupFeed.LINE_HEIGHT
 	var box := Rect2(Vector2(_canvas.size.x - width - 34.0, feed_top - 40.0), Vector2(width + 20.0, 28.0))
 	_canvas.draw_style_box(UITheme.tooltip_box(), box)
 	_canvas.draw_string(font, box.position + Vector2(10, 19), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, UITheme.ON_WORLD_GOLD)

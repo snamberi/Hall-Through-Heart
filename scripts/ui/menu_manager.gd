@@ -276,6 +276,12 @@ func open_wheel() -> void:
 		_show("wheel")
 
 
+func open_quest_entry(id: String) -> void:
+	open("journal")
+	if _open_id == "journal":
+		(_menus["journal"] as QuestBookMenu).open_entry(id)
+
+
 func close() -> void:
 	_open_id = ""
 	visible = false

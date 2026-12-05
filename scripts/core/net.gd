@@ -231,14 +231,17 @@ func _open_beacon() -> void:
 	_beacon_left = 0.0
 
 
+func host_port() -> int:
+	if multiplayer.multiplayer_peer is ENetMultiplayerPeer and (multiplayer.multiplayer_peer as ENetMultiplayerPeer).host:
+		return (multiplayer.multiplayer_peer as ENetMultiplayerPeer).host.get_local_port()
+	return PORT
+
+
 func _call_out() -> void:
 	if _beacon == null or not is_host() or not listed:
 		return
-	var port := PORT
-	if multiplayer.multiplayer_peer is ENetMultiplayerPeer and (multiplayer.multiplayer_peer as ENetMultiplayerPeer).host:
-		port = (multiplayer.multiplayer_peer as ENetMultiplayerPeer).host.get_local_port()
 	var shout := {"tag": BEACON_TAG, "protocol": PROTOCOL, "name": str(me.get("name", "Host")), "world": str(world.get("name", "")),
-		"port": port, "players": roster.size(), "most": max_players, "locked": password_hash != "", "dedicated": dedicated}
+		"port": host_port(), "players": roster.size(), "most": max_players, "locked": password_hash != "", "dedicated": dedicated}
 	_beacon.put_packet(JSON.stringify(shout).to_utf8_buffer())
 
 
@@ -482,7 +485,8 @@ func _state(state: Dictionary) -> void:
 
 func _note_place(peer: int, state: Dictionary) -> void:
 	if state.get("p") is Vector2:
-		places[peer] = {"p": state["p"], "i": str(state.get("ik", "")), "dead": bool(state.get("d", false))}
+		places[peer] = {"p": state["p"], "i": str(state.get("ik", "")), "dead": bool(state.get("d", false)),
+			"hp": maxf(float(state.get("hp", 0.0)), 0.0), "max_hp": maxf(float(state.get("mhp", 0.0)), 0.0)}
 
 
 func place_of(peer: int) -> Vector2:

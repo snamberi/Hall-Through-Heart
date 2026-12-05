@@ -95,9 +95,9 @@ static func aim_for(player: Player) -> Vector2:
 		return drag_aim.normalized()
 	var best: Node2D = null
 	var best_distance := AUTO_AIM
-	for node in player.get_tree().get_nodes_in_group("enemies"):
+	for node in player.get_tree().get_nodes_in_group("combat_targets"):
 		var enemy := node as Enemy
-		if enemy == null or enemy.state == Enemy.State.DEAD or enemy.is_wild() or enemy._at_peace():
+		if enemy == null or enemy.state == Enemy.State.DEAD or (not enemy.practice_dummy and (enemy.is_wild() or enemy._at_peace())):
 			continue
 		var distance := enemy.global_position.distance_to(player.global_position)
 		if distance < best_distance:
@@ -245,10 +245,15 @@ func _input(event: InputEvent) -> void:
 				_stick_base = _stick_home
 				_stick_knob = _stick_home
 				_move(Vector2.ZERO)
-			else:
+			elif not _touches.values().has(held):
 				if held == "attack":
+					if touch.canceled:
+						_player.cancel_bow_draw()
+					else:
+						_player.keep_bow_release_aim(drag_aim)
 					drag_aim = Vector2.ZERO
-				_send(_buttons[held]["action"], false)
+					_attack_drag = Vector2.ZERO
+				_send(_buttons[held]["action"], false, touch.canceled)
 			get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag:
 		var drag := event as InputEventScreenDrag
@@ -270,6 +275,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and active:
+		_release_all()
 	# The phone's back button: out of a menu, or into the pause screen.
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		var back := InputEventAction.new()
@@ -298,20 +305,36 @@ func _in_stick_zone(point: Vector2) -> bool:
 	return point.x < _size.x * 0.42 and point.y > _size.y * 0.3 and point.y < _size.y - 96.0
 
 
-## action -> physics frame it was pressed in.
-var _pressed_at: Dictionary = {}
+## Action -> (press sequence, physics frame of the press).
+var _pressed_actions: Dictionary[String, Vector2i] = {}
+var _press_sequence := 0
 
 
-func _send(action: String, pressed: bool) -> void:
+func _send(action: String, pressed: bool, canceled: bool = false) -> void:
 	if not InputMap.has_action(action):
 		return
 	if pressed:
-		_pressed_at[action] = Engine.get_physics_frames()
-	elif int(_pressed_at.get(action, -10)) >= Engine.get_physics_frames() - 1:
-		# A quick tap: hold it down through a physics frame, or the game
-		# never sees it pressed and the blow is lost.
-		await get_tree().physics_frame
-		await get_tree().physics_frame
+		_press_sequence += 1
+		_pressed_actions[action] = Vector2i(_press_sequence, Engine.get_physics_frames())
+	else:
+		if not _pressed_actions.has(action):
+			return
+		var press := _pressed_actions[action]
+		if canceled:
+			Input.action_release(action)
+		elif press.y >= Engine.get_physics_frames() - 1:
+			# Hold a quick tap through a physics frame so the game sees it.
+			var tree := get_tree()
+			await tree.physics_frame
+			await tree.physics_frame
+		# A new press or a forced release may have replaced this tap.
+		if _pressed_actions.get(action) != press:
+			return
+		_pressed_actions.erase(action)
+	_send_action_event(action, pressed)
+
+
+func _send_action_event(action: String, pressed: bool) -> void:
 	var event := InputEventAction.new()
 	event.action = action
 	event.pressed = pressed
@@ -331,13 +354,18 @@ func _move(direction: Vector2) -> void:
 
 
 func _release_all() -> void:
-	for index in _touches:
-		var held: String = _touches[index]
-		if held != "stick" and _buttons.has(held):
-			_send(_buttons[held]["action"], false)
+	if _pressed_actions.has("attack") and is_instance_valid(_player):
+		_player.cancel_bow_draw()
+	# This includes taps whose fingers are already up. Release them before
+	# leaving the tree and send a matching event for any buffered presses.
+	for action: String in _pressed_actions:
+		Input.action_release(action)
+		_send_action_event(action, false)
+	_pressed_actions.clear()
 	_touches.clear()
 	_move(Vector2.ZERO)
 	drag_aim = Vector2.ZERO
+	_attack_drag = Vector2.ZERO
 	_stick_base = _stick_home
 	_stick_knob = _stick_home
 
@@ -378,6 +406,14 @@ func _draw_controls() -> void:
 			if warning.a > 0.0:
 				_root.draw_arc(at, r - 2.0, 0, TAU, 28, warning, 3.0)
 			continue
+		if id == "quick":
+			var quick := _player.hotbar.quick_display_item()
+			if quick != null:
+				var timer := _player.hotbar.quick_cooldown_text()
+				_icon(quick.icon(), at, quick.icon_tint() if timer.is_empty() else quick.icon_tint().darkened(0.5))
+				if timer != "":
+					_label(font, at, timer, 15)
+				continue
 		if id == "attack":
 			var weapon := _player.equipment.weapon()
 			if weapon:

@@ -13,12 +13,18 @@ var _room: Room
 var _player: Player
 var _instances: Instances
 var _done := false
+var _died_during_clear := false
 
 
 func setup(room: Room, player: Player, instances: Instances) -> void:
 	_room = room
 	_player = player
 	_instances = instances
+	_player.died.connect(_on_player_died)
+
+
+func _on_player_died(_xp_lost: int) -> void:
+	_died_during_clear = true
 
 
 func _physics_process(_delta: float) -> void:
@@ -55,14 +61,21 @@ func try_door(_by: Player, index: int) -> void:
 
 
 func _finish() -> void:
+	if _done:
+		return
 	_done = true
 	var last: Dictionary = rooms[-1]
 	var center: Vector2 = _room.cell_position((last["rect"] as Rect2i).get_center())
 	LightPillar.spawn(_room, center, BossDB.BOSSES[boss_id]["color"])
-	Events.announcement.emit("THE CRYPT IS CLEARED", "%s is no more" % BossDB.BOSSES[boss_id]["name"])
+	var summary := "%s is no more" % BossDB.BOSSES[boss_id]["name"]
+	if not _died_during_clear:
+		summary += "  ·  Clean clear: +1 Heart Shard in the hoard"
+	Events.announcement.emit("THE CRYPT IS CLEARED", summary)
 	Events.boss_defeated.emit(boss_id)
 	Events.codex_event.emit("dungeons", 1)
-	var items := BossDB.drops(boss_id, level)
+	var items := BossDB.drops(boss_id, level, _player)
+	if not _died_during_clear:
+		items.append(Item.create("heart_shard").to_dict())
 	var chest := Prop.create(Prop.Art.CHEST, center + Vector2(0, -40), 12.0, "Open the boss's hoard")
 	chest.set_chest_grade(2)
 	chest.on_interact = func(_p: Player) -> void:

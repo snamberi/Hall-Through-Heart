@@ -29,6 +29,7 @@ var _player: Player
 var _item: Item
 var _item_id := ""
 var _kind := ""
+var _moving_chest: Dictionary = {}
 var _ghost: Sprite2D
 var _problem := ""
 var _material: ShaderMaterial
@@ -69,6 +70,7 @@ func held_id() -> String:
 
 
 func begin(item: Item) -> void:
+	_moving_chest = {}
 	_item = item
 	_item_id = item.id
 	_kind = item.definition()["place"]
@@ -91,8 +93,14 @@ func begin(item: Item) -> void:
 	_touch_at = Vector2.INF
 
 
+func begin_chest_move(record: Dictionary) -> void:
+	begin(Item.create("storage_chest"))
+	_moving_chest = record
+
+
 func cancel() -> void:
 	_item = null
+	_moving_chest = {}
 	_ghost.visible = false
 	_player.placing = false
 	queue_redraw()
@@ -101,11 +109,11 @@ func cancel() -> void:
 func _process(_delta: float) -> void:
 	if _item == null:
 		return
-	if _player.is_dead() or not _item in _player.inventory.items:
+	if _player.is_dead() or (_moving_chest.is_empty() and not _item in _player.inventory.items):
 		cancel()
 		return
 	var at := _target()
-	_problem = _buildings.placement_problem(_kind, at)
+	_problem = _buildings.placement_problem(_kind, at) if _moving_chest.is_empty() else _buildings.chest_move_problem(_moving_chest, at)
 	# Dragging lays a run of walls or ground, one tile at a time.
 	if _painting and _kind in ["ground", "wall"]:
 		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
@@ -127,11 +135,6 @@ func _draw() -> void:
 	var half := tile * (2.0 if _kind == "house" else 0.5)
 	var color := Color(0.45, 0.85, 1.0) if _problem == "" else UITheme.BAD
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 180.0)
-	if _turnable():
-		var font := UITheme.get_theme().default_font
-		var words := "R: turn  (%s)" % ["south", "east", "north", "west"][_facing]
-		draw_string_outline(font, at + Vector2(-34, 34), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, 3, Color(0, 0, 0, 0.85))
-		draw_string(font, at + Vector2(-34, 34), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.85, 0.95, 1.0))
 	# A faint grid of the tiles around the cursor.
 	for gx in range(-3, 4):
 		for gy in range(-3, 4):
@@ -166,22 +169,42 @@ func _draw() -> void:
 	# What the mouse does here, right under the preview: first line the
 	# click (or why it cannot), second the other keys.
 	var left := _player.inventory.count_of(_item_id)
-	var how := "Hold and drag: lay a run" if _kind in ["ground", "wall", "floor"] else "T: mirror"
+	var how := "Hold and drag  ·  " if _kind in ["ground", "wall"] else "T: mirror  ·  " if _ghost.visible else ""
+	if _turnable():
+		how = "R: rotate (%s)  ·  %s" % [["south", "east", "north", "west"][_facing], how]
 	var first := "Click: place  ·  %d left" % left if _problem == "" else _problem
-	var second := "%s  ·  Right-click: put away  ·  Click your own builds later to take them down" % how
+	var second := how + "Esc / right-click: cancel"
+	if not _moving_chest.is_empty():
+		first = "Click: move chest" if _problem == "" else _problem
 	if TouchControls.active:
-		first = "Tap again to place  ·  %d left" % left if _problem == "" else _problem
+		var action := "Tap again to move chest" if not _moving_chest.is_empty() else "Tap again to place  ·  %d left" % left
+		first = action if _problem == "" else _problem
 		second = "Tap the ground to move it  ·  Back: put away"
 	var font := UITheme.body_bold()
+	var view := get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()
+	var top := at.y + half + 22.0
+	if top + 22.0 > view.end.y:
+		top = at.y - half - 24.0
+	top = clampf(top, view.position.y + 18.0, maxf(view.position.y + 18.0, view.end.y - 24.0))
 	for line in 2:
 		var words: String = [first, second][line]
 		var size := 14 if line == 0 else 12
-		var spot := at + Vector2(-260, half + 22.0 + line * 17.0)
-		draw_string_outline(font, spot, words, HORIZONTAL_ALIGNMENT_CENTER, 520.0, size, 4, Color.BLACK)
-		draw_string(font, spot, words, HORIZONTAL_ALIGNMENT_CENTER, 520.0, size, color if line == 0 else Color(0.85, 0.85, 0.9))
+		var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		var room := maxf(1.0, view.size.x - 12.0)
+		if width > room:
+			size = maxi(7, floori(size * room / width))
+			width = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		var x := clampf(at.x - width / 2.0, view.position.x + 6.0, maxf(view.position.x + 6.0, view.end.x - width - 6.0))
+		var spot := Vector2(x, top + line * 17.0)
+		draw_string_outline(font, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color.BLACK)
+		draw_string(font, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color if line == 0 else Color(0.85, 0.85, 0.9))
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.ctrl_pressed and event.physical_keycode == KEY_Z and not ChatBox.typing and not _player.is_dead():
+		if not _player.get_parent().get_node("Menus").is_open() and _buildings.undo_placement() == "":
+			get_viewport().set_input_as_handled()
+			return
 	if _item == null:
 		return
 	if TouchControls.active:
@@ -237,9 +260,16 @@ func _show_facing() -> void:
 ## Places the item at a position if it is allowed there. Returns whether it
 ## was. With more of the same item in the bag, it stays in hand.
 func confirm(at: Vector2) -> bool:
+	if not _moving_chest.is_empty():
+		if _buildings.move_chest(_moving_chest, at) != "":
+			return false
+		cancel()
+		Audio.play("hit", -8.0)
+		return true
 	if _item == null or _buildings.placement_problem(_kind, at) != "":
 		return false
-	_player.inventory.take(_item_id, 1)
+	if not _player.inventory.take(_item_id, 1):
+		return false
 	_buildings.place(_kind, at, _item_id, _flip, _facing if _turnable() else 0)
 	Audio.play("hit", -8.0)
 	RingBurst.spawn(get_parent(), at, Color(0.5, 0.85, 1.0), 26.0)

@@ -13,12 +13,14 @@ const DEFAULTS := {
 	"master_volume": 1.0,
 	"music_volume": 0.6,
 	"sfx_volume": 0.8,
+	"low_stamina_sound": false,
 	"show_minimap": true,
 	"show_own_name": true,
 	"fullscreen": false,
 	"vsync": true,
 	"screen_shake": true,
 	"combat_text": "all",
+	"show_other_player_damage": true,
 	"settings_tab": "Audio",
 	"last_slot": "",
 	"ui_scale": 1.0,
@@ -49,6 +51,7 @@ const DEFAULTS := {
 	"auto_junk": false,
 	"pickup_radius": 1.0,
 	"loot_filter": 0,
+	"loot_quality_sound": true,
 	"dps_meter": false,
 	"quest_arrows": true,
 	"dev_mode": true,
@@ -131,6 +134,7 @@ var using_pad := false
 var master_volume := 1.0
 var music_volume := 0.6
 var sfx_volume := 0.8
+var low_stamina_sound := false
 var show_minimap := true
 ## Your own name over your head.
 var show_own_name := true
@@ -138,6 +142,7 @@ var fullscreen := false
 var vsync := true
 var screen_shake := true
 var combat_text := "all"
+var show_other_player_damage := true
 var settings_tab := "Audio"
 var last_slot := ""
 ## Size of everything on screen that is not the world itself.
@@ -194,6 +199,7 @@ var pickup_radius := 1.0
 ## The lowest rarity of gear picked up by walking over it (0 = everything);
 ## lesser gear stays on the ground to be picked by hand.
 var loot_filter := 0
+var loot_quality_sound := true
 ## A small meter of damage dealt per second, over the last few seconds.
 var dps_meter := false
 ## Arrows at the edge of the screen toward the tracked quest's goal.
@@ -551,7 +557,9 @@ func _apply() -> void:
 		UITheme.use_style(ui_style)
 		# The pointer in the style's metal (not on phones, which have none).
 		if DisplayServer.get_name() != "headless" and not OS.has_feature("mobile"):
-			Input.set_custom_mouse_cursor(UITheme.art("cursor"), Input.CURSOR_ARROW, Vector2(2, 2))
+			var cursor := UITheme.art("cursor")
+			# The platform keeps its cursor after the renderer is shut down.
+			Input.set_custom_mouse_cursor(cursor.get_image() if cursor else null, Input.CURSOR_ARROW, Vector2(2, 2))
 	_set_bus("Master", master_volume)
 	_set_bus("Music", music_volume)
 	_set_bus("SFX", sfx_volume)

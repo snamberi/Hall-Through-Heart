@@ -12,6 +12,9 @@ const NAMES_LAST: Array[String] = ["fang", "maw", "hide", "claw", "eye", "heart"
 const TRAITS: Array[String] = ["swift", "armored", "vampiric", "poisonous", "berserker", "regenerating", "burning", "evasive", "giant", "thorns", "summoner"]
 ## Brought this low, a mark may break off and flee, once.
 const FLEE_AT := 0.3
+const TRAIT_PAY := {"swift": 0.06, "armored": 0.12, "vampiric": 0.1, "poisonous": 0.08,
+	"berserker": 0.08, "regenerating": 0.16, "burning": 0.08, "evasive": 0.1, "giant": 0.06,
+	"thorns": 0.12, "summoner": 0.14}
 ## How close the player must come before the mark shows itself.
 const WAKE_DISTANCE := 900.0
 
@@ -55,17 +58,27 @@ func offers_at(village: Vector2i, day: int) -> Array:
 		var traits: Array = []
 		for k in (2 if level >= 15 else 1):
 			traits.append(pool.pop_at(random.randi_range(0, pool.size() - 1)))
+		var pay := trait_pay(traits)
 		result.append({
 			"id": "%d,%d:%d:%d" % [village.x, village.y, day, index],
 			"monster": monster,
 			"name": "%s the %s" % [title, EnemyDB.ENEMIES[monster]["name"]],
 			"level": level,
 			"cell": [cell.x, cell.y],
-			"gold": roundi(40.0 * pow(level, 1.05)),
-			"xp": roundi(60.0 * pow(level, 1.3)),
+			"gold": roundi(40.0 * pow(level, 1.05) * pay),
+			"xp": roundi(60.0 * pow(level, 1.3) * pay),
 			"traits": traits,
 		})
 	return result
+
+
+static func trait_pay(traits: Array) -> float:
+	var bonus := 0.0
+	for trait_id: String in traits:
+		bonus += float(TRAIT_PAY.get(trait_id, 0.0))
+	if "armored" in traits and "regenerating" in traits:
+		bonus += 0.12
+	return 1.0 + bonus
 
 
 func is_active(id: String) -> bool:

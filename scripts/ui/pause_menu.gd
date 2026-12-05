@@ -4,7 +4,10 @@ extends GameMenu
 ## and, set apart below a rule, saving and leaving for the title. Under
 ## them, when the game last reached the disk and whether a save worked.
 
+const JOIN_ADDRESS_BUTTON := preload("res://scripts/ui/join_address_button.gd")
+
 var _status: Label
+var _host_invite: JOIN_ADDRESS_BUTTON
 
 
 func _build() -> void:
@@ -23,6 +26,10 @@ func _build() -> void:
 	buttons.add_child(resume)
 	buttons.add_child(UITheme.button("Settings", func() -> void: _manager().open("settings"), 320.0))
 	buttons.add_child(UITheme.button("Save now", _save, 320.0))
+	_host_invite = JOIN_ADDRESS_BUTTON.new()
+	buttons.add_child(_host_invite)
+	_host_invite.size_flags_horizontal = Control.SIZE_FILL
+	_host_invite.hide()
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 6.0
 	buttons.add_child(gap)
@@ -34,6 +41,9 @@ func _build() -> void:
 
 
 func refresh() -> void:
+	_host_invite.visible = Net.is_host()
+	if _host_invite.visible:
+		_host_invite.set_addresses(Net.local_addresses(), Net.host_port())
 	var meta := SaveGame.get_section("meta")
 	var played := SaveGame.play_seconds()
 	var clock := ""

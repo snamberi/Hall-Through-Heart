@@ -146,7 +146,9 @@ func test_peoples_villages_and_goblins(t: TestContext) -> void:
 	t.check(kinds.has("human") and kinds.has("elf") and kinds.has("dwarf"), "humans, elves and dwarves all build villages")
 	t.check(castles > 0 and castles < total / 3, "a few villages have castles (%d of %d)" % [castles, total])
 	t.equal(gen.village_culture(gen.first_village()), "human", "the first village is human")
-	t.check(Prop.create_building(Prop.People.ELF, 3, Vector2.ZERO).is_house(), "a new house counts as a house")
+	var house := Prop.create_building(Prop.People.ELF, 3, Vector2.ZERO)
+	t.check(house.is_house(), "a new house counts as a house")
+	house.free()
 	var keepers: Array = VillagerLife.KEEPERS["elf"]
 	t.equal(VillagerLife.make(Vector2i(5, 5), 0, 1, "elf")["job"], keepers[0], "an elf village is kept by bladewardens")
 	t.equal(VillagerLife.make(Vector2i(5, 5), 2, 1, "dwarf")["job"], "thane", "a dwarf village is led by its thane")

@@ -160,6 +160,9 @@ func _tend(plot: Dictionary) -> Item:
 		Events.splash.emit(Vector2(plot["x"], plot["y"]))
 		return null
 	var info: Dictionary = Crops.CROPS[crop]
+	if plot.has("harvest_until"):
+		plot["crop"] = ""
+		plot.erase("harvest_until")
 	plot["growth"] = 0.0
 	plot["watered"] = true
 	Events.codex_event.emit("harvests", 1)

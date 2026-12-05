@@ -53,6 +53,7 @@ var _amount: Label
 var _craft: Button
 var _craft_all: Button
 var _pin: Button
+var _favorite: Button
 var _message: Label
 var _detail: VBoxContainer
 var _empty: Label
@@ -180,11 +181,11 @@ func _build() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
 	middle.add_child(tabs)
-	for tab: Array in [["recipes", "Recipes"], ["knowledge", "Knowledge"]]:
+	for tab: Array in [["recipes", "Recipes"], ["favorites", "Favorites"], ["knowledge", "Knowledge"]]:
 		var button := UITheme.tab(tab[1], func() -> void:
 			_tab = tab[0]
 			refresh()
-		, 192.0)
+		, 126.0)
 		button.custom_minimum_size.y = 32.0
 		UITheme.font_size(button, 16)
 		tabs.add_child(button)
@@ -332,6 +333,9 @@ func _build() -> void:
 	_pin.custom_minimum_size.y = 42.0
 	_pin.tooltip_text = "Keep this recipe at the top of the list and track its materials on the game screen."
 	buttons.add_child(_pin)
+	_favorite = UITheme.button("☆", _toggle_favorite, 44.0)
+	_favorite.custom_minimum_size.y = 42.0
+	buttons.add_child(_favorite)
 
 	visibility_changed.connect(func() -> void:
 		if not is_visible_in_tree():
@@ -485,7 +489,7 @@ func _fill_trade_page(trades: Node) -> void:
 		var have := player.inventory.gold if gold_order else player.inventory.count_of(order["item"])
 		var what := "Invest %d gold" % int(order["count"]) if gold_order else "%d %s" % [int(order["count"]), ItemDB.ITEMS[order["item"]]["name"]]
 		words.add_child(UITheme.strong("%s  ·  %s" % [TRADES.LIST[order["trade"]]["name"], what], 15))
-		words.add_child(UITheme.label("Done" if order["done"] else "You have %d  ·  pays %d XP%s" % [have, int(order["xp"]), ("" if gold_order else ", %d gold" % int(order["gold"]))], 13, UITheme.DIM))
+		words.add_child(UITheme.label("Done" if order["done"] else "You have %d  ·  pays %d XP%s" % [have, int(trades.order_xp(order)), ("" if gold_order else ", %d gold" % int(order["gold"])) + ("  ·  First-order bonus" if trades.first_order(order["trade"]) else "")], 13, UITheme.DIM))
 		if not order["done"]:
 			var hand := UITheme.button("Hand in", func() -> void:
 				if trades.fill(index):
@@ -531,11 +535,13 @@ func refresh() -> void:
 			_filter_buttons[index].set_pressed_no_signal(index == _filter)
 	for child in _list.get_children():
 		child.queue_free()
-	if _recipe.is_empty() or _recipe["profession"] != _selected:
+	if _tab == "favorites" and (_recipe.is_empty() or not _recipe["id"] in player.favorite_recipes):
+		_recipe = RecipeDB.find(player.favorite_recipes[0]) if not player.favorite_recipes.is_empty() else {}
+	elif _tab != "favorites" and (_recipe.is_empty() or _recipe["profession"] != _selected):
 		_recipe = {}
 	# Open on something: the last recipe looked at here, or the first that
 	# can be made, or the first at all.
-	if _recipe.is_empty() and not gathering:
+	if _recipe.is_empty() and _tab != "favorites" and not gathering:
 		var known := RecipeDB.for_profession(_selected).filter(func(r: Dictionary) -> bool: return r["level"] <= professions.level(_selected))
 		var back: String = _last.get(_selected, "")
 		for recipe: Dictionary in known:
@@ -549,8 +555,10 @@ func refresh() -> void:
 		if _recipe.is_empty() and not known.is_empty():
 			_recipe = known[0]
 	if not _recipe.is_empty():
-		_last[_selected] = _recipe["id"]
-	if _tab == "knowledge":
+		_last[_recipe["profession"]] = _recipe["id"]
+	if _tab == "favorites":
+		_list_favorites()
+	elif _tab == "knowledge":
 		_list_knowledge()
 	elif gathering:
 		_list_resources()
@@ -590,6 +598,31 @@ func _section(words: String) -> void:
 		line.draw_string(font, Vector2(0, 17), words, HORIZONTAL_ALIGNMENT_CENTER, line.size.x, 15, UITheme.HEADING)
 	)
 	_list.add_child(line)
+
+
+func _toggle_favorite() -> void:
+	if _recipe.is_empty():
+		return
+	var id: String = _recipe["id"]
+	if id in player.favorite_recipes:
+		player.favorite_recipes.erase(id)
+	elif player.favorite_recipes.size() < 8:
+		player.favorite_recipes.append(id)
+	else:
+		_message.text = "Remove a favorite before adding another."
+		return
+	SaveGame.request_save()
+	refresh()
+
+
+func _list_favorites() -> void:
+	if player.favorite_recipes.is_empty():
+		_list.add_child(UITheme.label("Star a recipe to keep it here.", 15, UITheme.DIM))
+		return
+	for id in player.favorite_recipes:
+		var recipe := RecipeDB.find(id)
+		if not recipe.is_empty():
+			_list.add_child(_recipe_row(recipe))
 
 
 func _list_recipes() -> void:
@@ -671,6 +704,11 @@ func _recipe_row(recipe: Dictionary) -> Button:
 	button.add_child(mark)
 	button.pressed.connect(func() -> void:
 		_recipe = recipe
+		if _tab == "favorites":
+			_selected = recipe["profession"]
+		var output: String = recipe.get("equipment", recipe.get("item", ""))
+		if player.professions.level(recipe["profession"]) >= int(recipe["level"]):
+			player.remember_recipe_source(output, "Recipe · " + RecipeDB.display_name(recipe))
 		_quantity = 1
 		_message.text = ""
 		refresh()
@@ -838,7 +876,8 @@ func _show_recipe() -> void:
 		var missing := need - have
 		var part := Item.create(item_id)
 		var row := Panel.new()
-		row.custom_minimum_size = Vector2(372.0, 49.0)
+		var known: Array = player.recipe_sources.get(item_id, []) if missing > 0 else []
+		row.custom_minimum_size = Vector2(372.0, 66.0 if not known.is_empty() else 49.0)
 		var style := UITheme.card("card", 4)
 		if have < need:
 			style.modulate_color = Color(1.0, 0.72, 0.7)
@@ -864,6 +903,14 @@ func _show_recipe() -> void:
 		sources.position = Vector2(44, 23)
 		sources.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(sources)
+		if not known.is_empty():
+			var origin := UITheme.label(" · ".join(known), 12, UITheme.GOLD)
+			origin.position = Vector2(44, 43)
+			origin.size.x = 306
+			origin.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			origin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.tooltip_text = "\n".join(known)
+			row.add_child(origin)
 		var amount_text := "%d / %d" % [have, need]
 		if missing > 0:
 			amount_text += "  ·  %d short" % missing
@@ -909,6 +956,9 @@ func _show_recipe() -> void:
 	_craft_all.text = "Craft all (%d items)" % (batches * count) if batches > 1 else "Craft all"
 	_craft_all.tooltip_text = "%d batches before any bonus servings. Stops if your bag fills." % batches if batches > 1 else ""
 	_pin.text = "Unpin" if player.pinned_recipe == _recipe["id"] else "Pin"
+	var saved: bool = _recipe["id"] in player.favorite_recipes
+	_favorite.text = "★" if saved else "☆"
+	_favorite.tooltip_text = "Remove from Favorites" if saved else "Keep in Favorites"
 	_craft.tooltip_text = problem
 	if problem != "" and (_message.text == "" or not _message.text.begins_with("Made")):
 		_message.add_theme_color_override("font_color", Color("e8a070"))
