@@ -123,19 +123,30 @@ def draw(spec, p):
     marks = spec["marks"]
     lying = p["lying"]
     cx = 46 + p["bx"]
+    # Long-necked beasts lunging would reach past the frame: hold them in.
+    reach = cx + L // 2 + spec["neck"][0] + p["hx"] + spec["head"][0] // 2 + spec["snout"][0] + 5
+    if reach > F - 2:
+        cx -= reach - (F - 2)
     bottom = GROUND - LL + p["by"] if not lying else GROUND - 1
     top = bottom - H
     x0, x1 = cx - L // 2, cx + L // 2
     front_hip, hind_hip = x1 - max(3, L // 5), x0 + max(3, L // 5)
     cv.foot = GROUND
-    cv.shadow(cx, max(4, L * 0.55 * p["shadow"]), ry=2.4, alpha=62)
+    cv.shadow(cx, max(4, L * 0.55 * p["shadow"]), ry=2.4, alpha=62, contact=False)
     cv.foot = GROUND + 1
 
     def leg(hip_x, index, is_far):
         foot_dx, lift, fold = p["legs"][index]
         mat = far if is_far else coat
         hind = index >= 2
-        if lying or fold:
+        if fold and not lying:
+            # Buckling: the knee drops forward, the shin folds back under.
+            hip_y = bottom - min(5, H // 3)
+            knee = (hip_x + (2.5 if not hind else -2.5), (hip_y + GROUND) / 2 + 1)
+            limb(cv, [(hip_x, hip_y - 2), knee], W + 2.2, W + 0.6, mat, sep=not is_far)
+            limb(cv, [knee, (hip_x + (-1.5 if not hind else 1.5), GROUND - 0.5)], W + 0.8, W, mat, sep=False)
+            return
+        if lying:
             y0 = bottom - 3
             m = polym(cv, [(hip_x - W / 2 - 0.5, y0), (hip_x + W / 2 + 1, y0), (hip_x + W / 2 + (3 if not hind else 0), GROUND + 1),
                            (hip_x - W / 2 - 1, GROUND + 1)])
@@ -174,6 +185,10 @@ def draw(spec, p):
     leg(front_hip - 2, 1, True)
     leg(hind_hip - 2, 3, True)
     tail_draw(cv, spec, p, coat, belly, mane, x0, top, H)
+    # The near legs come out from under the body: the body's own edge is
+    # the line where they join, so they never look stuck on.
+    leg(front_hip, 0, False)
+    leg(hind_hip, 2, False)
 
     # ---- the body: haunch, barrel and deep chest as one rounded mass.
     body = body_mask(cv, spec, x0, x1, top, bottom, L, H, rnd)
@@ -182,42 +197,29 @@ def draw(spec, p):
         bt = shape(cv, body, coat, bcx, bcy, L / 2, H / 2)
     else:
         separate(cv, body, coat.out)
-        bt = np.clip(lit_tone(cv, bcx - L * 0.05, bcy, L / 2 + 1, H / 2 + 1, 0.12), 1, 4)
+        bt = np.clip(lit_tone(cv, bcx - L * 0.05, bcy, L / 2 + 1, H / 2 + 1, 0.0), 1, 3)
+        if L >= 20 and "wool" not in marks and "shell" not in marks:
+            # Haunch and shoulder read as their own rounded masses.
+            hry = H / 2 + 0.5
+            hcx = x0 + L * 0.24 + 0.5
+            hm_ = ell(cv, hcx, top + hry, L * 0.22, hry * 0.92) & body
+            th = np.clip(lit_tone(cv, hcx - 1, top + hry - 1, L * 0.22, hry, 0.0), 1, 3)
+            bt = np.where(hm_, th, bt)
+            scx = x1 - L * 0.22 + 0.5
+            sm_ = ell(cv, scx, top + hry + 1, L * 0.17, hry * 0.8) & body
+            ts = np.clip(lit_tone(cv, scx - 1, top + hry, L * 0.17, hry, 0.0), 1, 3)
+            bt = np.where(sm_, ts, bt)
         # The line of the back catches the light; the underside turns away.
-        top_edge = body & ~np.roll(body, 2, axis=0)
-        bt = np.where(top_edge, np.maximum(bt, 3), bt)
-        bt = np.where(top_edge & (cv.XX < x1 - L * 0.2), 4, bt)
+        top_edge = body & ~np.roll(body, 1, axis=0)
+        bt = np.where(top_edge & (cv.XX < x1 - L * 0.15), 4, np.where(top_edge, 3, bt))
         under = body & ~np.roll(body, -2, axis=0)
         bt = np.where(under, np.minimum(bt, 1), bt)
         cv.shaded(body, bt, coat.r, coat.out)
         if belly is not None:
-            bm = body & (cv.YY > bottom - H * 0.4) & (cv.XX > x0 + L * 0.16) & (cv.XX < x1 - L * 0.1)
-            bm &= ell(cv, bcx + 1, bottom, L * 0.4, H * 0.45)
-            edge = bm & ~np.roll(bm, -1, axis=0) & ~np.roll(bm, 1, axis=0)
-            recolour(cv, bm, np.clip(bt + 1, 1, 3), belly)
-            ys, xs = np.nonzero(bm)
-            if len(ys):
-                yb = ys.min()
-                for x in range(int(xs.min()), int(xs.max()) + 1, 2):
-                    if body[yb - 1, x] and not bm[yb - 1, x]:
-                        cv.rgba[yb - 1, x] = belly.r[2]
-            _ = edge
-        # Where the haunch meets the barrel, and the shoulder: soft creases.
-        if L >= 20 and "wool" not in marks:
-            hcx, hrx = x0 + L * 0.25, L * 0.25
-            for a in np.linspace(-0.9, 0.5, 12):
-                xx, yy = hcx + hrx * math.cos(a) * 0.95, bcy + (H / 2) * math.sin(a) * 0.9
-                if body[int(yy), int(xx)]:
-                    cv.rgba[int(yy), int(xx)] = coat.r[max(1, int(bt[int(yy), int(xx)]) - 1)]
-            scx = x1 - L * 0.2
-            for a in np.linspace(2.4, 3.7, 8):
-                xx, yy = scx + (L * 0.2) * math.cos(a), bcy + (H / 2) * math.sin(a) * 0.7
-                if body[int(yy), int(xx)]:
-                    cv.rgba[int(yy), int(xx)] = coat.r[max(1, int(bt[int(yy), int(xx)]) - 1)]
+            bm = body & (cv.YY > bottom - H * 0.32) & (cv.XX > x0 + L * 0.22) & (cv.XX < x1 - L * 0.16)
+            bm &= ell(cv, bcx + 1, bottom, L * 0.34, H * 0.36)
+            recolour(cv, bm, np.clip(bt, 1, 2), belly)
     body_marks(cv, spec, body, bt, coat, x0, x1, top, bottom, rnd)
-
-    leg(front_hip, 0, False)
-    leg(hind_hip, 2, False)
 
     # ---- neck and head.
     nx, ny = spec["neck"]
@@ -243,13 +245,17 @@ def draw(spec, p):
         throat &= ~np.roll(nm, -3, axis=1) | ~np.roll(nm, -2, axis=0)
         recolour(cv, throat & ~(cv.YY < hy - 1), np.clip(nt + 1, 1, 3), belly)
     if mane is not None:
-        mpts = [(root_x - 2, top + 1), ((root_x + hx) / 2, (top + hy - hh // 2) / 2 - 1), (hx - 1, hy - hh // 2 + 1)]
-        limb(cv, mpts, 4, 3, mane, sep=True, bias=0.1)
-        for k in range(4):
-            t = (k + 0.5) / 4
-            bx_ = root_x - 2 + (hx - 1 - root_x + 2) * t
-            by_ = top + 1 + (hy - hh // 2 + 1 - top - 1) * t
-            px(cv, bx_ - 1, by_ + 1, mane.r[1])
+        # The mane lies along the top of the neck and over the withers,
+        # ragged along its upper edge.
+        crest = nm | (body & (cv.XX >= root_x - 4) & (cv.XX <= x1))
+        ys_top = np.where(crest.any(axis=0), np.argmax(crest, axis=0), F)
+        band = crest & (cv.YY < ys_top[None, :] + 3) & (cv.XX >= root_x - 4) & (cv.XX <= hx)
+        mt = np.where(cv.YY <= ys_top[None, :], 4, np.where(cv.YY == ys_top[None, :] + 1, 3, 2))
+        recolour(cv, band, mt, mane)
+        for x in range(int(root_x) - 3, int(hx) - 1, 2):
+            y = int(ys_top[x]) - 1
+            if 0 <= y < F and cv.rgba[y, x, 3] < 200:
+                cv.put(x, y, mane.r[3], mane.out)
     if "mane_ruff" in marks:
         for k in range(6):
             bump_m = ell(cv, root_x + k * 2 - 1, top + 2 + (k % 2), 3.2, 3)
@@ -264,6 +270,7 @@ def draw(spec, p):
                 cv.rgba[y, x] = g
     for x, y, c in cv.posts:
         px(cv, x, y, c)
+    close_edges(cv)
     return cv.image()
 
 
@@ -315,7 +322,7 @@ def body_marks(cv, spec, body, bt, coat, x0, x1, top, bottom, rnd):
         pc = ramp((96, 80, 70, 255), (70, 56, 48, 255), (46, 36, 32, 255), coat.out)
         pm = (ell(cv, x0 + L * 0.27, top + H * 0.38, 5.5, 4.2) | ell(cv, x0 + L * 0.34, top + H * 0.55, 4, 3.2)
               | ell(cv, x1 - L * 0.33, top + H * 0.5, 4.4, 3.6) | ell(cv, x0 + L * 0.52, top + 1.5, 3.4, 2.4))
-        recolour(cv, body & pm, bt, pc)
+        recolour(cv, body & pm, np.clip(bt - 1, 0, 2), pc)
     if "wool" in m:
         for r, y in enumerate(range(int(top) + 3, int(bottom) - 1, 3)):
             for x in range(int(x0) + 2 + (r % 2) * 2, int(x1) - 1, 4):
@@ -431,7 +438,6 @@ def tail_draw(cv, spec, p, coat, belly, mane, x0, top, H):
         line(cv, (tx - 3 + tdx, ty + 6 + tdy), (tx - 3 + tdx, ty + 10), coat.r[1], only_solid=False)
         for (x, y) in ((tx, ty), (tx - 3 + tdx, ty + 6 + tdy)):
             cv.out[int(y), int(x)] = coat.out
-        cv.layer[...] = cv.layer
         tuft = ell(cv, tx - 3 + tdx, ty + 12, 2, 2.4)
         shape(cv, tuft, ramp(coat.r[2], coat.r[1], coat.r[0], coat.out), tx - 3, ty + 11, 2, 2.4)
         mask = np.zeros(cv.XX.shape, bool)
@@ -607,7 +613,7 @@ def draw_back(spec, p):
     top = bottom - H
     half = max(5, int(max(H * 0.62, L * 0.24)))
     cv.foot = GROUND
-    cv.shadow(cx, half + 3, ry=2.4, alpha=62)
+    cv.shadow(cx, half + 3, ry=2.4, alpha=62, contact=False)
     cv.foot = GROUND + 1
 
     def leg(x, lift, mat, sep):
@@ -623,6 +629,9 @@ def draw_back(spec, p):
     legs = p["legs"]
     leg(cx - half // 2 + 1, legs[1][1], far, False)
     leg(cx + half // 2 - 1, legs[0][1], far, False)
+    # The hind legs come down from under the haunches (drawn over them).
+    leg(cx - half + 2, legs[3][1], shifted(coat), True)
+    leg(cx + half - 2, legs[2][1], shifted(coat), True)
     hw, hh = max(4, spec["head"][0] * 2 // 3), max(4, spec["head"][1] * 3 // 4)
     hy = top - hh + 3 + p["hy"] // 2
     ears = spec["ears"]
@@ -661,6 +670,11 @@ def draw_back(spec, p):
     if mane is not None:
         shape(cv, rect(cv, cx - 1, hy + hh - 2, cx + 2, top + 3), mane, cx, top, 2, 4)
     body = ell(cv, cx + 0.5, (top + bottom + 2) / 2 + 0.5, half + 0.5, (bottom + 2 - top) / 2 + 0.5)
+    # Broad haunches: the rump reaches down over the tops of the hind legs.
+    drop = min(5, max(2, LL // 3))
+    for side in (-1, 1):
+        body |= ell(cv, cx + side * half * 0.42 + 0.5, bottom - H * 0.15, half * 0.62, H * 0.4 + drop)
+    body &= cv.YY <= GROUND - 2
     if "wool" in spec["marks"]:
         for k in range(-half + 2, half - 1, 4):
             body |= ell(cv, cx + k + 0.5, top + 1.5, 2.6, 2.4)
@@ -675,15 +689,16 @@ def draw_back(spec, p):
                     t = int(bt[y, x])
                     cv.rgba[y, x] = coat.r[min(4, t + 1)]
                     cv.rgba[y + 1, x + 1] = coat.r[max(1, t - 1)]
-    leg(cx - half + 2, legs[3][1], coat, True)
-    leg(cx + half - 2, legs[2][1], coat, True)
     tail = spec["tail"]
     sway = p["tail"][1] - p["tail"][0]
     ty = top + max(2, H // 4)
     if tail in ("short", "curly"):
         shape(cv, ell(cv, cx + 0.5, ty + 1.5, 2, 2.2), far if tail == "short" else coat, cx, ty + 1, 2, 2.2)
-    elif tail in ("fluffy", "bushy"):
-        shape(cv, ell(cv, cx + sway + 0.5, ty + 1.5, 3, 3.6), WHITE if tail == "fluffy" else coat, cx + sway, ty, 3, 3.6, bias=0.2)
+    elif tail == "fluffy":
+        shape(cv, ell(cv, cx + sway + 0.5, ty + 1.5, 3, 3.6), WHITE, cx + sway, ty, 3, 3.6, bias=0.2)
+    elif tail == "bushy":
+        tm, tt = limb(cv, [(cx, ty), (cx + sway, ty + H * 0.45), (cx + sway * 2, bottom + 2)], 4.6, 3.2, coat, bias=0.1)
+        recolour(cv, tm & (cv.YY > bottom - 1), tt, belly or WHITE)
     elif tail in ("long", "long_thick", "thin", "flowing"):
         w = 3.2 if tail == "long_thick" else 2.4 if tail != "thin" else 1.6
         limb(cv, [(cx, ty), (cx + sway, (ty + bottom) / 2 + 3), (cx + sway * 2, bottom + 6)], w, w * 0.7, mane if (tail == "flowing" and mane) else coat)
@@ -701,7 +716,96 @@ def draw_back(spec, p):
             px(cv, x, y, spec["glow"])
     for x, y, c in cv.posts:
         px(cv, x, y, c)
+    close_edges(cv)
     return cv.image()
+
+
+# ------------------------------------------------------------------ edges
+def _lum(c):
+    return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+
+
+def close_edges(cv):
+    """Every pixel on the silhouette's edge ends darker than the colour
+    just inside it (tips, tails and claws laid on after the outline), in
+    its own material's outline tone, never black round a light colour."""
+    a = cv.rgba
+    h, w = a.shape[:2]
+    solid = a[..., 3] >= 200
+    fixes = []
+    for y in range(h):
+        for x in range(w):
+            if not solid[y, x]:
+                continue
+            nb = [(x + dx, y + dy, dx, dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+            if all(0 <= xx < w and 0 <= yy < h and solid[yy, xx] for xx, yy, _, _ in nb):
+                continue
+            inner = [a[yy, xx, :3] for xx, yy, dx, dy in nb
+                     if 0 <= xx < w and 0 <= yy < h and solid[yy, xx]
+                     and 0 <= xx + dx < w and 0 <= yy + dy < h and solid[yy + dy, xx + dx]]
+            if not inner:
+                continue
+            li = max(_lum(c) for c in inner)
+            lp = _lum(a[y, x])
+            if lp > li * 0.92 + 4 or (lp < 26 and li > 70):
+                o = tuple(int(v) for v in cv.out[y, x][:3])
+                lo = _lum(o)
+                if not (lo <= li * 0.92 + 4 and (lo >= 26 or li <= 70)):
+                    base = max(inner, key=_lum)
+                    o = tuple(int(v * 0.62) for v in base)
+                    if _lum(o) < 26 and li > 70:
+                        o = tuple(int(v * 0.72) for v in base)
+                fixes.append((y, x, o))
+    for y, x, o in fixes:
+        a[y, x] = o + (255,)
+
+
+# ------------------------------------------------------------------ palette
+def reduce_sheet(frames, limit=22):
+    """Keeps every frame within the colour budget: while a frame has more
+    than `limit` colours, the least used of its colours (counted over the
+    whole sheet) is merged into the nearest other colour, everywhere, so
+    all frames keep the same palette and nothing flickers."""
+    arrs = [np.array(f) for f in frames]
+    keyed = [a[..., 0].astype(np.int64) << 24 | a[..., 1].astype(np.int64) << 16 | a[..., 2].astype(np.int64) << 8 | a[..., 3] for a in arrs]
+    remap = {}
+
+    def find(c):
+        while c in remap:
+            c = remap[c]
+        return c
+    while True:
+        sets, usage = [], {}
+        for k in keyed:
+            vals, counts = np.unique(k[(k & 255) > 0], return_counts=True)
+            cs = set()
+            for v, n in zip(vals.tolist(), counts.tolist()):
+                c = find(v)
+                cs.add(c)
+                usage[c] = usage.get(c, 0) + n
+            sets.append(cs)
+        over = [cs for cs in sets if len(cs) > limit]
+        if not over:
+            break
+        pool = set().union(*over)
+        # Only opaque colours are merged; shadows keep their own alpha.
+        cands = [c for c in pool if (c & 255) == 255]
+        victim = min(cands, key=lambda c: usage[c])
+        vr, vg, vb = victim >> 24 & 255, victim >> 16 & 255, victim >> 8 & 255
+        others = [c for c in usage if c != victim and (c & 255) == 255]
+        target = min(others, key=lambda c: (2 * ((c >> 24 & 255) - vr) ** 2 + 4 * ((c >> 16 & 255) - vg) ** 2 + 3 * ((c >> 8 & 255) - vb) ** 2))
+        remap[victim] = target
+    if not remap:
+        return frames
+    out = []
+    for a, k in zip(arrs, keyed):
+        a = a.copy()
+        for v in np.unique(k).tolist():
+            t = find(v)
+            if t != v:
+                a[k == v] = (t >> 24 & 255, t >> 16 & 255, t >> 8 & 255, t & 255)
+        out.append(Image.fromarray(a, "RGBA"))
+    return out
 
 
 # ------------------------------------------------------------------ preview
