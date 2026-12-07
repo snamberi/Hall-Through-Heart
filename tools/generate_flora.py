@@ -1827,6 +1827,9 @@ def decor(kind):
     # Redrawn in our own code in the reference pack's look (tools/decor_own.py).
     import decor_own
     import generate_props
+    import buildings_own
+    if kind in buildings_own.SMALL_DECOR:
+        return buildings_own.small_picture(buildings_own.SMALL_DECOR[kind])
     if kind in decor_own.PROPS:
         decor_own.LIT = generate_props.LIT
         return decor_own.picture(kind)
@@ -3653,4 +3656,5 @@ if __name__ == "__main__":
     import generate_critters
     generate_critters.main()
     write_decor_sheet()
-    manor().save(os.path.join(ROOT, "manor.png"))
+    import buildings_own
+    buildings_own.manor_art().save(os.path.join(ROOT, "manor.png"))

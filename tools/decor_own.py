@@ -2099,6 +2099,11 @@ def paste_art(props):
     for name, i in ART_INDEX.items():
         props.paste((0, 0, 0, 0), (i * 64, 0, i * 64 + 64, 64))
         props.paste(art_picture(name), (i * 64, 0))
+    # The cave, portal and house frames are buildings (tools/buildings_own.py).
+    import buildings_own
+    for name, (i, fn) in buildings_own.SMALL_ART.items():
+        props.paste((0, 0, 0, 0), (i * 64, 0, i * 64 + 64, 64))
+        props.paste(buildings_own.small_picture(fn), (i * 64, 0))
 
 
 def preview(out, names=None, zoom=3, old=None):

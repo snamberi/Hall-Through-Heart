@@ -511,7 +511,9 @@ def fallen_stones():
 
 
 def main():
-    pieces = [colossus_face(), colossus_hand(), broken_arch(), arch_stumps(), column_drum(), fallen_stones()]
+    # Redrawn in our own code in the reference pack's look (tools/buildings_own.py).
+    import buildings_own as bo
+    pieces = [f() for f in bo.RUINS]
     sheet = Image.new("RGBA", (CELL[0] * len(pieces), CELL[1]), (0, 0, 0, 0))
     for i, piece in enumerate(pieces):
         sheet.paste(piece, (i * CELL[0], 0))
