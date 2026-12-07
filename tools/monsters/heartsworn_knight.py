@@ -2,187 +2,156 @@
 than any body can hold. A tall knight in dark crimson plate, a closed helm
 with a slit visor and a crest of red horsehair, a ragged tabard, and set in
 the breastplate a living heart behind a grille that glows and beats, its
-light leaking red through every joint of the armour. It fights with a long
-greatsword in a three-strike combo: a rising cut, a heavy downward chop
-and a lunging thrust. Struck, the heart flares; it dies kneeling on its
-sword, then falling as the light goes out.
+light leaking red through the visor. It fights with a long greatsword in a
+three-strike combo: a rising cut, a heavy downward chop and a lunging
+thrust. Struck, the heart flares; it dies kneeling on its sword, then
+falling as the light goes out. Seen as the world is (biped.py); drawn in a
+96 px frame and centred in its 128 px cell.
 """
 import math
 
-import monster_kit as K
-from monster_kit import C, ramp, ellipse, capsule, polygon, union
+import monster_paint as P
+from monsters import biped as B
 
 SIZE = 128
-S = 1.15
-PLATE = ramp("b4606a", "8a3e48", "642a34", "441c24", "2c1218")
-FAR = K.darker(PLATE, 0.72)
-TRIM = ramp("f0d8a0", "d4b070", "a8844a", "7a5e30", "52401e")
-CLOTH = ramp("5a2a34", "441e28", "32161e", "221016", "160a0e")
-CREST = ramp("ff6a6a", "e03a40", "a82230", "761420", "4a0a14")
-STEEL = ramp("ffffff", "dce2ea", "aab4c2", "7a8494", "4e5664")
-HEART = ramp("ffd0d0", "ff6a70", "e02a3a", "a01828", "600a18")
-OUT = C("140608")
+PLATE = P.ramp("a43a46", "6c2230", "40141e")
+DARKPLATE = P.ramp("6e3a44", "4a242c", "2e161c")
+TRIM = P.ramp("e0b870", "a8823e", "6c5024")
+TABARD = P.ramp("5a3440", "3c222c", "26141c")
+CREST = P.ramp("ff6a5a", "d0343a", "8a1e26")
+STEEL = P.ramp("e6eaf0", "aab2bc", "6c7480")
+GRIP = P.ramp("7a5a3c", "523c28", "34261a")
+HEART = P.H("ff3a48")
+HEART_HI = P.H("ffb0a0")
+SLIT = P.H("1a0a0e")
 
 
-def pose(**kw):
-    p = dict(bx=0.0, by=0.0, lean=0.0, step=(0.0, 0.0), sword=0.0, cut=0, beat=0.4, flare=0.0, kneel=0.0, fall=0.0, light=1.0, head=0.0, cape=0.0)
-    p.update(kw)
-    return p
+def _torso(ctx):
+    pic, L, T, p = ctx["pic"], ctx["L"], ctx["T"], ctx["p"]
+    hip, neck = L["hip"], L["neck"]
+    # Ragged tabard hanging to the knees, behind the near leg.
+    pts = [(hip[0] - 3.5, hip[1] - 1), (hip[0] + 4.0, hip[1] - 1), (hip[0] + 4.5, hip[1] + 6.5), (hip[0] + 2.5, hip[1] + 5.0), (hip[0] + 1.0, hip[1] + 7.0),
+           (hip[0] - 0.5, hip[1] + 5.0), (hip[0] - 2.5, hip[1] + 6.5), (hip[0] - 4.0, hip[1] + 4.5)]
+    pic.poly([T(q) for q in pts], TABARD)
+    # Breastplate and the faulds below it.
+    pic.tube([T(hip), T(neck)], 9.0, 9.6, PLATE, bias=0.05)
+    pic.tube([T((hip[0] - 3.8, hip[1] - 1.0)), T((hip[0] + 4.4, hip[1] - 1.2))], 3.0, 3.0, DARKPLATE)
+    # Gold trim down the centre ridge.
+    pic.line(T((neck[0] + 2.2, neck[1] + 1.5)), T((hip[0] + 2.6, hip[1] - 2.6)), TRIM.r[3])
+    # The heart behind its grille, beating.
+    beat = p.get("heart", 1.0)
+    c = T((neck[0] + 1.5, neck[1] + 4.5))
+    pic.blob(c[0], c[1], 2.4, 2.2, DARKPLATE, sep=True)
+    if beat > 0:
+        glow = HEART if beat < 1.3 else HEART_HI
+        for dx, dy in ((0, 0), (-1, 0), (0, -1), (-1, -1), (1, 0), (0, 1)):
+            pic.glow(c[0] + dx, c[1] + dy, glow if (dx, dy) != (0, 0) or beat < 1.3 else HEART_HI)
+        pic.glow(c[0] - 0.5, c[1] - 1.5, TRIM.r[2])
+        pic.glow(c[0] + 0.5, c[1] + 1.5, TRIM.r[2])
+    # Pauldron on the near shoulder.
+    sh = T((L["sh_n"][0] - 0.5, L["sh_n"][1] + 0.5))
+    pic.blob(sh[0], sh[1], 3.6, 2.8, PLATE, bias=0.1)
+    pic.px(sh[0] - 1, sh[1] - 2, TRIM.r[3])
 
 
-def _march():
-    out = []
-    for i in range(8):
-        a = i / 8 * math.tau
-        out.append(pose(by=-abs(math.sin(a)) * 1.2, step=(math.sin(a) * 5, max(0, math.cos(a)) * 2.5), lean=0.6, beat=0.9 if i % 4 == 0 else 0.3, cape=math.sin(a)))
-    return out
+def _head(ctx):
+    pic, L, T, p, s = ctx["pic"], ctx["L"], ctx["T"], ctx["p"], ctx["spec"]
+    h, r = L["head"], s["head_r"]
+    # The horsehair crest sweeping back.
+    sway = math.sin(p.get("t", 0) * math.tau) * 0.8
+    crest = [(h[0] + r * 0.2, h[1] - r * 1.0), (h[0] - r * 0.8, h[1] - r * 1.25), (h[0] - r * 1.8 - sway, h[1] - r * 0.4), (h[0] - r * 2.1 - sway, h[1] + r * 0.6)]
+    pic.tube([T(q) for q in crest], 2.8, 1.4, CREST)
+    c = T(h)
+    pic.blob(c[0], c[1], r * 0.95, r * 1.1, PLATE, bias=0.1)
+    # Face plate and the visor slit with the heart's light leaking out.
+    f = [(h[0] + r * 0.15, h[1] - r * 0.7), (h[0] + r * 0.9, h[1] - r * 0.55), (h[0] + r * 0.95, h[1] + r * 0.85), (h[0] + r * 0.2, h[1] + r * 1.0)]
+    pic.poly([T(q) for q in f], DARKPLATE, bias=0.25)
+    s0, s1 = T((h[0] + r * 0.2, h[1] - r * 0.1)), T((h[0] + r * 0.9, h[1] - r * 0.1))
+    pic.line(s0, s1, SLIT)
+    if p.get("heart", 1.0) > 0:
+        pic.glow(*T((h[0] + r * 0.6, h[1] - r * 0.1)), HEART)
+    for k in range(2):
+        q = T((h[0] + r * 0.6, h[1] + r * (0.35 + k * 0.3)))
+        pic.px(q[0], q[1], DARKPLATE.r[1])
+    pic.line(T((h[0] - r * 0.2, h[1] - r * 0.9)), T((h[0] + r * 0.3, h[1] + r * 0.9)), TRIM.r[2])
 
 
-# sword: an angle in turns for the blade; the grip sits where the hands
-# are, which follows the swing.
-ANIMS = {
-    "idle": [pose(beat=b, cape=b * 0.5) for b in (0.3, 1.0, 0.5, 0.8)],
-    "walk": _march(),
-    "windup": [pose(sword=-0.05 - k * 0.07, lean=-k * 0.3, beat=0.5 + k * 0.1, step=(-k * 0.6, 0)) for k in range(6)],
-    "lunge": [pose(sword=-0.4, cut=1, lean=1, beat=1.0, step=(3, 0)), pose(sword=-0.15, cut=2, lean=3, bx=2, beat=1.0, step=(5, 0)),
-              pose(sword=0.15, cut=2, lean=4, bx=3, beat=1.0, step=(6, 0)), pose(sword=0.0, cut=3, lean=5, bx=6, beat=1.0, step=(9, 0)),
-              pose(sword=0.05, lean=3, bx=5, step=(6, 0)), pose(sword=0.1, lean=1, bx=2)],
-    "hurt": [pose(flare=1.0, bx=-3, lean=-2, beat=1.0), pose(flare=0.5, bx=-2, lean=-1), pose(flare=0.1, bx=-1)],
-    "death": [pose(flare=1.0, lean=-2, beat=1.0), pose(kneel=0.4, light=0.8, sword=0.22), pose(kneel=0.8, light=0.6, sword=0.25), pose(kneel=1.0, light=0.45, sword=0.25, head=2),
-              pose(kneel=1.0, light=0.3, sword=0.25, head=3), pose(kneel=1.0, light=0.15, sword=0.25, head=4, lean=4), pose(fall=1.0, light=0.0), pose(fall=1.0, light=0.0)],
-    "rest": [pose(kneel=1.0, sword=0.25, head=1.5, beat=b) for b in (0.2, 0.5, 0.3, 0.5)],
-    "scratch": [pose(head=-1.5), pose(head=1.5), pose(head=-1.5), pose()],
-    "stretch": [pose(), pose(sword=-0.3, lean=-1), pose(sword=-0.45, lean=-1.5, beat=1.0), pose()],
-}
+def _sword(ctx):
+    """A long greatsword held in both hands: grip, crossguard, blade."""
+    pic, J, T, p = ctx["pic"], ctx["J"], ctx["T"], ctx["p"]
+    g = J["hand_n"]
+    a = math.radians(p["swing"]) - T.angle
+    ux, uy = math.cos(a), math.sin(a)
+    nx, ny = -uy, ux
+    pommel = (g[0] - ux * 4.5, g[1] - uy * 4.5)
+    guard = (g[0] + ux * 2.0, g[1] + uy * 2.0)
+    tip = (g[0] + ux * 24.0, g[1] + uy * 24.0)
+    pic.tube([pommel, guard], 1.8, 1.8, GRIP)
+    pic.blob(pommel[0], pommel[1], 1.3, 1.3, TRIM)
+    pic.tube([(guard[0] - nx * 3.5, guard[1] - ny * 3.5), (guard[0] + nx * 3.5, guard[1] + ny * 3.5)], 1.8, 1.8, TRIM)
+    base = (guard[0] + ux * 1.0, guard[1] + uy * 1.0)
+    pic.poly([(base[0] - nx * 1.6, base[1] - ny * 1.6), (base[0] + nx * 1.6, base[1] + ny * 1.6),
+              (tip[0] - ux * 3 + nx * 1.3, tip[1] - uy * 3 + ny * 1.3), tip, (tip[0] - ux * 3 - nx * 1.3, tip[1] - uy * 3 - ny * 1.3)], STEEL, bias=0.1)
+    pic.line((base[0] + ux, base[1] + uy), (tip[0] - ux * 4, tip[1] - uy * 4), STEEL.r[2])
+    if p.get("trail"):
+        sweep = math.radians(p["trail"])
+        for k in range(9):
+            t = k / 8
+            ang = a - sweep * (1 - t)
+            q = (g[0] + math.cos(ang) * 20, g[1] + math.sin(ang) * 20)
+            pic.glow(q[0], q[1], P.H("ffd0c8") if k % 2 else HEART)
 
 
-def _limb(cv, a, b, r1, r2, tones, seam=None):
-    shape = capsule(a[0], a[1], b[0], b[1], r1, r2)
-    cv.paint(shape, tones, seam=seam, only=cv.body if seam else None)
+def _foot(ctx, ft, near):
+    pic, T, L = ctx["pic"], ctx["T"], ctx["L"]
+    lf = L["foot_n" if near else "foot_f"]
+    m = DARKPLATE if near else P.far(DARKPLATE)
+    pic.tube([ft, T((lf[0] + 2.8, lf[1] - 0.3))], 3.0, 2.4, m)
+
+
+SPEC = dict(leg=13.0, torso_len=12.5, head_r=4.4, arm=13.0, arm_w=3.0, leg_w=3.4, head_fwd=1.5, head_up=1.0, stride=3.2, shadow=12, sh_x=1.0,
+            sh_y=2.2, skin=PLATE, arm_mat=PLATE, leg_mat=PLATE, hand_mat=DARKPLATE, torso=_torso, head_draw=_head, foot=_foot, near_gear=_sword,
+            fall_dir=-1, lie=4.0)
+
+
+def _anims():
+    a = B.standard_anims()
+    for row, frames in a.items():
+        for k, f in enumerate(frames):
+            f["t"] = k / len(frames)
+            f["heart"] = 1.0 + (0.5 if k % 4 == 0 else 0.0)
+            f["far_hand"] = (f["hand"][0] - 0.5, f["hand"][1] + 1.0)
+    # On the shoulder at rest and walking.
+    for row in ("idle", "walk", "rest", "scratch", "stretch"):
+        for f in a[row]:
+            f["swing"] = -145
+            f["hand"] = (4.0, 6.0)
+            f["far_hand"] = (5.5, 6.5)
+    for f in a["walk"]:
+        f["walk"] = 0.9
+    # Drawn back low behind, ready.
+    a["windup"] = [dict(f, swing=-145 + k * 50, hand=(3 - k * 1.2, 6 - k * 0.2), far_hand=(4 - k * 1.2, 6.5 - k * 0.2), crouch=k * 0.4, lean=-k * 0.4)
+                   for k, f in enumerate(a["windup"])]
+    # The combo: rising cut, downward chop, lunging thrust.
+    combo = [(40, (8, 6), 0, 0, 0), (-75, (6, -4), 120, 1, 1), (-110, (5, -6), 0, 0, 1), (35, (9, 7), 140, 2.5, 2), (-5, (12, 2), 0, 4, 6),
+             (-30, (7, 4), 0, 1, 2)]
+    a["lunge"] = [dict(f, swing=sw, hand=h, far_hand=(h[0] - 1, h[1] + 0.5), trail=tr, lean=ln, bx=bx, stance=2) for f, (sw, h, tr, ln, bx) in
+                  zip(a["lunge"], combo)]
+    a["hurt"] = [dict(f, swing=-120, hand=(3, 4), far_hand=(4, 5), heart=1.6 - k * 0.2) for k, f in enumerate(a["hurt"])]
+    # Kneeling on its sword, then falling as the light goes out.
+    death = []
+    for k in range(8):
+        kn = min(1.0, k / 2)
+        fall = max(0.0, (k - 4) / 3)
+        death.append(B.pose(kneel=kn, swing=88, hand=(7, 6 + kn * 2), far_hand=(6.5, 6.5 + kn * 2), lean=1 + kn, eye=0.0, fall=fall,
+                            heart=max(0.0, 1.0 - k / 5)))
+    a["death"] = death
+    a["rest"] = [dict(f, kneel=1.0, sit=0.0, swing=88, hand=(7, 8), far_hand=(6.5, 8.5), lean=1.5) for f in a["rest"]]
+    return a
+
+
+ANIMS = _anims()
 
 
 def draw(p):
-    cv = K.Canvas()
-    G = K.GROUND
-    cx = 58 + p["bx"]
-    fall = p["fall"]
-    cv.shadow(cx + 2, 18 + fall * 10, alpha=75)
-    light = p["light"]
-    glow = HEART[1] if light > 0.5 else HEART[2] if light > 0.2 else HEART[4]
-    if fall >= 1.0:
-        cv.paint(union(capsule(cx - 22, G - 4, cx + 6, G - 5, 5, 6.5), ellipse(cx + 12, G - 5, 5.5, 4.5)), PLATE)
-        cv.paint(capsule(cx + 12, G - 8, cx + 22, G - 10, 1.6, 1.0), CREST)
-        cv.paint(polygon([(cx - 30, G - 1), (cx + 30, G - 2), (cx + 32, G - 1), (cx - 30, G)]), STEEL)
-        cv.paint(ellipse(cx - 8, G - 8, 3, 2.5), [HEART[4]] * 5)
-        cv.outline(OUT)
-        return cv.image()
-    kneel = p["kneel"] + fall
-    lean = p["lean"] + fall * 12
-    hip = (cx, G - 22 * S + p["by"] + kneel * 8)
-    sh = (cx + 2 + lean, hip[1] - 16 * S + fall * 6)
-    head = (sh[0] + 2 + p["head"] * 0.4, sh[1] - 8 + p["head"] * 0.6)
-    sx, up = p["step"]
-    # The ragged tabard's back hanging behind.
-    cv.paint(polygon([(hip[0] - 6, hip[1] - 4), (hip[0] + 2, hip[1] - 4), (hip[0] - 2, hip[1] + 12), (hip[0] - 6 - p["cape"], hip[1] + 14), (hip[0] - 9 - p["cape"] * 1.5, hip[1] + 10)]), CLOTH)
-
-    def leg(far, s, lift):
-        tones = FAR if far else PLATE
-        h = (hip[0] + (-2 if far else 2), hip[1])
-        if kneel > 0.5:
-            knee = (h[0] + (7 if not far else -3), G - 3)
-            foot = (h[0] - (6 if not far else 9), G - 1.5)
-        else:
-            foot = (h[0] + s + 1, G - 1 - lift)
-            knee = K.ik(h, foot, 10, 10, -1)
-        _limb(cv, h, knee, 3.6, 3.0, tones, seam=None if far else tones[4])
-        cv.paint(ellipse(knee[0] + 0.5, knee[1], 3, 2.8), TRIM if not far else K.darker(TRIM, 0.7))
-        _limb(cv, knee, foot, 3.0, 2.6, tones)
-        cv.paint(capsule(foot[0] - 1, foot[1] - 1, foot[0] + 4, foot[1] - 0.5, 2, 1.6), tones)
-        cv.put(knee[0], knee[1] + 3, glow, glow=light > 0.3)
-
-    leg(True, -sx, max(0, -up))
-    # The sword: the grip in both hands, the blade at the swing's angle.
-    ang = (p["sword"] - 0.1) * math.tau
-    if p["cut"] == 3:
-        ang = 0.0
-    if kneel > 0.5 and fall < 0.5:
-        ang = math.pi / 2 * 0.95
-    grip = (sh[0] + 6 + math.cos(ang) * 4, sh[1] + 6 + math.sin(ang) * 4)
-    if p["cut"] == 3:
-        grip = (sh[0] + 10, sh[1] + 4)
-    if kneel > 0.5 and fall < 0.5:
-        grip = (sh[0] + 8, hip[1] - 2)
-    L = min(32, (K.GROUND - 1 - grip[1]) / max(0.2, math.sin(ang))) if math.sin(ang) > 0.2 else 32
-    tip = (grip[0] + math.cos(ang) * L, grip[1] + math.sin(ang) * L)
-    pommel = (grip[0] - math.cos(ang) * 6, grip[1] - math.sin(ang) * 6)
-    blade = polygon([(grip[0] - math.sin(ang) * 2, grip[1] + math.cos(ang) * 2), (tip[0], tip[1]), (grip[0] + math.sin(ang) * 2, grip[1] - math.cos(ang) * 2)], nx=-0.3, ny=-0.4)
-    cv.paint(blade, STEEL)
-    cv.line(grip, (K.lerp(grip[0], tip[0], 0.85), K.lerp(grip[1], tip[1], 0.85)), STEEL[3])
-    cv.paint(capsule(grip[0] - math.sin(ang) * 5, grip[1] + math.cos(ang) * 5, grip[0] + math.sin(ang) * 5, grip[1] - math.cos(ang) * 5, 1.4, 1.4), TRIM)
-    cv.paint(capsule(grip[0], grip[1], pommel[0], pommel[1], 1.2, 1.2), CLOTH)
-    cv.paint(ellipse(pommel[0], pommel[1], 2, 2), TRIM)
-    # Far arm on the grip.
-    fs = (sh[0] - 4, sh[1] + 2)
-    fe = K.ik(fs, grip, 8, 8, 1)
-    _limb(cv, fs, fe, 3.2, 2.8, FAR)
-    _limb(cv, fe, grip, 2.8, 2.6, FAR)
-    # The body: plate cuirass with the heart behind its grille.
-    body = union(ellipse(hip[0], hip[1] - 3, 7, 5), capsule(hip[0], hip[1] - 4, sh[0], sh[1] + 3, 6.5, 8), ellipse(sh[0], sh[1] + 2, 9.5, 5.5))
-    cv.paint(body, PLATE)
-    cv.body = body[0].copy()
-    cv.line((sh[0] - 6, sh[1] + 9), (sh[0] + 6, sh[1] + 9.5), PLATE[4])
-    cv.line((hip[0] - 6, hip[1] - 5), (hip[0] + 6, hip[1] - 4.5), TRIM[2])
-    hc = (sh[0] + 1, sh[1] + 4)
-    b = p["beat"] + p["flare"]
-    cv.flat(ellipse(hc[0], hc[1], 3 + b * 0.8, 3 + b * 0.8)[0], glow, glow=light > 0.3)
-    if light > 0.3:
-        cv.flat(ellipse(hc[0] - 0.6, hc[1] - 0.6, 1.2 + b * 0.4, 1.2 + b * 0.4)[0], HEART[0], glow=True)
-    for k in range(-2, 3):
-        cv.line((hc[0] + k * 1.5, hc[1] - 4), (hc[0] + k * 1.5, hc[1] + 4), TRIM[3])
-    # Joints leaking red light.
-    for (x, y) in ((sh[0] - 7, sh[1] + 2), (sh[0] + 8, sh[1] + 2), (hip[0] - 6, hip[1] - 2), (hip[0] + 6, hip[1] - 2)):
-        cv.put(x, y, glow, glow=light > 0.3)
-    # The tabard's front, ragged.
-    cv.paint(polygon([(hip[0] - 4, hip[1] - 3), (hip[0] + 5, hip[1] - 3), (hip[0] + 6 + p["cape"] * 0.5, hip[1] + 11), (hip[0] + 2, hip[1] + 9), (hip[0] - 1, hip[1] + 12),
-                      (hip[0] - 4, hip[1] + 9)]), CLOTH)
-    cv.paint(ellipse(hip[0] + 1, hip[1] + 3, 1.8, 1.6), [HEART[3]] * 5)
-    # Pauldrons and the helm: a closed great helm, a slit, a red crest.
-    cv.paint(ellipse(sh[0] - 6, sh[1] + 0.5, 4.5, 3.5), PLATE, seam=PLATE[4], only=cv.body)
-    hm = union(ellipse(head[0], head[1], 5, 5.5), polygon([(head[0] - 5, head[1] + 2), (head[0] + 5.5, head[1] + 1), (head[0] + 4.5, head[1] + 5.5), (head[0] - 4, head[1] + 5.5)]))
-    cv.paint(hm, PLATE)
-    cv.line((head[0] - 1, head[1] + 0.5), (head[0] + 5, head[1]), C("100406"))
-    if light > 0.3:
-        cv.put(head[0] + 3, head[1] + 0.3, HEART[1], glow=True)
-    cv.line((head[0], head[1] - 5), (head[0], head[1] + 5), TRIM[2])
-    crest = [(head[0] - 1, head[1] - 5)]
-    for k in range(1, 6):
-        t = k / 5
-        crest.append((head[0] - 1 - t * 10, head[1] - 6 + t * 7 + math.sin(t * 3 + p["cape"]) * 1.5))
-    for j, (a, b_) in enumerate(zip(crest, crest[1:])):
-        cv.paint(capsule(a[0], a[1], b_[0], b_[1], 2.2 - j * 0.3, 1.8 - j * 0.3), CREST)
-    leg(False, sx, up)
-    # Near arm on the grip, over the body.
-    ns = (sh[0] + 4, sh[1] + 2)
-    ne = K.ik(ns, (grip[0] + math.cos(ang) * 2, grip[1] + math.sin(ang) * 2), 8, 8, 1)
-    _limb(cv, ns, ne, 3.4, 3.0, PLATE, seam=PLATE[4])
-    _limb(cv, ne, (grip[0] + math.cos(ang) * 2, grip[1] + math.sin(ang) * 2), 3.0, 2.8, PLATE)
-    cv.paint(ellipse(ns[0], ns[1] - 0.5, 4.5, 3.5), PLATE)
-    cv.paint(ellipse(ne[0], ne[1], 2.4, 2.2), TRIM)
-    # The arcs of the combo.
-    if p["cut"]:
-        c0 = (sh[0] + 4, sh[1] + 6)
-        a0, a1 = {1: (1.4, -1.2), 2: (-1.3, 1.1), 3: (-0.1, 0.1)}[p["cut"]]
-        for k in range(72):
-            a = a0 + (a1 - a0) * k / 71
-            for w in range(3):
-                r = 34 - w
-                if p["cut"] == 3:
-                    x, y = c0[0] + 10 + k * 0.5, c0[1] - 2 + (w - 1)
-                else:
-                    x, y = c0[0] + math.cos(a) * r, c0[1] + math.sin(a) * r
-                xi, yi = int(x), int(y)
-                if 0 <= xi < K.F and 0 <= yi < K.F and cv.layer[yi, xi] < 0:
-                    cv.put(x, y, [C("ffffff"), HEART[0], HEART[1]][w], glow=True)
-    cv.outline(OUT)
-    cv.halo(HEART[2], alpha=int(60 * light), reach=1)
-    return cv.image()
+    return P.pad(B.draw(SPEC, p), SIZE)

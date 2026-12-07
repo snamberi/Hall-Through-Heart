@@ -4,145 +4,151 @@ points of light under the hood. Pale, spotted hands grip a crooked staff
 hung with a glass jar of glowing rot. It lifts the staff while a ball of
 green blight swells at its head, then casts it forward; struck, it reels;
 it dies sinking into an empty heap of robes that breathes out green mist.
+Seen as the world is (biped.py).
 """
 import math
 
-import monster_kit as K
-from monster_kit import C, ramp, ellipse, capsule, polygon, union
+import monster_paint as P
+from monsters import biped as B
 
 SIZE = 96
-ROBE = ramp("8a7a6a", "6a5c4e", "4e4238", "362e28", "221c18")
-TRIM = C("6a9a3a")
-FAR = K.darker(ROBE, 0.74)
-STAIN = ramp("8a6a44", "6a4e30", "4c3820", "342614", "22180c")
-SKIN = ramp("c8c8a0", "a4a47c", "80805c", "5c5c40", "3c3c28")
-STAFF = ramp("7a5a3a", "5a4028", "402c1a", "2c1e12", "1c140a")
-ROT = ramp("e0ffa0", "a8f060", "6ac030", "3c8a1c", "1e5a0e")
-ROPE = C("b49a6a")
-OUT = C("0e120a")
+G = P.GROUND
+ROBE = P.ramp("7a8458", "545c3a", "363c26")
+STAIN = P.ramp("7a6448", "584630", "3a2e20")
+ROPE = P.ramp("c4ac78", "947c50", "665434")
+HAND = P.ramp("e0dcc4", "b8b294", "848066")
+WOOD = P.ramp("8a7050", "604c34", "3e3022")
+GLASS = P.ramp("d8f0d0", "a0c8a0", "6a8a6c")
+ROT = P.H("b4ff5a")
+ROT_DIM = P.H("6ac83a")
+VOID = P.H("141410")
 
 
-def pose(**kw):
-    p = dict(bx=0.0, by=0.0, lean=0.0, sway=0.0, staff_up=0.0, orb=0.0, cast=0.0, eye=1.0, reel=0.0, sink=0.0, hand_out=0.0)
-    p.update(kw)
-    return p
+def _skirt(ctx):
+    pic, L, T, p = ctx["pic"], ctx["L"], ctx["T"], ctx["p"]
+    h = L["hip"]
+    sway = math.sin(p.get("t", 0) * math.tau) * 1.2 * p["walk"]
+    top = h[1] - 2.0
+    pts = [(h[0] - 3.5, top), (h[0] + 3.5, top), (h[0] + 5.5 + sway, G - 0.5), (h[0] + 3.5 + sway, G + 0.5), (h[0] + 1.5, G - 0.5),
+           (h[0] - 0.5 + sway * 0.5, G + 0.5), (h[0] - 3.0, G - 0.5), (h[0] - 5.0 + sway * 0.3, G + 0.5), (h[0] - 6.0, G - 1.0)]
+    pic.poly([T(q) for q in pts], ROBE)
+    # Stains creeping up from the hem.
+    st = [(h[0] - 4.5, G - 1.0), (h[0] - 3.0, G - 5.0), (h[0] - 1.0, G - 3.0), (h[0] + 1.0, G - 6.0), (h[0] + 3.0, G - 2.5), (h[0] + 4.5 + sway, G - 1.0)]
+    pic.poly([T(q) for q in st], STAIN, sep=False)
+    pic.tube([T((h[0] - 3.8, top + 0.5)), T((h[0] + 3.8, top + 0.2))], 1.6, 1.6, ROPE)
+    pic.tube([T((h[0] + 2.0, top + 0.8)), T((h[0] + 2.6, top + 5.0))], 1.2, 1.0, ROPE)
 
 
-ANIMS = {
-    "idle": [pose(sway=s) for s in (0, 0.5, 1, 0.5)],
-    "walk": [pose(sway=math.sin(k / 8 * math.tau) * 1.5, by=-abs(math.sin(k / 8 * math.tau)) * 0.8, lean=0.6) for k in range(8)],
-    "windup": [pose(staff_up=k / 5, orb=k / 5, lean=-k * 0.25, hand_out=k / 5) for k in range(6)],
-    "lunge": [pose(staff_up=0.6, cast=0.3, lean=1.5, hand_out=1), pose(staff_up=0.3, cast=0.65, lean=2, hand_out=1), pose(staff_up=0.1, cast=1.0, lean=1.5, hand_out=0.6),
-              pose(lean=0.8, hand_out=0.3), pose(lean=0.3), pose()],
-    "hurt": [pose(reel=1.0, bx=-3, eye=0.0), pose(reel=0.5, bx=-2, eye=0.0), pose(reel=0.1, bx=-1)],
-    "death": [pose(reel=1.0, eye=0.0), pose(reel=0.5, sink=0.2, eye=0.0), pose(sink=0.4, eye=0.0), pose(sink=0.6, eye=0.0), pose(sink=0.8, eye=0.0),
-              pose(sink=1.0, eye=0.0), pose(sink=1.0, eye=0.0, sway=1), pose(sink=1.0, eye=0.0, sway=2)],
-    "rest": [pose(by=3, lean=2, eye=0.4), pose(by=3, lean=2.2, eye=0.4), pose(by=3, lean=2.4, eye=0.1), pose(by=3, lean=2.2, eye=0.4)],
-    "scratch": [pose(lean=1), pose(lean=-1), pose(lean=1), pose()],
-    "stretch": [pose(), pose(staff_up=0.5, lean=-1), pose(staff_up=0.8, lean=-1.5, orb=0.3), pose()],
-}
+def _torso(ctx):
+    pic, L, T = ctx["pic"], ctx["L"], ctx["T"]
+    hip, neck = L["hip"], L["neck"]
+    pic.tube([T((hip[0], hip[1] - 2)), T(neck)], 6.4, 7.0, ROBE, bias=-0.05)
+
+
+def _head(ctx):
+    pic, L, T, p, s = ctx["pic"], ctx["L"], ctx["T"], ctx["p"], ctx["spec"]
+    h, r = L["head"], s["head_r"]
+    hood = [(h[0] - r * 1.1, h[1] + r * 0.9), (h[0] - r * 1.1, h[1] - r * 0.3), (h[0] - r * 0.2, h[1] - r * 1.1), (h[0] + r * 0.8, h[1] - r * 0.8),
+            (h[0] + r * 1.2, h[1] + r * 0.1), (h[0] + r * 0.9, h[1] + r * 1.0)]
+    pic.poly([T(q) for q in hood], ROBE, bias=0.1)
+    # The dark inside of the hood and two sickly lights.
+    inner = [(h[0] + r * 0.15, h[1] - r * 0.4), (h[0] + r * 0.95, h[1] - r * 0.15), (h[0] + r * 0.85, h[1] + r * 0.85), (h[0] + r * 0.2, h[1] + r * 0.7)]
+    pic.poly([T(q) for q in inner], P.ramp("3a3a2a", "24241a", "141410"), sep=False, lo=0, hi=1)
+    if p["eye"] > 0.5:
+        for dx in (0.4, 0.75):
+            pic.glow(*T((h[0] + r * dx, h[1] + r * 0.15)), ROT)
+
+
+def _staff(ctx):
+    """A crooked staff, the glass jar of rot swinging from its hook; the
+    blight swelling at its head or flung ahead."""
+    pic, J, T, p = ctx["pic"], ctx["J"], ctx["T"], ctx["p"]
+    g = J["hand_n"]
+    a = math.radians(p["swing"]) - T.angle
+    ux, uy = math.cos(a), math.sin(a)
+    nx, ny = -uy, ux
+    foot = (g[0] - ux * 9, g[1] - uy * 9)
+    bend = (g[0] + ux * 7 + nx * 1.0, g[1] + uy * 7 + ny * 1.0)
+    top = (g[0] + ux * 11 + nx * 3.0, g[1] + uy * 11 + ny * 3.0)
+    pic.bone([foot, g, bend, top], [1.6, 1.6, 1.5, 1.2], WOOD)
+    jar = (top[0] + 1.5, top[1] + 4.0)
+    pic.line(top, (jar[0], jar[1] - 2.2), ROPE.r[1], solid_only=False)
+    pic.blob(jar[0], jar[1], 1.8, 2.2, GLASS, sep=True)
+    pic.glow(jar[0], jar[1] + 0.5, ROT_DIM)
+    pic.glow(jar[0] - 0.5, jar[1] + 1.2, ROT)
+    pic.blob(g[0], g[1], 1.6, 1.5, HAND, sep=True)
+    pic.px(g[0] + 0.5, g[1] - 0.5, STAIN.r[1])
+    ball = p.get("ball", 0)
+    if ball and not p.get("cast"):
+        r = 1.2 + ball * 2.4
+        for dx in range(-4, 5):
+            for dy in range(-4, 5):
+                d = dx * dx + dy * dy
+                if d <= r * r:
+                    pic.glow(top[0] + dx, top[1] - r + dy, ROT if d <= (r * 0.5) ** 2 else ROT_DIM)
+    if p.get("cast"):
+        x = top[0] + 4 + p["cast"] * 20
+        y = top[1] + p["cast"] * 4
+        if x + 4 < P.F - 2:
+            for dx in range(-3, 4):
+                for dy in range(-3, 4):
+                    d = dx * dx + dy * dy
+                    if d <= 7:
+                        pic.glow(x + dx, y + dy, ROT if d <= 2 else ROT_DIM)
+            for k in range(4):
+                pic.glow(x - 5 - k * 2, y + (k % 2) - 1, ROT_DIM)
+
+
+def _foot(ctx, ft, near):
+    pass
+
+
+SPEC = dict(leg=10.5, torso_len=10.0, head_r=4.6, arm=11.0, arm_w=2.4, leg_w=2.0, head_fwd=2.2, head_up=1.0, stride=2.2, shadow=9, sh_x=1.0,
+            sh_y=2.0, skin=HAND, arm_mat=ROBE, leg_mat=ROBE, hand_mat=HAND, torso=_torso, head_draw=_head, foot=_foot, over_legs=_skirt,
+            near_gear=_staff, fall_dir=-1, lie=3.0, arm_swing=0.3)
+
+
+def _heap(p):
+    """An empty heap of robes breathing out green mist."""
+    pic = P.Pic()
+    k = p["heap"]
+    cx = 47
+    pic.shadow(cx, 12, alpha=55)
+    pic.blob(cx, G - 3 - (1 - k) * 4, 10, 3.2 + (1 - k) * 4, ROBE, bias=0.1)
+    pic.blob(cx + 6, G - 4.5 - (1 - k) * 5, 3.5, 3.0, ROBE, sep=True)
+    pic.blob(cx - 3, G - 2, 5, 1.6, STAIN, sep=False)
+    pic.tube([(cx - 14, G - 1.5), (cx + 2, G - 3)], 1.6, 1.4, WOOD)
+    for j in range(7):
+        ang = j * 0.9 + k * 2
+        d = 3 + k * 8 + (j % 3)
+        pic.glow(cx + math.cos(ang) * d, G - 8 - k * 6 - (j % 4) * 2, ROT_DIM if j % 2 else P.H("8ae05a"))
+    return pic.finish()
+
+
+def _anims():
+    a = B.standard_anims()
+    for row, frames in a.items():
+        for k, f in enumerate(frames):
+            f["t"] = k / len(frames)
+            f["swing"] = -82
+            f["hand"] = (5.0, 6.0)
+            f["far_hand"] = (2.0, 8.0)
+            f["lean"] = f.get("lean", 0) + 1.5
+    for f in a["walk"]:
+        f["walk"] = 0.6
+    a["windup"] = [dict(f, swing=-82 - k * 4, hand=(4 - k * 0.2, 5 - k * 1.6), ball=k / 5, lean=1.0 - k * 0.3) for k, f in enumerate(a["windup"])]
+    a["lunge"] = [dict(f, swing=-40 + k * 6, hand=(9, 1 + k), cast=c, lean=2.5, stance=1) for k, (f, c) in enumerate(zip(a["lunge"], (0.15, 0.5, 0.9, 0, 0, 0)))]
+    death = [dict(a["death"][0], lean=-1), dict(a["death"][1], fall=0, crouch=2), dict(a["death"][2], fall=0, crouch=5, lean=2)]
+    death += [B.pose(heap=v) for v in (0.0, 0.3, 0.6, 0.85, 1.0)]
+    a["death"] = death
+    a["rest"] = [dict(f, sit=0.0, crouch=1.0, eye=(1.0 if k < 2 else 0.0)) for k, f in enumerate(a["rest"])]
+    return a
+
+
+ANIMS = _anims()
 
 
 def draw(p):
-    cv = K.Canvas()
-    G = K.GROUND
-    cx = 44 + p["bx"] - p["reel"] * 2
-    sink = p["sink"]
-    cv.shadow(cx + 1, 12 + sink * 4, alpha=65)
-    lean = p["lean"] - p["reel"] * 2
-    h = 30 * (1 - sink * 0.8)
-    top = G - h + p["by"]
-    sway = p["sway"]
-    # Far hand on the staff, the staff behind the robe.
-    up = p["staff_up"]
-    staff_x = cx + 13 + up * 2 - p["reel"] * 2
-    staff_top = (staff_x - 1 + up * 1, G - 30 - up * 8)
-    if sink >= 0.5:
-        # An empty heap of robes, the hood fallen on top, the staff beside.
-        cv.paint(capsule(cx - 14, G - 1, cx + 16, G - 3, 1.1, 1.0), STAFF)
-        heap = union(ellipse(cx, G - 4, 12, 5), ellipse(cx - 4, G - 6, 7, 4))
-        cv.paint(heap, ROBE)
-        cv.paint(union(ellipse(cx + 7, G - 7, 4.5, 3.5), polygon([(cx + 4, G - 9), (cx - 1, G - 7), (cx + 4, G - 5)])), ROBE)
-        cv.line((cx - 10, G - 1), (cx + 10, G - 1), TRIM)
-        for k in range(6):
-            x = cx - 6 + k * 2.5 + math.sin(k + sway) * 1.5
-            y = G - 8 - (k * 3 + sink * 8) % 14
-            cv.put(x, y, ROT[2][:3] + (150,))
-        cv.outline(OUT)
-        return cv.image()
-    # The robe: narrow at the shoulders, belling to a frayed hem.
-    sh = (cx + 1 + lean, top + 9)
-    hem_l, hem_r = cx - 10 - sway * 0.5, cx + 9 + sway * 0.5
-    robe_pts = [(sh[0] - 5, sh[1]), (sh[0] + 5, sh[1]), (hem_r, G - 1)]
-    for k in range(7):
-        x = K.lerp(hem_r, hem_l, k / 6)
-        robe_pts.append((x, G - 1 + (2 if k % 2 else 0) - (0 if k % 2 else 1)))
-    robe_pts.append((hem_l, G - 1))
-    robe = polygon(robe_pts, nx=-0.2)
-    cv.paint(union(robe, ellipse(sh[0], sh[1] + 1, 6, 4)), ROBE, bands=(0.9, 0.6, 0.15, -0.35))
-    cv.body = robe[0].copy()
-    for k in range(len(robe_pts) - 3):
-        a, b = robe_pts[2 + k], robe_pts[3 + k]
-        cv.line((a[0], a[1] - 1), (b[0], b[1] - 1), TRIM)
-    cv.line((sh[0] - 5, sh[1]), (hem_l + 1, G - 3), TRIM)
-    # Folds and stains on the robe; a rope belt.
-    for k, dx in enumerate((-4, 0, 4)):
-        cv.line((sh[0] + dx * 0.4, sh[1] + 4), (cx + dx * 1.6 + sway * 0.3, G - 3), ROBE[3] if k else ROBE[2])
-    for (dx, dy) in ((-6, -4), (-5, -3), (3, -6), (4, -5), (-2, -8)):
-        x, y = cx + dx, G + dy
-        if 0 <= int(y) < K.F and cv.body[int(y), int(x)]:
-            cv.put(x, y, STAIN[2])
-    belt_y = sh[1] + 9
-    cv.line((sh[0] - 5, belt_y), (sh[0] + 6, belt_y + 0.5), ROPE)
-    cv.line((sh[0] + 3, belt_y + 1), (sh[0] + 2, belt_y + 6), ROPE)
-    if sink < 0.5:
-        cv.paint(capsule(staff_x, G - 1, staff_top[0], staff_top[1], 1.1, 1.0), STAFF)
-        # The crook at its head and the jar hanging from it.
-        hook = [(staff_top[0], staff_top[1]), (staff_top[0] - 2, staff_top[1] - 3), (staff_top[0] - 5, staff_top[1] - 3), (staff_top[0] - 6, staff_top[1] - 1)]
-        for a, b in zip(hook, hook[1:]):
-            cv.paint(capsule(a[0], a[1], b[0], b[1], 1.0, 1.0), STAFF)
-        jar = (staff_top[0] - 6, staff_top[1] + 3 + math.sin(sway) * 0.5)
-        cv.line((jar[0], staff_top[1] - 1), (jar[0], jar[1] - 2), ROPE)
-        cv.paint(ellipse(jar[0], jar[1], 2.2, 2.6), [C("c8e8d0"), C("a0c8b0"), C("789c88"), C("506c5c"), C("304440")])
-        cv.flat(ellipse(jar[0], jar[1] + 0.5, 1.3, 1.6)[0], ROT[1], glow=True)
-    # The hood: deep, its point drooping back, the face lost in shadow.
-    hd = (sh[0] + 2 + lean * 0.3, sh[1] - 5)
-    hood = union(ellipse(hd[0], hd[1], 5.5, 5.5), polygon([(hd[0] - 4, hd[1] - 3), (hd[0] - 9, hd[1] + 1), (hd[0] - 4, hd[1] + 2)]))
-    cv.paint(hood, ROBE)
-    cv.flat(ellipse(hd[0] + 2.2, hd[1] + 0.8, 3, 3.5)[0], C("0a0c08"))
-    if p["eye"] > 0.3:
-        for dx in (1.2, 3.4):
-            cv.put(hd[0] + dx, hd[1] + 0.3, ROT[1], glow=True)
-    # Near arm: the sleeve out to a pale spotted hand on the staff, or
-    # thrust forward as it casts.
-    out = p["hand_out"]
-    hand = (staff_x - 0.5, G - 18 - up * 6) if out < 0.5 else (sh[0] + 9 + out * 2, sh[1] + 3 - out * 2)
-    s = (sh[0] + 1, sh[1] + 2)
-    cv.paint(union(capsule(s[0], s[1], hand[0] - 1.5, hand[1], 2.6, 2.2), ellipse(hand[0] - 2, hand[1] + 0.5, 2.6, 2.4)), ROBE, seam=ROBE[4], only=cv.body)
-    cv.paint(ellipse(hand[0], hand[1], 1.6, 1.5), SKIN)
-    cv.put(hand[0] + 0.5, hand[1] - 0.5, C("6a7a40"))
-    # The blight gathering, then cast.
-    if p["orb"] > 0:
-        r = 1 + p["orb"] * 3
-        o = (staff_top[0] - 2, staff_top[1] - 4 - r)
-        cv.flat(ellipse(o[0], o[1], r, r)[0], ROT[2], glow=True)
-        cv.flat(ellipse(o[0] - r * 0.3, o[1] - r * 0.3, r * 0.5, r * 0.5)[0], ROT[0], glow=True)
-        for k in range(5):
-            a = k / 5 * math.tau + p["orb"] * 3
-            cv.put(o[0] + math.cos(a) * (r + 3), o[1] + math.sin(a) * (r + 3), ROT[1], glow=True)
-    if p["cast"] > 0:
-        bx = hand[0] + 3 + p["cast"] * 28
-        by = hand[1] - 1
-        cv.flat(ellipse(bx, by, 3.5, 3)[0], ROT[2], glow=True)
-        cv.flat(ellipse(bx + 0.5, by - 0.5, 1.8, 1.5)[0], ROT[0], glow=True)
-        for k in range(6):
-            cv.put(bx - 4 - k * 2, by + math.sin(k * 1.4) * 2, ROT[min(1 + k // 2, 4)], glow=True)
-    # Dying, a breath of green mist rises from the empty robes.
-    if sink > 0.5:
-        for k in range(6):
-            x = cx - 6 + k * 2.5 + math.sin(k + sway) * 1.5
-            y = G - 6 - (k * 3 + sink * 8) % 14
-            cv.put(x, y, ROT[2][:3] + (150,))
-    cv.outline(OUT)
-    cv.halo(ROT[3], alpha=70, reach=1)
-    return cv.image()
+    if "heap" in p:
+        return _heap(p)
+    return B.draw(SPEC, p)

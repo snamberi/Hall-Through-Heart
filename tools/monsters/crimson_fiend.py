@@ -4,175 +4,157 @@ white burning eyes and a lipless grin, a whip of a tail, and forearms that
 end not in hands but in long curved blades of bone. It hunches with its
 blades low, then whirls in a spinning slash, blades out, a ring of crimson
 light round it; struck, it snarls and staggers; it dies falling to its
-knees and pitching forward.
+knees and pitching forward. Seen as the world is (biped.py).
 """
 import math
 
-import monster_kit as K
-from monster_kit import C, ramp, ellipse, capsule, polygon, union
+import numpy as np
+from PIL import Image
+
+import monster_paint as P
+from monsters import biped as B
 
 SIZE = 96
-SKIN = ramp("f06a5a", "c8423c", "962a2c", "641a20", "3e0e14")
-FAR = K.darker(SKIN, 0.72)
-HORN = ramp("3a2a2a", "2a1e1e", "1e1414", "140c0c", "0c0808")
-BLADE = ramp("fff4e8", "e8d8c4", "c0aa90", "8e7a64", "5e5040")
-EYE = C("fff8f0")
-RING = [C("ffb0a0"), C("f05a50"), C("b02a30")]
-OUT = C("140406")
-LEATHER = ramp("6a4a3a", "4e3428", "38241c", "261812", "160e0a")
-# Limbs and body thickness: it read as a thin red stick beside the others.
-W = 1.35
+SKIN = P.ramp("e0504a", "a82c30", "6a1a22")
+BLADE = P.ramp("fff4e0", "dccab0", "9e8c74")
+HORN = P.ramp("d8c8b0", "8e7c6c", "4e3e3c")
+EYE = P.H("ffffff")
+RING = P.H("ff3a4a")
+RING_HI = P.H("ffb0b0")
+DARK = P.H("2a0c10")
 
 
-def pose(**kw):
-    p = dict(bx=0.0, by=0.0, lean=0.0, step=(0.0, 0.0), near=(9.0, 6.0), far=(7.0, 7.0), spin=-1.0, ring=0.0, kneel=0.0, fall=0.0, grin=0.5, tail=0.0, eye=1.0)
-    p.update(kw)
-    return p
+def _behind(ctx):
+    """The whip of a tail, curling behind."""
+    pic, L, T, p = ctx["pic"], ctx["L"], ctx["T"], ctx["p"]
+    h = L["hip"]
+    w = math.sin(p.get("t", 0) * math.tau) * 2.0
+    pts = [(h[0] - 2, h[1] + 1), (h[0] - 8, h[1] + 3 + w), (h[0] - 13, h[1] - 2 - w), (h[0] - 14, h[1] - 7 + w)]
+    pic.tube([T(q) for q in pts], 2.2, 1.0, P.far(SKIN))
+    tip = T(pts[-1])
+    pic.poly([(tip[0] - 1.5, tip[1] + 1), (tip[0], tip[1] - 3), (tip[0] + 1.5, tip[1] + 1)], HORN)
 
 
-def _stalk():
-    out = []
-    for i in range(8):
-        a = i / 8 * math.tau
-        out.append(pose(by=-abs(math.sin(a)) * 1.2, lean=1.5, step=(math.sin(a) * 5, max(0, math.cos(a)) * 2.5), tail=math.sin(a),
-                        near=(9 - math.sin(a) * 2, 6), far=(7 + math.sin(a) * 2, 7)))
-    return out
+def _torso(ctx):
+    pic, L, T = ctx["pic"], ctx["L"], ctx["T"]
+    hip, neck = L["hip"], L["neck"]
+    pic.tube([T(hip), T(neck)], 5.4, 7.2, SKIN, bias=0.05)
+    # Ridged muscles: darker lines across the chest and belly.
+    for k in range(3):
+        a = T((neck[0] + 0.5, neck[1] + 2.5 + k * 2.2))
+        b = T((neck[0] + 3.0 - k * 0.3, neck[1] + 3.0 + k * 2.2))
+        pic.line(a, b, SKIN.r[1])
+    pic.tube([T((hip[0] - 2.8, hip[1] + 0.3)), T((hip[0] + 3.0, hip[1] + 0.3))], 2.4, 2.4, HORN)
 
 
-ANIMS = {
-    "idle": [pose(tail=math.sin(k / 4 * math.tau), by=0.4 * (k % 2)) for k in range(4)],
-    "walk": _stalk(),
-    "windup": [pose(lean=2 + k * 0.4, by=k * 0.5, near=(5 - k * 1.2, 9), far=(3 - k * 1.0, 9), grin=0.5 + k * 0.1) for k in range(6)],
-    "lunge": [pose(spin=k / 6, ring=1.0, grin=1.0, by=1) for k in range(6)],
-    "hurt": [pose(lean=-2.5, bx=-3, grin=1.0, eye=0.0, near=(4, 2), far=(2, 3)), pose(lean=-1.5, bx=-2, grin=0.8), pose(lean=-0.5, bx=-1)],
-    "death": [pose(lean=-2.5, grin=1.0, eye=0.0), pose(kneel=0.4, eye=0.0), pose(kneel=0.8, eye=0.0, near=(6, 12), far=(5, 12)), pose(kneel=1.0, lean=3, eye=0.0, near=(8, 13), far=(7, 13)),
-              pose(fall=0.4, eye=0.0), pose(fall=0.8, eye=0.0), pose(fall=1.0, eye=0.0), pose(fall=1.0, eye=0.0)],
-    "rest": [pose(kneel=0.7, eye=0.5, near=(7, 12), far=(6, 12)) for _ in range(4)],
-    "scratch": [pose(near=(6, -4)), pose(near=(8, -2)), pose(near=(6, -4)), pose()],
-    "stretch": [pose(), pose(near=(4, -10), far=(-4, -10), lean=-1), pose(near=(4, -12), far=(-5, -12), lean=-1.5, grin=1.0), pose()],
-}
+def _head(ctx):
+    pic, L, T, p, s = ctx["pic"], ctx["L"], ctx["T"], ctx["p"], ctx["spec"]
+    h, r = L["head"], s["head_r"]
+    # Swept-back horns.
+    for k, (dx, ln) in enumerate(((-0.1, 0.9), (0.35, 1.0))):
+        base = (h[0] + r * dx, h[1] - r * 0.75)
+        pts = [base, (base[0] - r * 0.5 * ln, base[1] - r * 0.75 * ln), (base[0] - r * 1.4 * ln, base[1] - r * 0.95 * ln),
+               (base[0] - r * 1.9 * ln, base[1] - r * 0.6 * ln)]
+        pic.tube([T(q) for q in pts], 2.2, 0.7, HORN if k else P.far(HORN))
+    c = T(h)
+    pic.blob(c[0], c[1], r * 0.8, r * 0.95, SKIN, bias=0.1)
+    jaw = T((h[0] + r * 0.5, h[1] + r * 0.55))
+    pic.blob(jaw[0], jaw[1], r * 0.5, r * 0.4, SKIN, sep=False, lo=2)
+    # White burning eye under a heavy ridge; the lipless grin.
+    pic.line(T((h[0] + r * 0.05, h[1] - r * 0.4)), T((h[0] + r * 0.85, h[1] - r * 0.2)), SKIN.r[0])
+    e = T((h[0] + r * 0.5, h[1] - r * 0.1))
+    pic.px(e[0], e[1], DARK)
+    pic.px(e[0] + 1, e[1], DARK)
+    if p["eye"] > 0.5:
+        pic.glow(e[0], e[1], EYE)
+    g0, g1 = T((h[0] + r * 0.1, h[1] + r * 0.5)), T((h[0] + r * 1.0, h[1] + r * 0.45))
+    pic.line(g0, g1, DARK)
+    for k in range(3):
+        q = T((h[0] + r * (0.25 + k * 0.25), h[1] + r * 0.5 - 1))
+        pic.px(q[0], q[1], BLADE.r[3])
 
 
-def _blade(cv, el, hand, tones, out_dir=None):
-    ang = math.atan2(hand[1] - el[1], hand[0] - el[0]) if out_dir is None else out_dir
-    tip = (hand[0] + math.cos(ang) * 12, hand[1] + math.sin(ang) * 12)
-    curve = (hand[0] + math.cos(ang) * 7 - math.sin(ang) * 3, hand[1] + math.sin(ang) * 7 + math.cos(ang) * 3)
-    cv.paint(polygon([(hand[0] - math.sin(ang) * 1.6, hand[1] + math.cos(ang) * 1.6), curve, tip, (hand[0] + math.sin(ang) * 1.6, hand[1] - math.cos(ang) * 1.6)]), tones)
-    cv.line((hand[0], hand[1]), tip, tones[0])
+def _blade(ctx, near):
+    """The forearm runs on into a long curved bone blade."""
+    pic, J = ctx["pic"], ctx["J"]
+    el, hd = (J["el_n"], J["hand_n"]) if near else (J["el_f"], J["hand_f"])
+    ux, uy = hd[0] - el[0], hd[1] - el[1]
+    ln = max(1e-3, math.hypot(ux, uy))
+    ux, uy = ux / ln, uy / ln
+    nx, ny = -uy, ux
+    mid = (hd[0] + ux * 6 + nx * 1.5, hd[1] + uy * 6 + ny * 1.5)
+    tip = (hd[0] + ux * 11 + nx * 4.0, hd[1] + uy * 11 + ny * 4.0)
+    pic.tube([hd, mid, tip], 2.4, 0.8, BLADE if near else P.far(BLADE))
+
+
+def _far_gear(ctx):
+    pass
+
+
+def _near_gear(ctx):
+    _blade(ctx, True)
+    p = ctx["p"]
+    if p.get("ring"):
+        pic, J = ctx["pic"], ctx["J"]
+        c = (J["hip"][0] + 0.5, J["hip"][1] - 3)
+        for k in range(28):
+            a = k / 28 * math.tau + p["ring"]
+            x, y = c[0] + math.cos(a) * 16, c[1] + math.sin(a) * 5
+            if k % 3:
+                pic.glow(x, y, RING if k % 2 else RING_HI)
+
+
+def _arm_far_blade(ctx):
+    _blade(ctx, False)
+
+
+def _foot(ctx, ft, near):
+    pic, T, L = ctx["pic"], ctx["T"], ctx["L"]
+    lf = L["foot_n" if near else "foot_f"]
+    m = HORN if near else P.far(HORN)
+    pic.tube([ft, T((lf[0] + 2.8, lf[1] - 0.2))], 2.2, 1.0, m)
+
+
+SPEC = dict(leg=11.5, torso_len=10.5, head_r=4.2, arm=12.0, arm_w=2.2, leg_w=2.6, head_fwd=2.0, head_up=1.0, stride=3.2, shadow=10, sh_x=1.0,
+            sh_y=2.0, skin=SKIN, hand_mat=SKIN, torso=_torso, head_draw=_head, foot=_foot, behind=_behind, near_gear=_near_gear,
+            near_gear_back=_arm_far_blade, fall_dir=-1, lie=3.0)
+
+
+def _anims():
+    a = B.standard_anims()
+    for row, frames in a.items():
+        for k, f in enumerate(frames):
+            f["t"] = k / len(frames)
+            f["lean"] = f.get("lean", 0) + 1.5
+            f["crouch"] = f.get("crouch", 0) + 1.0
+            f["hand"] = (6.0, 7.0)
+            f["far_hand"] = (3.0, 8.0)
+    a["windup"] = [dict(f, crouch=1 + k * 0.5, lean=2 + k * 0.3, hand=(-2 - k * 0.8, 6), far_hand=(-4 - k * 0.8, 6), stance=k * 0.4) for k, f in enumerate(a["windup"])]
+    spin = []
+    for k in range(6):
+        out = 1.0 if k < 4 else 0.4
+        side = 1 if k % 2 == 0 else -1
+        spin.append(B.pose(t=k / 6, lean=0.5, crouch=1.0, hand=(13 * side * out, 3), far_hand=(-13 * side * out, 3), ring=(k * 1.1 if k < 4 else 0),
+                           flip=(k % 2 == 1), stance=2, mouth=1))
+    a["lunge"] = spin
+    death = [dict(a["death"][0])]
+    for k in range(1, 8):
+        kn = min(1.0, k / 2)
+        fall = max(0.0, (k - 3) / 3)
+        death.append(B.pose(kneel=kn, fall=min(1.0, fall), eye=0.0, lean=1.5, hand=(6, 8), far_hand=(4, 8)))
+    a["death"] = death
+    return a
+
+
+ANIMS = _anims()
 
 
 def draw(p):
-    cv = K.Canvas()
-    G = K.GROUND
-    cx = 44 + p["bx"]
-    fall = p["fall"]
-    cv.shadow(cx + 1, 12 + fall * 6, alpha=65)
-    if fall >= 1.0:
-        cv.paint(union(capsule(cx - 12, G - 3, cx + 6, G - 4, 3.6, 4.2), ellipse(cx + 10, G - 4, 4, 3.5)), SKIN)
-        for x in (cx + 9, cx + 12):
-            cv.paint(polygon([(x, G - 7), (x - 4, G - 11), (x + 1, G - 6)]), HORN)
-        _blade(cv, (cx, G - 2), (cx + 4, G - 2), BLADE, 0.1)
-        _blade(cv, (cx - 6, G - 2), (cx - 2, G - 1), K.darker(BLADE, 0.8), 3.0)
-        cv.outline(OUT)
-        return cv.image()
-    kneel = p["kneel"] + fall
-    lean = p["lean"] + fall * 6
-    hip = (cx, G - 18 + p["by"] + kneel * 6)
-    sh = (cx + 2 + lean, hip[1] - 13 + fall * 4)
-    head = (sh[0] + 3, sh[1] - 6 + fall * 2)
-    sx, up = p["step"]
-    spin = p["spin"]
-    # In the spin the arms sweep round the body: the near blade passes in
-    # front, then behind; the far one the reverse.
-    if spin >= 0:
-        a = spin * math.tau
-        near = (math.cos(a) * 13, -1 + math.sin(a) * 3)
-        far = (math.cos(a + math.pi) * 13, -1 + math.sin(a + math.pi) * 3)
-        near_front = math.sin(a) >= 0
-    else:
-        near, far = p["near"], p["far"]
-        near_front = True
-    # The tail, a whip with a barb.
-    tail = [(hip[0] - 3, hip[1])]
-    for k in range(1, 6):
-        t = k / 5
-        tail.append((hip[0] - 3 - t * 12, hip[1] + 2 - math.sin(t * 3 + p["tail"]) * 4 - t * 4))
-    for a_, b_ in zip(tail, tail[1:]):
-        cv.paint(capsule(a_[0], a_[1], b_[0], b_[1], 1.4, 1.0), FAR)
-    tx, ty = tail[-1]
-    cv.paint(polygon([(tx, ty - 2), (tx - 4, ty), (tx, ty + 2)]), FAR)
-
-    def leg(far_, s, lift):
-        tones = FAR if far_ else SKIN
-        h = (hip[0] + (-1 if far_ else 1), hip[1])
-        if kneel > 0.3:
-            knee = (h[0] + 5, G - 2)
-            foot = (h[0] - 4, G - 1.5)
-        else:
-            foot = (h[0] + s + 1, G - 1 - lift)
-            knee = K.ik(h, foot, 8.5, 8.5, -1)
-        cv.paint(union(capsule(h[0], h[1], knee[0], knee[1], 2.8 * W, 2.2 * W), capsule(knee[0], knee[1], foot[0], foot[1], 2.2 * W, 1.6 * W)), tones,
-                 seam=None if far_ else tones[4], only=None if far_ else cv.body)
-        cv.paint(capsule(foot[0], foot[1], foot[0] + 4, foot[1] + 0.5, 1.6, 1.0), tones)
-        # A dark stripe down the back of the thigh.
-        cv.line((h[0] - 1.5, h[1] + 1), (knee[0] - 1.5, knee[1]), tones[3])
-
-    def arm(far_, off):
-        tones = FAR if far_ else SKIN
-        s = (sh[0] + (-3 if far_ else 1), sh[1] + 1)
-        hand = (s[0] + off[0], s[1] + off[1])
-        el = K.ik(s, hand, 6.5, 6.5, 1 if off[1] > -3 else -1)
-        cv.paint(union(capsule(s[0], s[1], el[0], el[1], 2.4 * W, 2.0 * W), capsule(el[0], el[1], hand[0], hand[1], 2.0 * W, 1.6 * W)), tones,
-                 seam=None if far_ else tones[4], only=None if far_ else cv.body)
-        # A leather wrap round the forearm where the blade grows out.
-        wrap = (el[0] + (hand[0] - el[0]) * 0.65, el[1] + (hand[1] - el[1]) * 0.65)
-        cv.paint(capsule(wrap[0], wrap[1], hand[0], hand[1], 2.1 * W, 1.8 * W), K.darker(LEATHER, 0.8) if far_ else LEATHER)
-        _blade(cv, el, hand, K.darker(BLADE, 0.8) if far_ else BLADE)
-
-    leg(True, -sx, max(0, -up))
-    if not near_front:
-        arm(False, near)
-    arm(True, far)
-    body = union(ellipse(hip[0], hip[1] - 2, 4.5 * W, 4), capsule(hip[0], hip[1] - 3, sh[0], sh[1] + 2, 4 * W, 5.5 * W), ellipse(sh[0] + 0.5, sh[1] + 1.5, 6.5 * W, 4.5))
-    cv.paint(body, SKIN)
-    cv.body = body[0].copy()
-    # Bone spurs along the shoulder, a dark belt and a ragged loincloth.
-    for k in range(3):
-        bx_ = sh[0] - 6 + k * 3
-        cv.paint(polygon([(bx_ - 1, sh[1] - 1), (bx_ - 2.5, sh[1] - 4.5 - k * 0.5), (bx_ + 1, sh[1] - 1)]), BLADE)
-    cv.paint(capsule(hip[0] - 5, hip[1] - 3, hip[0] + 5, hip[1] - 3.5, 1.6, 1.6), LEATHER)
-    cv.put(hip[0] + 1, hip[1] - 3.5, C("c8a060"))
-    cv.paint(polygon([(hip[0] - 3, hip[1] - 2), (hip[0] + 4, hip[1] - 2.5), (hip[0] + 3, hip[1] + 5), (hip[0] + 1, hip[1] + 3), (hip[0] - 1, hip[1] + 6), (hip[0] - 3, hip[1] + 3)]), LEATHER)
-    # Muscle ridges and a pulsing heart-shaped wound in the chest.
-    for (a_, b_) in (((sh[0] - 3, sh[1] + 4), (sh[0] + 3, sh[1] + 5)), ((sh[0] - 2, sh[1] + 7), (sh[0] + 3, sh[1] + 8)), ((hip[0] - 2, hip[1] - 4), (hip[0] + 2, hip[1] - 3))):
-        cv.line(a_, b_, SKIN[3])
-    cv.put(sh[0] + 1, sh[1] + 2, C("ffd0c0"), glow=True)
-    # The head: narrow, horns swept back, white eyes, a lipless grin.
-    hd = union(ellipse(head[0], head[1], 3.6, 4), polygon([(head[0] + 1, head[1] + 1), (head[0] + 6, head[1] + 2.5), (head[0] + 1, head[1] + 4)]))
-    cv.paint(hd, SKIN, seam=SKIN[4], only=cv.body)
-    for dx, h in ((-2, 9), (0.5, 7)):
-        base = (head[0] + dx, head[1] - 3)
-        cv.paint(polygon([(base[0] - 1.5, base[1] + 1), (base[0] - h * 0.8, base[1] - h * 0.6), (base[0] - h * 0.5, base[1] - h * 0.2), (base[0] + 1.5, base[1] + 1)]), HORN)
-    if p["eye"] > 0.3:
-        cv.line((head[0] + 1.5, head[1] - 0.5), (head[0] + 3, head[1] - 1), EYE, glow=True)
-    g = p["grin"]
-    cv.line((head[0] + 1, head[1] + 2.5), (head[0] + 5.5, head[1] + 2.2 - g), C("2a0408"))
-    if g > 0.6:
-        for k in range(3):
-            cv.put(head[0] + 2 + k * 1.3, head[1] + 2.2 - g * k * 0.3, C("fff0e8"))
-    leg(False, sx, up)
-    if near_front:
-        arm(False, near)
-    # The spin's ring of crimson light.
-    if p["ring"] > 0 and spin >= 0:
-        c0 = (sh[0], sh[1] + 4)
-        for k in range(30):
-            a = k / 30 * math.tau
-            r = 15
-            x, y = c0[0] + math.cos(a) * r, c0[1] + math.sin(a) * r * 0.35
-            behind = math.sin(a) < 0
-            if behind and cv.layer[int(y), int(x)] >= 0:
-                continue
-            cv.put(x, y, RING[(k + int(spin * 30)) % 3], glow=True)
-    cv.outline(OUT)
-    return cv.image()
+    img = B.draw(SPEC, p)
+    if p.get("flip"):
+        # Mid-spin: seen turned the other way.
+        img = img.transpose(Image.FLIP_LEFT_RIGHT)
+        a = np.array(img)
+        a = np.roll(a, -2, axis=1)
+        img = Image.fromarray(a, "RGBA")
+    return img

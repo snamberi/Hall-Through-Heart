@@ -165,6 +165,17 @@ class Pic:
         return cv.image()
 
 
+def pad(img, size):
+    """A 96 px drawing centred in a bigger cell (the 128 px monsters): the
+    game centres bigger cells on the same spot."""
+    from PIL import Image
+    if size == img.width:
+        return img
+    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    out.paste(img, ((size - img.width) // 2, (size - img.height) // 2))
+    return out
+
+
 # -------------------------------------------------------------- shared bits
 def eye(pic, x, y, iris, shut=False, glow=False, lid=None, big=False):
     """A small eye: a bright point on a dark socket, or a line when shut."""

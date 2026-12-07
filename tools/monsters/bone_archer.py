@@ -1,171 +1,146 @@
-"""The bone archer: a skeleton in a tattered hood and a scrap of cloak, a
-quiver of black-fletched arrows on its back and a long bow of dark wood.
-Its ribs, spine and long bones are drawn bone by bone; two cold points
-burn in its sockets. It nocks, draws the string back to its jaw and
-looses; struck, it rattles back; it dies collapsing into a heap of bones
-with its bow across them.
+"""The bone archer: a skeleton in a tattered grey-brown hood and a scrap
+of cloak, a quiver of black-fletched arrows on its back and a long bow of
+dark wood; two cold points burn in its sockets. It nocks, draws the string
+back to its jaw and looses; struck, it rattles back; it falls in a heap of
+bones. Seen as the world is (biped.py). Built like the bound archer
+(bound_archer.py), dressed apart.
 """
 import math
 
-import monster_kit as K
-from monster_kit import C, ramp, ellipse, capsule, polygon, union
+import monster_paint as P
+from monsters import biped as B
 
 SIZE = 96
-BONE = ramp("f4ecd8", "dcd0b4", "b8a888", "8a7c60", "5e5240")
-FAR = K.darker(BONE, 0.72)
-CLOTH = ramp("6a6474", "524c5c", "3c3846", "2a2632", "1a1820")
-WOOD = ramp("8a6444", "6a4a30", "4c3420", "342416", "22180e")
-STRING = C("d8d0c0")
-EYE = C("9af0ff")
-OUT = C("16120e")
+BONE = P.ramp("e8e0c8", "c2b698", "8a7e64")
+HOOD = P.ramp("8a8070", "625a4e", "403a32")
+BOW = P.ramp("6e5444", "4a382c", "2e221a")
+STRING = P.H("d8d4c8")
+GLOW = P.H("bfe8ff")
+DARK = P.H("241a2c")
 
 
-def pose(**kw):
-    p = dict(bx=0.0, by=0.0, lean=0.0, draw=0.0, arrow=0, loosed=0.0, step=(0.0, 0.0), rattle=0.0, fall=0.0, eye=1.0, head=0.0)
-    p.update(kw)
-    return p
+QUIVER = P.ramp("8a6444", "604430", "3e2c20")
+FLETCH = P.ramp("4a4450", "2e2a34", "1c1a22")
 
 
-def _walk():
-    out = []
-    for i in range(8):
-        a = i / 8 * math.tau
-        out.append(pose(by=-abs(math.sin(a)) * 1.0, step=(math.sin(a) * 4, max(0, math.cos(a)) * 2), lean=0.3, head=math.sin(a) * 0.5))
-    return out
+def _behind(ctx):
+    """The quiver on its back, black fletching showing; the cape below."""
+    pic, L, T, p = ctx["pic"], ctx["L"], ctx["T"], ctx["p"]
+    n, h = L["neck"], L["hip"]
+    q0, q1 = T((n[0] - 3.5, n[1] - 2.5)), T((h[0] - 1.5, h[1] - 1.0))
+    for k, dx in enumerate((-1.2, 0.4, 1.8)):
+        a, b = T((n[0] - 4.2 + dx, n[1] - 3.0)), T((n[0] - 5.6 + dx, n[1] - 6.5 + (k % 2)))
+        pic.tube([a, b], 1.8, 1.4, FLETCH)
+    pic.tube([q0, q1], 3.4, 3.0, QUIVER)
+    flap = math.sin(p["t"] * math.tau) * 1.2 * p["walk"]
+    pts = [(n[0] - 1.0, n[1] - 0.5), (n[0] - 4.5, n[1] + 2), (h[0] - 6.0 - flap, h[1] + 3.5), (h[0] - 4.0, h[1] + 2.5), (h[0] - 3.0, h[1] + 4.0),
+           (h[0] - 1.0, h[1] + 2.0), (n[0] + 1.0, n[1] + 2.0)]
+    pic.poly([T(q) for q in pts], P.far(HOOD), sep=True)
 
 
-ANIMS = {
-    "idle": [pose(), pose(by=0.5), pose(by=1, head=0.5), pose(by=0.5)],
-    "walk": _walk(),
-    "windup": [pose(draw=k / 5, lean=-k * 0.2, arrow=1) for k in range(6)],
-    "lunge": [pose(draw=0.0, loosed=0.3, arrow=0, lean=0.5), pose(draw=0.0, loosed=0.7, arrow=0, lean=0.8), pose(draw=0.0, loosed=1.0, arrow=0, lean=0.5),
-              pose(arrow=0, lean=0.2), pose(arrow=0), pose()],
-    "hurt": [pose(rattle=1.0, bx=-3, eye=0.0, lean=-2), pose(rattle=0.5, bx=-2, eye=0.0, lean=-1), pose(rattle=0.1, bx=-1)],
-    "death": [pose(rattle=1.0, eye=0.0, lean=-2), pose(fall=0.2, eye=0.0), pose(fall=0.4, eye=0.0), pose(fall=0.6, eye=0.0), pose(fall=0.8, eye=0.0),
-              pose(fall=1.0, eye=0.0), pose(fall=1.0, eye=0.0), pose(fall=1.0, eye=0.0)],
-    "rest": [pose(by=2, eye=0.5, head=1), pose(by=2, eye=0.5, head=1.2), pose(by=2, eye=0.2, head=1.4), pose(by=2, eye=0.5, head=1.2)],
-    "scratch": [pose(head=-1), pose(head=1), pose(head=-1), pose()],
-    "stretch": [pose(), pose(lean=-1, draw=0.3, arrow=1), pose(lean=-1.5, draw=0.5, arrow=1), pose()],
-}
+def _torso(ctx):
+    """Spine, ribs and pelvis under the cape's front edge."""
+    pic, L, T = ctx["pic"], ctx["L"], ctx["T"]
+    hip, neck = L["hip"], L["neck"]
+    pic.tube([T(hip), T(neck)], 2.0, 2.0, BONE)
+    for k in range(3):
+        y = neck[1] + 2.0 + k * 1.9
+        a, b = T((neck[0] - 1.5, y)), T((neck[0] + 3.2 - k * 0.3, y + 0.8))
+        pic.tube([a, b], 1.4, 1.2, BONE)
+    pel = T((hip[0] + 0.3, hip[1]))
+    pic.blob(pel[0], pel[1], 3.0, 1.8, BONE)
+    # The hood's mantle over the shoulders.
+    pts = [(neck[0] - 3.5, neck[1] - 0.5), (neck[0] + 2.5, neck[1] - 0.5), (neck[0] + 3.0, neck[1] + 2.5), (neck[0] - 3.0, neck[1] + 3.5)]
+    pic.poly([T(q) for q in pts], HOOD)
 
 
-def _bone(cv, a, b, r, tones):
-    """A long bone: a shaft with knobbed ends."""
-    cv.paint(capsule(a[0], a[1], b[0], b[1], r, r * 0.9), tones)
-    cv.paint(ellipse(a[0], a[1], r + 0.6, r + 0.6), tones)
-    cv.paint(ellipse(b[0], b[1], r + 0.5, r + 0.5), tones)
+def _head(ctx):
+    pic, L, T, p, s = ctx["pic"], ctx["L"], ctx["T"], ctx["p"], ctx["spec"]
+    h, r = L["head"], s["head_r"]
+    # The hood behind and over the skull.
+    hood = [(h[0] - r * 1.2, h[1] + r * 0.6), (h[0] - r * 1.1, h[1] - r * 0.6), (h[0] - r * 0.2, h[1] - r * 1.25), (h[0] + r * 0.8, h[1] - r * 0.9),
+            (h[0] + r * 0.9, h[1] - r * 0.2), (h[0] + r * 0.2, h[1] + r * 0.9)]
+    pic.poly([T(q) for q in hood], HOOD, bias=0.05)
+    c = T((h[0] + r * 0.25, h[1] + r * 0.05))
+    pic.blob(c[0], c[1], r * 0.75, r * 0.8, BONE, sep=True)
+    jaw = T((h[0] + r * 0.45, h[1] + r * 0.75 + p["mouth"] * 0.8))
+    pic.blob(jaw[0], jaw[1], r * 0.45, r * 0.3, BONE, sep=True)
+    for k in range(2):
+        t = T((h[0] + r * (0.2 + k * 0.35), h[1] + r * 0.5))
+        pic.px(t[0], t[1], BONE.r[1])
+    # The hood's shadow over the brow, and the socket.
+    a, b = T((h[0] - r * 0.3, h[1] - r * 0.55)), T((h[0] + r * 0.85, h[1] - r * 0.5))
+    pic.line(a, b, HOOD.r[0])
+    e = T((h[0] + r * 0.55, h[1] - r * 0.05))
+    pic.px(e[0], e[1], DARK)
+    pic.px(e[0] + 1, e[1], DARK)
+    pic.px(e[0], e[1] + 1, DARK)
+    pic.px(e[0] + 1, e[1] + 1, DARK)
+    if p["eye"] > 0.5:
+        pic.glow(e[0], e[1], GLOW)
+    nose = T((h[0] + r * 0.95, h[1] + r * 0.25))
+    pic.px(nose[0], nose[1], DARK)
 
 
-def _heap(cv, cx, G, fall):
-    """The pile it falls into: skull, ribs, long bones and the bow."""
-    k = min(1.0, (fall - 0.5) * 2) if fall > 0.5 else 0.0
-    for (a, b) in (((cx - 12, G - 2), (cx - 3, G - 4)), ((cx - 2, G - 2), (cx + 8, G - 3)), ((cx - 7, G - 5), (cx + 2, G - 1)), ((cx + 4, G - 5), (cx + 12, G - 2))):
-        _bone(cv, a, b, 1.1, BONE)
-    for j in range(4):
-        cv.paint(capsule(cx - 6 + j * 3, G - 6 + abs(j - 1.5), cx - 4 + j * 3, G - 2, 0.8, 0.7), BONE)
-    cv.paint(polygon([(cx - 16, G - 1), (cx + 14, G - 3), (cx + 14, G - 2), (cx - 16, G)]), WOOD)
-    sk = (cx + 9 - k * 2, G - 5)
-    cv.paint(union(ellipse(sk[0], sk[1], 4, 3.5), ellipse(sk[0] + 2, sk[1] + 2, 2.4, 1.6)), BONE)
-    cv.flat(ellipse(sk[0] + 1, sk[1] - 0.5, 1.2, 1.2)[0], C("100c0a"))
-    cv.paint(polygon([(cx - 12, G), (cx - 6, G - 7), (cx + 2, G - 6), (cx + 5, G)], nx=-0.2, ny=-0.5), CLOTH)
+def _bow(ctx):
+    """A recurved bow held out in the near hand; the string drawn back to
+    the far hand when it pulls."""
+    pic, J, T, p = ctx["pic"], ctx["J"], ctx["T"], ctx["p"]
+    g = J["hand_n"]
+    a = -T.angle + math.radians(p["swing"])
+    ux, uy = math.cos(a), math.sin(a)          # along the bow
+    nx, ny = uy, -ux                           # toward the string side (back)
+    top = (g[0] + ux * 10 - nx * 2.0, g[1] + uy * 10 - ny * 2.0)
+    bot = (g[0] - ux * 10 - nx * 2.0, g[1] - uy * 10 - ny * 2.0)
+    pic.tube([top, (g[0] + ux * 5 + nx * 0.8, g[1] + uy * 5 + ny * 0.8), g], 1.1, 1.8, BOW)
+    pic.tube([g, (g[0] - ux * 5 + nx * 0.8, g[1] - uy * 5 + ny * 0.8), bot], 1.8, 1.1, BOW)
+    pull = p["extra"]
+    nock = (g[0] + nx * (2.0 + pull * 6.0) * -1 * -1, g[1])
+    nock = (g[0] - (2.0 + pull * 6.5) * math.cos(-T.angle), g[1] + (2.0 + pull * 6.5) * math.sin(-T.angle))
+    pic.line(top, nock, STRING, solid_only=False)
+    pic.line(nock, bot, STRING, solid_only=False)
+    if p.get("arrow"):
+        tip = (g[0] + 3.0, g[1])
+        pic.line(nock, tip, BOW.r[2], solid_only=False)
+        pic.glow(tip[0], tip[1], GLOW)
+    if p.get("shot"):
+        x = g[0] + 4 + p["shot"] * 18
+        if x + 6 < P.F - 2:
+            for k in range(6):
+                pic.glow(x - k, g[1], GLOW if k < 2 else P.darker(GLOW, 0.8 - k * 0.08))
+
+
+def _foot(ctx, ft, near):
+    pic, T, L = ctx["pic"], ctx["T"], ctx["L"]
+    lf = L["foot_n" if near else "foot_f"]
+    toe = T((lf[0] + 2.2, lf[1] - 0.2))
+    pic.tube([ft, toe], 1.8, 1.2, BONE if near else P.far(BONE))
+
+
+SPEC = dict(leg=10.0, torso_len=9.0, head_r=5.0, arm=10.5, arm_w=1.7, leg_w=1.9, head_fwd=1.5, stride=3.0, shadow=8, skin=BONE,
+            torso=_torso, head_draw=_head, foot=_foot, behind=_behind, near_gear=_bow)
+
+
+def _anims():
+    a = B.standard_anims()
+    for row, frames in a.items():
+        for f in frames:
+            f.setdefault("swing", -90)
+            f["extra"] = 0.0
+            if row in ("idle", "walk", "rest", "scratch", "stretch"):
+                f["hand"] = (5.0, 6.5)
+                f["swing"] = -80
+    # Nock and draw: bow raised level in front, string pulled to the cheek.
+    a["windup"] = [dict(f, hand=(8.0, 0.0), far_hand=(8.0 - k * 1.6, 0.5), swing=-90, extra=k / 5, arrow=True, lean=-0.3 * k) for k, f in enumerate(a["windup"])]
+    a["lunge"] = [dict(f, hand=(8.0, 0.0), far_hand=(-1.0, 0.5), swing=-90, extra=0.0, shot=s, lean=-1.0, bx=-1, stance=0) for f, s in
+                  zip(a["lunge"], (0.2, 0.6, 1.0, 0.0, 0.0, 0.0))]
+    a["scratch"] = [dict(f, far_hand=(3.0, -7.0 + (k % 2)), hand=(5.0, 6.5)) for k, f in enumerate(a["scratch"])]
+    a["stretch"] = [dict(f, hand=(5.0, 6.5)) for f in a["stretch"]]
+    return a
+
+
+ANIMS = _anims()
 
 
 def draw(p):
-    cv = K.Canvas()
-    G = K.GROUND
-    cx = 44 + p["bx"]
-    fall = p["fall"]
-    cv.shadow(cx + 1, 12 + fall * 5, alpha=65)
-    if fall >= 0.5:
-        _heap(cv, cx, G, fall)
-        cv.outline(OUT)
-        return cv.image()
-    sink = fall * 14
-    rat = p["rattle"]
-    lean = p["lean"]
-    hip = (cx, G - 17 + p["by"] + sink)
-    sh = (cx + 1 + lean, hip[1] - 13 + sink * 0.3)
-    head = (sh[0] + 2 + p["head"] * 0.5 + rat * -1, sh[1] - 6)
-    # The quiver on its back, black-fletched arrows in it.
-    q = (sh[0] - 5, sh[1] + 1)
-    cv.paint(polygon([(q[0] - 2, q[1] - 4), (q[0] + 2, q[1] - 5), (q[0] + 1, q[1] + 9), (q[0] - 3, q[1] + 8)], nx=-0.3), WOOD)
-    for k in range(3):
-        cv.line((q[0] - 1 + k, q[1] - 5), (q[0] - 2 + k, q[1] - 9 - k), CLOTH[3])
-        cv.put(q[0] - 2 + k, q[1] - 10 - k, CLOTH[4])
-    # Far leg.
-    sx, up = p["step"]
-    foot_far = (hip[0] - sx - 1, G - 1 - (max(0, -up)))
-    knee = K.ik((hip[0] - 1, hip[1]), foot_far, 8, 8, -1)
-    _bone(cv, (hip[0] - 1, hip[1]), knee, 1.0, FAR)
-    _bone(cv, knee, foot_far, 0.9, FAR)
-    # The tattered cloak hanging behind.
-    cv.paint(polygon([(sh[0] - 3, sh[1] - 1), (sh[0] + 1, sh[1] - 1), (hip[0] - 3, hip[1] + 6), (hip[0] - 6, hip[1] + 9), (hip[0] - 8, hip[1] + 5)], nx=-0.3), CLOTH)
-    # Pelvis, spine, ribs.
-    cv.paint(union(ellipse(hip[0], hip[1], 4, 2.5), polygon([(hip[0] - 4, hip[1] - 1), (hip[0] + 4, hip[1] - 1), (hip[0] + 2, hip[1] + 2.5), (hip[0] - 2, hip[1] + 2.5)])), BONE)
-    for k in range(5):
-        t = k / 4
-        x, y = K.lerp(hip[0], sh[0], t), K.lerp(hip[1] - 2, sh[1] + 2, t)
-        cv.paint(ellipse(x, y, 1.1, 0.9), BONE)
-    for k in range(4):
-        y = sh[1] + 2 + k * 2
-        cv.paint(polygon([(sh[0] - 3.5 + k * 0.3, y), (sh[0] + 3.5 - k * 0.4, y - 0.5), (sh[0] + 3 - k * 0.4, y + 1), (sh[0] - 3 + k * 0.3, y + 1.2)], ny=-0.3), BONE)
-    cv.paint(ellipse(sh[0], sh[1], 4.2, 1.6), BONE)
-    cv.body = cv.layer >= 0
-    # Far arm: the bow arm, held out straight, gripping the bow.
-    bow_hand = (sh[0] + 11, sh[1] + 1)
-    _bone(cv, (sh[0] - 1, sh[1]), (sh[0] + 5, sh[1] + 0.5), 0.9, FAR)
-    _bone(cv, (sh[0] + 5, sh[1] + 0.5), bow_hand, 0.8, FAR)
-    # The bow: a long curved stave, its string pulled back to the jaw.
-    draw_k = p["draw"]
-    top = (bow_hand[0] - 3 - draw_k * 1.5, bow_hand[1] - 15)
-    bot = (bow_hand[0] - 3 - draw_k * 1.5, bow_hand[1] + 15)
-    for k in range(21):
-        t = k / 20
-        x = bow_hand[0] - 3 * (2 * t - 1) ** 2 - draw_k * 1.5 * (2 * t - 1) ** 2
-        y = K.lerp(top[1], bot[1], t)
-        cv.paint(ellipse(x, y, 1.0, 1.0), WOOD)
-    nock = (bow_hand[0] - 3 - 9 * draw_k, bow_hand[1])
-    cv.line(top, nock, STRING)
-    cv.line(nock, bot, STRING)
-    if p["arrow"]:
-        tip = (nock[0] + 18, nock[1])
-        cv.line(nock, tip, WOOD[1])
-        cv.paint(polygon([(tip[0], tip[1] - 1.5), (tip[0] + 3, tip[1]), (tip[0], tip[1] + 1.5)]), [C("c8ccd4"), C("a8acb4"), C("888c94"), C("686c74"), C("484c54")])
-        cv.line((nock[0], nock[1] - 1), (nock[0] + 2, nock[1] - 2), CLOTH[3])
-        cv.line((nock[0], nock[1] + 1), (nock[0] + 2, nock[1] + 2), CLOTH[3])
-    x = bow_hand[0] + 6 + p["loosed"] * 30
-    if p["loosed"] and x + 17 < K.F:   # gone once it leaves the frame
-        cv.line((x, bow_hand[1]), (x + 14, bow_hand[1]), WOOD[1])
-        cv.put(x + 15, bow_hand[1], C("c8ccd4"))
-        for k in range(3):
-            cv.put(x - 3 - k * 3, bow_hand[1], STRING[:3] + (140 - k * 40,))
-    # The skull under its hood: jaw, sockets with cold points.
-    cv.paint(polygon([(head[0] - 6, head[1] + 3), (head[0] - 4, head[1] - 6), (head[0] + 2, head[1] - 7), (head[0] + 5, head[1] - 3), (head[0] + 4, head[1] + 1),
-                      (head[0] - 1, head[1] + 4)], nx=-0.2, ny=-0.4), CLOTH)
-    skull = union(ellipse(head[0] + 1, head[1], 3.6, 3.4), ellipse(head[0] + 2.5, head[1] + 2.5, 2.2, 1.8))
-    cv.paint(skull, BONE, seam=CLOTH[4], only=cv.body)
-    cv.flat(ellipse(head[0] + 2.2, head[1] - 0.5, 1.2, 1.2)[0], C("100c0a"))
-    if p["eye"] > 0.3:
-        cv.put(head[0] + 2.2, head[1] - 0.5, EYE, glow=True)
-    cv.put(head[0] + 4, head[1] + 1.5, C("100c0a"))
-    for k in range(3):
-        cv.put(head[0] + 1.5 + k, head[1] + 3.5, BONE[3] if k % 2 else BONE[1])
-    # Near leg, with the bones of the foot.
-    foot = (hip[0] + sx + 1, G - 1 - up)
-    knee = K.ik((hip[0] + 1, hip[1] + 1), foot, 8, 8, -1)
-    _bone(cv, (hip[0] + 1, hip[1] + 1), knee, 1.1, BONE)
-    _bone(cv, knee, foot, 1.0, BONE)
-    cv.paint(capsule(foot[0], foot[1], foot[0] + 3, foot[1], 0.9, 0.7), BONE)
-    # Near arm: drawing the string back.
-    hand = nock
-    elbow = (sh[0] - 3 - draw_k * 2, sh[1] + 2 - draw_k * 1)
-    if draw_k < 0.2:
-        elbow = (sh[0] + 2, sh[1] + 5)
-        hand = (sh[0] + 6, sh[1] + 4) if not p["arrow"] else nock
-    _bone(cv, (sh[0] + 1, sh[1] + 0.5), elbow, 1.0, BONE)
-    _bone(cv, elbow, hand, 0.9, BONE)
-    if rat > 0:
-        for k in range(3):
-            cv.put(cx - 10 - k * 2, hip[1] - 8 + k * 4, BONE[2])
-    cv.outline(OUT)
-    return cv.image()
+    return B.draw(SPEC, p)

@@ -29,7 +29,8 @@ def skeleton(spec, p):
     """Local joints, upright, feet on the ground."""
     s = spec
     cx = 46 + p["bx"]
-    leg = s["leg"] - p["crouch"]
+    kneel = p.get("kneel", 0.0)
+    leg = s["leg"] - p["crouch"] - kneel * s["leg"] * 0.4
     hip = (cx + p["lean"] * 0.25, G - leg + p["by"] - p["sit"] * s["leg"] * 0.55)
     neck = (hip[0] + p["lean"], hip[1] - s["torso_len"] + p["crouch"] * 0.25)
     head = (neck[0] + s.get("head_fwd", 1.0) + p["lean"] * 0.2 + p["head"] * 0.6, neck[1] - s["head_r"] * 0.8 - s.get("head_up", 0.0) + abs(p["head"]) * 0.2)
@@ -50,6 +51,13 @@ def skeleton(spec, p):
     th, sn = s["leg"] * 0.55, s["leg"] * 0.55
     kn = P.ik(hip_n, fn, th, sn, -1)
     kf = P.ik(hip_f, ff, th, sn, -1)
+    if kneel:
+        # Down on one knee: the near shin upright in front, the far knee
+        # on the ground behind.
+        kn = lerp2(kn, (hip_n[0] + th * 0.95, hip_n[1] + 0.8), kneel)
+        fn = list(lerp2(fn, (kn[0] + 0.5, G), kneel))
+        kf = lerp2(kf, (hip_f[0] + 0.5, G - 1.0), kneel)
+        ff = list(lerp2(ff, (hip_f[0] - sn * 0.9, G - 0.5), kneel))
     # Arms: hands at offsets from the shoulders; walking, they swing.
     sw = math.sin(ph) * 2.2 * p["walk"] * s.get("arm_swing", 1.0)
     hn = (sh_n[0] + p["hand"][0] - sw, sh_n[1] + p["hand"][1])
@@ -57,17 +65,26 @@ def skeleton(spec, p):
     ua, fa = s["arm"] * 0.52, s["arm"] * 0.52
     en = P.ik(sh_n, hn, ua, fa, 1 if hn[0] >= sh_n[0] - 1 else -1)
     ef = P.ik(sh_f, hf, ua, fa, 1 if hf[0] >= sh_f[0] - 1 else -1)
-    return dict(cx=cx, hip=hip, neck=neck, head=head, sh_n=sh_n, sh_f=sh_f, hip_n=hip_n, hip_f=hip_f, knee_n=kn, knee_f=kf,
-                foot_n=tuple(fn), foot_f=tuple(ff), el_n=en, el_f=ef, hand_n=hn, hand_f=hf)
+    out = dict(cx=cx, hip=hip, neck=neck, head=head, sh_n=sh_n, sh_f=sh_f, hip_n=hip_n, hip_f=hip_f, knee_n=kn, knee_f=kf,
+               foot_n=tuple(fn), foot_f=tuple(ff), el_n=en, el_f=ef, hand_n=hn, hand_f=hf)
+    if s.get("digi"):
+        # Walking on its toes: a raised hock behind, the knee forward.
+        for side, f, hp in (("n", fn, hip_n), ("f", ff, hip_f)):
+            hock = (f[0] - 2.8, f[1] - s["leg"] * 0.32)
+            out["hock_" + side] = hock
+            out["knee_" + side] = P.ik(hp, hock, s["leg"] * 0.42, s["leg"] * 0.42, -1)
+    return out
 
 
 def draw(spec, p):
     pic = P.Pic()
     L = skeleton(spec, p)
-    a = p["fall"] * math.pi / 2 * spec.get("fall_dir", 1)
-    T = P.Frame(pivot=(L["cx"], G), angle=a, dx=-p["fall"] * spec.get("fall_shift", 2.0), dy=-p["fall"] * spec.get("lie", 2.5))
+    fd = spec.get("fall_dir", 1) * p.get("fall_dir", 1)
+    a = p["fall"] * math.pi / 2 * fd
+    T = P.Frame(pivot=(L["cx"], G), angle=a, dx=-fd * p["fall"] * spec.get("fall_shift", 2.0), dy=-p["fall"] * spec.get("lie", 2.5))
     J = {k: (T(v) if isinstance(v, tuple) else v) for k, v in L.items()}
-    pic.shadow(J["cx"] + (0 if not p["fall"] else -spec["leg"] * p["fall"] * 0.9), spec.get("shadow", 9) * (1 + p["fall"] * 0.9), alpha=62)
+    fd = spec.get("fall_dir", 1) * p.get("fall_dir", 1)
+    pic.shadow(J["cx"] - fd * spec["leg"] * p["fall"] * 0.9, spec.get("shadow", 9) * (1 + p["fall"] * 0.9), alpha=62)
     skin = spec["skin"]
     farskin = P.far(skin)
     limb_n = spec.get("arm_mat", skin)
@@ -85,7 +102,11 @@ def draw(spec, p):
     def leg(near):
         hp, kn, ft = (J["hip_n"], J["knee_n"], J["foot_n"]) if near else (J["hip_f"], J["knee_f"], J["foot_f"])
         m = legm if near else P.far(legm)
-        pic.bone([hp, kn, ft], [w_leg, w_leg * 0.85, w_leg * 0.7], m)
+        if spec.get("digi"):
+            hk = J["hock_n" if near else "hock_f"]
+            pic.bone([hp, kn, hk, ft], [w_leg, w_leg * 0.8, w_leg * 0.6, w_leg * 0.5], m)
+        else:
+            pic.bone([hp, kn, ft], [w_leg, w_leg * 0.85, w_leg * 0.7], m)
         if "foot" in spec:
             spec["foot"](ctx, ft, near)
         else:
