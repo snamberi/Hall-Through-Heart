@@ -110,6 +110,11 @@ def monsters():
         drawn[name] = size
     import monster_restyle
     monster_restyle.main([n for n in drawn if n in monster_restyle.MONSTERS and n not in generate_predators.NAMES and n not in HAND_DRAWN])
+    # Monsters drawn by hand that are not rigs here (spiders, goblins):
+    # drawn at their table size too.
+    for name in sorted(HAND_DRAWN):
+        if name in monster_restyle.MONSTERS and name in table and name not in drawn:
+            drawn[name] = table[name]
     # The husk too is drawn by generate_predators.py.
     drawn["husk"] = table.get("husk", 1.0)
     generate_predators.main()

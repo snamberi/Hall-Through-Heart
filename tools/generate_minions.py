@@ -122,7 +122,10 @@ MINIONS = {
 
 def main(only=()):
     out = os.path.join(GA.ROOT, "sprites", "enemies")
+    import monsters
     for name, (rig, order, animations) in MINIONS.items():
+        if name in monsters.NAMES:
+            continue            # drawn by hand now: tools/monsters/<name>.py
         if not only or name in only:
             GA.draw_sheet(rig, order, animations, rich=True).save(os.path.join(out, name + ".png"))
     import monster_restyle
