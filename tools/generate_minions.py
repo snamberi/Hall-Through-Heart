@@ -125,6 +125,8 @@ def main(only=()):
     for name, (rig, order, animations) in MINIONS.items():
         if not only or name in only:
             GA.draw_sheet(rig, order, animations, rich=True).save(os.path.join(out, name + ".png"))
+    import monster_restyle
+    monster_restyle.main([n for n in MINIONS if not only or n in only])
 
 
 if __name__ == "__main__":

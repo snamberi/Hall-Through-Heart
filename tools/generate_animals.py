@@ -108,6 +108,8 @@ def monsters():
         sheet, size = _native_sheet(name, rig, order, animations, table)
         sheet.save(os.path.join(out, name + ".png"))
         drawn[name] = size
+    import monster_restyle
+    monster_restyle.main([n for n in drawn if n in monster_restyle.MONSTERS and n not in generate_predators.NAMES and n not in HAND_DRAWN])
     # The husk too is drawn by generate_predators.py.
     drawn["husk"] = table.get("husk", 1.0)
     generate_predators.main()

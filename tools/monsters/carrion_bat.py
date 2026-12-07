@@ -37,9 +37,9 @@ def _beat(fast=False):
 ANIMS = {
     "idle": _beat(),
     "walk": _beat(True),
-    "windup": [pose(flap=1.0, by=-k * 0.8, bx=-k * 0.6, tilt=-k * 0.4, mouth=0.3 + k * 0.15, ears=k * 0.3) for k in (0, 1, 2, 3, 3.6, 4)],
-    "lunge": [pose(flap=-0.2, bx=4, by=3, tilt=2.5, mouth=1.0), pose(flap=-0.8, bx=9, by=6, tilt=3.0, mouth=1.0),
-              pose(flap=-1.0, bx=11, by=7, tilt=3.0, mouth=0.8), pose(flap=-0.4, bx=9, by=5, tilt=2.0, mouth=0.5),
+    "windup": [pose(flap=1.0, by=-k * 0.25, bx=-k * 0.6, tilt=-k * 0.4, mouth=0.3 + k * 0.15, ears=k * 0.3) for k in (0, 1, 2, 3, 3.6, 4)],
+    "lunge": [pose(flap=-0.2, bx=4, by=3, tilt=2.5, mouth=1.0), pose(flap=-0.8, bx=1, by=6, tilt=3.0, mouth=1.0),
+              pose(flap=-1.0, bx=1, by=7, tilt=3.0, mouth=0.8), pose(flap=-0.4, bx=1, by=5, tilt=2.0, mouth=0.5),
               pose(flap=0.4, bx=4, by=2, tilt=1.0), pose(flap=0.8)],
     "hurt": [pose(crumple=0.8, bx=-3, by=-2, eye=0.0, mouth=0.9), pose(crumple=0.5, bx=-2, eye=0.0, mouth=0.6), pose(crumple=0.2, bx=-1)],
     "death": [pose(crumple=0.9, eye=0.0, mouth=1.0), pose(crumple=1.0, by=5, eye=0.0, mouth=0.8), pose(crumple=0.8, by=11, eye=0.0),
@@ -100,7 +100,7 @@ def draw(p):
     G = K.GROUND
     ground = p["ground"]
     cx = 46 + p["bx"]
-    cy = G - 27 + p["by"] + ground * 23
+    cy = G - 23 + p["by"] + ground * 23
     if ground >= 1:
         cy = G - 4
     cv.shadow(cx, (10 if ground < 0.5 else 16) * p["shadow"] * (1 if ground > 0 else 0.8), alpha=55 if ground < 0.5 else 70)

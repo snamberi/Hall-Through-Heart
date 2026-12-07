@@ -133,8 +133,8 @@ def draw(p):
         cv.paint(polygon([(tip[0], tip[1] - 1.5), (tip[0] + 3, tip[1]), (tip[0], tip[1] + 1.5)]), [C("c8ccd4"), C("a8acb4"), C("888c94"), C("686c74"), C("484c54")])
         cv.line((nock[0], nock[1] - 1), (nock[0] + 2, nock[1] - 2), CLOTH[3])
         cv.line((nock[0], nock[1] + 1), (nock[0] + 2, nock[1] + 2), CLOTH[3])
-    if p["loosed"]:
-        x = bow_hand[0] + 6 + p["loosed"] * 30
+    x = bow_hand[0] + 6 + p["loosed"] * 30
+    if p["loosed"] and x + 17 < K.F:   # gone once it leaves the frame
         cv.line((x, bow_hand[1]), (x + 14, bow_hand[1]), WOOD[1])
         cv.put(x + 15, bow_hand[1], C("c8ccd4"))
         for k in range(3):

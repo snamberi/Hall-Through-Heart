@@ -38,7 +38,7 @@ def _stomp():
 ANIMS = {
     "idle": [pose(glow=g) for g in (0.5, 0.65, 0.8, 0.65)],
     "walk": _stomp(),
-    "windup": [pose(arms=k / 5, lean=-k * 0.5, glow=0.6 + k * 0.08) for k in range(6)],
+    "windup": [pose(arms=k / 5 * 0.88, lean=-k * 0.5, glow=0.6 + k * 0.08) for k in range(6)],
     "lunge": [pose(arms=1.0, slam=0.3, lean=0, glow=1.0), pose(slam=0.75, lean=3, glow=1.0, bx=2), pose(slam=1.0, lean=4, crack=0.6, glow=1.0, bx=3),
               pose(slam=1.0, lean=4, crack=1.0, glow=0.8, bx=3), pose(slam=0.5, lean=2, crack=0.5, bx=2), pose(lean=1)],
     "hurt": [pose(chips=1.0, bx=-3, lean=-2, glow=1.0), pose(chips=0.5, bx=-2, lean=-1), pose(chips=0.15, bx=-1)],

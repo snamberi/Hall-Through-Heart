@@ -725,7 +725,7 @@ def reduce_sheet(frames, limit=22):
     while True:
         sets, usage = [], {}
         for k in keyed:
-            vals, counts = np.unique(k[(k & 255) > 0], return_counts=True)
+            vals, counts = np.unique(k[(k & 255) >= 200], return_counts=True)
             cs = set()
             for v, n in zip(vals.tolist(), counts.tolist()):
                 c = find(v)
@@ -737,10 +737,13 @@ def reduce_sheet(frames, limit=22):
             break
         pool = set().union(*over)
         # Only opaque colours are merged; shadows keep their own alpha.
-        cands = [c for c in pool if (c & 255) == 255]
+        cands = [c for c in pool if (c & 255) >= 200]
+        others_all = [c for c in usage if (c & 255) >= 200]
+        if not cands or len(others_all) < 2:
+            break
         victim = min(cands, key=lambda c: usage[c])
         vr, vg, vb = victim >> 24 & 255, victim >> 16 & 255, victim >> 8 & 255
-        others = [c for c in usage if c != victim and (c & 255) == 255]
+        others = [c for c in usage if c != victim and (c & 255) >= 200]
         target = min(others, key=lambda c: (2 * ((c >> 24 & 255) - vr) ** 2 + 4 * ((c >> 16 & 255) - vg) ** 2 + 3 * ((c >> 8 & 255) - vb) ** 2))
         remap[victim] = target
     if not remap:

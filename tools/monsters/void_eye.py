@@ -136,7 +136,7 @@ def draw(p):
     # The beam.
     if p["beam"]:
         w = {1: 1, 2: 3, 3: 2}[p["beam"]]
-        for x in range(int(ix + 4), K.F):
+        for x in range(int(ix + 4), K.F - 2):
             for dy in range(-w, w + 1):
                 c = C("ffffff") if abs(dy) < w * 0.5 else IRIS[1] if abs(dy) < w else IRIS[2]
                 cv.put(x, iy + dy, c, glow=True)

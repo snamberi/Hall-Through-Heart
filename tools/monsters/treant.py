@@ -41,7 +41,7 @@ def _stride():
 ANIMS = {
     "idle": [pose(sway=s, t=k / 4) for k, s in enumerate((0, 0.6, 1.0, 0.6))],
     "walk": _stride(),
-    "windup": [pose(arms=k / 5, lean=-k * 0.5, mouth=0.2 + k * 0.12, sway=-k * 0.3) for k in range(6)],
+    "windup": [pose(arms=k / 5 * 0.88, lean=-k * 0.5, mouth=0.2 + k * 0.12, sway=-k * 0.3) for k in range(6)],
     "lunge": [pose(arms=1.0, slam=0.3, mouth=1.0), pose(slam=0.7, lean=3, bx=2, mouth=1.0), pose(slam=1.0, lean=4, bx=3, roots=0.5, mouth=0.8),
               pose(slam=1.0, lean=4, bx=3, roots=1.0, mouth=0.6), pose(slam=0.5, lean=2, bx=2, roots=0.6), pose(roots=0.2)],
     "hurt": [pose(fly=1.0, bx=-3, lean=-2, eye=0.0, mouth=0.8), pose(fly=0.5, bx=-2, lean=-1), pose(fly=0.15, bx=-1)],

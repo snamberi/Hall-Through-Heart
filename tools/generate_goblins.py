@@ -114,6 +114,8 @@ def main(only=()):
     for name, rig in GOBLINS.items():
         if not only or name in only:
             GA.draw_sheet(rig, GA.HUSK_ORDER, GA.HUSK_ANIMATIONS, rich=True).save(os.path.join(out, name + ".png"))
+    import monster_restyle
+    monster_restyle.main([n for n in GOBLINS if not only or n in only])
     print("goblins:", ", ".join(GOBLINS))
 
 

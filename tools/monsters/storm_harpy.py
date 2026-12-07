@@ -32,10 +32,10 @@ def pose(**kw):
 ANIMS = {
     "idle": [pose(t=k / 4, flap=math.sin(k / 4 * math.tau), by=-math.cos(k / 4 * math.tau) * 1.5) for k in range(4)],
     "walk": [pose(t=k / 8, flap=math.sin(k / 8 * math.tau * 2), by=-math.cos(k / 8 * math.tau) * 1.5) for k in range(8)],
-    "windup": [pose(t=k / 6, flap=1.0 if k % 2 else 0.6, by=-k * 2, scream=k / 5) for k in range(6)],
+    "windup": [pose(t=k / 6, flap=1.0 if k % 2 else 0.6, by=-k * 1.4, scream=k / 5) for k in range(6)],
     "lunge": [pose(dive=0.4, flap=-1.2, by=-6, bx=4, talons=0.5, bolt=1), pose(dive=0.8, flap=-1.4, by=0, bx=10, talons=1.0, bolt=2),
               pose(dive=1.0, flap=-1.4, by=5, bx=14, talons=1.0, bolt=3), pose(dive=0.4, flap=0.8, by=2, bx=12, talons=0.4), pose(flap=1.0, bx=8), pose(flap=0.3, bx=6)],
-    "hurt": [pose(flutter=1.0, bx=-3, flap=-0.8, scream=1.0, eye=0.0), pose(flutter=0.5, bx=-2, flap=0.3), pose(flutter=0.1, bx=-1)],
+    "hurt": [pose(flutter=1.0, bx=-1, flap=-0.8, scream=1.0, eye=0.0), pose(flutter=0.5, bx=-2, flap=0.3), pose(flutter=0.1, bx=-1)],
     "death": [pose(flutter=1.0, flap=1.2, scream=1.0, eye=0.0), pose(fall=0.2, flap=-0.6, eye=0.0, flutter=0.5), pose(fall=0.45, flap=0.8, eye=0.0, flutter=0.4),
               pose(fall=0.7, flap=-1.0, eye=0.0, flutter=0.3), pose(fall=1.0, eye=0.0), pose(fall=1.0, eye=0.0, t=0.3), pose(fall=1.0, eye=0.0, t=0.6), pose(fall=1.0, eye=0.0, t=0.9)],
     "rest": [pose(by=14, flap=-1.3, eye=0.5) for _ in range(4)],
