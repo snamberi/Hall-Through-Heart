@@ -129,38 +129,52 @@ def leather_vest():
 
 @item("heartsworn_cuirass")
 def heartsworn_cuirass():
-    # Crimson plate with a heart set in the breast behind a gold grille, a
-    # gold-trimmed neck, flared pauldrons, red light at the joints.
+    # A crimson breastplate: a raised ridge down the middle, rounded
+    # pauldrons, gold trim at the neck and hem, two lames at the waist,
+    # and a glowing heart set in the breast.
     icon = Icon()
     t = ramp(HEARTSWORN)
-    icon.poly([(9, 7), (23, 7), (24, 24), (16, 28), (8, 24)], t)
-    icon.poly([(1, 9), (9, 5), (11, 13), (4, 15)], t)
-    icon.poly([(31, 9), (23, 5), (21, 13), (28, 15)], t)
-    icon.line([(9, 7), (23, 7)], 1, ramp(GOLD))
-    icon.ellipse((12, 10, 20, 18), ramp("ff5a6a"))
-    icon.ellipse((14, 12, 17, 15), ramp("ffc0c8"))
-    for x in (13, 15, 17, 19):
-        icon.line([(x, 10), (x, 18)], 1, ramp(GOLD))
-    icon.line([(8, 21), (24, 21)], 1, [t[3]] * 5)
-    _dots(icon, [(9, 13), (23, 13), (16, 26)], "ff5a6a")
+    icon.poly([(9, 7), (13, 9), (19, 9), (23, 7), (24, 16), (22, 22), (23, 27), (9, 27), (10, 22), (8, 16)], t)
+    icon.dots([(16, y) for y in range(10, 21)], t[1])
+    icon.dots([(17, y) for y in range(10, 21)], t[3])
+    for y in (22, 25):
+        icon.rect((9, y, 23, y + 1), [t[2], t[2], t[2], t[3], t[4]], gradient=0.0)
+        icon.line([(10, y + 2), (22, y + 2)], 1, [t[4]] * 5)
+    g = ramp(GOLD)
+    icon.line([(9, 7), (13, 9), (19, 9), (23, 7)], 1, g)
+    icon.line([(9, 27), (23, 27)], 1, g)
+    for cx in (6, 26):
+        icon.ellipse((cx - 5, 6, cx + 5, 15), t)
+        icon.line([(cx - 4, 12), (cx + 4, 12)], 1, [t[3]] * 5)
+        icon.dots([(cx - 2, 8), (cx - 1, 8)], t[0])
+    heart = {(x, y) for y in range(12, 20) for x in range(11, 22)
+             if ((x - 14) ** 2 + (y - 14) ** 2 <= 4.5 or (x - 18) ** 2 + (y - 14) ** 2 <= 4.5 or (y >= 14 and abs(x - 16) <= 19 - y))}
+    icon.shade(heart, ramp("ff4a5e"))
+    _dots(icon, [(13, 13), (14, 13)], "ffd0d8")
     return icon
 
 
 @item("fur_cloak")
 def fur_cloak():
-    # A grey-violet woollen cloak hanging in folds from a thick white fur
-    # collar, held with a gold clasp, a fur hem.
+    # A grey-violet woollen cloak laid out flat: it flares from the
+    # shoulders to a wide hem in deep folds, a thick white fur mantle
+    # round the shoulders, a gold clasp at the throat.
     icon = Icon()
     cl = ramp("6a5a7a")
-    icon.poly([(6, 10), (26, 10), (30, 29), (2, 29)], cl)
-    for x0, x1 in ((10, 7), (16, 16), (22, 25)):
-        icon.line([(x0, 14), (x1, 27)], 1, [cl[3]] * 5)
-    hem = icon.rect((2, 26, 30, 30), ramp("e8ecf2"))
-    collar = icon.ellipse((2, 3, 30, 16), ramp("eef0f6"))
-    icon.ellipse((10, 5, 22, 11), ramp("4a4058"))
-    icon.scatter(collar | hem, (196, 202, 218), 0.22, 9)
-    icon.ellipse((13, 12, 19, 18), ramp(GOLD))
-    _dots(icon, [(15, 14)], "fffae0")
+    body = icon.poly([(8, 9), (24, 9), (29, 27), (25, 29), (16, 28), (7, 29), (3, 27)], cl)
+    # folds: lit ridges and shaded hollows fanning down from the collar
+    for top, bottom, tone in ((11, 6, 1), (13, 10, 3), (16, 15, 1), (19, 20, 3), (21, 25, 1)):
+        icon.dots([(round(top + (bottom - top) * (y - 12) / 16), y) for y in range(12, 28)], cl[tone])
+    icon.dots([(x, y) for (x, y) in body if y >= 27], cl[4])
+    fur = ramp("eef0f6")
+    lumps = set()
+    for cx, cy, r in ((7, 9, 3.2), (11, 7, 3.4), (16, 6, 3.4), (21, 7, 3.4), (25, 9, 3.2), (9, 11, 2.6), (23, 11, 2.6), (13, 10, 2.8), (19, 10, 2.8), (16, 10, 2.8)):
+        lumps |= {(x, y) for y in range(32) for x in range(32) if (x - cx) ** 2 + (y - cy) ** 2 <= r * r}
+    icon.shade(lumps, fur)
+    icon.dots([(8, 7), (12, 5), (17, 4), (22, 5), (26, 8)], fur[0])
+    icon.dots([(10, 12), (14, 12), (18, 12), (22, 12), (6, 11), (26, 11)], fur[3])
+    icon.ellipse((14, 10, 18, 14), ramp(GOLD))
+    _dots(icon, [(15, 11)], "fffae0")
     return icon
 
 
@@ -263,18 +277,26 @@ def heartsworn_sabatons():
 
 @item("voidwalker")
 def voidwalker():
-    # Boots of the void: deep violet cloth wound tight, the soles drifting
-    # off as smoke, small stars inside them.
+    # Boots of the void: deep violet cloth wound tight up the shin, a
+    # pale-violet cuff, the soles drifting off as violet smoke, small stars
+    # caught in the cloth.
     icon = Icon()
     t = ramp("3a2a5a")
+    smoke = ramp(VOID)
     for x0 in (2, 17):
-        icon.poly([(x0 + 2, 4), (x0 + 9, 4), (x0 + 9, 18), (x0 + 13, 21), (x0 + 13, 25), (x0 + 1, 25), (x0 + 2, 18)], t)
-        for y in range(7, 19, 3):
-            icon.line([(x0 + 2, y), (x0 + 9, y + 1)], 1, [t[1]] * 5)
-        for x in range(x0 + 1, x0 + 14, 2):
-            icon.put(x, 26 + (x % 3 == 0), ramp(VOID)[1 + x % 2], part=False)
-            icon.no_outline.add((x, 26 + (x % 3 == 0)))
-        _dots(icon, [(x0 + 5, 10), (x0 + 7, 15), (x0 + 10, 22)], "e8dcff")
+        icon.poly([(x0 + 2, 8), (x0 + 9, 8), (x0 + 9, 20), (x0 + 13, 23), (x0 + 13, 26), (x0 + 1, 26), (x0 + 2, 20)], t)
+        icon.rect((x0 + 1, 5, x0 + 10, 8), ramp("6a5a9a"))
+        for y in range(11, 21, 3):
+            icon.dots([(x, y + (x - x0) // 4) for x in range(x0 + 2, x0 + 10)], t[3])
+            icon.dots([(x, y + 1 + (x - x0) // 4) for x in range(x0 + 2, x0 + 10)], t[1])
+        for i, x in enumerate(range(x0 + 1, x0 + 14)):
+            y = 27 + (i % 3 == 1)
+            icon.put(x, y, smoke[1 + i % 2], part=False)
+            icon.no_outline.add((x, y))
+            if i % 3 == 0:
+                icon.put(x, 29, smoke[2], part=False)
+                icon.no_outline.add((x, 29))
+        _dots(icon, [(x0 + 5, 12), (x0 + 7, 17), (x0 + 10, 23)], "e8dcff")
     return icon
 
 
@@ -445,29 +467,42 @@ def satchel():
 
 @item("explorers_pack")
 def explorers_pack():
-    # A big blue pack with a frame: a bedroll on top, a lantern and a coil
-    # of rope hung on the sides.
+    # A big blue canvas pack: a rolled tan bedroll strapped on top, a dark
+    # leather flap with a brass buckle, a front pocket, and a coil of rope
+    # hung on its side.
     icon = Icon()
     b = ramp("4a5a7a")
-    icon.poly([(7, 6), (25, 6), (27, 29), (5, 29)], b)
-    icon.ellipse((6, 0, 26, 7), ramp("c8a870"))
-    icon.poly([(7, 7), (25, 7), (24, 14), (8, 14)], ramp(DARK_LEATHER))
-    icon.rect((14, 11, 18, 15), ramp(GOLD))
-    icon.ring((0, 16, 8, 24), 2, ramp("c8a870"))
-    icon.rect((25, 17, 30, 24), ramp(DARK_IRON))
-    icon.rect((26, 18, 29, 22), ramp("ffd060"))
-    icon.rect((11, 18, 21, 26), ramp(mix(hex_rgb("4a5a7a"), (0, 0, 0), 0.2)))
+    icon.poly([(8, 9), (24, 9), (26, 12), (26, 28), (24, 30), (8, 30), (6, 28), (6, 12)], b)
+    roll = ramp("c8a870")
+    icon.rect((4, 3, 28, 9), roll)
+    for x in (4, 28):
+        icon.ellipse((x - 2, 3, x + 2, 9), ramp("a88a58"))
+        _dots(icon, [(x, 6)], roll[4])
+    for x in (10, 22):
+        icon.rect((x, 2, x + 1, 9), ramp(DARK_LEATHER))
+    icon.poly([(7, 10), (25, 10), (25, 16), (16, 18), (7, 16)], ramp(DARK_LEATHER))
+    icon.rect((15, 15, 17, 18), ramp(GOLD))
+    icon.rect((10, 21, 22, 28), ramp(mix(hex_rgb("4a5a7a"), (255, 255, 255), 0.12)))
+    icon.line([(10, 21), (22, 21)], 1, [b[4]] * 5)
+    _dots(icon, [(16, 23)], ramp(GOLD)[1])
+    icon.ring((0, 16, 8, 25), 2, ramp("c8a870"))
     return icon
 
 
 @item("bindle")
 def bindle():
-    # A red spotted kerchief tied in a bundle on the end of a stick.
+    # A red spotted kerchief knotted round the end of a stick, the bundle
+    # hanging heavy beneath it, two corners poking up from the knot.
     icon = Icon()
-    icon.line([(3, 29), (24, 6)], 2, ramp(WOOD))
-    icon.ellipse((14, 3, 30, 17), ramp(CLOTH_RED))
-    icon.poly([(20, 3), (23, 0), (25, 4)], ramp(CLOTH_RED))
-    _dots(icon, [(18, 7), (23, 9), (20, 12), (26, 6), (25, 13)], "f0e6dc")
+    icon.line([(2, 30), (27, 5)], 2, ramp(WOOD))
+    c = ramp(CLOTH_RED)
+    bag = icon.ellipse((13, 10, 29, 26), c)
+    icon.poly([(19, 11), (21, 6), (24, 6), (26, 11)], c)
+    icon.poly([(20, 7), (16, 3), (19, 3), (22, 7)], c)
+    icon.poly([(23, 7), (26, 2), (28, 4), (25, 8)], c)
+    icon.dots([(21, 9), (22, 9), (23, 9), (24, 9)], c[4])
+    icon.dots([(18, 14), (19, 15), (25, 13), (24, 14), (21, 19), (22, 20)], c[3])
+    _dots(icon, [(16, 15), (20, 13), (26, 17), (18, 21), (23, 23), (24, 18), (16, 19)], "f0e6dc")
     return icon
 
 

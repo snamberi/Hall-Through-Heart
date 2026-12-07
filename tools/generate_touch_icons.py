@@ -14,7 +14,7 @@ import sys
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(__file__))
-from icon_kit import Icon, ramp  # noqa: E402
+from icon_kit import Icon, legacy_ramp as ramp  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 BRONZE, GOLD, STEEL, IRON = "c8904a", "e8bc4a", "c4ccd8", "8e96a4"

@@ -33,7 +33,7 @@ def hex_rgb(value):
     return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4))
 
 
-def ramp(base, spread=1.0):
+def ramp(base, spread=1.0, floor=True):
     """Five tones from one colour: highlight, light, base, shade, deep. The
     light ones lean warm and the dark ones cool, as pixel artists shade."""
     r, g, b = [c / 255.0 for c in (hex_rgb(base) if isinstance(base, str) else base)]
@@ -43,7 +43,7 @@ def ramp(base, spread=1.0):
         hh = (h + dh) % 1.0
         # A dark colour's shade tones keep some of its own value instead of
         # falling to black.
-        vv = max(v + dv, v * 0.38) if dv < 0 else v + dv
+        vv = max(v + dv, v * 0.38) if dv < 0 and floor else v + dv
         return tuple(int(round(c * 255)) for c in colorsys.hsv_to_rgb(hh, min(max(s + ds, 0.0), 1.0), min(max(vv, 0.0), 1.0)))
 
     warm = 0.03 if 0.15 < h < 0.65 else -0.02
@@ -55,6 +55,13 @@ def ramp(base, spread=1.0):
         shift(-0.18 * spread, 0.08 * spread, cool * 0.6),
         shift(-0.34 * spread, 0.12 * spread, cool),
     ]
+
+
+def legacy_ramp(base, spread=1.0):
+    """The ramp as it was before the item pass (dark tones may reach
+    black): the interface's touch icons keep it until the interface is
+    redone."""
+    return ramp(base, spread, floor=False)
 
 
 def mix(a, b, t):

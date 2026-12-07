@@ -26,6 +26,35 @@ def _ln(icon, a, b, colour):
             icon.colour[p] = colour
 
 
+def _cushion(icon, cx, cy, rx, ry, t, table=0.45, sectors=8):
+    """A faceted oval: a flat table in the middle and a ring of facets
+    round it, each facet lit by how much it faces the upper left."""
+    import math
+    pix = {(x, y) for y in range(32) for x in range(32) if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1.0}
+    icon.shade(pix, t)
+    light = math.atan2(-1, -1)
+    for (x, y) in pix:
+        nx, ny = (x - cx) / rx, (y - cy) / ry
+        r = math.hypot(nx, ny)
+        if r <= table - 0.1:
+            tone = 1 if nx + ny > -0.3 else 0
+        elif r <= table + 0.05:
+            # the table's rim: lit on the upper left, dark on the lower right
+            tone = 0 if nx + ny < -0.1 else 3
+        else:
+            a = math.atan2(ny, nx)
+            sector = round(a / (2 * math.pi) * sectors) % sectors
+            mid = sector * 2 * math.pi / sectors
+            f = math.cos(mid - light)
+            tone = 0 if f > 0.75 else 1 if f > 0.2 else 2 if f > -0.35 else 3 if f > -0.8 else 4
+            # neighbouring facets alternate a step, so the cut shows
+            tone = min(tone + sector % 2, 4)
+            if r > 0.86 and tone < 2 and nx + ny > 0:
+                tone = 2
+        icon.colour[(x, y)] = t[tone]
+    return pix
+
+
 def _glint(icon, pts):
     icon.dots(pts, WHITE)
 
@@ -41,12 +70,16 @@ def _halo(icon, pts, colour):
 
 @item("ruby_1")
 def ruby_1():
-    # A chipped ruby: a broken red shard with one flat glassy break face.
+    # A chipped ruby: a broken red shard, a glassy lit break across its
+    # top, its other faces turning away into shade.
     icon = Icon()
     t = ramp(RUBY)
     icon.poly([(10, 15), (14, 10), (20, 11), (23, 17), (19, 23), (12, 22)], t)
-    icon.poly([(14, 10), (20, 11), (17, 15)], [t[1]] * 5, flat=True, rim=False)
-    icon.scatter(set(icon.colour), t[3], 0.15, 1)
+    icon.poly([(16, 16), (23, 17), (19, 23), (14, 22)], [t[3]] * 5, flat=True, rim=False)
+    icon.poly([(10, 15), (16, 16), (14, 22), (12, 22)], [t[2]] * 5, flat=True, rim=False)
+    icon.poly([(14, 10), (20, 11), (22, 16), (16, 16), (11, 15)], [t[1]] * 5, flat=True, rim=False)
+    _ln(icon, (16, 16), (14, 22), t[4])
+    _ln(icon, (11, 15), (22, 16), t[0])
     _glint(icon, [(15, 12), (16, 12)])
     return icon
 
@@ -65,29 +98,24 @@ def ruby_2():
 
 @item("ruby_3")
 def ruby_3():
-    # A cut ruby: an oval cushion, a bright table, facets to the girdle.
+    # A cut ruby: an oval cushion, a bright table, a ring of facets that
+    # catch the light on the upper left and fall to deep red below.
     icon = Icon()
     t = ramp(RUBY)
-    icon.ellipse((8, 9, 24, 23), t)
-    icon.ellipse((12, 12, 20, 19), [ramp(mix(hex_rgb(RUBY), (255, 255, 255), 0.25))[1]] * 5, flat=True, rim=False)
-    for a, b in (((12, 12), (9, 10)), ((20, 12), (23, 10)), ((12, 19), (9, 22)), ((20, 19), (23, 22))):
-        _ln(icon, a, b, t[0] if a[0] < 16 else t[3])
+    _cushion(icon, 16, 16, 8.4, 7.4, t)
     _glint(icon, [(13, 13), (14, 13), (13, 14)])
     return icon
 
 
 @item("ruby_4")
 def ruby_4():
-    # A flawless ruby: large, crisp facets and star facets, a sparkle.
+    # A flawless ruby: a large cushion with a double ring of facets, a
+    # bright table, a sparkle.
     icon = Icon()
     t = ramp(RUBY)
-    icon.ellipse((6, 7, 26, 25), t)
-    icon.ellipse((11, 11, 21, 20), [ramp(mix(hex_rgb(RUBY), (255, 255, 255), 0.25))[1]] * 5, flat=True, rim=False)
-    for a, b in (((11, 11), (7, 8)), ((21, 11), (25, 8)), ((11, 20), (7, 24)), ((21, 20), (25, 24)), ((16, 11), (16, 7)), ((16, 20), (16, 25))):
-        _ln(icon, a, b, t[0] if a[0] <= 16 and a[1] < 16 else t[3])
-    _ln(icon, (13, 14), (19, 17), t[2])
+    pix = _cushion(icon, 16, 16, 10.4, 9.4, t, table=0.4, sectors=12)
     _glint(icon, [(12, 12), (13, 12), (12, 13)])
-    icon.sparkle(24, 6)
+    icon.sparkle(25, 6)
     return icon
 
 
@@ -197,13 +225,17 @@ def emerald_1():
 
 @item("emerald_2")
 def emerald_2():
-    # A flawed emerald: a small step-cut stone full of green "garden"
-    # inclusions.
+    # A flawed emerald: a small step-cut octagon, its steps lit on the
+    # upper left, a pale crack running through the table.
     icon = Icon()
     t = ramp(EMERALD)
     icon.poly([(12, 10), (20, 10), (22, 12), (22, 20), (20, 22), (12, 22), (10, 20), (10, 12)], t)
-    icon.rect((13, 13, 19, 19), [t[1]] * 5, flat=True, rim=False)
-    icon.dots([(14, 15), (17, 14), (15, 17), (18, 18)], t[4])
+    icon.rect((12, 12, 20, 20), [t[2]] * 5, flat=True, rim=False)
+    icon.rect((14, 14, 18, 18), [t[1]] * 5, flat=True, rim=False)
+    for a, b in (((12, 10), (14, 14)), ((20, 10), (18, 14)), ((12, 22), (14, 18)), ((20, 22), (18, 18))):
+        _ln(icon, a, b, t[0] if a[1] < 16 else t[3])
+    _ln(icon, (13, 19), (19, 13), "b8f0c8")
+    _glint(icon, [(14, 14)])
     return icon
 
 
@@ -404,25 +436,31 @@ def amethyst_5():
 
 @item("diamond_1")
 def diamond_1():
-    # A chipped diamond: a small clear crystal fragment, grey-white.
+    # A chipped diamond: a small broken crystal, a lit top face, a pale
+    # blue side and a shaded underside.
     icon = Icon()
-    t = ramp("d0dae6")
+    t = ramp(DIAMOND)
     icon.poly([(11, 15), (15, 10), (21, 12), (22, 18), (16, 23), (11, 20)], t)
-    _ln(icon, (15, 10), (16, 23), t[3])
-    _ln(icon, (11, 15), (22, 18), t[0])
-    _glint(icon, [(14, 13)])
+    icon.poly([(11, 15), (15, 10), (21, 12), (16, 16)], [t[0]] * 5, flat=True, rim=False)
+    icon.poly([(16, 16), (21, 12), (22, 18), (16, 23)], [hex_rgb("a8c8e8")] * 5, flat=True, rim=False)
+    icon.poly([(11, 15), (16, 16), (16, 23), (11, 20)], [hex_rgb("cce0f4")] * 5, flat=True, rim=False)
+    _ln(icon, (16, 16), (16, 23), "8aa8cc")
+    _glint(icon, [(14, 12), (15, 12)])
     return icon
 
 
 @item("diamond_2")
 def diamond_2():
-    # A flawed diamond: a small brilliant, yellowish, a black fleck.
+    # A flawed diamond: a small brilliant, faintly yellow, with a dark
+    # fleck caught in its pavilion.
     icon = Icon()
-    t = ramp("e8e4cc")
-    icon.poly([(10, 14), (13, 11), (19, 11), (22, 14), (16, 22)], t)
-    _ln(icon, (10, 14), (22, 14), t[0])
-    icon.dots([(17, 16)], (40, 36, 40))
-    _glint(icon, [(13, 12)])
+    t = ramp("f0ecd0")
+    icon.poly([(9, 14), (12, 11), (20, 11), (23, 14), (16, 23)], t)
+    _ln(icon, (9, 14), (23, 14), "d8d0a0")
+    for a, b in (((12, 11), (14, 14)), ((20, 11), (18, 14)), ((12, 14), (16, 22)), ((20, 14), (16, 22)), ((16, 14), (16, 22))):
+        _ln(icon, a, b, "c8bc8a")
+    icon.dots([(18, 17)], (70, 60, 52))
+    _glint(icon, [(13, 12), (12, 13)])
     return icon
 
 
