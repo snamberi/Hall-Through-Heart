@@ -14,7 +14,15 @@ import sys
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(__file__))
-from icon_kit import Icon, legacy_ramp as ramp  # noqa: E402
+from icon_kit import Icon as _KitIcon, legacy_ramp as ramp  # noqa: E402
+
+
+def Icon():
+    """The kit's icon with its old flat shading: the touch icons keep their
+    look until the interface is redone."""
+    icon = _KitIcon()
+    icon.volume = False
+    return icon
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 BRONZE, GOLD, STEEL, IRON = "c8904a", "e8bc4a", "c4ccd8", "8e96a4"

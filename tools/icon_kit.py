@@ -33,7 +33,7 @@ def hex_rgb(value):
     return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4))
 
 
-def ramp(base, spread=1.0, floor=True):
+def _old_ramp(base, spread=1.0, floor=True):
     """Five tones from one colour: highlight, light, base, shade, deep. The
     light ones lean warm and the dark ones cool, as pixel artists shade."""
     r, g, b = [c / 255.0 for c in (hex_rgb(base) if isinstance(base, str) else base)]
@@ -57,11 +57,94 @@ def ramp(base, spread=1.0, floor=True):
     ]
 
 
+def ramp(base, spread=1.15, floor=True):
+    """Five tones from one colour: highlight, light, base, shade, deep.
+    Lights lean toward warm yellow and grow paler; shadows lean toward cool
+    blue-violet and grow richer, as in the reference pack's painted light."""
+    r, g, b = [c / 255.0 for c in (hex_rgb(base) if isinstance(base, str) else base)]
+    h, s, v = colorsys.rgb_to_hsv(r, g, b)
+
+    def toward(target, amount):
+        d = ((target - h + 0.5) % 1.0) - 0.5
+        return (h + d * amount * min(s * 2.5, 1.0)) % 1.0
+
+    def tone(dv, ds, hh):
+        vv = v + dv
+        if dv < 0 and floor:
+            vv = max(vv, v * 0.36)
+        ss = min(max(s + ds, 0.0), 1.0)
+        out = tuple(int(round(c * 255)) for c in colorsys.hsv_to_rgb(hh, ss, min(max(vv, 0.0), 1.0)))
+        # shadow tones never sink to near-black: the outline must stay
+        # darker than them
+        while dv < 0 and floor and _lum(out) < 32 and vv < 1.0:
+            vv += 0.02
+            out = tuple(int(round(c * 255)) for c in colorsys.hsv_to_rgb(hh, ss, min(vv, 1.0)))
+        return out
+
+    k = spread
+    return [
+        tone(0.32 * k, -0.24 * k, toward(0.14, 0.22)),
+        tone(0.15 * k, -0.1 * k, toward(0.14, 0.1)),
+        tone(0.0, 0.0, h),
+        tone(-0.2 * k, 0.1 * k, toward(0.7, 0.1)),
+        tone(-0.38 * k, 0.16 * k, toward(0.7, 0.2)),
+    ]
+
+
+def _volume(pixels, x0, x1, y0, y1):
+    """Tones for a part lit as a rounded form: each pixel's height rises
+    with its distance from the part's edge (a dome that flattens a few
+    pixels in), its slope faces the light from the upper left or turns
+    away from it. Gives a highlight, a core shadow and a lighter rim of
+    reflected light on the shadow side. None for thin parts."""
+    from collections import deque
+    dist = {}
+    q = deque()
+    for (x, y) in pixels:
+        if any((x + dx, y + dy) not in pixels for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+            dist[(x, y)] = 1
+            q.append((x, y))
+    while q:
+        x, y = q.popleft()
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            n = (x + dx, y + dy)
+            if n in pixels and n not in dist:
+                dist[n] = dist[(x, y)] + 1
+                q.append(n)
+    dmax = max(dist.values())
+    if dmax < 2:
+        return None
+    r = min(dmax, 5) + 0.5
+
+    def h(p):
+        d = dist.get(p, 0)
+        return math.sqrt(min(d / r, 1.0))
+    w, ht = max(x1 - x0, 1), max(y1 - y0, 1)
+    lx, ly, lz = -0.6, -0.6, 0.53
+    out = {}
+    for (x, y) in pixels:
+        nx = (h((x - 1, y)) - h((x + 1, y))) * 1.6
+        ny = (h((x, y - 1)) - h((x, y + 1))) * 1.6
+        nz = 1.0
+        k = math.sqrt(nx * nx + ny * ny + nz * nz)
+        i = (nx * lx + ny * ly + nz * lz) / k
+        # a broad top still darkens a little toward the lower right
+        i -= 0.16 * ((x - x0) / w + (y - y0) / ht - 1.0)
+        tone = 0 if i > 0.86 else 1 if i > 0.64 else 2 if i > 0.44 else 3 if i > 0.22 else 4
+        out[(x, y)] = tone
+    # reflected light: the outermost pixel on the shadow side lifts one step
+    if dmax >= 3:
+        for p, t in out.items():
+            if t == 4 and dist[p] == 1:
+                out[p] = 3
+    return out
+
+
 def legacy_ramp(base, spread=1.0):
     """The ramp as it was before the item pass (dark tones may reach
     black): the interface's touch icons keep it until the interface is
     redone."""
-    return ramp(base, spread, floor=False)
+    return _old_ramp(base, spread, floor=False)
 
 
 def mix(a, b, t):
@@ -77,6 +160,9 @@ class Icon:
         self.parts = 0
         self.no_outline = set()
         self.tones = {}
+        # Round forms lit from the upper left (see _volume); False keeps the
+        # old flat diagonal gradient (the touch icons).
+        self.volume = True
 
     # --- placing shaded parts
 
@@ -99,10 +185,17 @@ class Icon:
         ys = [p[1] for p in pixels]
         x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
         w, h = max(x1 - x0, 1), max(y1 - y0, 1)
+        volume = None
+        if not flat and gradient == 1.0 and self.volume:
+            volume = _volume(pixels, x0, x1, y0, y1)
         for (x, y) in pixels:
             if under and (x, y) in self.colour:
                 continue
-            if flat:
+            if volume is not None and (x, y) in volume:
+                tone = volume[(x, y)]
+                if not rim and tone in (0, 4):
+                    tone = 1 if tone == 0 else 3
+            elif flat:
                 tone = 2
             else:
                 t = gradient * (0.55 * (x - x0) / w + 0.45 * (y - y0) / h) + (1 - gradient) * 0.5
@@ -171,6 +264,14 @@ class Icon:
         if tones:
             return tones[4]
         return tuple(int(c * 0.62) for c in colour)
+
+    def lit_edge(self, x, y, colour):
+        """The outline on the side facing the light: the material's deep
+        tone, or its shade tone where the deep one is nearly black."""
+        tones = self.tones.get(self.part.get((x, y)))
+        if not tones:
+            return edge_tone(colour)
+        return tones[4] if _lum(tones[4]) >= 30 else tones[3] if _lum(tones[3]) >= 30 else edge_tone(tones[2])
 
     def base(self, x, y, colour):
         tones = self.tones.get(self.part.get((x, y)))
@@ -281,7 +382,14 @@ class Icon:
                 else:
                     # Grouped round overlapping parts: the darkest of the
                     # neighbours' outlines wins.
-                    out = min((edge_tone(self.base(*p, colours[p])) for p in touching), key=_lum)
+                    # The side facing the light (the shape lies to the right
+                    # of or below this pixel) is edged in the material's own
+                    # deep tone; the shadow side keeps the dark edge.
+                    lit = all(p[0] > x or p[1] > y for p in touching)
+                    if lit:
+                        out = min((self.lit_edge(*p, colours[p]) for p in touching), key=_lum)
+                    else:
+                        out = min((edge_tone(self.base(*p, colours[p])) for p in touching), key=_lum)
                     # Always darker than what it edges (a dark grip, a
                     # seam): near-black only round near-black material.
                     darkest = min(_lum(colours[p]) for p in touching)
