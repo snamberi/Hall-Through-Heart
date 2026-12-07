@@ -23,7 +23,7 @@ changing its tool, or the next run undoes it.
 | Mounts | `python3 tools/generate_mounts.py` |
 | People, layers, looks | `tools/generate_people.py` (**very slow**, over 25 min) |
 | Minions (`bound_archer`, `familiar`, `risen_dead`) | `tools/generate_minions.py`: its output has 9 rows, the committed sheets 11. Do not regenerate without fixing that. |
-| Trees, bushes, first five flowers | `python3 tools/trees_own.py`: drawn by code in the reference pack's look (`hth-dimraeth-reference`); runs last inside `generate_trees.main()` and `write_flora_sheets()`. Then run `tools/generate_felling.py` (it reads the sheets). Season data for autumn oak, cherry and red maple in `scripts/effects/seasons.gd` is measured from the pictures. Never convert a reference image into the sheets |
+| Trees, bushes, all small flora (flowers, grass, mushrooms, stones, ground decals 42-51, ferns) | `python3 tools/trees_own.py` (it ends by running `tools/small_own.py` for small-sheet indices 5-58; decals there have no outline on purpose): drawn by code in the reference pack's look (`hth-dimraeth-reference`); runs last inside `generate_trees.main()` and `write_flora_sheets()`. Then run `tools/generate_felling.py` (it reads the sheets). Season data for autumn oak, cherry and red maple in `scripts/effects/seasons.gd` is measured from the pictures. Never convert a reference image into the sheets |
 | Tall and small flora, bushes | `generate_flora.write_flora_sheets()` (import with `tools/` on `sys.path`) |
 | Houses, castle | `python3 tools/generate_houses.py` (also writes `scripts/world/house_art.gd`: check it did not change unexpectedly) |
 | Structures | `python3 tools/generate_structures.py` (writes `scripts/world/structure_art.gd`) |

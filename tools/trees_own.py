@@ -1020,7 +1020,7 @@ def bonsai(cv, cx, ramp, out, seed):
         needle_pad(cv, px, py, rx, ry, ramp, out, seed + k * 5 + 1)
 
 
-def bough_pine(cv, cx, top, bottom, width, levels, ramp, out, seed):
+def bough_pine(cv, cx, top, bottom, width, levels, ramp, out, seed, snow=False):
     """A full, bushy spruce: tiers of drooping boughs whose lower edges hang
     in lobes, needle strokes on each, the upper tiers over the lower."""
     rnd = random.Random(seed)
@@ -1061,6 +1061,21 @@ def bough_pine(cv, cx, top, bottom, width, levels, ramp, out, seed):
     front[1:, :] = lay[:-1, :]
     shade = (front > lay) & np.isin(lay, ids)
     cv.rgba[shade] = ramp[0]
+    if snow:
+        # Snow lying along each tier's upper edge, thicker on the lit side,
+        # edged in a cold blue-grey (only the snow).
+        tree = np.isin(lay, ids)
+        above = np.zeros_like(tree)
+        above[1:] = tree[:-1] & (lay[:-1] == lay[1:])
+        top_edge = tree & ~above
+        below = np.zeros_like(top_edge)
+        below[1:] = top_edge[:-1]
+        u_all = (cv.XX - cx) / max(width / 2, 1)
+        snow_top = top_edge & (u_all < 0.55)
+        snow_under = below & tree & (u_all < 0.15) & ~shade
+        cv.rgba[snow_top] = SNOW[4]
+        cv.rgba[snow_under] = SNOW[2]
+        cv.out[snow_top | snow_under] = C("2e3c50")
 
 
 def spore_tree(cv, cx, seed):
@@ -1291,19 +1306,19 @@ def draw(name, k):
     elif name == "PINE":
         cv.shadow(cx, 20, ry=3)
         trunk(cv, cx, f - 14, 6, 5, BARK, BARK_OUT, roots=2, seed=s)
-        tier_pine(cv, cx, f - 82, f - 10, 46, 5, CONIFER, CONIFER_OUT, seed=s)
+        bough_pine(cv, cx, f - 84, f - 10, 46, 6, CONIFER, CONIFER_OUT, seed=s)
     elif name == "SNOW_PINE":
         cv.shadow(cx, 20, ry=3)
         trunk(cv, cx, f - 14, 6, 5, BARK, BARK_OUT, roots=2, seed=s)
-        tier_pine(cv, cx, f - 82, f - 10, 46, 5, CONIFER, CONIFER_OUT, snow=True, seed=s)
+        bough_pine(cv, cx, f - 84, f - 10, 46, 6, CONIFER, CONIFER_OUT, seed=s, snow=True)
     elif name == "SLENDER_PINE":
         cv.shadow(cx, 14, ry=3)
         trunk(cv, cx, f - 14, 5, 4, BARK, BARK_OUT, roots=2, seed=s)
-        tier_pine(cv, cx, f - 86, f - 10, 30, 6, CONIFER, CONIFER_OUT, seed=s)
+        bough_pine(cv, cx, f - 86, f - 10, 32, 7, CONIFER, CONIFER_OUT, seed=s)
     elif name == "SLENDER_SNOW_PINE":
         cv.shadow(cx, 14, ry=3)
         trunk(cv, cx, f - 14, 5, 4, BARK, BARK_OUT, roots=2, seed=s)
-        tier_pine(cv, cx, f - 86, f - 10, 30, 6, CONIFER, CONIFER_OUT, snow=True, seed=s)
+        bough_pine(cv, cx, f - 88, f - 10, 32, 7, CONIFER, CONIFER_OUT, seed=s, snow=True)
     elif name == "SQUAT_PINE":
         cv.shadow(cx, 26, ry=3.2)
         trunk(cv, cx, f - 12, 7, 6, BARK, BARK_OUT, roots=3, seed=s)
@@ -1352,11 +1367,11 @@ def draw(name, k):
     elif name == "GREAT_FIR":
         cv.shadow(cx, 34, ry=3.4)
         trunk(cv, cx, f - 20, 9, 7, BARK, BARK_OUT, roots=3, seed=s)
-        tier_pine(cv, cx, f - 118, f - 14, 80, 6, CONIFER, CONIFER_OUT, seed=s)
+        bough_pine(cv, cx, f - 118, f - 14, 78, 7, CONIFER, CONIFER_OUT, seed=s)
     elif name == "GREAT_SNOW_FIR":
         cv.shadow(cx, 34, ry=3.4)
         trunk(cv, cx, f - 20, 9, 7, BARK, BARK_OUT, roots=3, seed=s)
-        tier_pine(cv, cx, f - 118, f - 14, 80, 6, CONIFER, CONIFER_OUT, snow=True, seed=s)
+        bough_pine(cv, cx, f - 118, f - 14, 78, 7, CONIFER, CONIFER_OUT, seed=s, snow=True)
     elif name == "MOUNTAIN_PINE":
         bonsai(cv, cx, CONIFER, CONIFER_OUT, s)
     elif name == "PALM":
@@ -1426,6 +1441,8 @@ def main(argv):
     grand.save(grand_path)
     small.save(small_path)
     print("trees, bushes and flowers drawn:", len(pics), "+", len(FLOWERS))
+    import small_own
+    small_own.main([])
 
 
 if __name__ == "__main__":
