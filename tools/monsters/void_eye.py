@@ -1,145 +1,126 @@
-"""The void eye: a great floating eye wrapped in a fleshy violet mantle
-with heavy lids, a ring of short horns round it and a fringe of tentacles
-trailing below that curl as it drifts. The iris is a swirl of cold violet
-round a slit pupil. It narrows the pupil and gathers light before it fires
-a beam; struck, it squeezes shut; it dies as the iris goes dark and it
-sinks, the tentacles going limp.
+"""The void eye: a great floating eye wrapped in a fleshy violet mantle,
+heavy lids above and below, a ring of short horns round its crown and a
+fringe of tentacles trailing beneath that curl as it drifts. The eye looks
+ahead, so it is seen turned: an oval of white, a swirling violet iris and a
+slit pupil. It narrows the pupil and gathers light before it fires a beam;
+struck, it squeezes shut; it dies as the iris goes dark and it sinks to
+the ground, tentacles limp. Seen as the world is, from the side.
 """
 import math
 
-import numpy as np
-
-import monster_kit as K
-from monster_kit import C, ramp, ellipse, capsule, polygon, union
+import monster_paint as P
 
 SIZE = 96
-FLESH = ramp("b48ad0", "8a62b0", "634490", "442e6a", "2c1c48")
-FAR = K.darker(FLESH, 0.72)
-WHITE = ramp("fbf4ff", "e4d8f0", "c4b4d8", "9a8ab4", "6e6290")
-IRIS = ramp("d890ff", "a848e8", "7428c0", "4a1488", "2a0858")
-HORN = ramp("e8dcd0", "c4b4a4", "948272", "6a5a4e", "463a32")
-PUPIL = C("08020e")
-VEIN = C("c05a8a")
-OUT = C("12081e")
+G = P.GROUND
+FLESH = P.ramp("c27a9c", "86406c", "4a2242")
+FAR_FLESH = P.far(FLESH)
+HORN = P.ramp("e8dcc8", "b0a088", "6e6050")
+WHITE = P.ramp("fffaf4", "e8dcd8", "b4a4b0")
+IRIS = P.H("c070ff")
+IRIS2 = P.H("7a30d0")
+IRIS_DEAD = P.H("4a3a5a")
+PUPIL = P.H("180a24")
+BEAM = P.H("f4e0ff")
+BEAM2 = P.H("c070ff")
+BEAM3 = P.H("8040e0")
 
 
 def pose(**kw):
-    p = dict(bx=0.0, by=0.0, t=0.0, lid=0.0, pupil=0.0, charge=0.0, beam=0, look=0.0, sink=0.0, limp=0.0, dead=0.0, squeeze=0.0)
+    p = dict(bx=0.0, by=0.0, t=0.0, open=1.0, slit=0.5, gather=0.0, beam=0.0, dead=0.0, sink=0.0, look=0.0)
     p.update(kw)
     return p
 
 
+def _drift(n):
+    return [pose(t=k / n, by=-math.sin(k / n * math.tau) * 1.5, look=math.sin(k / n * math.tau) * 0.4) for k in range(n)]
+
+
 ANIMS = {
-    "idle": [pose(t=k / 4, by=-math.sin(k / 4 * math.tau) * 1.5, look=(0.3 if k == 2 else 0.0)) for k in range(4)],
-    "walk": [pose(t=k / 8, by=-math.sin(k / 8 * math.tau) * 2, look=0.5) for k in range(8)],
-    "windup": [pose(t=k / 6, pupil=k / 5, charge=k / 5, lid=-0.2 * k / 5, look=0.6) for k in range(6)],
-    "lunge": [pose(t=0.1, pupil=1.0, charge=1.0, beam=1, look=0.7, bx=-1), pose(t=0.3, pupil=1.0, charge=1.0, beam=2, look=0.7, bx=-2),
-              pose(t=0.5, pupil=1.0, charge=0.8, beam=3, look=0.7, bx=-2), pose(t=0.7, pupil=0.6, charge=0.3, beam=1, look=0.6, bx=-1),
-              pose(t=0.85, pupil=0.3, look=0.4), pose(t=1.0)],
-    "hurt": [pose(squeeze=1.0, lid=1.0, bx=-3, by=-1), pose(squeeze=0.5, lid=0.6, bx=-2), pose(squeeze=0.1, lid=0.2, bx=-1)],
-    "death": [pose(squeeze=1.0, lid=0.8), pose(lid=0.3, dead=0.3, sink=0.1, limp=0.2), pose(lid=0.4, dead=0.6, sink=0.3, limp=0.5),
-              pose(lid=0.5, dead=0.8, sink=0.55, limp=0.8), pose(lid=0.6, dead=1.0, sink=0.8, limp=1.0), pose(lid=0.7, dead=1.0, sink=1.0, limp=1.0),
-              pose(lid=0.7, dead=1.0, sink=1.0, limp=1.0), pose(lid=0.7, dead=1.0, sink=1.0, limp=1.0)],
-    "rest": [pose(t=k / 4, lid=0.85, by=4) for k in range(4)],
-    "scratch": [pose(look=-0.8), pose(look=0.8), pose(look=-0.5), pose()],
-    "stretch": [pose(), pose(lid=-0.3, pupil=-0.4), pose(lid=-0.4, pupil=-0.6, by=-1), pose()],
+    "idle": _drift(4),
+    "walk": _drift(8),
+    "windup": [pose(t=k / 6, slit=0.5 - k * 0.08, gather=k / 5, open=1.0 + k * 0.04) for k in range(6)],
+    "lunge": [pose(t=0.0, slit=0.1, beam=1.0, open=1.15), pose(t=0.2, slit=0.1, beam=1.0, open=1.15), pose(t=0.4, slit=0.12, beam=0.7, open=1.1),
+              pose(t=0.6, slit=0.2, beam=0.35, open=1.0), pose(t=0.8, slit=0.35), pose(t=1.0)],
+    "hurt": [pose(t=0.1, open=0.0, bx=-3), pose(t=0.4, open=0.2, bx=-2), pose(t=0.7, open=0.7, bx=-1)],
+    "death": [pose(t=0.1, open=0.3), pose(t=0.25, open=0.6, dead=0.4, sink=0.1), pose(t=0.4, open=0.6, dead=0.8, sink=0.3),
+              pose(t=0.55, open=0.5, dead=1.0, sink=0.5), pose(t=0.7, open=0.4, dead=1.0, sink=0.7), pose(t=0.85, open=0.3, dead=1.0, sink=0.9),
+              pose(t=0.95, open=0.25, dead=1.0, sink=1.0), pose(t=1.0, open=0.2, dead=1.0, sink=1.0)],
+    "rest": [pose(t=k / 4, open=(0.35 if k < 2 else 0.0), sink=0.4) for k in range(4)],
+    "scratch": [pose(look=-1.0), pose(look=1.0), pose(look=-1.0, t=0.5), pose()],
+    "stretch": [pose(), pose(open=1.15, slit=0.8), pose(open=1.2, slit=0.9, t=0.5), pose(open=0.9)],
 }
 
 
 def draw(p):
-    cv = K.Canvas()
-    G = K.GROUND
+    pic = P.Pic()
+    t = p["t"]
+    sink = p["sink"]
     cx = 46 + p["bx"]
-    cy = G - 30 + p["by"] + p["sink"] * 22
-    r = 13
-    cv.shadow(cx, 12, alpha=45 + int(p["sink"] * 25))
-    limp = p["limp"]
-    # Tentacles below, behind the body: they curl with time, or hang limp.
-    for k in range(6):
-        base = (cx - 9 + k * 3.6, cy + r - 4)
-        far = k % 2 == 0
-        tones = FAR if far else FLESH
-        pts = [base]
-        length = 14 - abs(k - 2.5) * 1.5
-        for j in range(1, 7):
-            t = j / 6
-            sway = math.sin(p["t"] * math.tau + k * 1.3 + t * 3) * 3 * t * (1 - limp)
-            pts.append((base[0] + sway - t * 3 * (1 - limp), base[1] + t * length * (1 + limp * 0.4) - (0 if limp else t * t * 2)))
-        if p["sink"] >= 1:
-            pts = [(x + (y - base[1]) * (0.6 if k > 2 else -0.6), y) for x, y in pts]
-        pts = [(x, min(y, G - 1)) for x, y in pts]
-        for j in range(len(pts) - 1):
-            w = 2.2 - j * 0.3
-            cv.paint(capsule(pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1], max(w, 0.6), max(w - 0.3, 0.5)), tones)
-        if not far:
-            for j in (1, 3):
-                cv.put(pts[j][0] + 1, pts[j][1], tones[0])
-    # Horns round the mantle.
-    for k in range(7):
-        a = math.radians(-160 + k * 23)
-        root = (cx + math.cos(a) * (r + 1), cy + math.sin(a) * (r + 1))
-        tip = (cx + math.cos(a) * (r + 7 - abs(k - 3) * 0.6), cy + math.sin(a) * (r + 7 - abs(k - 3) * 0.6) - 1)
-        side = (-math.sin(a) * 1.8, math.cos(a) * 1.8)
-        cv.paint(polygon([(root[0] - side[0], root[1] - side[1]), tip, (root[0] + side[0], root[1] + side[1])], nx=math.cos(a) * 0.5, ny=math.sin(a) * 0.5), HORN)
-    # The mantle: a fleshy sphere, veined.
-    sq = p["squeeze"]
-    mantle = ellipse(cx, cy, r + sq * 1.5, r - sq * 1.5)
-    cv.paint(mantle, FLESH)
-    cv.body = mantle[0].copy()
+    cy = G - 18 + p["by"] + sink * 10
+    r = 8.0
+    pic.shadow(46 + p["bx"] * 0.5, 7, alpha=int(45 + sink * 20))
+    limp = p["dead"]
+    # Tentacles: far ones first, curling under it.
+    for k, (x0, ln, far) in enumerate(((-4, 10, True), (1, 9, True), (-6, 8, False), (-1.5, 11, False), (3, 8, False))):
+        pts = []
+        for j in range(5):
+            s = j / 4
+            curl = math.sin(t * math.tau + k * 1.4 + s * 3.2) * 2.2 * s * (1 - limp)
+            dx = x0 - s * 2.5 + curl
+            dy = r * 0.6 + s * ln * (1 - limp * 0.75)
+            if limp:
+                dx += s * (ln * 0.6 * limp) * (1 if k % 2 else -1)
+            pts.append((cx + dx, min(G - 1, cy + dy)))
+        pic.tube(pts, 2.2, 0.8, FAR_FLESH if far else FLESH, bias=0.1)
+    # The mantle: a round fleshy mass.
+    pic.blob(cx, cy, r, r * 0.92, FLESH, bias=0.1)
+    # Horns round its crown, leaning back.
     for k in range(5):
-        a = math.radians(30 + k * 28)
-        cv.line((cx + math.cos(a) * (r - 1), cy + math.sin(a) * (r - 1)), (cx + math.cos(a + 0.2) * (r - 4), cy + math.sin(a + 0.2) * (r - 4)), FLESH[3])
-    # The eyeball in its socket, looking a little ahead.
-    ex, ey = cx + 2, cy - 0.5
-    er = 9.5
-    ball = ellipse(ex, ey, er, er * 0.9)
-    cv.paint(ball, WHITE)
-    for k in range(4):
-        a = math.radians(140 + k * 30)
-        cv.line((ex + math.cos(a) * er * 0.95, ey + math.sin(a) * er * 0.85), (ex + math.cos(a) * er * 0.6, ey + math.sin(a) * er * 0.55), VEIN)
-    look = p["look"]
-    ix, iy = ex + 2.5 + look * 1.5, ey + 0.5
-    dead = p["dead"]
-    iris_tones = IRIS if dead < 0.5 else K.darker(IRIS, 0.5)
-    ir = 6.5 - p["pupil"] * 0.4
-    iris = ellipse(ix, iy, ir * 0.85, ir)
-    cv.paint(iris, iris_tones, bands=(0.6, 0.3, 0.0, -0.3))
-    # Swirl lines in the iris.
-    for k in range(6):
-        a = k / 6 * math.tau + p["t"] * 0.5
-        cv.line((ix + math.cos(a) * 1.8, iy + math.sin(a) * 2.2), (ix + math.cos(a + 0.6) * ir * 0.75, iy + math.sin(a + 0.6) * ir * 0.9), iris_tones[0 if k % 2 else 2])
-    # The slit pupil: narrowing as it charges, a cold glow behind it.
-    pw = max(0.6, 1.8 - p["pupil"] * 1.2)
-    pupil = ellipse(ix, iy, pw, ir * 0.8)[0]
-    cv.flat(pupil, PUPIL)
-    if p["charge"] > 0:
-        cv.flat(ellipse(ix, iy, pw * 0.6, ir * 0.8 * p["charge"])[0], C("f0d0ff"), glow=True)
-    cv.put(ix - 2, iy - 3, C("ffffff"))
-    cv.put(ix - 1.2, iy - 3.4, C("ffffff"))
-    # Lids: heavy folds of the mantle closing over the ball.
-    lid = max(-0.4, min(1.0, p["lid"] + sq * 0.6))
-    if lid != 0:
-        top = ey - er * 0.9
-        cut = top + (er * 1.8) * max(lid, 0) * 0.5
-        upper = (K.YY < cut + 1) & ball[0]
-        if lid > 0:
-            cv.paint((upper, ball[1], ball[2], ball[3]), FLESH)
-            lower = (K.YY > ey + er * 0.9 - (er * 1.8) * lid * 0.5) & ball[0]
-            cv.paint((lower, ball[1], ball[2], ball[3]), FLESH)
-            cv.line((ex - er, cut + 1), (ex + er, cut + 1), FLESH[4])
-    # Gathering light as it charges: motes drawn in toward the eye.
-    if p["charge"] > 0 and not p["beam"]:
-        for k in range(6):
-            a = k / 6 * math.tau + p["charge"] * 2
-            d = 20 - p["charge"] * 12
-            cv.put(ix + math.cos(a) * d, iy + math.sin(a) * d, IRIS[0], glow=True)
-    # The beam.
+        a = math.radians(-160 + k * 28)
+        bx, by = cx - 1 + math.cos(a) * r * 0.85, cy + math.sin(a) * r * 0.85
+        tip = (cx - 1 + math.cos(a - 0.25) * (r + 4), cy + math.sin(a - 0.25) * (r + 3.5))
+        pic.poly([(bx - 1.2, by + 0.6), tip, (bx + 1.2, by - 0.4)], HORN if k > 1 else P.far(HORN))
+    # The eye, turned to look ahead: an oval of white in its lids.
+    ex, ey = cx + 3.5 + p["look"], cy + 0.5
+    erx, ery = 4.3, 5.8 * min(1.0, p["open"])
+    if p["open"] > 0.05:
+        pic.blob(ex, ey, erx, max(0.8, ery), WHITE, bias=0.3, sep=False)
+        if ery > 1.5:
+            iris = IRIS_DEAD if limp > 0.7 else IRIS
+            ix = ex + 1.3 + p["look"] * 0.6
+            for dy in range(-3, 4):
+                for dx in range(-2, 3):
+                    if (dx / 2.6) ** 2 + (dy / 3.6) ** 2 <= 1 and abs(dy) <= ery - 0.5:
+                        swirl = (dx + dy + int(t * 4)) % 3 == 0
+                        pic.px(ix + dx, ey + dy, IRIS2 if swirl and limp < 0.7 else iris)
+            slit = max(0.0, p["slit"]) * (1 - limp)
+            for dy in range(-2, 3):
+                if abs(dy) <= ery - 1:
+                    pic.px(ix, ey + dy, PUPIL)
+                    if slit > 0.45 and abs(dy) < 2:
+                        pic.px(ix - 1, ey + dy, PUPIL)
+            if limp < 0.5:
+                pic.px(ix - 1, ey - 2, WHITE.r[4])
+    # Heavy lids above and below.
+    lid = max(0.0, 1.0 - p["open"])
+    pic.tube([(ex - 3.5, ey - 5.5 + lid * 3.5), (ex + 0.5, ey - 6.3 + lid * 4.6), (ex + 4.0, ey - 4.0 + lid * 3.8)], 2.6, 2.0, FLESH, bias=0.2)
+    pic.tube([(ex - 3.5, ey + 5.5 - lid * 2.5), (ex + 0.5, ey + 6.3 - lid * 3.6), (ex + 4.0, ey + 4.0 - lid * 3.0)], 2.4, 1.8, FLESH, bias=-0.1)
+    # The light it gathers, then the beam.
+    if p["gather"]:
+        for k in range(8):
+            a = k / 8 * math.tau + t * 3
+            rr = 9 - p["gather"] * 6
+            pic.glow(ex + 6 + math.cos(a) * rr * 0.5, ey + math.sin(a) * rr * 0.6, BEAM2 if k % 2 else BEAM)
+        pic.glow(ex + 6, ey, BEAM)
     if p["beam"]:
-        w = {1: 1, 2: 3, 3: 2}[p["beam"]]
-        for x in range(int(ix + 4), K.F - 2):
-            for dy in range(-w, w + 1):
-                c = C("ffffff") if abs(dy) < w * 0.5 else IRIS[1] if abs(dy) < w else IRIS[2]
-                cv.put(x, iy + dy, c, glow=True)
-    cv.outline(OUT)
-    cv.halo(IRIS[2], alpha=int(90 * max(p["charge"], 0.3 if p["beam"] else 0)), reach=1)
-    return cv.image()
+        x0 = ex + 5
+        w = p["beam"]
+        for x in range(int(x0), P.F - 2):
+            pic.glow(x, ey, BEAM)
+            if w > 0.5:
+                pic.glow(x, ey - 1, BEAM2)
+                pic.glow(x, ey + 1, BEAM2)
+            if w > 0.9 and (x + int(t * 10)) % 3:
+                pic.glow(x, ey - 2, BEAM3)
+                pic.glow(x, ey + 2, BEAM3)
+    return pic.finish()

@@ -16,7 +16,8 @@ NAMES = ["ghost", "giant_spider", "web_spider", "carrion_bat", "shore_crab", "ma
          # Drawn by hand from the user's creature references (look only, nothing copied).
          "sheep",
          # Redrawn on the shared skeletons (biped.py, spider_body.py, goblin_body.py).
-         "goblin", "goblin_raider", "goblin_chief", "risen_dead", "bound_archer", "familiar"]
+         "goblin", "goblin_raider", "goblin_chief", "risen_dead", "bound_archer", "familiar",
+         "bog_slime"]
 
 # The shore crab and marsh toad: their sheets come from
 # tools/generate_animals.py, which the full art run writes after this. They

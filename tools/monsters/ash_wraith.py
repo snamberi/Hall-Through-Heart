@@ -1,164 +1,165 @@
-"""The ash wraith: a spirit of grey ash with no legs, its body thinning
-into a curling trail of smoke; a cowl of smouldering cinders round a
-cracked bone mask; long skeletal hands; and in the hollow of its chest a
-cold blue soul-fire that shows through the ash. Flakes drift off it as it
-glides. It draws the soul-fire out into its hands and casts a bolt of it;
-struck, the ash scatters and reforms; it dies collapsing into a falling
-drift of ash, the blue fire guttering out last.
+"""The ash wraith: a spirit of grey ash with no legs, its body thinning into
+a curling trail of smoke; a cowl of smouldering cinders round a cracked
+bone mask with two dark eye-holes; long skeletal hands; and in the hollow
+of its chest a cold blue soul-fire that shows through the ash. Flakes drift
+off it as it glides. It draws the soul-fire out into its hands and casts a
+bolt of it; struck, the ash scatters and reforms; it dies collapsing into a
+falling drift of ash, the blue fire guttering out last.
+Seen as the world is, from the side and a little above.
 """
 import math
 
 import numpy as np
+from PIL import Image
 
-import monster_kit as K
-from monster_kit import C, ramp, ellipse, capsule, polygon, union
+import monster_paint as P
 
 SIZE = 96
-ASH = ramp("a8a4a6", "84808a", "625e6a", "44404c", "2c2832")
-FAR = K.darker(ASH, 0.74)
-EMBER = C("ff8a40")
-BONE = ramp("f0e6d4", "d4c6ae", "a8987e", "7a6c56", "52483a")
-SOUL = ramp("ffffff", "d8f4ff", "9ad8ff", "5aa0e0", "2e60a8")
-OUT = C("141218")
-# Drawn a quarter larger than it first was: at 20 pixels tall it read as a
-# grey smudge beside the other monsters.
-Z = 1.25
+G = P.GROUND
+ASH = P.ramp("a8a2a4", "6e686e", "403c44")
+COWL = P.ramp("5a4e50", "3a3236", "221c22")
+BONE = P.ramp("f0e8d4", "c8bca0", "8a7e6a")
+CINDER = P.H("ff8a30")
+CINDER2 = P.H("ffc060")
+SOUL = P.H("bff4ff")
+SOUL2 = P.H("4ab8ff")
+SOUL3 = P.H("2a6ad0")
+FLAKE = P.H("8a8488")
 
 
 def pose(**kw):
-    p = dict(bx=0.0, by=0.0, t=0.0, lean=0.0, near_hand=(9.0, 8.0), far_hand=(6.0, 9.0), soul=0.5, bolt=0.0, scatter=0.0, fall=0.0, tail=0.0)
+    p = dict(bx=0.0, by=0.0, t=0.0, lean=0.0, hands=0.0, draw=0.0, shot=-1.0, eye=1.0, scatter=0.0, fall=0.0, sit=0.0)
     p.update(kw)
     return p
 
 
+def _glide(n, lean=0.0):
+    return [pose(t=k / n, by=-math.sin(k / n * math.tau) * 1.2, lean=lean) for k in range(n)]
+
+
 ANIMS = {
-    "idle": [pose(t=k / 4, by=-math.sin(k / 4 * math.tau) * 1.5, tail=math.sin(k / 4 * math.tau)) for k in range(4)],
-    "walk": [pose(t=k / 8, by=-math.sin(k / 8 * math.tau) * 1.5, tail=math.sin(k / 8 * math.tau) * 1.5, lean=1.2) for k in range(8)],
-    "windup": [pose(t=k / 6, soul=0.5 + k * 0.1, lean=-k * 0.3, near_hand=(4 - k * 0.2, 4 - k * 0.6), far_hand=(3, 4 - k * 0.5)) for k in range(6)],
-    "lunge": [pose(t=0.1, soul=1.0, lean=2, near_hand=(13, 1), far_hand=(11, 3), bolt=0.25), pose(t=0.3, soul=0.8, lean=2.5, near_hand=(14, 2), far_hand=(12, 4), bolt=0.6),
-              pose(t=0.5, soul=0.6, lean=2, near_hand=(12, 4), far_hand=(10, 5), bolt=1.0), pose(t=0.7, lean=1), pose(t=0.85), pose(t=1.0)],
-    "hurt": [pose(scatter=1.0, bx=-3), pose(scatter=0.5, bx=-2), pose(scatter=0.15, bx=-1)],
-    "death": [pose(scatter=0.6, soul=1.0), pose(fall=0.15, soul=0.9), pose(fall=0.3, soul=0.8), pose(fall=0.45, soul=0.7), pose(fall=0.6, soul=0.5),
-              pose(fall=0.75, soul=0.3), pose(fall=0.9, soul=0.1), pose(fall=1.0, soul=0.0)],
-    "rest": [pose(t=k / 4, by=5, soul=0.3, near_hand=(5, 12), far_hand=(3, 12)) for k in range(4)],
-    "scratch": [pose(lean=1), pose(lean=-1), pose(lean=1), pose()],
-    "stretch": [pose(), pose(near_hand=(10, -6), far_hand=(-6, -6), soul=0.8), pose(near_hand=(12, -8), far_hand=(-8, -8), soul=1.0), pose()],
+    "idle": _glide(4),
+    "walk": _glide(8, 2.0),
+    "windup": [pose(t=k / 6, lean=-k * 0.3, hands=k / 5, draw=k / 5, by=-k * 0.3) for k in range(6)],
+    "lunge": [pose(t=0.0, lean=2.5, hands=1.3, shot=0.1), pose(t=0.2, lean=2.0, hands=1.1, shot=0.35), pose(t=0.4, lean=1.0, hands=0.7, shot=0.6),
+              pose(t=0.6, lean=0.5, hands=0.4, shot=0.85), pose(t=0.8, hands=0.2), pose(t=1.0)],
+    "hurt": [pose(t=0.1, lean=-3, bx=-3, eye=0.0, scatter=1.0), pose(t=0.4, lean=-2, bx=-2, eye=0.0, scatter=0.5), pose(t=0.7, lean=-0.5, bx=-1)],
+    "death": [pose(t=0.1, eye=0.0, scatter=0.3), pose(t=0.25, eye=0.0, fall=0.15, scatter=0.4), pose(t=0.4, eye=0.0, fall=0.3, scatter=0.5),
+              pose(t=0.55, eye=0.0, fall=0.45), pose(t=0.7, eye=0.0, fall=0.6), pose(t=0.85, eye=0.0, fall=0.75), pose(t=0.95, eye=0.0, fall=0.9),
+              pose(t=1.0, eye=0.0, fall=1.0)],
+    "rest": [pose(t=k / 4, sit=1.0, eye=(0.0 if k in (2, 3) else 1.0)) for k in range(4)],
+    "scratch": [pose(t=0.0, hands=0.4, lean=1), pose(t=0.25, hands=0.2), pose(t=0.5, hands=0.4, lean=1), pose(t=0.75)],
+    "stretch": [pose(), pose(hands=0.7, by=-1), pose(hands=1.1, by=-2, draw=0.3), pose(hands=0.3)],
 }
 
 
-def _hand(cv, s, hx, hy, tones, bone):
-    hand = (s[0] + hx * Z, s[1] + hy * Z)
-    el = K.ik(s, hand, 6.5 * Z, 6.5 * Z, 1 if hy > -3 else -1)
-    cv.paint(union(capsule(s[0], s[1], el[0], el[1], 2.2 * Z, 1.6 * Z), capsule(el[0], el[1], hand[0], hand[1], 1.4 * Z, 1.0 * Z)), tones)
-    ang = math.atan2(hand[1] - el[1], hand[0] - el[0])
-    for k in (-1, 0, 1):
-        a = ang + k * 0.4
-        for j in range(1, 7):
-            cv.put(hand[0] + math.cos(a) * j, hand[1] + math.sin(a) * j, bone[1] if j < 4 else bone[3])
-    return hand
+def _soul(pic, x, y, r):
+    for dx in range(-3, 4):
+        for dy in range(-3, 4):
+            d = math.hypot(dx, dy * 1.2)
+            if d <= r:
+                pic.glow(x + dx, y + dy, SOUL if d < r * 0.4 else SOUL2 if d < r * 0.8 else SOUL3)
+
+
+def _heap(p):
+    pic = P.Pic()
+    k = p["fall"]
+    w = 4 + k * 6
+    pic.blob(46, G - 1.5, w, 1.5 + k * 1.2, ASH, bias=0.1)
+    pic.blob(48, G - 2.5 - k * 0.5, 2.2, 1.6, BONE, sep=False)
+    pic.px(48.5, G - 2.5, BONE.r[1])
+    if k < 1.0:
+        _soul(pic, 45, G - 4, 1.4 * (1 - k) + 0.4)
+    # Ash still sifting down.
+    for j in range(int(6 * (1 - k)) + 1):
+        pic.glow(40 + j * 2.5, G - 8 - ((j * 7 + int(p["t"] * 10)) % 12), FLAKE)
+    return pic.finish()
 
 
 def draw(p):
-    cv = K.Canvas()
-    G = K.GROUND
+    if p["fall"] >= 0.55:
+        return _heap(p)
+    pic = P.Pic()
+    t = p["t"]
+    lean = p["lean"]
     cx = 46 + p["bx"]
-    cy = G - 30 * Z + p["by"]
     fall = p["fall"]
-    cv.shadow(cx, 11 * Z + fall * 4, alpha=40 + int(fall * 30))
-    rng = np.random.default_rng(3)
-    if fall < 1.0:
-        lean = p["lean"]
-        chest = (cx + 1 + lean * Z, cy)
-        # The far arm.
-        _hand(cv, (chest[0] - 3 * Z, chest[1] - 3 * Z), p["far_hand"][0], p["far_hand"][1], FAR, K.darker(BONE, 0.75))
-        # The body: shoulders and chest of ash, thinning into a smoke trail
-        # that curls down and back.
-        trail = []
-        for k in range(9):
-            t = k / 8
-            trail.append((chest[0] - 1 - t * 8 * Z + math.sin(t * 4 + p["tail"]) * 3 * Z, chest[1] + 4 * Z + t * 18 * Z, (6.5 * (1 - t) + 0.8) * Z))
-        shapes = [ellipse(chest[0], chest[1], 7 * Z, 6.5 * Z)]
-        for a, b in zip(trail, trail[1:]):
-            shapes.append(capsule(a[0], a[1], b[0], b[1], a[2], b[2]))
-        body = union(*shapes)
-        cv.paint(body, ASH, bands=(0.8, 0.5, 0.1, -0.35))
-        cv.body = body[0].copy()
-        # Ash texture: specks lighter and darker, ember sparks in the folds.
-        ys, xs = body[0].nonzero()
-        for y, x in zip(ys, xs):
-            n = rng.random()
-            if n < 0.08:
-                cv.rgba[y, x] = ASH[0]
-            elif n < 0.14:
-                cv.rgba[y, x] = ASH[3]
-            elif n < 0.155 and y > chest[1]:
-                cv.rgba[y, x] = EMBER
-        # The soul-fire showing through the chest.
-        s = p["soul"]
-        if s > 0:
-            cv.flat(ellipse(chest[0] + 1, chest[1] + 1, (2.5 + s * 1.5) * Z, (3 + s * 1.5) * Z)[0], SOUL[3], glow=True)
-            cv.flat(ellipse(chest[0] + 1, chest[1] + 0.5, (1.4 + s) * Z, (1.8 + s) * Z)[0], SOUL[1], glow=True)
-            cv.put(chest[0] + 1, chest[1], SOUL[0], glow=True)
-            # Ribs of ash over it.
-            for k in range(3):
-                cv.line((chest[0] - 3, chest[1] - 3 + k * 3), (chest[0] + 6, chest[1] - 3.5 + k * 3), ASH[2])
-        # The cowl of cinders and the cracked mask.
-        hd = (chest[0] + 3 * Z, chest[1] - 9 * Z)
-        cv.paint(union(ellipse(hd[0] - 1, hd[1], 6 * Z, 5.5 * Z), polygon([(hd[0] - 5 * Z, hd[1] - 2 * Z), (hd[0] - 10 * Z, hd[1] + 3 * Z), (hd[0] - 4 * Z, hd[1] + 3 * Z)])), ASH)
-        for k in range(9):
-            a = math.radians(195 + k * 18)
-            cv.put(hd[0] - 1 + math.cos(a) * 6 * Z, hd[1] + math.sin(a) * 5.5 * Z, EMBER if k % 2 else ASH[0])
-        mask = union(ellipse(hd[0] + 1.5 * Z, hd[1] + 0.5 * Z, 3.2 * Z, 3.8 * Z), ellipse(hd[0] + 2.5 * Z, hd[1] + 2.5 * Z, 2 * Z, 1.6 * Z))
-        cv.paint(mask, BONE)
-        cv.line((hd[0] + 1.5, hd[1] - 4.5), (hd[0] + 2.5, hd[1] + 0.5), BONE[4])
-        for dx in (0.6 * Z, 3 * Z):
-            cv.flat(ellipse(hd[0] + dx, hd[1] + 0.3, 1.2, 1.5)[0], C("0a0a10"))
-            cv.put(hd[0] + dx, hd[1] + 0.3, SOUL[2], glow=True)
-        # The near arm, the soul-fire drawn into its hands, then cast.
-        hand = _hand(cv, (chest[0] + 1, chest[1] - 3 * Z), p["near_hand"][0], p["near_hand"][1], ASH, BONE)
-        if p["soul"] > 0.6 and not p["bolt"]:
-            r = (p["soul"] - 0.5) * 5
-            cv.flat(ellipse(hand[0] + 1, hand[1] - 1, r, r)[0], SOUL[2], glow=True)
-            cv.flat(ellipse(hand[0] + 1, hand[1] - 1, r * 0.5, r * 0.5)[0], SOUL[0], glow=True)
-        if p["bolt"]:
-            bx = hand[0] + 4 + p["bolt"] * 16
-            by = hand[1]
-            cv.flat(ellipse(bx, by, 3.5, 2.5)[0], SOUL[2], glow=True)
-            cv.flat(ellipse(bx + 0.5, by, 1.8, 1.2)[0], SOUL[0], glow=True)
-            for k in range(7):
-                cv.put(bx - 4 - k * 2, by + math.sin(k * 1.3) * 1.5, SOUL[min(1 + k // 2, 4)], glow=True)
-        # Ash flakes drifting off.
-        for k in range(5):
-            ph = (p["t"] + k * 0.21) % 1.0
-            cv.put(chest[0] - 8 - ph * 11 + k, chest[1] - 8 + ph * 14 - k * 2, ASH[1 + k % 3])
-    # Scattering when struck: the edge blows apart into flecks.
-    if p["scatter"] > 0:
-        filled = cv.layer >= 0
-        ys, xs = filled.nonzero()
-        sc = p["scatter"]
-        for y, x in zip(ys, xs):
-            if rng.random() < sc * 0.25:
-                c = cv.rgba[y, x].copy()
-                cv.rgba[y, x] = 0
-                cv.layer[y, x] = -1
-                nx, ny = int(x - sc * rng.integers(2, 7)), int(y + rng.integers(-2, 3))
-                if 0 <= nx < K.F and 0 <= ny < K.F and cv.layer[ny, nx] < 0:
-                    cv.rgba[ny, nx] = c
-    # Dying: a drift of ash settling, the body coming apart from the top.
-    if fall > 0:
-        filled = cv.layer >= 0
-        cut = (K.YY < (cy - 23 + fall * 56)) & filled
-        cv.rgba[cut] = 0
-        cv.layer[cut] = -1
-        pile = ellipse(cx - 2, G - 1.5, 5 + fall * 13, 1 + fall * 3.5)
-        cv.paint(pile, ASH)
-        for k in range(10):
-            x = cx - 10 + k * 2.2 + math.sin(k * 3.1) * 2
-            y = cy - 10 + fall * 30 + (k * 7) % 12
-            if y < G - 2:
-                cv.put(x, y, ASH[k % 4])
-        if p["soul"] > 0:
-            cv.put(cx - 1, G - 3, SOUL[2], glow=True)
-    cv.outline(OUT)
-    cv.halo(SOUL[3], alpha=int(70 * p["soul"]), reach=1)
-    return cv.image()
+    waist = G - 12 + p["by"] + p["sit"] * 5 + fall * 14
+    top = waist - 16 + fall * 4
+    pic.shadow(46 + p["bx"] * 0.5, 6, alpha=45)
+    # The smoke tail curling away beneath it.
+    pts = []
+    for j in range(6):
+        s = j / 5
+        pts.append((cx - 1 - s * (6 + lean * 0.8) + math.sin(t * math.tau + s * 4) * 2 * s, waist + s * 9 - s * s * 3))
+    pic.tube(pts, 5.0, 1.0, ASH, bias=0.1)
+    # Far arm.
+    sh = (cx + 2 + lean * 0.5, top + 6)
+    reach = p["hands"]
+    far_hand = (sh[0] + 4 + reach * 3.5, sh[1] + 6 - reach * 6)
+    pic.bone([(sh[0] - 1, sh[1]), (sh[0] + 2, sh[1] + 4.5 - reach * 2), far_hand], [1.6, 1.2, 1.0], P.far(BONE))
+    # The ash body: broad at the chest, narrowing into the tail.
+    pic.tube([(cx - 1, waist + 2), (cx + 0.5 + lean * 0.3, waist - 6), (cx + 1 + lean * 0.6, top + 5)], 4.0, 6.8, ASH, bias=0.1)
+    # The hollow in the chest where the soul-fire burns.
+    chest = (cx + 2 + lean * 0.5, top + 9)
+    pic.blob(chest[0], chest[1], 2.2, 2.6, P.mono("221c22"), sep=False, lo=1, hi=1)
+    if fall < 0.3 and p["draw"] < 0.7:
+        _soul(pic, chest[0], chest[1], 1.6 + math.sin(t * math.tau) * 0.3)
+    # The cowl of cinders and the bone mask.
+    hx, hy = cx + 2 + lean, top + 1
+    pic.blob(hx - 1, hy, 5.2, 5.0, COWL, bias=0.1)
+    pic.poly([(hx - 3, hy - 4), (hx - 8, hy - 1), (hx - 4, hy + 3)], COWL, sep=False)
+    pic.blob(hx + 2.2, hy + 1.2, 2.3, 3.0, BONE, bias=0.25)
+    # The cowl's rim hangs over the brow.
+    pic.tube([(hx - 1, hy - 3.5), (hx + 2, hy - 3.2), (hx + 4.2, hy - 1.8)], 2.4, 1.4, COWL, sep=False)
+    ex, ey = hx + 2, hy + 0.5
+    for ox in (0, 2):
+        pic.px(ex + ox, ey, COWL.r[0])
+        pic.px(ex + ox, ey + 1, COWL.r[0])
+        if p["eye"] > 0.5:
+            pic.glow(ex + ox, ey, SOUL2)
+    pic.px(ex + 1, ey + 2.5, BONE.r[1])
+    pic.line((hx + 3.5, hy - 0.5), (hx + 3, hy + 2), BONE.r[1])
+    pic.line((hx + 1.5, hy + 3.5), (hx + 3.5, hy + 3.5), COWL.r[1])
+    # Cinders smouldering in the cowl.
+    for k, (dx, dy) in enumerate(((-4, -3), (-2, -4.5), (-5, 0), (-1, -5), (-6, -2))):
+        if (k + int(t * 4)) % 3:
+            pic.glow(hx + dx, hy + dy, CINDER if k % 2 else CINDER2)
+    # Near arm: long skeletal fingers.
+    hand = (sh[0] + 5 + reach * 3.5, sh[1] + 7 - reach * 6.5)
+    pic.bone([sh, (sh[0] + 2.5, sh[1] + 5 - reach * 2), hand], [1.8, 1.3, 1.1], BONE)
+    for k in range(3):
+        a = 0.2 - reach * 0.8 + k * 0.35
+        pic.line(hand, (hand[0] + math.cos(a) * 3.2, hand[1] + math.sin(a) * 3.2), BONE.r[2], False)
+    if p["draw"] > 0 and p["shot"] < 0:
+        _soul(pic, hand[0] + 2, hand[1] - 1, 1.0 + p["draw"] * 1.8)
+        # The thread of soul-fire drawn out of its chest.
+        for k in range(4):
+            q = P.lerp2(chest, (hand[0] + 2, hand[1] - 1), (k + 1) / 5)
+            if p["draw"] > k / 5:
+                pic.glow(q[0], q[1], SOUL2)
+    if p["shot"] >= 0:
+        x = cx + 12 + p["shot"] * 30
+        y = top + 7
+        if x + 3 < P.F - 2:
+            _soul(pic, x, y, 2.2)
+            for k in range(5):
+                pic.glow(x - 4 - k * 2, y + math.sin(k * 1.9) * 1.2, SOUL3 if k % 2 else SOUL2)
+    # Flakes of ash drifting off it.
+    for k in range(4):
+        life = (t + k / 4) % 1.0
+        pic.glow(cx - 4 - k * 2 - life * 3, top + 4 + k * 4 - life * 6, FLAKE)
+    img = pic.finish()
+    if p["scatter"]:
+        a = np.array(img)
+        rng = np.random.default_rng(5)
+        gone = (rng.random(a.shape[:2]) < p["scatter"] * 0.35) & (a[..., 3] > 0)
+        moved = np.zeros_like(a)
+        ys, xs = np.nonzero(gone)
+        nx = np.clip(xs - 2 - (rng.random(len(xs)) * 4).astype(int), 0, a.shape[1] - 1)
+        moved[ys, nx] = a[ys, xs]
+        a[gone] = 0
+        keep = moved[..., 3] > 0
+        a[keep & (a[..., 3] == 0)] = moved[keep & (a[..., 3] == 0)]
+        img = Image.fromarray(a, "RGBA")
+    return img

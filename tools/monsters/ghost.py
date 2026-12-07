@@ -1,179 +1,157 @@
-"""The ghost: a hooded spirit of pale cold light, its robe fraying into
-long tatters that trail behind it as it drifts. Its face is a hollow under
-the hood with two cold eyes; thin arms end in long fingers. It rears back
-with its hands raised and its mouth opening, then dives at you with a wail,
-flickers when struck, and comes apart into rising wisps when it dies.
+"""The ghost: a hooded spirit of pale cold light drifting a little off the
+ground. Its robe hangs from narrow shoulders and frays below into long
+tatters that stream back as it moves. Under the hood there is no face,
+only a hollow with two cold eyes; thin grey-blue arms end in long fingers.
+It draws its hands together round a cold light, mouth opening, and casts
+it as a bolt; struck, it flickers; it comes apart into rising wisps when
+it dies. Seen as the world is, from the side and a little above.
 """
 import math
 
-import monster_kit as K
-from monster_kit import C, ramp, ellipse, capsule, polygon, union
+import numpy as np
+from PIL import Image
+
+import monster_paint as P
 
 SIZE = 96
-ROBE = ramp("eef6ff", "c8dcf0", "9ab4d4", "6e88b0", "4a5c84")
-FAR = K.darker(ROBE, 0.82)
-HOLLOW = C("10121e")
-EYE = C("b8f4ff")
-EYE_CORE = C("ffffff")
-OUT = C("1c2440")
-WISP = C("c8e4ff")
+G = P.GROUND
+ROBE = P.ramp("eef4ff", "b4c4e4", "7486b4")
+INNER = P.ramp("8a9ac8", "5a6896", "343e66")
+HAND = P.ramp("dce4f4", "a4b0cc", "6e7a9a")
+HOLLOW = P.H("1a1e34")
+EYE = P.H("c8f4ff")
+EYE2 = P.H("6ad0ff")
+BOLT = P.H("e8fcff")
+BOLT2 = P.H("8ad8ff")
 
 
 def pose(**kw):
-    p = dict(bx=0.0, by=0.0, lean=0.0, tail=0.0, flare=0.0, mouth=0.0, eye=1.0,
-             near_hand=(9.0, 12.0), far_hand=(5.0, 13.0), fade=0.0, rise=0.0, streak=0)
+    p = dict(bx=0.0, by=0.0, t=0.0, lean=0.0, hands=0.0, orb=0.0, shot=-1.0, mouth=0.0, eye=1.0, fade=0.0, flick=0.0, sit=0.0, rise=0.0)
     p.update(kw)
     return p
 
 
-def _drift():
-    out = []
-    for i in range(8):
-        a = i / 8 * math.tau
-        out.append(pose(by=math.sin(a) * 1.5, tail=math.sin(a + 1.2) * 1.0, lean=0.8,
-                        near_hand=(9 + math.sin(a) * 1.5, 12 + math.cos(a)), far_hand=(5 - math.sin(a), 13)))
-    return out
+def _drift(n, lean=0.0):
+    return [pose(t=k / n, by=-math.sin(k / n * math.tau) * 1.5, lean=lean) for k in range(n)]
 
 
 ANIMS = {
-    "idle": [pose(by=0), pose(by=-1, tail=0.4), pose(by=-1.5, tail=0.8), pose(by=-0.5, tail=0.3)],
-    "walk": _drift(),
-    "windup": [pose(lean=-k * 0.7, bx=-k * 0.6, by=-k * 0.5, flare=k * 0.2, mouth=k * 0.2,
-                    near_hand=(8 + k * 1.2, 12 - k * 4.0), far_hand=(2 - k * 2.0, 12 - k * 3.6), tail=k * 0.3)
-               for k in (0, 1, 2, 3, 3.6, 4)],
-    "lunge": [pose(lean=2, bx=3, by=1, mouth=1.0, flare=0.6, near_hand=(16, 6), far_hand=(13, 8), tail=-1.5, streak=1),
-              pose(lean=3, bx=6, by=2, mouth=1.0, flare=0.8, near_hand=(18, 9), far_hand=(15, 10), tail=-2.5, streak=2),
-              pose(lean=3, bx=7, by=2, mouth=0.8, flare=0.6, near_hand=(17, 11), far_hand=(14, 12), tail=-2.5, streak=3),
-              pose(lean=2, bx=5, by=1, mouth=0.5, flare=0.3, near_hand=(13, 12), far_hand=(10, 13), tail=-1.5),
-              pose(lean=1, bx=2, mouth=0.2, near_hand=(10, 12), far_hand=(6, 13), tail=-0.5),
-              pose()],
-    "hurt": [pose(lean=-2, bx=-3, by=-1, eye=0.0, mouth=0.6, fade=0.35, near_hand=(4, 8), far_hand=(2, 9), tail=1.5),
-             pose(lean=-1, bx=-2, eye=0.0, mouth=0.3, fade=0.15, near_hand=(6, 10), far_hand=(3, 11), tail=0.8),
-             pose(bx=-1)],
-    "death": [pose(lean=-2, bx=-1, eye=0.0, mouth=1.0, near_hand=(4, 2), far_hand=(1, 3), flare=0.4),
-              pose(lean=-2, by=-2, eye=0.0, mouth=1.0, near_hand=(3, -2), far_hand=(0, -1), flare=0.8, fade=0.15, rise=0.15),
-              pose(lean=-1, by=-4, eye=0.0, mouth=0.8, near_hand=(3, -4), far_hand=(0, -3), flare=1.0, fade=0.3, rise=0.3),
-              pose(by=-6, eye=0.0, mouth=0.6, near_hand=(4, -4), far_hand=(1, -3), flare=1.0, fade=0.45, rise=0.45),
-              pose(by=-8, eye=0.0, mouth=0.4, flare=1.0, fade=0.6, rise=0.6),
-              pose(by=-10, eye=0.0, flare=1.0, fade=0.75, rise=0.75),
-              pose(by=-12, eye=0.0, flare=1.0, fade=0.9, rise=0.9),
-              pose(by=-14, eye=0.0, fade=1.0, rise=1.0)],
-    "rest": [pose(by=5, tail=1, near_hand=(7, 14), far_hand=(4, 14), eye=0.6), pose(by=5.5, tail=1.2, near_hand=(7, 14), far_hand=(4, 14), eye=0.6),
-             pose(by=6, tail=1.4, near_hand=(7, 14), far_hand=(4, 14), eye=0.3), pose(by=5.5, tail=1.2, near_hand=(7, 14), far_hand=(4, 14), eye=0.6)],
-    "scratch": [pose(lean=1), pose(lean=-1, by=-1), pose(lean=1.5, by=-0.5), pose(lean=0)],
-    "stretch": [pose(), pose(flare=0.5, near_hand=(12, 2), far_hand=(-4, 2)), pose(flare=1.0, by=-2, near_hand=(14, -2), far_hand=(-6, -2), mouth=0.6),
-                pose(flare=0.3)],
+    "idle": _drift(4),
+    "walk": _drift(8, 2.0),
+    "windup": [pose(t=k / 6, lean=-k * 0.4, hands=k / 5, orb=k / 5, mouth=k / 5, by=-k * 0.4) for k in range(6)],
+    "lunge": [pose(t=0.0, lean=2.5, hands=1.4, shot=0.1, mouth=1), pose(t=0.2, lean=2.0, hands=1.2, shot=0.35, mouth=0.8),
+              pose(t=0.4, lean=1.0, hands=0.8, shot=0.6, mouth=0.4), pose(t=0.6, lean=0.5, hands=0.4, shot=0.85), pose(t=0.8, hands=0.2),
+              pose(t=1.0)],
+    "hurt": [pose(t=0.1, lean=-3, bx=-3, eye=0.0, flick=1.0), pose(t=0.4, lean=-2, bx=-2, eye=0.0, flick=0.5), pose(t=0.7, lean=-0.5, bx=-1)],
+    "death": [pose(t=0.1, lean=-2, eye=0.0, mouth=1), pose(t=0.25, lean=-1, eye=0.0, mouth=1, fade=0.15, rise=1), pose(t=0.4, eye=0.0, fade=0.3, rise=2),
+              pose(t=0.55, eye=0.0, fade=0.45, rise=3), pose(t=0.7, eye=0.0, fade=0.6, rise=4), pose(t=0.85, eye=0.0, fade=0.75, rise=5),
+              pose(t=0.95, eye=0.0, fade=0.9, rise=6), pose(t=1.0, eye=0.0, fade=1.0, rise=7)],
+    "rest": [pose(t=k / 4, sit=1.0, eye=(0.0 if k in (2, 3) else 1.0)) for k in range(4)],
+    "scratch": [pose(t=0.0, hands=0.5, lean=1), pose(t=0.25, hands=0.2), pose(t=0.5, hands=0.5, lean=1), pose(t=0.75)],
+    "stretch": [pose(), pose(hands=0.8, by=-1), pose(hands=1.2, by=-2, mouth=0.6), pose(hands=0.3)],
 }
 
 
-def _tatters(cx, top, width, length, sway, seed):
-    """The robe's hem torn into long tongues that trail behind."""
-    shapes = []
-    n = 5
-    for k in range(n):
-        t = (k + 0.5) / n
-        x = cx - width / 2 + width * t
-        reach = length * (0.7 + 0.3 * math.sin(k * 2.3 + seed))
-        tip = (x - 6 - sway * (1 + t) - (1 - t) * 4, top + reach)
-        shapes.append(polygon([(x - width / n * 0.65, top), (x + width / n * 0.65, top), tip]))
-    return shapes
-
-
 def draw(p):
-    cv = K.Canvas()
-    G = K.GROUND
-    fade = p["fade"]
-    cx = 46 + p["bx"]
-    base = G - 22 + p["by"]
+    pic = P.Pic()
+    t = p["t"]
     lean = p["lean"]
-    # A faint shadow far below, for it never touches the ground.
-    if fade < 0.9:
-        cv.shadow(cx + 2, 9 * (1 - fade), alpha=int(45 * (1 - fade)))
-    hood = (cx + 4 + lean, base - 18 - p["flare"] * 1.5)
-    shoulder = (cx + 2 + lean * 0.6, base - 10)
-    hem_top = base - 1
-    # Far arm, behind the robe.
-    s = (shoulder[0] - 4, shoulder[1] + 1)
-    hand = (s[0] + p["far_hand"][0], s[1] + p["far_hand"][1])
-    elbow = K.ik(s, hand, 7, 7, 1)
-    cv.paint(union(capsule(s[0], s[1], elbow[0], elbow[1], 2.0, 1.4), capsule(elbow[0], elbow[1], hand[0], hand[1], 1.4, 1.0)), FAR)
-    _fingers(cv, elbow, hand, FAR)
-    # The robe: narrow at the shoulders, belling out, then torn tatters.
-    width = 22 + p["flare"] * 6
-    robe = union(
-        ellipse(shoulder[0], shoulder[1] + 2, 8 + p["flare"], 6),
-        polygon([(shoulder[0] - 8, shoulder[1] + 1), (shoulder[0] + 8, shoulder[1] + 1),
-                 (cx + width / 2 - lean, hem_top), (cx - width / 2 - lean, hem_top)], nx=-0.15),
-        ellipse(cx - lean, hem_top - 3, width / 2, 6),
-    )
-    cv.paint(robe, ROBE)
-    cv.body = robe[0].copy()
-    for t_shape in _tatters(cx - lean, hem_top - 2, width, 17 + p["tail"] * 2, p["tail"] + max(0.0, lean) * 0.6, 1.0):
-        cv.paint(t_shape, ROBE, bands=(0.7, 0.4, 0.05, -0.4))
-    # Folds of the robe: long darker lines falling from the shoulders.
-    for k, dx in enumerate((-5, 0, 5)):
-        a = (shoulder[0] + dx * 0.6, shoulder[1] + 4)
-        b = (cx + dx * 1.4 - lean - 2, hem_top + 6)
-        for j in range(12):
-            t = j / 11
-            x, y = K.lerp(a[0], b[0], t), K.lerp(a[1], b[1], t)
-            xi, yi = int(x), int(y)
-            if 0 <= xi < K.F and 0 <= yi < K.F and cv.layer[yi, xi] >= 0:
-                cv.rgba[yi, xi] = ROBE[3] if k != 0 else ROBE[2]
-    # The hood, its opening a hollow facing forward.
-    cv.paint(union(ellipse(hood[0], hood[1], 7.5, 8), polygon([(hood[0] - 6, hood[1] - 2), (hood[0] - 11, hood[1] - 5),
-                                                                 (hood[0] - 5, hood[1] + 5)])), ROBE)
-    face = ellipse(hood[0] + 2.5, hood[1] + 1, 4.2, 5.2)[0]
-    cv.flat(face, HOLLOW)
-    if p["eye"] > 0.2:
-        for ex in (hood[0] + 1.5, hood[0] + 4.5):
-            cv.put(ex, hood[1] - 0.5, EYE, glow=True)
-            if p["eye"] > 0.7:
-                cv.put(ex, hood[1] + 0.5, EYE_CORE if ex > hood[0] + 2 else EYE, glow=True)
-    if p["mouth"] > 0.1:
-        h = 1 + p["mouth"] * 2.5
-        m = ellipse(hood[0] + 3, hood[1] + 4, 1.4, h / 2 + 0.3)[0]
-        cv.flat(m, C("000004"))
-    # Near arm over the robe, with its long fingers.
-    s = (shoulder[0] + 1, shoulder[1] + 1)
-    hand = (s[0] + p["near_hand"][0], s[1] + p["near_hand"][1])
-    elbow = K.ik(s, hand, 7.5, 7.5, 1 if p["near_hand"][0] >= 0 else -1)
-    cv.paint(union(capsule(s[0], s[1], elbow[0], elbow[1], 2.2, 1.5), capsule(elbow[0], elbow[1], hand[0], hand[1], 1.5, 1.1)), ROBE,
-             seam=ROBE[4], only=cv.body)
-    _fingers(cv, elbow, hand, ROBE)
-    # The wail of a dive: streaks of cold light trailing behind.
-    if p["streak"]:
-        for k in range(4):
-            y = base - 14 + k * 5
-            length = 6 + p["streak"] * 3 + (k % 2) * 3
-            x0 = cx - 14 - k * 2
-            for j in range(length):
-                xi, yi = int(x0 - j), int(y + j * 0.15)
-                if 0 <= xi < K.F and 0 <= yi < K.F and cv.layer[yi, xi] < 0:
-                    cv.put(xi, yi, WISP[:3] + (int(200 * (1 - j / length)),))
-    cv.outline(OUT)
-    # Rising wisps as it comes apart, the body thinning away.
-    img = cv.rgba
-    if fade > 0:
-        import numpy as np
-        rng = np.random.default_rng(7)
-        noise = rng.random((K.F, K.F))
-        gone = noise < fade * 1.1 - (K.YY - (base - 30)) / 80.0 * fade
-        img[gone & (img[:, :, 3] > 0)] = 0
-        alpha = img[:, :, 3].astype(float) * (1 - 0.5 * fade)
-        img[:, :, 3] = alpha.astype("uint8")
-    if p["rise"] > 0:
-        for k in range(7):
-            x = cx - 10 + k * 4 + math.sin(k * 1.7) * 2
-            y = base - 6 - p["rise"] * 26 - (k % 3) * 5
-            for j in range(4):
-                cv.put(x + math.sin(j + k) * 0.8, y + j, WISP[:3] + (int(220 * (1 - j / 4) * (1.1 - p["rise"])),))
-    return cv.image()
-
-
-def _fingers(cv, elbow, hand, tones):
-    ang = math.atan2(hand[1] - elbow[1], hand[0] - elbow[0])
-    for k in (-1, 0, 1):
-        a = ang + k * 0.4
-        for j in range(1, 5):
-            cv.put(hand[0] + math.cos(a) * j, hand[1] + math.sin(a) * j, tones[1] if j < 3 else tones[2])
+    cx = 46 + p["bx"]
+    hem = G - 7 + p["by"] + p["sit"] * 4 - p["rise"]
+    top = hem - 22 + p["sit"] * 2
+    pic.shadow(46 + p["bx"] * 0.5, 6, alpha=int(45 * (1 - p["fade"])))
+    # Tatters streaming back from the hem.
+    for k, (x0, ln) in enumerate(((-5, 9), (-1.5, 7), (2, 5))):
+        pts = []
+        for j in range(4):
+            s = j / 3
+            sw = math.sin(t * math.tau + k * 1.3 + s * 2.5) * 1.6 * s
+            pts.append((cx + x0 - s * ln * (0.8 + lean * 0.08) - lean * s, hem - 1 + s * 3 + sw))
+        pic.tube(pts, 2.6, 0.8, ROBE if k else P.far(ROBE), bias=0.1)
+    # Far arm behind the robe.
+    sh = (cx + 1.5 + lean * 0.5, top + 8)
+    reach = p["hands"]
+    far_hand = (sh[0] + 5 + reach * 3, sh[1] + 5 - reach * 5)
+    pic.bone([(sh[0] - 1, sh[1]), (sh[0] + 2.5, sh[1] + 4 - reach * 2), far_hand], [1.8, 1.4, 1.2], P.far(HAND))
+    # The robe: narrow at the shoulders, flaring out to a ragged hem.
+    body = [(cx - 3 + lean * 0.6, top + 5), (cx + 4 + lean * 0.6, top + 5), (cx + 6 + lean * 0.2, hem - 4), (cx + 4, hem),
+            (cx + 1.5, hem - 2), (cx - 1, hem + 0.5), (cx - 3.5, hem - 2), (cx - 7, hem - 0.5), (cx - 6.5, hem - 5)]
+    pic.poly(body, ROBE, bias=0.15)
+    # Fold lines down the robe.
+    for x0 in (-2.5, 1.5):
+        pic.line((cx + x0 + lean * 0.5, top + 9), (cx + x0 * 1.3, hem - 3), ROBE.r[2])
+    # The hood, its hollow and the eyes in the dark.
+    hx, hy = cx + 1.5 + lean, top + 2.5
+    pic.blob(hx, hy, 5.0, 5.2, ROBE, bias=0.1)
+    pic.poly([(hx - 1, hy - 5), (hx - 6, hy - 7), (hx - 3, hy - 3)], ROBE, sep=False)
+    pic.blob(hx + 2.2, hy + 0.8, 2.6, 3.2, P.mono("1a1e34"), sep=False, lo=1, hi=1)
+    ex, ey = hx + 2.0, hy
+    if p["eye"] > 0.5:
+        pic.glow(ex, ey, EYE)
+        pic.glow(ex + 2, ey, EYE2)
+    else:
+        pic.px(ex, ey + 0.5, INNER.r[3])
+        pic.px(ex + 2, ey + 0.5, INNER.r[3])
+    if p["mouth"] > 0.3:
+        for k in range(int(1 + p["mouth"] * 1.5)):
+            pic.px(ex + 1, ey + 2 + k, INNER.r[3])
+    # Near arm with long fingers.
+    hand = (sh[0] + 6 + reach * 3.5, sh[1] + 6 - reach * 5.5)
+    pic.bone([sh, (sh[0] + 3, sh[1] + 4.5 - reach * 2), hand], [2.2, 1.6, 1.4], HAND)
+    for k in range(3):
+        a = -0.4 - reach * 0.6 + k * 0.35
+        pic.line(hand, (hand[0] + math.cos(a) * 3, hand[1] + math.sin(a) * 3 + 0.5), HAND.r[2], False)
+    # The cold light between its hands, or the bolt flung ahead.
+    if p["orb"] > 0 and p["shot"] < 0:
+        ox, oy = hand[0] + 2, hand[1] - 1
+        r = 0.8 + p["orb"] * 1.6
+        for dx in range(-3, 4):
+            for dy in range(-3, 4):
+                d = math.hypot(dx, dy)
+                if d <= r:
+                    pic.glow(ox + dx, oy + dy, BOLT if d < r * 0.55 else BOLT2)
+    if p["shot"] >= 0:
+        x = cx + 12 + p["shot"] * 30
+        y = top + 10
+        if x + 3 < P.F - 2:
+            for dx in range(-2, 3):
+                for dy in range(-1, 2):
+                    if abs(dx) + abs(dy) <= 2:
+                        pic.glow(x + dx, y + dy, BOLT if abs(dx) + abs(dy) <= 1 else BOLT2)
+            for k in range(5):
+                pic.glow(x - 4 - k * 2, y + math.sin(k * 1.7) * 1.2, BOLT2 if k % 2 else BOLT)
+    img = pic.finish()
+    if p["flick"] or p["fade"]:
+        a = np.array(img)
+        if p["flick"]:
+            # Struck: the light in it stutters, every other band paler.
+            band = (np.arange(a.shape[0]) // 2) % 2 == 0
+            sel = band[:, None] & (a[..., 3] > 0)
+            a[sel, :3] = np.minimum(255, a[sel, :3].astype(int) + 40).astype(np.uint8)
+        if p["fade"]:
+            rng = np.random.default_rng(3)
+            ys = np.arange(a.shape[0])[:, None] / a.shape[0]
+            gone = rng.random(a.shape[:2]) < np.clip(p["fade"] * 1.5 - (ys - 0.4), 0, 1)
+            was = a[..., 3] > 0
+            a[gone & was] = 0
+            # Re-ink the edges the dissolve opened up.
+            now = a[..., 3] > 0
+            hole = was & ~now
+            near = np.zeros_like(hole)
+            near[1:] |= hole[:-1]
+            near[:-1] |= hole[1:]
+            near[:, 1:] |= hole[:, :-1]
+            near[:, :-1] |= hole[:, 1:]
+            a[now & near] = ROBE.r[0]
+        img = Image.fromarray(a, "RGBA")
+    if p["fade"]:
+        # Wisps rising from where it was.
+        wisp = P.Pic()
+        for k in range(5):
+            life = (p["fade"] + k * 0.17) % 1.0
+            x = cx - 4 + k * 2.2 + math.sin(life * 6 + k) * 2
+            y = hem - 4 - life * 17
+            for j in range(3):
+                wisp.glow(x + math.sin(j + k) * 0.7, y - j, ROBE.r[3] if j else ROBE.r[4])
+        img = Image.alpha_composite(img, wisp.finish())
+    return img

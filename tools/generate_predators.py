@@ -1059,14 +1059,23 @@ def path_of(name):
     return os.path.join(OUT, name + ".png")
 
 
+def _hand_drawn():
+    """Names now drawn in tools/monsters/ (left alone here)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import monsters as M
+    return set(M.NAMES)
+
+
 def main(only=None):
+    skip = _hand_drawn()
     for name, (draw, spec, anims) in ALL().items():
-        if only and name not in only:
+        if only and name not in only or name in skip:
             continue
         sheet(draw, spec, anims).save(path_of(name))
     import monster_restyle
-    monster_restyle.main([n for n in NAMES if (not only or n in only) and n in monster_restyle.MONSTERS])
-    print("predators drawn:", ", ".join(n for n in NAMES if not only or n in only))
+    mine = [n for n in NAMES if (not only or n in only) and n not in skip]
+    monster_restyle.main([n for n in mine if n in monster_restyle.MONSTERS])
+    print("predators drawn:", ", ".join(mine))
 
 
 if __name__ == "__main__":
