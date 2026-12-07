@@ -191,7 +191,7 @@ def draw(spec, p):
     leg(hind_hip, 2, False)
 
     # ---- the body: haunch, barrel and deep chest as one rounded mass.
-    body = body_mask(cv, spec, x0, x1, top, bottom, L, H, rnd)
+    body = body_mask(cv, spec, x0, x1, top, bottom, L, H, rnd, hind_hip, lying)
     bcx, bcy = (x0 + x1) / 2 + 0.5, (top + bottom) / 2 + 0.5
     if "shell" in marks:
         bt = shape(cv, body, coat, bcx, bcy, L / 2, H / 2)
@@ -216,10 +216,24 @@ def draw(spec, p):
         bt = np.where(under, np.minimum(bt, 1), bt)
         cv.shaded(body, bt, coat.r, coat.out)
         if belly is not None:
-            bm = body & (cv.YY > bottom - H * 0.32) & (cv.XX > x0 + L * 0.22) & (cv.XX < x1 - L * 0.16)
+            bm = body & (cv.YY > bottom - H * 0.32) & (cv.XX > max(x0 + L * 0.22, hind_hip + W + 1)) & (cv.XX < x1 - L * 0.16)
+            bm &= cv.YY <= bottom
             bm &= ell(cv, bcx + 1, bottom, L * 0.34, H * 0.36)
             recolour(cv, bm, np.clip(bt, 1, 2), belly)
     body_marks(cv, spec, body, bt, coat, x0, x1, top, bottom, rnd)
+    if not ({"wool", "shell", "scales", "bands", "shag", "spines"} & set(marks)) and L >= 18:
+        fur_strokes(cv, body, bt, coat, x0, x1, top, bottom, rnd)
+    if spec["feet"] == "paw" and spec["neck"][0] >= 2 and L >= 20 and not lying:
+        # A ruff of longer fur under the throat and down the chest.
+        cx_r = x1 - L * 0.12
+        for k in range(4):
+            x = int(cx_r - k * 2)
+            ys = np.nonzero(body[:, x])[0]
+            if len(ys):
+                yb = int(ys.max())
+                for dy in range(1, 3 - (k % 2)):
+                    if yb + dy < F and not body[yb + dy, x]:
+                        cv.put(x, yb + dy, coat.r[2 if k < 2 else 1], coat.out)
 
     # ---- neck and head.
     nx, ny = spec["neck"]
@@ -274,18 +288,42 @@ def draw(spec, p):
     return cv.image()
 
 
-def body_mask(cv, spec, x0, x1, top, bottom, L, H, rnd):
+def lean(spec):
+    """Long-legged, light-built beasts: a tucked-up belly and lean thigh."""
+    return spec["legs"] >= spec["height"] * 0.8 and "wool" not in spec["marks"] and "shell" not in spec["marks"]
+
+
+def body_mask(cv, spec, x0, x1, top, bottom, L, H, rnd, hind_hip=None, lying=False):
     marks = spec["marks"]
     if "shell" in marks or L < 18:
         m = ell(cv, (x0 + x1) / 2 + 0.5, (top + bottom) / 2 + 0.5, L / 2 + 0.5, H / 2 + 0.5)
     else:
         hry = (bottom - 1 - top) / 2 + 0.5
-        haunch = ell(cv, x0 + L * 0.24 + 0.5, top + hry, L * 0.24 + 0.5, hry)
-        chest = ell(cv, x1 - L * 0.23 + 0.5, (top + bottom) / 2 + 0.5, L * 0.23 + 0.5, (bottom - top + 1) / 2 + 0.5)
-        barrel = rect(cv, x0 + L * 0.18, top + 1, x1 - L * 0.18 + 1, bottom)
-        # The belly sags a little between the legs.
-        sag = ell(cv, (x0 + x1) / 2 + 0.5, bottom - 2, L * 0.3, 3)
-        m = haunch | chest | barrel | sag
+        # A rounded rump, a deep chest a little forward and low, and the back
+        # between them dipping a pixel behind the withers.
+        haunch = ell(cv, x0 + L * 0.23 + 0.5, top + hry, L * 0.23 + 0.5, hry)
+        chest = ell(cv, x1 - L * 0.24 + 0.5, (top + bottom) / 2 + 1.0, L * 0.24 + 0.5, (bottom - top + 1) / 2 + 0.5)
+        barrel = rect(cv, x0 + L * 0.2, top + 1, x1 - L * 0.2 + 1, bottom)
+        withers = ell(cv, x1 - L * 0.26 + 0.5, top + 1.0, L * 0.16, 2.0)
+        m = haunch | chest | barrel | withers
+        if lean(spec) and not lying:
+            # The belly rises from the deep chest to a tuck before the thigh.
+            tuck = max(1.0, H * 0.28)
+            xa, xb = x0 + L * 0.3, x1 - L * 0.3
+            line_y = bottom - tuck + (cv.XX - xa) / max(xb - xa, 1) * tuck
+            m &= ~((cv.YY > line_y) & (cv.XX < xb) & (cv.XX > x0 + L * 0.18))
+        else:
+            # Heavier beasts: the belly sags a little between the legs.
+            m |= ell(cv, (x0 + x1) / 2 + 0.5, bottom - 2, L * 0.3, 3)
+        if hind_hip is not None and not lying and "wool" not in marks:
+            # The thigh flows down out of the haunch into the hind leg.
+            LL, W = spec["legs"], spec["leg_w"]
+            depth = LL * (0.42 if lean(spec) else 0.28)
+            thigh = polym(cv, [(x0 + 0.5, top + hry * 0.9), (x0 + L * 0.42, bottom - H * 0.35),
+                               (hind_hip + W / 2 + 1.5, bottom + depth * 0.55), (hind_hip + W / 2 - 0.5, bottom + depth),
+                               (hind_hip - W / 2 - 1.0, bottom + depth), (x0 + 0.5, bottom - 1)])
+            thigh &= ell(cv, hind_hip - 0.5, bottom - 1, L * 0.3, H * 0.55 + depth)
+            m |= thigh
     if "hump" in marks:
         m |= ell(cv, x0 + L * 0.36 + 0.5, top + 0.5, L * 0.15 + 1, 6.5)
     if "wool" in marks:
@@ -296,6 +334,24 @@ def body_mask(cv, spec, x0, x1, top, bottom, L, H, rnd):
         m |= ell(cv, x0 + 1.0, (top + bottom) / 2, 2.6, H / 2 - 1)
     m &= cv.YY <= GROUND + 1
     return m
+
+
+def fur_strokes(cv, body, bt, coat, x0, x1, top, bottom, rnd):
+    """Short strokes of the next darker tone laid along the coat (sloping
+    back and down, as fur lies), staggered, kept off the edges, so the coat
+    reads as fur rather than flat paint; never single specks."""
+    inner = body & np.roll(body, 1, 0) & np.roll(body, -1, 0) & np.roll(body, 1, 1) & np.roll(body, -1, 1)
+    inner &= np.roll(inner, 1, 0) & np.roll(inner, -1, 1)
+    for r, y in enumerate(range(int(top) + 2, int(bottom) - 1, 3)):
+        for x in range(int(x0) + 3 + (r % 2) * 3 + rnd.randrange(0, 2), int(x1) - 2, 6):
+            if not (inner[y, x] and inner[y + 1, x - 1]):
+                continue
+            t = int(bt[y, x])
+            if t < 2:
+                continue
+            c = coat.r[t - 1]
+            cv.rgba[y, x] = c
+            cv.rgba[y + 1, x - 1] = c
 
 
 def body_marks(cv, spec, body, bt, coat, x0, x1, top, bottom, rnd):
@@ -541,7 +597,15 @@ def head_draw(cv, spec, p, hx, hy, coat, belly, horn, rnd):
     # The head and snout as one form.
     head_m = ell(cv, x0 + hw / 2 + 0.5, y0 + hh / 2 + 0.5, hw / 2 + 0.4, hh / 2 + 0.4)
     sx0 = x0 + hw - 3
-    snout_m = ell(cv, sx0 + (sl + 3) / 2 + 0.5, y0 + hh - sh / 2 - 0.1, (sl + 3) / 2 + 0.3, sh / 2 + 0.6)
+    if sl >= sh + 2:
+        # A long muzzle tapers from the brow to a rounded nose, the jaw
+        # running straight back underneath.
+        tip_x = sx0 + sl + 2.5
+        snout_m = polym(cv, [(sx0 - 0.5, y0 + hh * 0.25), (tip_x - 1.0, y0 + hh - sh - 0.2), (tip_x + 0.5, y0 + hh - sh + 0.8),
+                             (tip_x + 0.5, y0 + hh - 0.6), (sx0 - 0.5, y0 + hh + 0.4)])
+        snout_m |= ell(cv, tip_x - 0.6, y0 + hh - sh / 2 - 0.1, 1.4, sh / 2 + 0.3)
+    else:
+        snout_m = ell(cv, sx0 + (sl + 3) / 2 + 0.5, y0 + hh - sh / 2 - 0.1, (sl + 3) / 2 + 0.3, sh / 2 + 0.6)
     hm = head_m | snout_m
     ht = shape(cv, hm, coat, x0 + hw / 2 + 2, y0 + hh / 2, (hw + sl) / 2 + 1, hh / 2 + 1, bias=0.12)
     if "dark_face" in marks:
@@ -552,7 +616,9 @@ def head_draw(cv, spec, p, hx, hy, coat, belly, horn, rnd):
     elif "mask_light" in marks:
         snout_mat = ramp((246, 248, 250, 255), (228, 230, 236, 255), (184, 190, 200, 255), coat.out)
     if snout_mat is not None and "dark_face" not in marks:
-        recolour(cv, snout_m & (cv.XX > sx0 + 1.5) & (cv.YY > y0 + hh - sh - 0.5), np.clip(ht, 2, 4), snout_mat)
+        # The pale muzzle is the lower jaw and chin, rising to the nose tip.
+        jaw_top = y0 + hh - sh * 0.5 - (cv.XX - sx0) / max(sl + 3, 1) * sh * 0.35
+        recolour(cv, snout_m & (cv.XX > sx0 + 0.5) & (cv.YY > jaw_top), np.clip(ht, 2, 4), snout_mat)
     if "blaze" in marks:
         bm = np.abs((cv.YY - (y0 + 1)) - (cv.XX - (x0 + hw / 2 + 1)) * ((hh - 3) / max(sl + hw / 2 - 1, 1))) < 1.1
         recolour(cv, hm & bm & (cv.YY < y0 + hh - 1), np.full(cv.XX.shape, 4), WHITE)
@@ -600,124 +666,6 @@ def head_draw(cv, spec, p, hx, hy, coat, belly, horn, rnd):
     else:
         for (dx, dy) in ((-1, 0), (1, 2), (0, 1), (1, 0), (-1, 2)):
             px(cv, ex + dx, ey + dy, coat.r[0])
-
-
-# ------------------------------------------------------------------ from behind
-def draw_back(spec, p):
-    cv = Canvas(F, F, GROUND + 1)
-    coat, belly, horn, mane = materials(spec)
-    far = shifted(coat)
-    L, H, LL, W = spec["length"], spec["height"], spec["legs"], spec["leg_w"]
-    cx = 48
-    bottom = GROUND - LL + p["by"]
-    top = bottom - H
-    half = max(5, int(max(H * 0.62, L * 0.24)))
-    cv.foot = GROUND
-    cv.shadow(cx, half + 3, ry=2.4, alpha=62, contact=False)
-    cv.foot = GROUND + 1
-
-    def leg(x, lift, mat, sep):
-        w = max(2, W)
-        foot = GROUND - lift
-        limb(cv, [(x, bottom - 3), (x, (bottom + foot) / 2), (x, foot - 1.2)], w + 1.6, w, mat, sep=sep)
-        if spec["feet"] == "hoof":
-            hm = rect(cv, x - w / 2 - 0.4, foot - 1.6, x + w / 2 + 0.6, foot + 1)
-            cv.fill(hm, HOOF[2], HOOF.out)
-        elif spec["feet"] == "paw":
-            shape(cv, ell(cv, x + 0.5, foot - 0.4, w / 2 + 1, 1.4), mat, x, foot - 1, w, 2, sep=False)
-
-    legs = p["legs"]
-    leg(cx - half // 2 + 1, legs[1][1], far, False)
-    leg(cx + half // 2 - 1, legs[0][1], far, False)
-    # The hind legs come down from under the haunches (drawn over them).
-    leg(cx - half + 2, legs[3][1], shifted(coat), True)
-    leg(cx + half - 2, legs[2][1], shifted(coat), True)
-    hw, hh = max(4, spec["head"][0] * 2 // 3), max(4, spec["head"][1] * 3 // 4)
-    hy = top - hh + 3 + p["hy"] // 2
-    ears = spec["ears"]
-    for side in (-1, 1):
-        ex = cx + side * (hw - 1)
-        if ears in ("pointy", "big_pointy", "tufted"):
-            tall = 5 if ears != "big_pointy" else 8
-            shape(cv, polym(cv, [(ex - 2, hy + 2), (ex + side * 2, hy - tall), (ex + 2.5, hy + 2)]), coat, ex, hy - tall / 2, 2.5, tall / 2 + 1)
-        elif ears == "long":
-            shape(cv, polym(cv, [(ex - 1, hy + 2), (ex + side * 2, hy - 11), (ex + side * 3 + 1, hy - 10), (ex + 2, hy + 2)]), coat, ex, hy - 5, 3, 7)
-        elif ears == "round":
-            shape(cv, ell(cv, ex + 0.5, hy - 0.5, 2.4, 2.2), coat, ex, hy - 1, 2.4, 2.2)
-        elif ears in ("floppy", "side"):
-            shape(cv, polym(cv, [(ex, hy + 1), (ex + side * 4.5, hy + 2), (ex + side * 3.5, hy + 6), (ex, hy + 4)]), far, ex, hy + 3, 3, 3)
-    horns = spec["horns"]
-    if horns in ("antlers", "broad_antlers"):
-        spread = 9 if horns == "broad_antlers" else 7
-        for side in (-1, 1):
-            bx = cx + side * 2
-            limb(cv, [(bx, hy + 1), (bx + side * spread * 0.5, hy - 5), (bx + side * spread, hy - 9)], 2.4, 1.6, horn)
-            limb(cv, [(bx + side * spread * 0.5, hy - 4), (bx + side * (spread // 2 - 2), hy - 10)], 1.6, 1.2, horn, sep=False)
-            limb(cv, [(bx + side * spread, hy - 9), (bx + side * (spread + 2), hy - 13)], 1.6, 1.2, horn, sep=False)
-    elif horns in ("ox", "curved", "ram", "short", "straight"):
-        for side in (-1, 1):
-            bx = cx + side * (hw - 2)
-            if horns == "ram":
-                shape(cv, ell(cv, bx + side * 2 + 0.5, hy + 1.5, 2.6, 3), horn, bx + side * 2, hy + 1, 2.6, 3)
-            elif horns == "ox":
-                limb(cv, [(bx, hy + 1), (bx + side * 5, hy - 2)], 3, 1.6, horn)
-            else:
-                limb(cv, [(bx, hy + 1), (bx + side * 2, hy - 6)], 2.4, 1.4, horn)
-    elif horns == "unicorn":
-        limb(cv, [(cx, hy), (cx + 1, hy - 9)], 2.2, 1.2, horn)
-    hm = ell(cv, cx + 0.5, hy + hh - 1, hw + 0.4, hh)
-    shape(cv, hm, coat, cx - 1, hy + hh - 2, hw, hh)
-    if mane is not None:
-        shape(cv, rect(cv, cx - 1, hy + hh - 2, cx + 2, top + 3), mane, cx, top, 2, 4)
-    body = ell(cv, cx + 0.5, (top + bottom + 2) / 2 + 0.5, half + 0.5, (bottom + 2 - top) / 2 + 0.5)
-    # Broad haunches: the rump reaches down over the tops of the hind legs.
-    drop = min(5, max(2, LL // 3))
-    for side in (-1, 1):
-        body |= ell(cv, cx + side * half * 0.42 + 0.5, bottom - H * 0.15, half * 0.62, H * 0.4 + drop)
-    body &= cv.YY <= GROUND - 2
-    if "wool" in spec["marks"]:
-        for k in range(-half + 2, half - 1, 4):
-            body |= ell(cv, cx + k + 0.5, top + 1.5, 2.6, 2.4)
-    if "hump" in spec["marks"]:
-        body |= ell(cv, cx + 0.5, top + 0.5, half * 0.6, 5)
-    bt = shape(cv, body, coat, cx - 1, (top + bottom) / 2, half, H / 2 + 1, bias=0.1)
-    line(cv, (cx, top + 1), (cx, top + H // 3), coat.r[1])
-    if "wool" in spec["marks"]:
-        for r, y in enumerate(range(int(top) + 3, int(bottom), 3)):
-            for x in range(cx - half + 2 + (r % 2) * 2, cx + half - 1, 4):
-                if body[y, x] and body[y + 1, x + 1]:
-                    t = int(bt[y, x])
-                    cv.rgba[y, x] = coat.r[min(4, t + 1)]
-                    cv.rgba[y + 1, x + 1] = coat.r[max(1, t - 1)]
-    tail = spec["tail"]
-    sway = p["tail"][1] - p["tail"][0]
-    ty = top + max(2, H // 4)
-    if tail in ("short", "curly"):
-        shape(cv, ell(cv, cx + 0.5, ty + 1.5, 2, 2.2), far if tail == "short" else coat, cx, ty + 1, 2, 2.2)
-    elif tail == "fluffy":
-        shape(cv, ell(cv, cx + sway + 0.5, ty + 1.5, 3, 3.6), WHITE, cx + sway, ty, 3, 3.6, bias=0.2)
-    elif tail == "bushy":
-        tm, tt = limb(cv, [(cx, ty), (cx + sway, ty + H * 0.45), (cx + sway * 2, bottom + 2)], 4.6, 3.2, coat, bias=0.1)
-        recolour(cv, tm & (cv.YY > bottom - 1), tt, belly or WHITE)
-    elif tail in ("long", "long_thick", "thin", "flowing"):
-        w = 3.2 if tail == "long_thick" else 2.4 if tail != "thin" else 1.6
-        limb(cv, [(cx, ty), (cx + sway, (ty + bottom) / 2 + 3), (cx + sway * 2, bottom + 6)], w, w * 0.7, mane if (tail == "flowing" and mane) else coat)
-    elif tail == "flame":
-        fl = ramp((255, 238, 160, 255), (255, 176, 64, 255), (220, 96, 32, 255), (150, 50, 20, 255))
-        shape(cv, ell(cv, cx + sway + 0.5, ty + 0.5, 2.4, 3.6), fl, cx + sway, ty - 1, 2.4, 3.6, bias=0.3, lo=2)
-    if "spikes" in spec["marks"]:
-        spine = ramp((240, 232, 216, 255), (200, 188, 168, 255), (138, 128, 112, 255))
-        for k, dx in enumerate((-half + 3, -2, 3, half - 4)):
-            tall = 4 if k in (1, 2) else 3
-            shape(cv, polym(cv, [(cx + dx - 1, top + 2), (cx + dx, top - tall), (cx + dx + 2, top + 2)]), spine, cx + dx, top - 1, 2, 3)
-    cv.outline()
-    if spec["glow"]:
-        for (x, y) in ((cx - 2, top + 3), (cx + 3, top + 5), (cx, top + H // 2), (cx - half + 3, top + H // 2 + 1)):
-            px(cv, x, y, spec["glow"])
-    for x, y, c in cv.posts:
-        px(cv, x, y, c)
-    close_edges(cv)
-    return cv.image()
 
 
 # ------------------------------------------------------------------ edges
@@ -815,14 +763,13 @@ def preview(out, names=None, zoom=3):
     names = names or [n for n in GB.SPECIES if n not in monsters.NAMES]
     per = 6
     rows = (len(names) + per - 1) // per
-    sheet = Image.new("RGBA", (per * 3 * F // 2, rows * (F + 10)), (76, 102, 62, 255))
+    sheet = Image.new("RGBA", (per * F, rows * (F + 10)), (76, 102, 62, 255))
     d = ImageDraw.Draw(sheet)
     for i, n in enumerate(names):
         spec = GB.SPECIES[n]
-        x, y = (i % per) * 3 * F // 2, (i // per) * (F + 10)
+        x, y = (i % per) * F, (i // per) * (F + 10)
         img = draw(spec, GB.ANIMS["idle"][0])
         sheet.alpha_composite(img.crop((0, 20, F, F)), (x, y + 20))
-        sheet.alpha_composite(draw_back(spec, GB.ANIMS["idle"][0]).crop((24, 20, 72, F)), (x + F, y + 20))
         d.text((x + 4, y + 2), n, fill="white")
     sheet.resize((sheet.width * zoom, sheet.height * zoom), Image.NEAREST).save(out)
 

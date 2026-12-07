@@ -16,9 +16,8 @@ rest, a grazing head-down and a stretch. Nothing is stretched, squashed or
 turned, so no pixel is ever resampled. Every beast faces right; the game
 mirrors it.
 
-Writes assets/sprites/enemies/<name>.png (11 rows of 96-pixel frames, the
-rows of EnemyAnimator.ROWS, the pets' rest, scratch and stretch, then the
-beast walking away, seen from behind: idle and walk).
+Writes assets/sprites/enemies/<name>.png (9 rows of 96-pixel frames, the
+rows of EnemyAnimator.ROWS, then the pets' rest, scratch and stretch).
 
 Run from the repository root:  python3 tools/generate_beasts.py
 """
@@ -680,27 +679,23 @@ def draw_back(spec, p):
     return f.img
 
 
+# Rows of the old rear view; tools/generate_back_views.py still draws them for
+# some monster sheets with draw_back() above. The beasts' own sheets have none.
 BACK_ROWS = [("idle", 4), ("walk", 8)]
 
 
 def sheet(spec):
     # Painted by tools/animals_own.py (own code, reference-pack look); the
-    # species and poses above stay the source of every frame.
+    # species and poses above stay the source of every frame. Nine rows: the
+    # game shows beasts from the side only (EnemyAnimator), so no back view.
     import animals_own
-    draw, draw_back = animals_own.draw, animals_own.draw_back
-    out = Image.new("RGBA", (8 * F, (len(ROWS) + len(BACK_ROWS)) * F), (0, 0, 0, 0))
+    out = Image.new("RGBA", (8 * F, len(ROWS) * F), (0, 0, 0, 0))
     cells, frames = [], []
     for row, (name, count) in enumerate(ROWS):
         poses = ANIMS[name]
         for col in range(count):
             cells.append((col * F, row * F))
-            frames.append(draw(spec, poses[col % len(poses)]))
-    # Rows 9 and 10: walking away (EnemyAnimator.BACK_ROWS).
-    for k, (name, count) in enumerate(BACK_ROWS):
-        poses = ANIMS[name]
-        for col in range(count):
-            cells.append((col * F, (len(ROWS) + k) * F))
-            frames.append(draw_back(spec, poses[col % len(poses)]))
+            frames.append(animals_own.draw(spec, poses[col % len(poses)]))
     for at, img in zip(cells, animals_own.reduce_sheet(frames)):
         out.paste(img, at)
     return out
