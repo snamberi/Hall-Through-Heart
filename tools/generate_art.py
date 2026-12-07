@@ -2016,6 +2016,9 @@ def draw_tile(row, variant, frame=0):
     # Land is hand-drawn per biome now (tools/generate_ground.py); water,
     # floorboards and walls are still drawn here.
     import generate_ground
+    if style == "water":
+        import ground_own
+        return ground_own.water(rgba(base), rgba(light), rgba(dark), rgba(accent), variant, frame)
     painted = generate_ground.draw(row, name, base, light, dark, variant)
     if painted is not None:
         return painted

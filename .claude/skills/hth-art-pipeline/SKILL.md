@@ -14,9 +14,9 @@ changing its tool, or the next run undoes it.
 
 | Sheet | Tool (run from repo root) |
 | --- | --- |
-| `assets/tiles/terrain.png`, `fringes.png` | `python3 tools/generate_art.py tiles` (painters in `tools/generate_ground.py`, second pass `tools/ground_v2.py`) |
+| `assets/tiles/terrain.png`, `fringes.png` | `python3 tools/generate_art.py tiles` (painters in `tools/generate_ground.py`, second pass `tools/ground_v2.py`, third pass `tools/ground_own.py` which now draws every land row and the water rows in the calm style: flat tile edges, soft patches inside, few chunky details; preview with `python3 tools/ground_own.py --preview OUT [names] [zoom]`) |
 | `assets/tiles/shores.png` | `python3 tools/generate_shores.py`, always **after** terrain (it copies terrain pixels) |
-| `assets/tiles/floors.png`, `cliffs.png` | `tools/generate_floors.py`, `tools/generate_cliffs.py` |
+| `assets/tiles/floors.png`, `cliffs.png` | `tools/generate_floors.py`, `tools/generate_cliffs.py` (calm style: no per-pixel grain, few chunky cracks and stones) |
 | Hand-drawn monsters `assets/sprites/enemies/<name>.png` | `python3 tools/monsters/__init__.py NAME` (preview: `--preview DIR NAME`) |
 | Rig monsters, wildlife | `tools/generate_animals.py` (`monsters()`, `main()`); the four in `NOT_WRITTEN` in `tools/monsters/__init__.py` belong to it |
 | Beasts, birds, predators | `tools/generate_beasts.py`, `generate_birds.py`, `generate_predators.py` |

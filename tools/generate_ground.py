@@ -1441,7 +1441,16 @@ def _second_pass():
     })
 
 
+
+# The third pass (tools/ground_own.py): every land terrain in the reference
+# pack's calm look, replacing the painters above.
+def _third_pass():
+    import ground_own
+    ground_own.register(PAINTERS)
+
+
 _second_pass()
+_third_pass()
 
 
 def draw(row, name, base, light, dark, variant):

@@ -11,6 +11,7 @@ missing or chipped so the ground shows through.
 Each tile tiles seamlessly: mortar runs along its top and left edges only,
 and two courses of stones fill the rest, so neighbours share one joint.
 """
+import math
 import os
 import random
 from PIL import Image
@@ -73,6 +74,7 @@ def draw_cobbles(style, variant, worn):
         for x in range(N):
             owner[x, y], gap[x, y] = nearest(x + 0.5, y + 0.5)
     tones = [shift(mid, r.randrange(-14, 12)) for _ in seeds]
+    sx_of = [sx * 3 for sx, _ in seeds]
     gone = set(r.sample(range(len(seeds)), r.choice([2, 3]))) if worn else set()
     sunk = {r.randrange(len(seeds))}
     img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
@@ -84,8 +86,9 @@ def draw_cobbles(style, variant, worn):
                 continue
             if gap[x, y] < 2.2:
                 # The joint: earth, with grass pushing up through it.
-                n = r.random()
-                px[x, y] = grass_light if n < 0.18 else grass if n < 0.55 else earth
+                # Grass grows in runs along the joint, not grain by grain.
+                n = math.sin(x * 0.45 + sx_of[owner[x, y]]) + math.cos(y * 0.38 - variant)
+                px[x, y] = grass_light if n > 1.3 else grass if n > 0.2 else earth
                 continue
             tone = tones[i]
             if i in sunk:
@@ -94,16 +97,14 @@ def draw_cobbles(style, variant, worn):
             up = owner[x, (y - 2) % N] != i or owner[(x - 2) % N, y] != i
             down = owner[x, (y + 2) % N] != i or owner[(x + 2) % N, y] != i
             c = mix(tone, light, 0.55) if up and not down else mix(tone, dark, 0.6) if down and not up else tone
-            if r.random() < 0.08:
-                c = shift(c, r.choice([-12, 10]))
             px[x, y] = c
     # Cracks, lichen spots, and a tuft of grass on some cobbles.
     for i, (sx, sy) in enumerate(seeds):
         if i in gone:
             continue
         x, y = int(sx) % N, int(sy) % N
-        if r.random() < 0.45:
-            for _ in range(r.randrange(3, 7)):
+        if r.random() < 0.2:
+            for _ in range(r.randrange(3, 6)):
                 if owner[x, y] == i and gap[x, y] >= 3:
                     px[x, y] = mix(tones[i], earth, 0.7)
                 x, y = (x + r.choice([-1, 0, 1])) % N, (y + 1) % N
@@ -116,8 +117,8 @@ def draw_cobbles(style, variant, worn):
         # Earth and pebbles where cobbles have gone.
         for y in range(N):
             for x in range(N):
-                if owner[x, y] in gone and r.random() < 0.06:
-                    px[x, y] = shift(mid, -20) if r.random() < 0.6 else earth
+                if owner[x, y] in gone and (x // 2 * 5 + y // 2 * 3) % 17 == 0:
+                    px[x, y] = earth
     return img
 
 
@@ -165,17 +166,16 @@ def draw(style, variant, worn):
                     c = mix(tone, light, 0.6)
                 elif y == y1 or x == x1:
                     c = mix(tone, dark, 0.65)
-                elif r.random() < 0.07:
-                    c = shift(tone, r.choice([-12, 10]))
                 px[x, y] = c
         # Wear: a soft lighter patch, a crack, and for some styles moss,
         # gold inlay or a glowing seam.
-        cx, cy = r.randrange(x0 + 3, max(x0 + 4, x1 - 2)), r.randrange(y0 + 3, max(y0 + 4, y1 - 2))
-        for _ in range(6):
-            x, y = cx + r.randrange(-2, 3), cy + r.randrange(-1, 2)
-            if x0 < x < x1 and y0 < y < y1:
-                px[x, y] = shift(tone, 8)
-        if r.random() < 0.4:
+        # A soft worn patch: one calm block of a lighter tone.
+        cx, cy = r.randrange(x0 + 4, max(x0 + 5, x1 - 4)), r.randrange(y0 + 4, max(y0 + 5, y1 - 3))
+        for y in range(cy - 2, cy + 2):
+            for x in range(cx - 3 + (y == cy - 2), cx + 3 - (y == cy + 1)):
+                if x0 + 1 < x < x1 - 1 and y0 + 1 < y < y1 - 1:
+                    px[x, y] = shift(tone, 7)
+        if r.random() < 0.15:
             x, y = r.randrange(x0 + 2, max(x0 + 3, x1 - 1)), y0 + 1
             for _ in range(r.randrange(4, 9)):
                 if y >= y1:
@@ -210,11 +210,6 @@ def draw(style, variant, worn):
                         px[x, y] = accent
                     x += r.choice([1, 1, 0])
                     y += r.choice([-1, 0, 1])
-    # Grit in the mortar.
-    for y in range(N):
-        for x in range(N):
-            if px[x, y] == mortar and r.random() < 0.08:
-                px[x, y] = shift(mortar, 10)
     return img
 
 
