@@ -100,6 +100,7 @@ class Canvas:
         self.layer = np.full((h, w), -1, int)
         self.depth = np.full((h, w), -1, int)
         self.count = 0
+        self.posts = []
         self.YY, self.XX = np.mgrid[0:h, 0:w].astype(float) + 0.5
 
     def fill(self, mask, colour, outline):
@@ -548,106 +549,6 @@ def palm(cv, cx, top, ramp, out, seed, bend=10):
         cv.put(tx - 1 + k, ty + 2, (110, 60, 30, 255), C("3a1e10"))
 
 
-def mushroom(cv, cx):
-    cv.shadow(cx, 16, ry=3)
-    foot = cv.foot
-    stem = np.zeros((cv.h, cv.w), bool)
-    for y in range(foot - 36, foot):
-        t = (foot - y) / 36
-        w = 9 - 2.5 * t + (2.5 if y > foot - 4 else 0)
-        for x in range(int(cx - w / 2), int(cx + w / 2) + 1):
-            stem[y, x] = True
-    tone = np.where(cv.XX < cx - 1.5, 3, np.where(cv.XX < cx + 2, 2, 1))
-    cv.shaded(stem, tone, MUSH_STEM, darker(MUSH_STEM[0], 0.7))
-    cap_y = foot - 40
-    cap = ellipse_mask(cv, cx, cap_y, 22, 14) & (cv.YY < cap_y + 4)
-    cv.shaded(cap, lit_tone(cv, cx, cap_y, 22, 14, 0.1), MUSH_CAP, darker(MUSH_CAP[0], 0.7))
-    under = ellipse_mask(cv, cx, cap_y + 4, 21, 3) & (cv.YY >= cap_y + 3)
-    cv.shaded(under, np.where(cv.XX < cx, 2, 1), MUSH_STEM, darker(MUSH_STEM[0], 0.7))
-    for (dx, dy, r) in ((-12, -4, 2.6), (-3, -9, 2.2), (7, -6, 2.8), (14, 0, 2.0), (-6, 0, 1.8), (2, -1, 1.6)):
-        m = ellipse_mask(cv, cx + dx, cap_y + dy, r, r * 0.8) & cap
-        cv.rgba[m] = WHITE[3]
-    for bx, s in ((cx - 15, 0.45), (cx + 14, 0.38), (cx + 19, 0.28)):
-        h = int(10 * s) + 3
-        for y in range(foot - h, foot):
-            cv.put(bx, y, MUSH_STEM[2])
-            cv.put(bx + 1, y, MUSH_STEM[1])
-        m = ellipse_mask(cv, bx + 0.5, foot - h, 4 * s + 2, 3 * s + 1.4) & (cv.YY < foot - h + 1)
-        cv.shaded(m, lit_tone(cv, bx + 0.5, foot - h, 4 * s + 2, 3 * s + 1.4), MUSH_CAP, darker(MUSH_CAP[0], 0.7))
-    grass_tuft(cv, cx - 7)
-    grass_tuft(cv, cx + 8)
-
-
-def faceted(cv, cx, shards, ramp, out):
-    """Crystals or salt spires: tall shards, each with a lit left face, a
-    mid face and a dark right face."""
-    cv.shadow(cx, 15, ry=3)
-    foot = cv.foot
-    for (dx, h, w, tilt) in shards:
-        x = cx + dx
-        apex = (x + tilt, foot - h)
-        left = [(x - w / 2, foot), apex, (x - w * 0.05 + tilt * 0.4, foot)]
-        right = [(x - w * 0.05 + tilt * 0.4, foot), apex, (x + w / 2, foot)]
-        poly(cv, [(x - w / 2, foot), (x - w / 2 + tilt * 0.3, foot - h * 0.78), apex, (x + w / 2 + tilt * 0.2, foot - h * 0.8), (x + w / 2, foot)], ramp[1], out)
-        poly(cv, left, ramp[3], out)
-        poly(cv, right, ramp[1], out)
-        poly(cv, [(x - w * 0.05 + tilt * 0.4, foot), apex, (x + w * 0.12 + tilt * 0.4, foot)], ramp[2], out)
-        cv.put(apex[0] - 1, apex[1] + 2, ramp[4], out)
-        cv.put(apex[0] - 1, apex[1] + 3, ramp[4], out)
-
-
-def cactus(cv, cx):
-    cv.shadow(cx, 12, ry=3)
-    foot = cv.foot
-    out = darker(CACTUS[0], 0.7)
-
-    def column(x, y0, y1, w):
-        m = (np.abs(cv.XX - x) <= w / 2) & (cv.YY >= y0 + w / 2) & (cv.YY <= y1)
-        m |= ellipse_mask(cv, x, y0 + w / 2, w / 2, w / 2)
-        u = (cv.XX - x) / (w / 2)
-        cv.shaded(m, _tone(-0.9 * u + 0.1), CACTUS, out)
-        for k in (-1, 1):
-            rib = m & (np.abs(cv.XX - (x + k * w * 0.22)) < 0.5)
-            cv.rgba[rib] = CACTUS[1] if k > 0 else CACTUS[2]
-    column(cx, foot - 46, foot, 10)
-    for side, (y_arm, h_arm) in ((-1, (foot - 28, 14)), (1, (foot - 22, 12))):
-        ax = cx + side * 9
-        bar = (np.abs(cv.YY - y_arm) <= 3) & (cv.XX >= min(cx, ax)) & (cv.XX <= max(cx, ax))
-        cv.shaded(bar, np.where(cv.YY < y_arm, 3, 1), CACTUS, out)
-        column(ax, y_arm - h_arm, y_arm + 3, 7)
-    rnd = random.Random(5)
-    for _ in range(26):
-        x, y = rnd.randrange(cx - 13, cx + 14), rnd.randrange(foot - 46, foot - 2)
-        if cv.rgba[y, x, 3] >= 200:
-            cv.put(x, y, (236, 230, 200, 255), out)
-    for dx in (-2, 0, 2):
-        cv.put(cx + dx, foot - 47, (240, 120, 150, 255), darker((240, 120, 150, 255)))
-
-
-def bone_arch(cv, cx):
-    cv.shadow(cx, 16, ry=3)
-    foot = cv.foot
-    out = darker(BONE[0], 0.7)
-    for side in (-1, 1):
-        prev = None
-        for j in range(44):
-            t = j / 43
-            x = cx + side * (11 - 9 * t * t) + side * math.sin(t * 2.4) * 2
-            y = foot - j
-            w = 6 - 3.5 * t
-            for s in np.linspace(-w / 2, w / 2, int(w * 2) + 1):
-                u = s / max(w / 2, 1)
-                cv.put(x + s, y, BONE[3] if u < -0.3 else BONE[2] if u < 0.4 else BONE[1], out)
-    # A broken vertebra and shards at the ribs' foot.
-    m = ellipse_mask(cv, cx, foot - 3, 6, 3)
-    cv.shaded(m, lit_tone(cv, cx, foot - 3, 6, 3), BONE, out)
-    for dx in (-15, 9):
-        m = ellipse_mask(cv, cx + dx, foot - 1.5, 2.5, 1.5)
-        cv.shaded(m, lit_tone(cv, cx + dx, foot - 1.5, 2.5, 1.5), BONE, out)
-    grass_tuft(cv, cx - 14)
-    grass_tuft(cv, cx + 13)
-
-
 def cypress(cv, cx, top, w, ramp, out, seed):
     cv.shadow(cx, w * 0.6, ry=3)
     trunk(cv, cx, cv.foot - 10, 5, 4, BARK, BARK_OUT, roots=2, seed=seed)
@@ -661,69 +562,6 @@ def cypress(cv, cx, top, w, ramp, out, seed):
             clusters.append((cx + side * r * 0.35, y, r * 0.75, 0 if side > 0 else 1))
         clusters.append((cx - r * 0.1, y + 1, r * 0.7, 2))
     crown(cv, clusters, ramp, out, seed)
-
-
-def bonsai(cv, cx, ramp, out, seed):
-    """The mountain pine: a crooked trunk and flat clouds of needles."""
-    rnd = random.Random(seed)
-    cv.shadow(cx, 24, ry=3)
-    foot = cv.foot
-    pts = [(cx, foot), (cx - 2, foot - 20), (cx + 6, foot - 40), (cx - 4, foot - 62), (cx + 2, foot - 80)]
-    for a, b in zip(pts, pts[1:]):
-        limb(cv, a, b, 9 - 1.5 * pts.index(a), 8 - 1.5 * pts.index(a), BARK, BARK_OUT)
-    trunk(cv, cx, foot - 6, 11, 8, BARK, BARK_OUT, roots=4, seed=seed)
-    pads = [(cx - 22, foot - 52, 16, 6), (cx + 20, foot - 64, 18, 6), (cx - 8, foot - 84, 20, 7), (cx + 14, foot - 38, 12, 5)]
-    for px, py, rx, ry in pads:
-        limb(cv, (cx + (2 if px > cx else -2), py + 6), (px, py + 2), 3, 2, BARK, BARK_OUT)
-        clusters = [(px + (k - 1.5) * rx * 0.45, py + (0 if k in (1, 2) else 1.5), ry * 1.05, 1) for k in range(4)]
-        clusters += [(px + (k - 0.5) * rx * 0.4, py - ry * 0.45, ry * 0.85, 0) for k in range(2)]
-        crown(cv, clusters, ramp, out, seed + int(px))
-
-
-def spore_tree(cv, cx, seed):
-    cv.shadow(cx, 26, ry=3)
-    foot = cv.foot
-    out_stem = darker(SPORE_STEM[0], 0.7)
-    stalk = np.zeros((cv.h, cv.w), bool)
-    for y in range(foot - 100, foot):
-        t = (foot - y) / 100
-        w = 13 - 6 * t + (5 if y > foot - 5 else 0)
-        stalk[y, int(cx - w / 2):int(cx + w / 2) + 1] = True
-    cv.shaded(stalk, np.where(cv.XX < cx - 2, 3, np.where(cv.XX < cx + 2, 2, 1)), SPORE_STEM, out_stem)
-    for k, (dy, rx) in enumerate(((-92, 18), (-72, 26), (-50, 32), (-28, 24))):
-        y = foot + dy
-        side = (-1) ** k * 3
-        cap = ellipse_mask(cv, cx + side, y, rx, 7) & (cv.YY < y + 2)
-        cv.shaded(cap, lit_tone(cv, cx + side, y, rx, 7, 0.1), SPORE, darker(SPORE[0], 0.7))
-        under = ellipse_mask(cv, cx + side, y + 2, rx - 1, 2.2) & (cv.YY >= y + 1)
-        cv.shaded(under, np.where(cv.XX < cx, 2, 1), SPORE_STEM, out_stem)
-        rnd = random.Random(seed + k)
-        for _ in range(int(rx / 4)):
-            sx, sy = rnd.uniform(cx + side - rx * 0.7, cx + side + rx * 0.6), rnd.uniform(y - 5, y - 1)
-            if ellipse_mask(cv, cx + side, y, rx, 7)[int(sy), int(sx)]:
-                cv.put(sx, sy, SPORE[4], darker(SPORE[0], 0.7))
-                cv.put(sx + 1, sy, SPORE[3], darker(SPORE[0], 0.7))
-
-
-def fallen_log(cv, cx):
-    cv.shadow(cx, 34, ry=3)
-    foot = cv.foot
-    y = foot - 8
-    body = (np.abs(cv.YY - y) <= 7) & (np.abs(cv.XX - cx) <= 32)
-    u = (cv.YY - y) / 7
-    cv.shaded(body, _tone(-0.95 * u), BARK, BARK_OUT)
-    for x in range(cx - 30, cx + 30, 5):
-        for k in range(4):
-            cv.put(x + k, y + (x // 5 % 3) - 1, BARK[1], BARK_OUT)
-    end = ellipse_mask(cv, cx + 32, y, 4, 7.5)
-    cv.shaded(end, np.where(((cv.XX - cx - 32) ** 2 + (cv.YY - y) ** 2 * 0.3).astype(int) % 6 < 3, 3, 2), R("6a4a2a", "a07a4a", "c8a070", "e0c08e", "f0d8aa"), BARK_OUT)
-    moss = body & (cv.YY < y - 4) & (np.sin(cv.XX * 0.4) > -0.3)
-    cv.rgba[moss] = MOSS[3]
-    cv.rgba[moss & (cv.YY < y - 5.5)] = MOSS[4]
-    for mx in (cx - 18, cx + 10):
-        cap = ellipse_mask(cv, mx, y - 9, 3.5, 2) & (cv.YY < y - 8.5)
-        cv.shaded(cap, lit_tone(cv, mx, y - 9, 3.5, 2), R("6e4a30", "946a44", "b88a5a", "d4aa74", "eacb98"), C("3e2818"))
-        cv.put(mx, y - 7, MUSH_STEM[2])
 
 
 def thorny(cv, cx, ramp, out, seed, crown_w=40, crown_y=None, height=None, berries=True):
@@ -822,53 +660,602 @@ def fungal_bush(cv, cx, seed):
         cv.put(x, y + 1, SPORE_STEM[3])
 
 
+
+def bezier(pts, n=60):
+    """Points along a Bezier curve through control points `pts`."""
+    P = np.array(pts, float)
+    out = []
+    for t in np.linspace(0, 1, n):
+        Q = P.copy()
+        while len(Q) > 1:
+            Q = Q[:-1] * (1 - t) + Q[1:] * t
+        out.append(Q[0])
+    return out
+
+
+def tube(cv, path, w0, w1, ramp, outline, bias=0.0, draw=True):
+    """A rounded tube along `path`, tapering from w0 to w1, lit like a
+    cylinder from the upper left. Returns (mask, tone, ox, oy, along):
+    ox/oy are each pixel's offset from the tube's spine in radii."""
+    best = np.full((cv.h, cv.w), np.inf)
+    ox = np.zeros((cv.h, cv.w))
+    oy = np.zeros_like(ox)
+    along = np.zeros_like(ox)
+    n = len(path)
+    for i, (px, py) in enumerate(path):
+        r = max(0.7, (w0 + (w1 - w0) * i / max(n - 1, 1)) / 2)
+        dx = (cv.XX - px) / r
+        dy = (cv.YY - py) / r
+        d = dx * dx + dy * dy
+        b = d < best
+        best = np.where(b, d, best)
+        ox = np.where(b, dx, ox)
+        oy = np.where(b, dy, oy)
+        along = np.where(b, i / max(n - 1, 1), along)
+    inside = (best <= 1.0) & (cv.YY <= cv.foot)
+    nz = np.sqrt(np.clip(1 - best, 0, 1))
+    tone = _tone(-0.75 * ox - 0.55 * oy + 0.35 * nz - 0.1 + bias)
+    if draw:
+        cv.shaded(inside, tone, ramp, outline)
+    return inside, tone, ox, oy, along
+
+
+def separate(cv, mask, colour):
+    """Before drawing `mask` over earlier shapes: a 1 px edge of `colour`
+    where it borders them, so overlapping parts stay readable."""
+    solid = cv.rgba[..., 3] >= 200
+    ring = np.zeros_like(mask)
+    ring[1:, :] |= mask[:-1, :]
+    ring[:-1, :] |= mask[1:, :]
+    ring[:, 1:] |= mask[:, :-1]
+    ring[:, :-1] |= mask[:, 1:]
+    ring &= ~mask & solid
+    cv.rgba[ring] = colour
+
+
+def post(cv, x, y, colour):
+    """A pixel laid after the outline (floating spores, sparkles)."""
+    cv.posts.append((int(x), int(y), colour))
+
+
+STONE = R("2e2a36", "4a4552", "6a6474", "8e889a", "b4aec0")
+PINK = R("6a1e3a", "a83a62", "e0708e", "f8a8bc", "ffe0e8")
+ORANGE = R("6a2a0c", "a8481a", "e07a2a", "f8a84a", "ffd890")
+
+
+def mushroom(cv, cx):
+    """A giant toadstool: a domed, spotted cap with gills under its rim, a
+    fibrous stem with a skirt and a bulbous foot, and a few young ones."""
+    cv.shadow(cx, 20, ry=3.4)
+    foot = cv.foot
+    stem_out = darker(MUSH_STEM[0], 0.7)
+    cap_out = darker(MUSH_CAP[0], 0.75)
+    # Stem: a slight curve, bulbous foot.
+    m, tone, ox, oy, _ = tube(cv, bezier([(cx + 1, foot - 3), (cx + 2, foot - 20), (cx - 1, foot - 40)]), 11, 8, MUSH_STEM, stem_out, bias=0.25, draw=False)
+    base = ellipse_mask(cv, cx + 0.5, foot - 4.5, 8, 4.5) & (cv.YY <= foot)
+    m |= base
+    tone = np.where(base & ~(np.abs(ox) <= 1), lit_tone(cv, cx + 0.5, foot - 4, 8, 4.5, 0.25), tone)
+    # Fibres: a few broken vertical streaks a tone darker.
+    fib = m & (np.abs(np.sin(cv.XX * 2.1)) > 0.93) & (np.sin(cv.YY * 0.7 + cv.XX) > 0.2) & (tone >= 2)
+    tone = np.where(fib, tone - 1, tone)
+    cv.shaded(m, tone, MUSH_STEM, stem_out)
+    # The skirt: a hanging ring under the cap.
+    ring_y = foot - 30
+    skirt = ellipse_mask(cv, cx + 1, ring_y, 7.5, 2.6) & (cv.YY >= ring_y - 1)
+    separate(cv, skirt, MUSH_STEM[1])
+    cv.shaded(skirt, np.where(cv.YY > ring_y + 1, 2, np.where(cv.XX < cx, 4, 3)), MUSH_STEM, stem_out)
+    # Gills: the underside under the rim, lines radiating from the stem.
+    cap_y = foot - 44
+    gills = ellipse_mask(cv, cx, cap_y + 5, 22, 4.5) & (cv.YY >= cap_y + 3)
+    ang = np.arctan2(cv.YY - (cap_y + 2), (cv.XX - cx) * 0.35)
+    gt = np.where(np.sin(ang * 26) > 0.35, 1, 2)
+    gt = np.where(cv.YY > cap_y + 7, 1, gt)
+    cv.shaded(gills, gt, MUSH_STEM, stem_out)
+    # Stem top shows through the gills.
+    neck = (np.abs(cv.XX - cx + 0.5) <= 3.5) & (cv.YY >= cap_y + 5) & (cv.YY <= cap_y + 10)
+    cv.shaded(neck, np.where(cv.XX < cx - 1, 2, 1), MUSH_STEM, stem_out)
+    # Cap: a dome whose rim droops at the sides.
+    rx, ry = 24, 17
+    u = (cv.XX - cx) / rx
+    rim = cap_y + 4 + 3.0 * u * u
+    cap = ellipse_mask(cv, cx, cap_y + 4, rx, ry) & (cv.YY <= rim)
+    dx, dy = (cv.XX - cx) / rx, (cv.YY - (cap_y + 2)) / ry
+    nz = np.sqrt(np.clip(1 - dx * dx - dy * dy, 0, 1))
+    lit = -0.55 * dx - 0.7 * dy + 0.5 * nz - 0.15
+    tone = _tone(lit)
+    tone = np.where(cv.YY > rim - 1.5, np.minimum(tone, 1), tone)     # rim's lip in shade
+    cv.shaded(cap, tone, MUSH_CAP, cap_out)
+    # Warts: white flecks, larger on the crown, squashed towards the rim.
+    rnd = random.Random(17)
+    spots = [(-11, -9, 3.0), (-2, -13, 2.6), (8, -10, 3.2), (16, -3, 2.2), (-17, -1, 2.0), (2, -4, 2.4), (-8, 0, 1.8), (10, 1, 1.6), (-3, -19, 1.5)]
+    for sx, sy, r in spots:
+        x, y = cx + sx, cap_y + 4 + sy
+        squash = 1 - 0.45 * abs(sx) / rx
+        sm = ellipse_mask(cv, x, y, r * squash + 0.3, r * 0.7) & cap & (cv.YY < rim - 1)
+        cv.rgba[sm] = WHITE[3]
+        sh = sm & (cv.XX > x) & (cv.YY > y)
+        cv.rgba[sh] = WHITE[1]
+    # Young toadstools at the foot.
+    for bx, h, r in ((cx - 15, 7, 4.2), (cx - 10, 4, 3.0), (cx + 15, 5, 3.4)):
+        for y in range(foot - h, foot):
+            cv.put(bx, y, MUSH_STEM[3], stem_out)
+            cv.put(bx + 1, y, MUSH_STEM[1], stem_out)
+        cm = ellipse_mask(cv, bx + 0.5, foot - h, r, r * 0.8) & (cv.YY < foot - h + 1)
+        cv.shaded(cm, lit_tone(cv, bx + 0.5, foot - h, r, r * 0.8, 0.1), MUSH_CAP, cap_out)
+        cv.put(bx - 1, foot - h - 2, WHITE[3])
+
+
+def crystal_cluster(cv, cx):
+    """Crystals: six-sided prisms growing from a grey-violet rock, each with
+    a lit left face, a mid front face and a dark right face, faceted tips."""
+    cv.shadow(cx, 18, ry=3.2)
+    foot = cv.foot
+    out = darker(CRYSTAL[0], 0.7)
+    stone_out = darker(STONE[0], 0.8)
+    # Rock the cluster grows from.
+    for (dx, dy, rx, ry) in ((-8, -4, 9, 5), (7, -4, 10, 5.5), (0, -2, 12, 4)):
+        m = ellipse_mask(cv, cx + dx, foot + dy, rx, ry) & (cv.YY <= foot)
+        separate(cv, m, STONE[0])
+        cv.shaded(m, lit_tone(cv, cx + dx, foot + dy, rx, ry, -0.1), STONE, stone_out)
+    shards = [(-12, -26, 30, 9), (13, 24, 34, 9), (18, 44, 18, 7), (-19, -46, 16, 6), (1, 5, 56, 13), (-6, -12, 26, 9), (8, 14, 20, 8)]
+    tips = []
+    for (dx, deg, L, w) in shards:
+        a = math.radians(deg)
+        bx, by = cx + dx, foot - 4
+        ax, ay = math.sin(a), -math.cos(a)           # along the shard
+        nx, ny = math.cos(a), math.sin(a)            # across it
+        rx_, ry_ = cv.XX - bx, cv.YY - by
+        v = rx_ * ax + ry_ * ay
+        u = rx_ * nx + ry_ * ny
+        tip_h = w * 0.75
+        half = w / 2
+        body = (v >= 0) & (v <= L - tip_h) & (np.abs(u) <= half)
+        tip = (v > L - tip_h) & (v <= L) & (np.abs(u) <= half * (L - v) / tip_h)
+        m = body | tip
+        k = np.where(u < -half / 3, 3, np.where(u <= half / 3, 2, 1))
+        k = np.where(tip, np.where(u < -half / 3 * (L - v) / tip_h, 4, np.where(u <= 0.5, 3, 2)), k)
+        k = np.where(body & (v < 5), np.maximum(k - 1, 0), k)              # foot in the rock's shade
+        # A streak of inner light up the front face.
+        streak = body & (np.abs(u + half * 0.05) < 0.6) & (v > L * 0.25) & (v < L * 0.7)
+        k = np.where(streak, 4, k)
+        separate(cv, m, CRYSTAL[0])
+        cv.shaded(m, k, CRYSTAL, out)
+        tips.append((bx + ax * L, by + ay * L, w))
+    # A sparkle near the tallest tip.
+    tx, ty, _ = max(tips, key=lambda t: -t[1])
+    for ddx, ddy in ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)):
+        post(cv, tx - 4 + ddx, ty + 6 + ddy, CRYSTAL[4])
+
+
+def salt_spire(cv, cx):
+    """Salt: a cluster of cubic salt crystals, each with a bright top, a lit
+    left face and a shaded right face, stepped (hopper) rims on their tops,
+    small cubes stacked on and around the big one."""
+    cv.shadow(cx, 20, ry=3.2)
+    foot = cv.foot
+    out = darker(SALT[0], 0.6)
+
+    def cube(x, y, a, h, tilt=0.0):
+        bf = (x, y)
+        bl, br = (x - a, y - a * 0.5 + tilt), (x + a, y - a * 0.5 - tilt)
+        tf, tl, tr = (x, y - h), (x - a, y - a * 0.5 - h + tilt), (x + a, y - a * 0.5 - h - tilt)
+        tb = (x, y - a - h)
+        for pts, k in (([bf, bl, tl, tf], 3), ([bf, br, tr, tf], 1), ([tf, tl, tb, tr], 4)):
+            from PIL import ImageDraw
+            img = Image.new("L", (cv.w, cv.h), 0)
+            ImageDraw.Draw(img).polygon(pts, fill=255)
+            m = np.array(img) > 0
+            separate(cv, m, SALT[0])
+            cv.fill(m, SALT[k], out)
+        # Hopper steps: a smaller rhombus inset on the top, the front edge lit.
+        ins = 0.45
+        cxx, cyy = x, y - h - a * 0.5
+        for (px, py), (qx, qy) in (((cxx - a * ins, cyy), (cxx, cyy + a * 0.5 * ins)), ((cxx, cyy + a * 0.5 * ins), (cxx + a * ins, cyy))):
+            n = int(max(abs(qx - px), abs(qy - py)) * 2) + 1
+            for t in np.linspace(0, 1, n):
+                cv.put(px + (qx - px) * t, py + (qy - py) * t, SALT[2], out)
+        for yy in range(int(y - h) + 1, int(y)):
+            cv.put(x - 1, yy, SALT[4], out)
+        # Faint growth lines across the shaded face.
+        for k in range(1, int(h / 4)):
+            yy = y - k * 4
+            for t in np.linspace(0, 1, int(a * 2)):
+                cv.put(x + 1 + (a - 1) * t, yy - (a * 0.5) * t, SALT[0], out)
+
+    cube(cx - 12, foot - 1, 7, 11)
+    cube(cx + 15, foot - 1, 6, 9)
+    cube(cx + 2, foot - 2, 11, 19)
+    cube(cx + 1, foot - 24, 6, 9)
+    cube(cx - 5, foot + 0.5, 4, 5)
+    for bx, r in ((cx - 21, 1.8), (cx + 22, 1.6), (cx + 9, 1.4)):
+        m = ellipse_mask(cv, bx, foot - 1, r + 0.6, r * 0.8)
+        separate(cv, m, SALT[0])
+        cv.shaded(m, lit_tone(cv, bx, foot - 1, r + 0.6, r * 0.8, 0.2), SALT, out)
+
+
+def cactus(cv, cx):
+    """A saguaro: ribbed, rounded columns with arms that bend up from
+    elbows, rows of pale spines on the ribs, flowers on top."""
+    cv.shadow(cx, 15, ry=3)
+    foot = cv.foot
+    out = darker(CACTUS[0], 0.7)
+    spine = (226, 220, 184, 255)
+
+    def ribbed(path, w0, w1, ribs):
+        m, tone, ox, oy, along = tube(cv, path, w0, w1, CACTUS, out, bias=0.15, draw=False)
+        groove = np.zeros_like(m)
+        for r in ribs:
+            groove |= np.abs(ox - r) < 0.11
+        tone = np.where(groove & m, np.maximum(tone - 1, 0), tone)
+        separate(cv, m, CACTUS[0])
+        cv.shaded(m, tone, CACTUS, out)
+        return m, ox, along
+
+    arms = [
+        (bezier([(cx - 3, foot - 24), (cx - 16, foot - 23), (cx - 15, foot - 32), (cx - 15, foot - 46)]), 8, 7),
+        (bezier([(cx + 3, foot - 16), (cx + 15, foot - 15), (cx + 13, foot - 24), (cx + 13, foot - 34)]), 7, 6),
+    ]
+    marks = []
+    for path, w0, w1 in arms:
+        m, ox, along = ribbed(path, w0, w1, (-0.35, 0.35))
+        marks.append(m)
+    m, ox, along = ribbed(bezier([(cx, foot - 2), (cx, foot - 30), (cx, foot - 54)]), 13, 11, (-0.55, 0.0, 0.5))
+    marks.append(m)
+    # Spines: pale specks along the ridges, every few pixels.
+    for mm in marks:
+        ys, xs = np.nonzero(mm)
+        for y, x in zip(ys, xs):
+            if (y * 3 + x * 5) % 11 == 0 and tuple(cv.rgba[y, x]) in (CACTUS[3], CACTUS[2]) and mm[y, max(0, x - 1)] and mm[y, min(cv.w - 1, x + 1)]:
+                cv.rgba[y, x] = spine
+    # Flowers on the crown and the left arm.
+    for fx, fy in ((cx - 2, foot - 60), (cx + 3, foot - 59), (cx - 15, foot - 50)):
+        for ddx, ddy, col in ((0, 0, PINK[3]), (1, 0, PINK[2]), (0, 1, PINK[2]), (1, 1, PINK[1]), (0, -1, PINK[4])):
+            cv.put(fx + ddx, fy + ddy, col, darker(PINK[0], 0.8))
+    grass_tuft(cv, cx - 9, STRAW, darker(STRAW[0]))
+    grass_tuft(cv, cx + 10, STRAW, darker(STRAW[0]))
+
+
+def bone_arch(cv, cx):
+    """A great beast's remains, side on: a backbone arching out of the sand,
+    ribs curving down from it to the ground , a horned skull lying at its end."""
+    cv.shadow(cx, 26, ry=3.4)
+    foot = cv.foot
+    out = darker(BONE[0], 0.7)
+    spine = bezier([(cx - 27, foot - 1), (cx - 20, foot - 58), (cx + 12, foot - 52), (cx + 16, foot - 12)], 120)
+    ribs = (0.2, 0.38, 0.56, 0.74)
+    for far in (False,):
+        for k, t in enumerate(ribs):
+            sx, sy = spine[int(t * (len(spine) - 1))]
+            lean = (t - 0.5) * 14
+            ox = -6 if far else 1
+            pts = [(sx + ox * 0.3, sy + 1), (sx + ox + 12 + lean * 0.3, sy + 6), (sx + ox + 11 + lean, foot - 8), (sx + ox + 3 + lean * 1.1, foot)]
+            m, tone, *_ = tube(cv, bezier(pts, 60), 4.2, 1.8, BONE, out, bias=-0.45 if far else 0.05, draw=False)
+            m &= cv.YY <= foot
+            separate(cv, m, BONE[0])
+            cv.shaded(m, tone, BONE, out)
+    # The backbone itself, then knuckled vertebrae along it.
+    bm, bt, *_ = tube(cv, spine, 2.4, 4.0, BONE, out, bias=0.05, draw=False)
+    bm &= cv.YY <= foot
+    separate(cv, bm, BONE[0])
+    cv.shaded(bm, bt, BONE, out)
+    for k in range(9):
+        t = 0.2 + 0.8 * k / 8
+        vx, vy = spine[int(t * (len(spine) - 1))]
+        r = 2.6 - 1.0 * abs(t - 0.5)
+        m = ellipse_mask(cv, vx, vy, r, r * 0.9) & (cv.YY <= foot)
+        separate(cv, m, BONE[0])
+        cv.shaded(m, lit_tone(cv, vx, vy, r, r * 0.9, 0.15), BONE, out)
+    # Skull at the backbone's end, a horn curling back from it.
+    sx, sy = cx + 20, foot - 6
+    horn, ht, *_ = tube(cv, bezier([(sx, sy - 5), (sx + 2, sy - 14), (sx + 8, sy - 15), (sx + 8, sy - 9)], 40), 4.5, 1.5, BONE, out, bias=0.1, draw=False)
+    separate(cv, horn, BONE[0])
+    cv.shaded(horn, ht, BONE, out)
+    skull = (ellipse_mask(cv, sx, sy, 7, 5.5) | ellipse_mask(cv, sx + 5, sy + 2.5, 5, 3.5)) & (cv.YY <= foot)
+    separate(cv, skull, BONE[0])
+    cv.shaded(skull, lit_tone(cv, sx + 1, sy, 9, 7, 0.15), BONE, out)
+    for ddx, ddy in ((0, 0), (1, 0), (0, 1), (1, 1)):
+        cv.rgba[int(sy - 1 + ddy), int(sx - 1 + ddx)] = BONE[0]
+    cv.rgba[int(sy + 3), int(sx + 3):int(sx + 9)] = BONE[1]
+    for t in range(int(sx + 3), int(sx + 9), 2):
+        cv.rgba[int(sy + 4), t] = BONE[4]
+    grass_tuft(cv, cx - 28, STRAW, darker(STRAW[0]))
+    grass_tuft(cv, cx + 4, STRAW, darker(STRAW[0]))
+
+
+def needle_pad(cv, x, y, rx, ry, ramp, out, seed):
+    """A flat cloud of pine needles: tufted top edge lit from the upper
+    left, a flat shaded underside, needle strokes across it."""
+    rnd = random.Random(seed)
+    u = (cv.XX - x) / rx
+    ph = rnd.uniform(0, 6)
+    tuft = 1.4 * np.abs(np.sin(cv.XX * 0.9 + ph)) + 0.8 * np.abs(np.sin(cv.XX * 0.37 + ph * 2))
+    topy = y - ry * np.sqrt(np.clip(1 - u * u, 0, 1)) + tuft * 0.8
+    boty = y + ry * 0.5 * np.sqrt(np.clip(1 - u * u, 0, 1)) + 1.2 * np.abs(np.sin(cv.XX * 0.8 + ph))
+    m = (np.abs(u) <= 1.0) & (cv.YY >= topy) & (cv.YY <= boty)
+    v = (cv.YY - topy) / np.maximum(boty - topy, 1)
+    lit = -0.55 * u - 1.3 * (v - 0.35) + 0.1
+    tone = _tone(lit)
+    tone = np.where(cv.YY > boty - 1.2, 0, tone)
+    for _ in range(int(rx * ry * 0.35)):
+        px, py = int(rnd.uniform(x - rx * 0.9, x + rx * 0.9)), int(rnd.uniform(y - ry * 0.8, y + ry * 0.3))
+        if 0 <= px < cv.w - 1 and 0 <= py < cv.h - 1 and m[py, px] and m[py + 1, px + 1]:
+            t = int(tone[py, px])
+            nt = min(4, t + 1) if v[py, px] < 0.45 else max(0, t - 1)
+            tone[py, px] = nt
+            tone[py + 1, px + (1 if px > x else -1) if 0 <= px + (1 if px > x else -1) < cv.w else px] = nt
+    separate(cv, m, ramp[0])
+    cv.shaded(m, tone, ramp, out)
+    return m
+
+
+def bonsai(cv, cx, ramp, out, seed):
+    """The mountain pine: a windswept, twisting trunk with flat, tiered
+    clouds of needles on long boughs."""
+    cv.shadow(cx, 30, ry=3.4)
+    foot = cv.foot
+    path = bezier([(cx + 2, foot), (cx - 12, foot - 32), (cx + 18, foot - 62), (cx + 2, foot - 96)], 90)
+    m, tone, ox, oy, along = tube(cv, path, 13, 5, BARK, BARK_OUT, draw=False)
+    m &= cv.YY <= foot
+    grooves = m & (np.abs(np.sin(ox * 4.2 + cv.YY * 0.15)) < 0.18) & (tone >= 1)
+    tone = np.where(grooves, tone - 1, tone)
+    cv.shaded(m, tone, BARK, BARK_OUT)
+    trunk(cv, cx + 2, foot - 5, 13, 11, BARK, BARK_OUT, roots=4, seed=seed)
+
+    def at(t):
+        return path[min(len(path) - 1, int(t * (len(path) - 1)))]
+    pads = [
+        (0.30, (cx - 26, foot - 46), 14, 6),
+        (0.52, (cx + 26, foot - 60), 15, 6.5),
+        (0.70, (cx - 22, foot - 78), 16, 6.5),
+        (0.92, (cx + 22, foot - 92), 12, 5.5),
+        (1.00, (cx + 1, foot - 101), 21, 8),
+    ]
+    for k, (t, (px, py), rx, ry) in enumerate(pads):
+        sx, sy = at(t)
+        if t < 1.0:
+            b = bezier([(sx, sy), ((sx + px) / 2, sy - 3), (px, py + 2)], 30)
+            bm, bt, *_ = tube(cv, b, 4.5, 2.5, BARK, BARK_OUT, draw=False)
+            cv.shaded(bm, bt, BARK, BARK_OUT)
+        needle_pad(cv, px + rx * 0.25, py - ry * 0.6, rx * 0.7, ry * 0.8, ramp, out, seed + k * 5)
+        needle_pad(cv, px, py, rx, ry, ramp, out, seed + k * 5 + 1)
+
+
+def bough_pine(cv, cx, top, bottom, width, levels, ramp, out, seed):
+    """A full, bushy spruce: tiers of drooping boughs whose lower edges hang
+    in lobes, needle strokes on each, the upper tiers over the lower."""
+    rnd = random.Random(seed)
+    span = bottom - top
+    ids = []
+    for i in reversed(range(levels)):
+        t1 = (i + 1) / levels
+        apex = top + span * (i / levels) * 0.72
+        foot_y = top + span * t1
+        half = width / 2 * (0.24 + 0.76 * t1 ** 0.85)
+        dx = cv.XX - cx
+        rel = (cv.YY - apex) / max(foot_y - apex, 1)
+        nl = max(2, int(round(2 * half / 15)))
+        lobe_w = 2 * half / nl
+        f = ((dx + half) / lobe_w) % 1.0 * 2 - 1
+        hang = foot_y + 2.4 * (1 - f * f) + 3.0 * (np.abs(dx) / max(half, 1)) ** 2
+        teeth = (np.abs(np.sin(cv.XX * 1.6 + i)) > 0.55) * 1.0
+        side = half * np.clip(rel, 0, 1) ** 0.85 + 0.5
+        inside = (rel >= 0) & (np.abs(dx) <= side) & (cv.YY <= hang + teeth)
+        u = dx / max(half, 1)
+        lit = -0.8 * u - 0.8 * (rel - 0.45) + 0.12 + 0.2 * (1 - np.abs(f)) * (rel > 0.6)
+        tone = _tone(lit)
+        gap = (np.abs(f) > 0.88) & (rel > 0.75)
+        tone = np.where(gap, np.maximum(tone - 1, 0), tone)
+        tone = np.where(cv.YY > hang - 1, np.maximum(tone - 1, 0), tone)
+        # Needle strokes: two-pixel diagonals, lighter up top, darker below.
+        for _ in range(int(half * (foot_y - apex) * 0.1)):
+            px, py = int(rnd.uniform(cx - half, cx + half)), int(rnd.uniform(apex + 2, foot_y))
+            dxs = 1 if px > cx else -1
+            if 0 <= px < cv.w - 1 and 1 <= px + dxs < cv.w and 0 <= py < cv.h - 1 and inside[py, px] and inside[py + 1, px + dxs]:
+                tt = int(tone[py, px])
+                nt = min(4, tt + 1) if rel[py, px] < 0.5 else max(0, tt - 1)
+                tone[py, px] = nt
+                tone[py + 1, px + dxs] = nt
+        ids.append(cv.shaded(inside, tone, ramp, out))
+    lay = cv.layer
+    front = np.full_like(lay, -1)
+    front[1:, :] = lay[:-1, :]
+    shade = (front > lay) & np.isin(lay, ids)
+    cv.rgba[shade] = ramp[0]
+
+
+def spore_tree(cv, cx, seed):
+    """A giant fungus: a pale, curving stalk on rooting feet, a great
+    umbrella cap with glowing spots and hanging threads, two shelf caps on
+    short side stalks, spores drifting off it."""
+    rnd = random.Random(seed)
+    cv.shadow(cx, 30, ry=3.4)
+    foot = cv.foot
+    so = darker(SPORE_STEM[0], 0.7)
+    co = darker(SPORE[0], 0.7)
+    for side, reach in ((-1, 12), (1, 10), (-1, 6)):
+        r, rt, *_ = tube(cv, bezier([(cx + side * 2, foot - 8), (cx + side * reach * 0.7, foot - 4), (cx + side * reach, foot)], 30), 5, 2, SPORE_STEM, so, draw=False)
+        cv.shaded(r, rt, SPORE_STEM, so)
+    stalk = bezier([(cx, foot), (cx - 6, foot - 40), (cx + 8, foot - 72), (cx - 1, foot - 92)], 90)
+    m, tone, ox, oy, along = tube(cv, stalk, 15, 8, SPORE_STEM, so, bias=0.1, draw=False)
+    rings = m & (np.abs(np.sin(cv.YY * 0.5 + ox * 1.2)) < 0.14)
+    tone = np.where(rings, np.maximum(tone - 1, 0), tone)
+    cv.shaded(m, tone, SPORE_STEM, so)
+
+    def cap(x, y, rx, ry, spots):
+        under = ellipse_mask(cv, x, y + 1, rx - 1, ry * 0.4) & (cv.YY >= y)
+        separate(cv, under, SPORE_STEM[0])
+        cv.shaded(under, np.where(np.sin((cv.XX - x) * 1.4) > 0.3, 1, 2), SPORE_STEM, so)
+        u = (cv.XX - x) / rx
+        rim = y + 1.5 + 2.5 * u * u
+        top = ellipse_mask(cv, x, y + 1, rx, ry) & (cv.YY <= rim)
+        dx, dy = (cv.XX - x) / rx, (cv.YY - y) / ry
+        nz = np.sqrt(np.clip(1 - dx * dx - dy * dy, 0, 1))
+        t = _tone(-0.5 * dx - 0.7 * dy + 0.5 * nz - 0.1)
+        t = np.where(cv.YY > rim - 1.2, np.minimum(t, 1), t)
+        separate(cv, top, SPORE[0])
+        cv.shaded(top, t, SPORE, co)
+        for _ in range(spots):
+            px, py = rnd.uniform(x - rx * 0.75, x + rx * 0.75), rnd.uniform(y - ry * 0.8, y - 1)
+            if top[int(py), int(px)] and top[int(py), int(px) + 1]:
+                cv.rgba[int(py), int(px)] = SPORE[4]
+                cv.rgba[int(py), int(px) + 1] = SPORE[3]
+        return top
+
+    for (t, ex, ey, rx, ry) in ((0.42, cx - 26, foot - 58, 13, 6), (0.28, cx + 25, foot - 40, 14, 6.5)):
+        sx, sy = stalk[int(t * (len(stalk) - 1))]
+        b, bt, *_ = tube(cv, bezier([(sx, sy), ((sx + ex) / 2, sy - 1), (ex, ey + 2)], 30), 5, 3, SPORE_STEM, so, draw=False)
+        cv.shaded(b, bt, SPORE_STEM, so)
+        cap(ex, ey, rx, ry, 4)
+    top_y = foot - 98
+    cap(cx - 1, top_y, 36, 17, 10)
+    # Threads hanging from the great cap's rim.
+    for k in range(9):
+        x = int(cx - 30 + k * 7.5 + rnd.uniform(-1, 1))
+        u = (x - cx + 1) / 36
+        y0 = int(top_y + 2 + 2.5 * u * u)
+        for j in range(int(rnd.uniform(4, 10))):
+            if 0 <= y0 + j < cv.h and cv.rgba[y0 + j, x, 3] == 0:
+                cv.put(x, y0 + j, SPORE[2] if j < 3 else SPORE[3], co)
+    # Drifting spores.
+    for _ in range(9):
+        x, y = rnd.uniform(cx - 40, cx + 40), rnd.uniform(top_y - 18, foot - 30)
+        post(cv, x, y, SPORE[4])
+        post(cv, x + 1, y, SPORE[3])
+
+
+def fallen_log(cv, cx):
+    """A fallen trunk: a rounded log with bark furrows, a sawn end showing
+    its rings, a broken end in splinters, moss on its back, a branch stub
+    and bracket fungi on its side."""
+    cv.shadow(cx, 36, ry=3.2)
+    foot = cv.foot
+    y = foot - 8
+    m, tone, ox, oy, along = tube(cv, [(x, y) for x in np.linspace(cx - 30, cx + 28, 60)], 15, 14, BARK, BARK_OUT, draw=False)
+    jag = cv.XX < cx - 30 + 3.2 * np.abs(np.sin(cv.YY * 1.35)) + 1.0
+    m &= ~jag
+    furrow = np.zeros_like(m)
+    for k in (-0.55, -0.1, 0.35, 0.72):
+        furrow |= np.abs(oy - k - 0.06 * np.sin(cv.XX * 0.45 + k * 5)) < 0.075
+    tone = np.where(furrow & m, np.maximum(tone - 1, 0), tone)
+    cracks = m & (((cv.XX.astype(int) * 7) % 23) == 0) & (oy > -0.4)
+    tone = np.where(cracks, np.maximum(tone - 1, 0), tone)
+    cv.shaded(m, tone, BARK, BARK_OUT)
+    # Broken end: pale splinters on the left.
+    wood = R("5a3c20", "8a6036", "b88c58", "d8b07a", "eed0a0")
+    for k, (sy, ln) in enumerate(((y - 5, 4), (y - 1, 6), (y + 3, 3))):
+        for j in range(ln):
+            cv.put(cx - 29 - j, sy + (j // 2) * (1 if k == 2 else -1) * 0, wood[3] if j < ln - 1 else wood[2], darker(wood[0], 0.7))
+    # Sawn end on the right with rings.
+    end = ellipse_mask(cv, cx + 29, y, 4.2, 7.4)
+    rr = np.sqrt(((cv.XX - cx - 29.5) / 4.2) ** 2 + ((cv.YY - y) / 7.4) ** 2)
+    et = np.where((rr * 4).astype(int) % 2 == 0, 3, 2)
+    et = np.where(rr > 0.82, 1, et)
+    et = np.where(rr < 0.15, 1, et)
+    separate(cv, end, BARK[0])
+    cv.shaded(end, et, wood, darker(wood[0], 0.7))
+    # Moss over its back, strands hanging down.
+    moss = m & (oy < -0.5 + 0.25 * np.sin(cv.XX * 0.33)) & (np.sin(cv.XX * 0.21 + 1) > -0.45)
+    cv.rgba[moss] = MOSS[2]
+    cv.rgba[moss & (oy < -0.72)] = MOSS[3]
+    cv.rgba[moss & (oy < -0.86) & (cv.XX < cx + 10)] = MOSS[4]
+    rnd = random.Random(3)
+    ys, xs = np.nonzero(moss)
+    for _ in range(8):
+        i = rnd.randrange(len(xs))
+        x0 = xs[i]
+        col = np.nonzero(moss[:, x0])[0]
+        yb = col.max()
+        for j in range(1, rnd.randint(2, 4)):
+            if m[yb + j, x0]:
+                cv.rgba[yb + j, x0] = MOSS[1]
+    # A branch stub on top.
+    st, stt, *_ = tube(cv, bezier([(cx - 6, y - 4), (cx - 8, y - 8), (cx - 10, y - 10)], 20), 5, 4, BARK, BARK_OUT, draw=False)
+    separate(cv, st, BARK[0])
+    cv.shaded(st, stt, BARK, BARK_OUT)
+    cv.rgba[ellipse_mask(cv, cx - 10, y - 10, 1.6, 1.2) & st] = wood[3]
+    # Bracket fungi on its side.
+    for bx, by, r in ((cx + 8, y + 2, 3.4), (cx + 13, y - 1, 2.6), (cx - 18, y + 3, 2.8)):
+        bm = ellipse_mask(cv, bx, by, r, r * 0.6) & (cv.YY <= by + 0.5)
+        separate(cv, bm, wood[0])
+        cv.shaded(bm, np.clip(lit_tone(cv, bx, by, r, r * 0.6, 0.2), 1, 3), wood, darker(wood[0], 0.7))
+    grass_tuft(cv, cx - 20)
+    grass_tuft(cv, cx + 4)
+    grass_tuft(cv, cx + 22)
+
+
 # --------------------------------------------------------------- flowers
 
+def _bloom_cells(kind, x, y, k):
+    """Pixels (dx, dy, tone index into the bloom ramp) of one bloom."""
+    if kind == "daisy":
+        cells = [(-2, 0, 3), (2, 0, 2), (0, -2, 4), (0, 2, 2), (-1, -1, 4), (1, -1, 3), (-1, 1, 3), (1, 1, 1), (-3, 0, 3), (3, 0, 1), (0, -3, 3)]
+        return cells, [(0, 0, 3), (1, 0, 2), (0, 1, 1)]
+    if kind == "tulip":
+        cells = []
+        for dy in range(-1, 4):
+            for dx in range(-2, 3):
+                if dy == 3 and abs(dx) == 2:
+                    continue
+                cells.append((dx, dy, 3 if dx < -0.5 else 2 if dx < 1 else 1))
+        cells += [(-2, -2, 4), (0, -2, 3), (2, -2, 2)]
+        cells += [(0, 0, 1), (0, 1, 1)]                 # the seam between petals
+        return cells, []
+    if kind == "bluebell":
+        return [(-1, 0, 3), (0, 0, 2), (1, 0, 1), (-1, 1, 3), (0, 1, 2), (1, 1, 1), (-2, 2, 3), (-1, 2, 2), (0, 2, 0), (1, 2, 1), (2, 2, 1)], []
+    if kind == "lupine":
+        cells = []
+        for dy in range(0, 9):
+            half = 0 if dy < 2 else 1
+            for dx in range(-half, half + 1):
+                cells.append((dx, dy, 3 if dx < 0 or (dx == 0 and dy % 3 == 0) else 2 if dx == 0 else 1))
+        return cells, []
+    # lily: a six-pointed star with a spotted throat.
+    cells = [(0, -3, 4), (0, -2, 3), (-3, -1, 3), (-2, -1, 3), (3, -1, 2), (2, -1, 2), (-2, 2, 2), (-1, 1, 3), (2, 2, 1), (1, 1, 2), (-1, -1, 4), (1, -1, 3), (-1, 0, 3), (1, 0, 2), (0, 1, 2)]
+    return cells, [(0, 0, 2), (0, -1, 1)]
+
+
+FLOWER_PLANS = {
+    # kind: (bloom positions relative to the foot, bloom ramps per bloom, centre ramp)
+    "daisy": ([(-7, -13), (1, -19), (7, -11), (-1, -9)], [WHITE] * 4, YELLOW),
+    "tulip": ([(-6, -15), (2, -19), (7, -12)], [RED, YELLOW, RED], None),
+    "bluebell": ([(-6, -12), (-2, -8), (5, -13), (8, -9), (1, -18)], [BLUE] * 5, None),
+    "lupine": ([(-5, -21), (1, -24), (6, -18)], [PURPLE, PINK, PURPLE], None),
+    "lily": ([(-5, -15), (5, -19)], [YELLOW, ORANGE], ORANGE),
+}
+
+
 def flower(kind, seed):
+    """A clump of flowers: a fan of broad leaves at the foot, thin stems,
+    blooms of two colours at staggered heights (Dimraeth: clumps of two or
+    three colours)."""
     cv = Canvas(32, 32, 29)
     rnd = random.Random(seed)
     cx = 16
-    # Leaves fanning from the foot.
-    for k in range(5):
-        a = -math.pi / 2 + (k - 2) * 0.55
-        ln = rnd.uniform(5, 8)
-        for s in range(int(ln)):
-            x = cx + math.cos(a) * s
-            y = cv.foot - 1 + math.sin(a) * s
-            cv.put(x, y, STEM[3] if math.cos(a) < 0 else STEM[2], darker(STEM[0], 0.7))
-            cv.put(x + (1 if a > -math.pi / 2 else -1), y, STEM[2], darker(STEM[0], 0.7))
-    heads = [(-6, -13), (0, -18), (6, -12)] if kind != "lupine" else [(-4, -14), (3, -19)]
-    for hx, hy in heads:
-        for j in range(abs(hy) - 2):
-            cv.put(cx + hx * j / abs(hy), cv.foot - 1 - j, STEM[2], darker(STEM[0], 0.7))
-        x, y = cx + hx, cv.foot + hy
-        if kind == "daisy":
-            for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (-1, -1), (1, -1), (-1, 1), (1, 1)):
-                cv.put(x + dx, y + dy, WHITE[3] if dx + dy <= 0 else WHITE[1], darker(WHITE[0], 0.7))
-            cv.put(x, y, YELLOW[3], darker(YELLOW[0]))
-        elif kind == "tulip":
-            m = ellipse_mask(cv, x, y, 2.6, 3.4)
-            cv.shaded(m, lit_tone(cv, x, y, 2.6, 3.4), RED, darker(RED[0], 0.7))
-            cv.put(x, y - 3, RED[2], darker(RED[0], 0.7))
-            cv.put(x - 2, y - 3, RED[3], darker(RED[0], 0.7))
-            cv.put(x + 2, y - 3, RED[1], darker(RED[0], 0.7))
-        elif kind == "bluebell":
-            for k in range(3):
-                bx, by = x + k * 1.5 - 1, y + k * 2.5
-                m = ellipse_mask(cv, bx + 1, by + 1, 1.8, 1.8)
-                cv.shaded(m, lit_tone(cv, bx + 1, by + 1, 1.8, 1.8), BLUE, darker(BLUE[0], 0.7))
-                cv.put(bx + 1, by + 3, BLUE[1], darker(BLUE[0], 0.7))
-        elif kind == "lupine":
-            for k in range(7):
-                for dx in (-1, 0, 1):
-                    tone = 3 if dx < 0 else 2 if dx == 0 else 1
-                    if k < 2 and dx != 0:
-                        continue
-                    cv.put(x + dx, y + k, PURPLE[min(4, tone + (1 if k % 2 else 0))], darker(PURPLE[0], 0.7))
-        else:
-            for dx, dy in ((0, -3), (-3, -1), (3, -1), (-2, 2), (2, 2), (0, -2), (-2, -1), (2, -1), (-1, 1), (1, 1)):
-                cv.put(x + dx, y + dy, YELLOW[3] if dy < 0 else YELLOW[2], darker(YELLOW[0], 0.7))
-            cv.put(x, y, YELLOW[0], darker(YELLOW[0], 0.7))
+    foot = cv.foot
+    so = darker(STEM[0], 0.75)
+    plan, ramps, centre = FLOWER_PLANS[kind]
+    # Stems first, then the leaves over their feet, then the blooms.
+    for (bx, by) in plan:
+        top = (cx + bx, foot + by + (0 if kind != "bluebell" else -2))
+        mid = (cx + bx * 0.4, foot + by * 0.5)
+        for (x, y) in bezier([(cx + bx * 0.15, foot - 1), mid, top], 40):
+            cv.put(x, y, STEM[2], so)
+    for ang, ln in ((-160, 7), (-128, 9), (-52, 9), (-22, 7), (-100, 6)):
+        a = math.radians(ang)
+        x1, y1 = cx + math.cos(a) * ln, foot - 1 + math.sin(a) * ln
+        path = bezier([(cx, foot - 1), (cx + math.cos(a) * ln * 0.5, foot - 1 + math.sin(a) * ln * 0.7 - 1), (x1, y1 + 1)], 30)
+        m, t, *_ = tube(cv, path, 3.2, 1.0, STEM, so, bias=0.2, draw=False)
+        m &= cv.YY < foot
+        cv.shaded(m, np.clip(t, 1, 4), STEM, so)
+    for i, (bx, by) in enumerate(plan):
+        ramp = ramps[i]
+        po = darker(ramp[0], 0.8)
+        x, y = cx + bx, foot + by
+        cells, mid = _bloom_cells(kind, x, y, i)
+        for dx, dy, k in cells:
+            cv.put(x + dx, y + dy, ramp[k], po)
+        for dx, dy, k in mid:
+            cv.put(x + dx, y + dy, centre[k + 1], po)
     cv.outline()
     return cv.image()
 
@@ -918,9 +1305,9 @@ def draw(name, k):
         trunk(cv, cx, f - 14, 5, 4, BARK, BARK_OUT, roots=2, seed=s)
         tier_pine(cv, cx, f - 86, f - 10, 30, 6, CONIFER, CONIFER_OUT, snow=True, seed=s)
     elif name == "SQUAT_PINE":
-        cv.shadow(cx, 24, ry=3)
+        cv.shadow(cx, 26, ry=3.2)
         trunk(cv, cx, f - 12, 7, 6, BARK, BARK_OUT, roots=3, seed=s)
-        tier_pine(cv, cx, f - 62, f - 8, 56, 4, CONIFER, CONIFER_OUT, seed=s)
+        bough_pine(cv, cx, f - 66, f - 9, 52, 5, CONIFER, CONIFER_OUT, seed=s)
     elif name == "THORN":
         thorny(cv, cx, THORN_LEAF, darker(THORN_LEAF[0], 0.7), s)
     elif name == "MUSHROOM":
@@ -928,9 +1315,9 @@ def draw(name, k):
     elif name == "BONE":
         bone_arch(cv, cx)
     elif name == "CRYSTAL":
-        faceted(cv, cx, [(-9, 34, 12, 3), (6, 50, 14, -2), (14, 26, 9, -4), (-1, 22, 9, 1)], CRYSTAL, darker(CRYSTAL[0], 0.7))
+        crystal_cluster(cv, cx)
     elif name == "SALT":
-        faceted(cv, cx, [(-7, 42, 12, 2), (6, 56, 13, -1), (13, 30, 9, -3), (-14, 24, 8, 2)], SALT, darker(SALT[0], 0.6))
+        salt_spire(cv, cx)
     elif name == "WILLOW":
         willow(cv, cx, f - 50, 48, 40, WILLOW, darker(WILLOW[0], 0.7), s)
     elif name == "CACTUS":
@@ -986,6 +1373,9 @@ def draw(name, k):
     elif name == "FALLEN_LOG":
         fallen_log(cv, cx)
     cv.outline()
+    for x, y, colour in cv.posts:
+        if 0 <= x < cv.w and 0 <= y < cv.h:
+            cv.rgba[y, x] = colour
     return cv.image()
 
 
