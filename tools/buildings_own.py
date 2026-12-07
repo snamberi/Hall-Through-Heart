@@ -1269,32 +1269,76 @@ def pavilion():
     return cv
 
 
+def round_stone(cv, m, cx, r, mat, seed, ry=8, h=8, cols=9):
+    """Stone courses wrapped round a tower: the blocks narrow toward its
+    sides, the courses curve like rings seen from above, each block lit
+    by where it faces (left lit, right in shade) and one of two tones."""
+    u = np.clip((cv.XX - cx) / r, -1, 1)
+    a = np.arcsin(u)
+    yy = cv.YY - ry * np.sqrt(1 - u * u)
+    row = np.floor(yy / h).astype(int)
+    col = (a + math.pi / 2) / (math.pi / cols) + (row % 2) * 0.5
+    ci = np.floor(col).astype(int)
+    tone = side_tone(u)
+    tone = np.where(tone == 4, 3, tone)
+    hsh = ((row * 73856093) ^ (ci * 19349663) ^ (seed * 83492791)) % 1000
+    tone = np.where(hsh < 300, tone + 1, np.where(hsh > 850, tone - 1, tone))
+    lip = (yy % h) < 1.6
+    tone = np.where(lip & (u < 0.4), tone + 1, tone)
+    tone = np.clip(tone, 1, 4)
+    cv.shaded(m, tone, mat.r, mat.out)
+    joint = ((yy % h) < 0.8) | ((col % 1) < 0.07 / max(0.25, 1))
+    tint(cv, m & joint, mat[1])
+    tint(cv, m & joint & (u > 0.55), mat[0])
+
+
 def watchtower():
     cv = Canvas(W, H, GROUND)
     r = 34
-    ground_shadow(cv, CX - r, CX + r)
+    ground_shadow(cv, CX - r - 12, CX + r + 20)
     top = GROUND - 150
-    body = rect(cv, CX - r, top, CX + r, GROUND) | ell(cv, CX, GROUND, r, 8)
-    # The broken top: a jagged line across.
-    jag = np.interp(cv.XX[0], [CX - r, CX - 20, CX - 6, CX + 4, CX + 14, CX + r], [top, top + 4, top - 6, top + 20, top + 30, top + 44])
+    body = rect(cv, CX - r, top, CX + r + 1, GROUND - 8) | ell(cv, CX, GROUND - 8, r, 8)
+    # The broken top: a jagged line of stones across it.
+    xs = [CX - r, CX - 26, CX - 18, CX - 12, CX - 6, CX, CX + 6, CX + 12, CX + 20, CX + 28, CX + r]
+    ys = [top, top - 2, top + 3, top - 4, top + 6, top + 14, top + 12, top + 24, top + 30, top + 42, top + 44]
+    jag = np.interp(cv.XX[0], xs, ys)
+    step = ((cv.XX[0] // 5) % 2) * 3
+    jag = jag + step
     body &= cv.YY >= jag[None, :]
     separate(cv, body, HSTONE[0])
-    stone_courses(cv, body, HSTONE, 77, rows=(8, 7), sizes=(9, 16))
-    u = (cv.XX - CX) / r
-    tint(cv, body & (u > 0.5), HSTONE[1])
-    tint(cv, body & (u < -0.6), HSTONE[3])
-    # The inside of the broken top: the far wall's dark face.
-    inner = ell(cv, CX, top + 12, r - 6, 9) & (cv.YY >= jag[None, :] - 2)
-    cv.rgba[inner & body] = D.DARKSTONE[1]
-    door_m = (rect(cv, CX - 10, GROUND - 30, CX + 10, GROUND) | ell(cv, CX, GROUND - 30, 10, 10))
+    round_stone(cv, body, CX, r, HSTONE, 77, ry=8)
+    # Through the break: the wall's broken top lit from above, the far
+    # inside wall in shade.
+    rim = body & (cv.YY < jag[None, :] + 3)
+    tint(cv, rim, HSTONE[4])
+    inner = ell(cv, CX, top + 12, r - 7, 9) & (cv.YY >= jag[None, :] + 3)
+    tint(cv, inner & body, D.DARKSTONE[1])
+    tint(cv, inner & body & (cv.YY > top + 14), D.DARKSTONE[0])
+    for y in range(top + 6, top + 22, 5):
+        tint(cv, inner & body & (np.abs(cv.YY - y) < 0.6), D.DARKSTONE[2])
+    # A plinth round its foot.
+    plinth = (rect(cv, CX - r - 2, GROUND - 20, CX + r + 3, GROUND - 6) | ell(cv, CX, GROUND - 6, r + 2, 8)) & ~(cv.YY < GROUND - 20)
+    separate(cv, plinth, HSTONE[0])
+    round_stone(cv, plinth, CX, r + 2, HSTONE, 78, ry=8, h=7, cols=11)
+    tint(cv, plinth & (np.abs(cv.YY - (GROUND - 20 + 8 * np.sqrt(np.clip(1 - ((cv.XX - CX) / (r + 2)) ** 2, 0, 1)))) < 1), HSTONE[4])
+    # Door, slit windows, a crack, moss.
+    door_m = (rect(cv, CX - 10, GROUND - 32, CX + 10, GROUND + 1) | ell(cv, CX, GROUND - 32, 10, 10))
+    surround = (rect(cv, CX - 13, GROUND - 32, CX + 13, GROUND + 1) | ell(cv, CX, GROUND - 32, 13, 13)) & ~door_m
+    paint(cv, surround, HSTONE, 3)
+    tint(cv, surround & (cv.XX > CX + 6), HSTONE[2])
     cv.rgba[door_m] = D.DARKSTONE[0]
     for y in range(GROUND - 26, GROUND, 6):
         hline(cv, CX - 6, CX + 6, y, D.WOOD[2])
-    for wy in (top + 50, top + 90):
-        window(cv, CX - 4, wy, 7, 14, frame=HSTONE, arched=True, sill=False, panes=False, glass=mat3("3a3640", "2e2a34", "1e1c24"))
-    vines(cv, CX - r + 4, CX - 4, top + 30, GROUND - 4, 5, 4)
-    for x, y in ((CX - r - 10, GROUND - 3), (CX + r + 8, GROUND - 4), (CX + r + 16, GROUND - 2)):
-        D.box(cv, x - 5, x + 5, y - 6, 3, 4, HSTONE)
+        px(cv, CX + 6, y, D.WOOD[1])
+    for wy, wx in ((top + 52, CX - 6), (top + 92, CX + 8)):
+        window(cv, wx, wy, 7, 14, frame=HSTONE, arched=True, sill=False, panes=False, glass=mat3("3a3640", "2e2a34", "1e1c24"))
+    crack(cv, [(CX + 14, top + 40), (CX + 18, top + 56), (CX + 15, top + 70), (CX + 20, top + 84)], mat=HSTONE)
+    vines(cv, CX - r + 4, CX - 6, top + 30, GROUND - 6, 5, 3)
+    for x, y in ((CX + 20, top + 36), (CX - 28, top + 6), (CX + 24, GROUND - 22)):
+        moss_on(cv, x, y, 3)
+    # Fallen stones at its foot.
+    for x, y, w in ((CX - r - 10, GROUND - 3, 6), (CX + r + 8, GROUND - 4, 6), (CX + r + 18, GROUND - 2, 5)):
+        D.box(cv, x - w, x + w, y - 6, 3, 4, HSTONE)
     finish(cv)
     s_record("watchtower")
     return cv
@@ -1304,32 +1348,56 @@ def mausoleum():
     cv = Canvas(W, H, GROUND)
     x0, x1 = CX - 52, CX + 52
     ground_shadow(cv, x0 - 16, x1 + 16)
-    stone = PALE = mat3("c8c2b4", "a49e90", "767064", out="3e3a32")
+    stone = mat3("c8c2b4", "a49e90", "767064", out="3e3a32")
     D.box(cv, x0 - 16, x1 + 16, GROUND - 12, 4, 8, stone, seams=1)
-    body = rect(cv, x0, GROUND - 74, x1, GROUND - 12)
+    body = rect(cv, x0, GROUND - 74, x1 + 1, GROUND - 12)
     separate(cv, body, stone[0])
     stone_courses(cv, body, stone, 51, rows=(9, 8), sizes=(16, 26))
-    # Columns across the front, a pediment above.
-    for x in (x0 + 6, x0 + 26, x1 - 32, x1 - 12):
-        cylinder(cv, x + 3, GROUND - 72, GROUND - 14, 4, 1.4, stone)
-        paint(cv, rect(cv, x - 2, GROUND - 76, x + 9, GROUND - 72), stone, 3)
-    roof = Roof(CX, GROUND - 112, 62, 0.5, 34)
+    # The roof of stone slabs, and under its front edge a pediment that
+    # fills right up to it.
+    k, half = 0.5, 62
+    apex = GROUND - 110
+    roof = Roof(CX, apex, half, k, 34)
     draw_roof(cv, roof, stone, "slate", 3, fascia=stone)
-    ped = polym(cv, [(x0 - 8, GROUND - 74), (CX, GROUND - 112 + 4), (x1 + 8, GROUND - 74)])
-    paint(cv, ped, stone, 3)
-    tint(cv, polym(cv, [(x0 + 6, GROUND - 78), (CX, GROUND - 102), (x1 - 6, GROUND - 78)]), stone[2])
-    bump(cv, CX, GROUND - 87, 5, 5, stone)
-    tint(cv, ell(cv, CX, GROUND - 87, 2, 2), stone[1])
-    paint(cv, rect(cv, x0 - 8, GROUND - 76, x1 + 8, GROUND - 72), stone, 4)
-    d = rect(cv, CX - 14, GROUND - 58, CX + 14, GROUND - 12) | ell(cv, CX, GROUND - 58, 14, 10)
+    u = np.abs(cv.XX - CX)
+    ped = (u <= half - 2) & (cv.YY >= apex + u * k) & (cv.YY < GROUND - 72)
+    separate(cv, ped, stone[0])
+    cv.fill(ped, stone[3], stone.out)
+    edge = ped & (cv.YY < apex + u * k + 3)
+    tint(cv, edge, stone[4])
+    tymp = (u <= half - 14) & (cv.YY >= apex + 7 + u * k) & (cv.YY < GROUND - 79)
+    tint(cv, tymp, stone[2])
+    tint(cv, tymp & (cv.YY < apex + 9 + u * k), stone[1])
+    bump(cv, CX, GROUND - 88, 5, 5, stone)
+    tint(cv, ell(cv, CX, GROUND - 88, 2, 2), stone[1])
+    for side in (-1, 1):
+        leaf = ell(cv, CX + side * 14, GROUND - 85, 6, 2)
+        tint(cv, leaf, stone[3])
+        tint(cv, leaf & (cv.YY > GROUND - 85), stone[1])
+    # The entablature, then columns across the front.
+    paint(cv, rect(cv, x0 - 8, GROUND - 79, x1 + 9, GROUND - 72), stone, 4)
+    hline(cv, x0 - 8, x1 + 9, GROUND - 76, stone[2])
+    hline(cv, x0 - 8, x1 + 9, GROUND - 72, stone[1])
+    for x in range(x0 - 6, x1 + 8, 6):
+        px(cv, x, GROUND - 74, stone[2])
+    for x in (x0 + 6, x0 + 26, x1 - 32, x1 - 12):
+        cylinder(cv, x + 3, GROUND - 70, GROUND - 16, 4, 1.4, stone)
+        for y in range(GROUND - 66, GROUND - 18, 4):
+            px(cv, x + 3, y, stone[2])
+        paint(cv, rect(cv, x - 2, GROUND - 72, x + 9, GROUND - 68), stone, 3)
+        paint(cv, rect(cv, x - 2, GROUND - 17, x + 9, GROUND - 12), stone, 3)
+    d = rect(cv, CX - 14, GROUND - 58, CX + 15, GROUND - 12) | ell(cv, CX, GROUND - 58, 14, 10)
     paint(cv, d, stone, 1)
-    gate = rect(cv, CX - 11, GROUND - 56, CX + 11, GROUND - 12) | ell(cv, CX, GROUND - 56, 11, 8)
+    gate = rect(cv, CX - 11, GROUND - 56, CX + 12, GROUND - 12) | ell(cv, CX, GROUND - 56, 11, 8)
     cv.rgba[gate] = D.DARKSTONE[0]
     for x in range(CX - 10, CX + 11, 4):
         tint(cv, gate & rect(cv, x, 0, x + 1, 256), IRON[2])
     tint(cv, gate & (np.abs(cv.YY - (GROUND - 36)) < 1), IRON[2])
     for x in (x0 - 10, x1 + 10):
         cylinder(cv, x, GROUND - 26, GROUND - 14, 5, 2, stone, open_top=True)
+        bump(cv, x, GROUND - 27, 4, 2, D.GREEN, sep=False)
+    for x, y in ((x0 + 4, GROUND - 14), (x1 - 8, GROUND - 60), (CX + 30, apex - 14)):
+        moss_on(cv, x, y, 2)
     finish(cv)
     s_record("mausoleum")
     return cv
@@ -2072,27 +2140,58 @@ def lumps(cv, parts, mat, seed=0):
 
 
 def art_cave(cv):
+    """A crag of rock cut in flat faces, lit from the upper left, a cave
+    mouth in its foot."""
     D.shadow(cv, 30)
-    m = lumps(cv, [(32, 46, 22, 22), (13, 52, 12, 11), (51, 52, 12, 11), (22, 30, 12, 11), (42, 31, 11, 11),
-                   (32, 22, 10, 8)], ROCK)
-    mouth = ell(cv, 32, 62, 14, 26) & (cv.YY <= 61)
-    paint(cv, mouth & ~ell(cv, 32, 62, 12, 24), ROCK, 1, sep=False)
-    inner = ell(cv, 32, 62, 12, 24) & (cv.YY <= 61)
-    cv.rgba[inner] = D.DARKSTONE[1]
-    cv.rgba[ell(cv, 32, 64, 9, 20) & (cv.YY <= 61)] = D.DARKSTONE[0]
-    for x, y, h in ((24, 41, 5), (29, 38, 6), (35, 38, 5), (40, 41, 4)):
-        tri = polym(cv, [(x - 2, y), (x + 2, y), (x, y + h)])
-        paint(cv, tri, ROCK, 3, sep=False)
-        px(cv, x - 1, y, ROCK[4])
-    for x, y in ((17, 42), (46, 40)):
-        for k in range(5):
-            px(cv, x + (k % 2), y + k, ROCK[1])
-    for x, y, rx in ((18, 15, 6), (44, 20, 5), (8, 42, 4)):
-        moss = ell(cv, x, y + 3, rx, 3) & m & ~ell(cv, x, y + 6, rx + 1, 3)
-        tint(cv, moss, D.GREEN[3])
-        tint(cv, moss & (cv.XX > x + 1), D.GREEN[2])
-    for x in (4, 58):
-        bump(cv, x, 59, 3, 2.4, ROCK, sep=False)
+    outline_pts = [(4, 61), (3, 53), (6, 46), (6, 39), (11, 32), (15, 24), (22, 18), (29, 13), (35, 13), (41, 16),
+                   (46, 20), (51, 26), (55, 32), (57, 39), (60, 46), (61, 54), (60, 61)]
+    whole = polym(cv, outline_pts)
+    separate(cv, whole, ROCK[0])
+    paint(cv, whole, ROCK, 2, sep=False)
+    faces = [
+        ([(11, 32), (15, 24), (22, 18), (29, 13), (28, 22), (21, 28)], 4),
+        ([(29, 13), (35, 13), (41, 16), (46, 20), (39, 24), (28, 22)], 3),
+        ([(6, 39), (11, 32), (21, 28), (19, 38), (8, 43)], 3),
+        ([(3, 53), (6, 46), (6, 39), (8, 43), (19, 38), (20, 50), (13, 57), (4, 61)], 2),
+        ([(21, 28), (28, 22), (39, 24), (43, 33), (19, 38)], 3),
+        ([(39, 24), (46, 20), (51, 26), (55, 32), (57, 39), (46, 40), (43, 33)], 2),
+        ([(46, 40), (57, 39), (60, 46), (61, 54), (60, 62), (47, 62), (44, 50)], 1),
+        ([(13, 57), (20, 50), (24, 62), (4, 62), (4, 61)], 1),
+    ]
+    for pts, t in faces:
+        paint(cv, polym(cv, pts) & whole, ROCK, t, sep=False)
+    for pts, t in faces:
+        for a, b in zip(pts, pts[1:]):
+            crack(cv, [a, b], mat=ROCK)
+    # Lit top edges, a few strata and cracks.
+    for a, b in (((15, 24), (22, 18)), ((22, 18), (29, 13)), ((11, 32), (15, 24))):
+        n = 12
+        for i in range(n):
+            x = a[0] + (b[0] - a[0]) * i / n
+            y = a[1] + (b[1] - a[1]) * i / n
+            px(cv, x, y + 1, ROCK[4])
+    for x0, y, w in ((24, 30, 6), (48, 30, 4), (9, 48, 5), (52, 50, 5)):
+        hline(cv, x0, x0 + w, y, ROCK[1])
+    crack(cv, [(34, 16), (33, 20), (35, 23)], mat=ROCK)
+    # The mouth: a dark rim, the deep dark inside, a few drips of rock.
+    mouth = polym(cv, [(18, 62), (19, 52), (22, 44), (27, 39), (33, 38), (38, 40), (42, 46), (44, 53), (45, 62)])
+    core = polym(cv, [(22, 62), (23, 53), (26, 46), (30, 43), (34, 42), (38, 45), (40, 52), (41, 62)])
+    paint(cv, mouth, ROCK, 1, sep=False)
+    cv.rgba[mouth & ~core & (cv.XX > 36)] = D.DARKSTONE[1]
+    cv.rgba[core] = D.DARKSTONE[0]
+    for x, y, h in ((28, 42, 3), (33, 41, 4), (37, 43, 3)):
+        for k in range(h):
+            px(cv, x, y + k, ROCK[2] if k < h - 1 else ROCK[3])
+    # Moss tufts on the ledges, pebbles and grass at its foot.
+    for x, y in ((19, 21), (24, 17), (43, 19), (9, 36)):
+        for dx in range(-2, 3):
+            px(cv, x + dx, y - (1 if abs(dx) < 2 else 0), D.GREEN[3] if dx < 1 else D.GREEN[2])
+            px(cv, x + dx, y + 1 - (1 if abs(dx) < 2 else 0), D.GREEN[2])
+    for x, y in ((10, 61), (50, 61), (56, 60)):
+        bump(cv, x, y - 1, 2.4, 1.6, ROCK, sep=False)
+    for x in (6, 15, 47, 58):
+        for k in range(3):
+            px(cv, x + k - 1, 61 - (k % 2) - 1, D.GREEN[3])
 
 
 def art_portal(cv):
