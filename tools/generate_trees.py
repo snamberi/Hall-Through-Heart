@@ -540,9 +540,9 @@ def main():
     # with the houses, each sway frame drawn anew (tools/trees_topdown.py).
     import trees_topdown
     trees_topdown.main()
-    # The trees as the user's reference draws them (tools/trees_reference.py).
-    import trees_reference
-    trees_reference.main([])
+    # The trees as tools/trees_own.py draws them (the reference pack's look).
+    import trees_own
+    trees_own.main([])
 
 
 if __name__ == "__main__":

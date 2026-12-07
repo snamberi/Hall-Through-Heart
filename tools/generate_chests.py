@@ -93,10 +93,13 @@ def draw(grade, open_lid):
 
 
 def main():
+    # Redrawn in our own code (tools/decor_own.py chest_frame); draw() above
+    # is the older chest.
+    import decor_own
     sheet = Image.new("RGBA", (64 * 8, 64), (0, 0, 0, 0))
     for grade in range(4):
         for open_lid in (False, True):
-            sheet.paste(draw(grade, open_lid), ((grade * 2 + int(open_lid)) * 64, 0))
+            sheet.paste(decor_own.chest_frame(grade, open_lid), ((grade * 2 + int(open_lid)) * 64, 0))
     sheet.save(os.path.join(ROOT, "chests.png"))
     print("chests: 4 grades")
 

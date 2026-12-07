@@ -111,9 +111,12 @@ def elf_hanging(t):
 
 def main():
     sheet = Image.new("RGBA", (64 * FRAMES, 128), (0, 0, 0, 0))
-    for row, fn in enumerate((banner, elf_hanging)):
-        for k in range(FRAMES):
-            sheet.paste(fn(k / FRAMES), (k * 64, row * 64))
+    # Redrawn in our own code (tools/decor_own.py banner_frames); banner()
+    # and elf_hanging() above are the older cloths.
+    import decor_own
+    for row, frames in enumerate(decor_own.banner_frames()):
+        for k, img in enumerate(frames):
+            sheet.paste(img, (k * 64, row * 64))
     sheet.save(os.path.join(ROOT, "assets", "sprites", "banners.png"))
     print("banners: 2 cloths x %d frames" % FRAMES)
 

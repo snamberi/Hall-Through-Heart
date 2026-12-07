@@ -1671,14 +1671,14 @@ def castle():
 
 
 def main():
-    # The houses of the three peoples in three-quarter top-down view
-    # (tools/houses_topdown.py); goblin tents as before.
-    import houses_topdown as td
-    rows = [[td.human_house(s, i) for i, s in enumerate(HUMAN)],
-            [td.elf_house(s, i) for i, s in enumerate(ELF)],
-            [td.dwarf_house(s, i) for i, s in enumerate(DWARF)],
-            [goblin_tent(k, i) for i, k in enumerate(["cone", "ridge", "lean", "yurt", "leader"])]]
-    # houses_topdown records into the module copy of these tables; when this
+    # The houses of the three peoples, the goblin tents and the castle, in
+    # our own code in the reference pack's look (tools/buildings_own.py).
+    import buildings_own as bo
+    rows = [[bo.human_house(s, i) for i, s in enumerate(HUMAN)],
+            [bo.elf_house(s, i) for i, s in enumerate(ELF)],
+            [bo.dwarf_house(s, i) for i, s in enumerate(DWARF)],
+            [bo.goblin_tent(k, i) for i, k in enumerate(bo.GOBLIN)]]
+    # buildings_own records into the module copy of these tables; when this
     # file runs as a script that copy is not the one written out below.
     import generate_houses as _module
     if _module is not sys.modules[__name__]:
@@ -1687,9 +1687,9 @@ def main():
     sheet = Image.new("RGBA", (W * 15, H * len(rows)), (0, 0, 0, 0))
     for r, row in enumerate(rows):
         for k, canvas in enumerate(row):
-            sheet.paste(canvas.img, (k * W, r * H))
+            sheet.paste(canvas.image(), (k * W, r * H))
     sheet.save(os.path.join(ROOT, "houses.png"))
-    castle().save(os.path.join(ROOT, "castle.png"))
+    bo.castle().image().save(os.path.join(ROOT, "castle.png"))
     rise = GROUND - FOOT - H // 2
     lines = [
         "extends RefCounted",

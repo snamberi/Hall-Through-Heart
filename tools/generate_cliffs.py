@@ -92,16 +92,8 @@ def masonry_strip(seed):
                         c = mix(body, lit, 0.4)
                     elif yy == y + h - 1 or xx == x + w - 1:
                         c = mix(body, low, 0.6)
-                    g = hash2(xx, yy, seed)
-                    if g < 0.07:
-                        c = shade(c, 0.88)
-                    elif g > 0.96:
-                        c = shade(c, 1.08)
-                    # Chisel marks: short slanting strokes.
-                    if (xx + yy * 2) % 11 == 0 and g < 0.5:
-                        c = shade(c, 0.9)
                     px[xx % W, yy] = c
-            if r.random() < 0.15:
+            if r.random() < 0.08:
                 cx, cy = x + r.randint(3, w - 3), y + 2
                 for k in range(h - 3):
                     if 0 <= cx < W and cy + k < H:
@@ -189,15 +181,9 @@ def rock_strip(look, seed):
                 c = mix(c, lit, 0.45)
             elif left_of and from_top >= 1:
                 c = mix(c, low, 0.6)
-            # Grain.
-            g = hash2(x, yy, seed)
-            if c not in (seam,) and g < 0.08:
-                c = shade(c, 0.9)
-            elif c not in (seam,) and g > 0.95:
-                c = shade(c, 1.08)
             px[x, yy] = c
-    # Cracks running down a block or two.
-    for _ in range(14):
+    # A few cracks running down a block.
+    for _ in range(5):
         x, yy = r.randrange(W), r.randrange(TOP, H - 6)
         for k in range(r.randrange(3, 8)):
             px[x % W, yy] = seam
@@ -230,16 +216,11 @@ def earth_strip(look, seed):
                 c = shade(c, 0.92)
             if within < 1:
                 c = shade(c, 1.1)
-            g = hash2(x, yy, seed)
-            if g < 0.1:
-                c = shade(c, 0.86)
-            elif g > 0.94:
-                c = shade(c, 1.12)
             px[x, yy] = c
-    # Stones set in the soil.
-    for _ in range(20):
-        cx, cy = r.randrange(W), r.randrange(TOP + 4, H - 4)
-        w, h = r.randrange(3, 8), r.randrange(2, 5)
+    # Stones set in the soil: few, chunky.
+    for _ in range(8):
+        cx, cy = r.randrange(W), r.randrange(TOP + 4, H - 6)
+        w, h = r.randrange(5, 9), r.randrange(3, 6)
         tint = mix(stones[0], stones[1], r.random() * 0.3)
         for dy in range(h + 1):
             for dx in range(w + 1):
@@ -255,14 +236,15 @@ def earth_strip(look, seed):
                 lit = -u - v
                 c = stones[1] if lit > 0.8 else tint if lit > -0.6 else stones[2]
                 px[(cx + dx) % W, cy + dy] = c
-    # Pebbles.
-    for _ in range(40):
-        x, yy = r.randrange(W), r.randrange(TOP + 2, H - 2)
-        px[x, yy] = stones[2]
-        px[x, yy - 1] = stones[1] if r.random() < 0.6 else stones[0]
+    # Pebbles: small 2 px chunks.
+    for _ in range(10):
+        x, yy = r.randrange(W), r.randrange(TOP + 3, H - 2)
+        px[x, yy] = px[(x + 1) % W, yy] = stones[2]
+        px[x, yy - 1] = stones[1]
+        px[(x + 1) % W, yy - 1] = stones[0]
     # Roots threading down from under the lip.
     root_dark, root_lit = shade(seam, 1.3), mix(s0, (200, 170, 120, 255), 0.3)
-    for _ in range(9):
+    for _ in range(4):
         x, yy = r.randrange(W), TOP + r.randrange(0, 4)
         for k in range(r.randrange(8, 22)):
             px[x % W, yy] = root_dark

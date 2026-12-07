@@ -663,11 +663,18 @@ DRAW = {"stall": stall, "smithy": smithy, "pavilion": pavilion, "watchtower": wa
 
 
 def main(only=None):
+    # Drawn in our own code in the reference pack's look (tools/buildings_own.py);
+    # it records each one's door and footprint into this module.
+    import buildings_own as bo
+    import generate_structures as _module
     sheet = Image.new("RGBA", (W * len(KINDS), H), (0, 0, 0, 0))
     for k, kind in enumerate(KINDS):
         if only and kind not in only:
             continue
-        sheet.paste(DRAW[kind]().img, (k * W, 0))
+        sheet.paste(bo.STRUCTURES[kind]().image(), (k * W, 0))
+    if _module is not sys.modules[__name__]:
+        DOORS.update(_module.DOORS)
+        FOOTPRINTS.update(_module.FOOTPRINTS)
     if only:
         return sheet
     sheet.save(os.path.join(ROOT, "assets", "sprites", "structures.png"))

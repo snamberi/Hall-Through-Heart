@@ -1,824 +1,96 @@
 {
-"art:ALTAR": [
-[
-0.8571428571428571,
-0.8571428571428571
-],
-[
-32.5,
-63.0
-],
-[
-32,
-63.0
-]
-],
-"art:BED": [
-[
-0.8936170212765957,
-0.8936170212765957
-],
-[
-32.5,
-61.0
-],
-[
-32,
-61.0
-]
-],
-"art:CAMPFIRE": [
-[
-0.9333333333333333,
-0.9333333333333333
-],
-[
-32.5,
-63.0
-],
-[
-32,
-63.0
-]
-],
-"art:CHEST": [
-[
-0.9545454545454546,
-0.9545454545454546
-],
-[
-33.0,
-60.0
-],
-[
-32,
-60.0
-]
-],
-"art:CHEST_OPEN": [
-[
-0.9545454545454546,
-0.9545454545454546
-],
-[
-33.0,
-60.0
-],
-[
-32,
-60.0
-]
-],
+"art:ALTAR": null,
+"art:BED": null,
+"art:CAMPFIRE": null,
+"art:CHEST": null,
+"art:CHEST_OPEN": null,
 "art:DOOR": null,
 "art:LADDER": null,
 "art:PILLAR": null,
-"art:TABLE": [
-[
-0.8936170212765957,
-0.8936170212765957
-],
-[
-32.5,
-60.0
-],
-[
-32,
-60.0
-]
-],
+"art:TABLE": null,
 "art:TOTEM": null,
-"art:WALL": [
-[
-0.8571428571428571,
-0.8571428571428571
-],
-[
-32.5,
-60.0
-],
-[
-32,
-60.0
-]
-],
+"art:WALL": null,
 "decor:ANSWER_TABLET": null,
 "decor:ANTLER_MOUNT": null,
-"decor:ANVIL": [
-[
-0.9333333333333333,
-0.9333333333333333
-],
-[
-30.5,
-61.0
-],
-[
-32,
-61.0
-]
-],
+"decor:ANVIL": null,
 "decor:BARREL": null,
-"decor:BENCH": [
-[
-0.8235294117647058,
-0.8235294117647058
-],
-[
-33.5,
-62.0
-],
-[
-32,
-62.0
-]
-],
-"decor:BONES": [
-[
-0.7777777777777778,
-0.7777777777777778
-],
-[
-32.0,
-44.5
-],
-[
-32,
-32
-]
-],
+"decor:BENCH": null,
+"decor:BONES": null,
 "decor:BRAZIER": null,
 "decor:CAGE": null,
 "decor:CANDLES": null,
-"decor:CART": [
-[
-0.7241379310344828,
-0.7241379310344828
-],
-[
-33.0,
-63.0
-],
-[
-32,
-63.0
-]
-],
+"decor:CART": null,
 "decor:CARVED_PILLAR": null,
-"decor:CAULDRON": [
-[
-0.9333333333333333,
-0.9333333333333333
-],
-[
-30.5,
-62.0
-],
-[
-32,
-62.0
-]
-],
+"decor:CAULDRON": null,
 "decor:CHAINS": null,
 "decor:CHAIR": null,
-"decor:CHIME_STONE": [
-[
-0.8571428571428571,
-0.8571428571428571
-],
-[
-32.5,
-62.0
-],
-[
-32,
-62.0
-]
-],
-"decor:COBWEB": [
-[
-0.7636363636363637,
-0.7636363636363637
-],
-[
-32.5,
-32.0
-],
-[
-32,
-32.0
-]
-],
-"decor:CRADLE": [
-[
-0.8571428571428571,
-0.8571428571428571
-],
-[
-32.5,
-59.0
-],
-[
-32,
-59.0
-]
-],
+"decor:CHIME_STONE": null,
+"decor:COBWEB": null,
+"decor:CRADLE": null,
 "decor:CRATE": null,
 "decor:CUPBOARD": null,
-"decor:DRESSER": [
-[
-0.8571428571428571,
-0.8571428571428571
-],
-[
-32.5,
-61.0
-],
-[
-32,
-61.0
-]
-],
-"decor:DWARF_KEG": [
-[
-0.7636363636363637,
-0.7636363636363637
-],
-[
-29.5,
-62.0
-],
-[
-32,
-62.0
-]
-],
-"decor:DWARF_TABLE": [
-[
-0.7924528301886793,
-0.7924528301886793
-],
-[
-32.5,
-62.0
-],
-[
-32,
-62.0
-]
-],
-"decor:DWARF_TROPHY": [
-[
-0.8936170212765957,
-0.8936170212765957
-],
-[
-32.5,
-62.0
-],
-[
-32,
-62.0
-]
-],
-"decor:ELF_BASIN": [
-[
-0.9333333333333333,
-0.9333333333333333
-],
-[
-32.5,
-63.0
-],
-[
-32,
-63.0
-]
-],
+"decor:DRESSER": null,
+"decor:DWARF_KEG": null,
+"decor:DWARF_TABLE": null,
+"decor:DWARF_TROPHY": null,
+"decor:ELF_BASIN": null,
 "decor:ELF_LAMP": null,
-"decor:FENCE": [
-[
-0.7,
-0.7
-],
-[
-32.0,
-63.0
-],
-[
-32,
-63.0
-]
-],
-"decor:FIREPLACE": [
-[
-0.7924528301886793,
-0.7924528301886793
-],
-[
-32.5,
-62.0
-],
-[
-32,
-62.0
-]
-],
-"decor:FIREWOOD": [
-[
-0.669793220338983,
-0.669793220338983
-],
-[
-33.5,
-62.0
-],
-[
-32,
-62.0
-]
-],
-"decor:FLOOR": [
-[
-0.6373838709677419,
-0.7318111111111111
-],
-[
-32.0,
-36.0
-],
-[
-32,
-32
-]
-],
-"decor:FLOWER_BED": [
-[
-0.669793220338983,
-0.669793220338983
-],
-[
-33.5,
-61.0
-],
-[
-32,
-61.0
-]
-],
-"decor:FOUNTAIN": [
-[
-0.711864406779661,
-0.711864406779661
-],
-[
-32.5,
-61.0
-],
-[
-32,
-61.0
-]
-],
-"decor:FURNACE": [
-[
-0.7924528301886793,
-0.7924528301886793
-],
-[
-36.5,
-62.0
-],
-[
-32,
-62.0
-]
-],
-"decor:GOBLIN_BED": [
-[
-0.7368421052631579,
-0.7368421052631579
-],
-[
-32.5,
-62.0
-],
-[
-32,
-62.0
-]
-],
-"decor:GOBLIN_SCRAP": [
-[
-0.7924528301886793,
-0.7924528301886793
-],
-[
-32.5,
-62.0
-],
-[
-32,
-62.0
-]
-],
+"decor:FENCE": null,
+"decor:FIREPLACE": null,
+"decor:FIREWOOD": null,
+"decor:FLOOR": null,
+"decor:FLOWER_BED": null,
+"decor:FOUNTAIN": null,
+"decor:FURNACE": null,
+"decor:GOBLIN_BED": null,
+"decor:GOBLIN_SCRAP": null,
 "decor:GOBLIN_TOTEM": null,
-"decor:GRAIN_SACKS": [
-[
-0.7636363636363637,
-0.7636363636363637
-],
-[
-35.5,
-63.0
-],
-[
-32,
-63.0
-]
-],
+"decor:GRAIN_SACKS": null,
 "decor:GRAVESTONE": null,
-"decor:HATCH": [
-[
-0.8571428571428571,
-0.8571428571428571
-],
-[
-32.5,
-60.0
-],
-[
-32,
-60.0
-]
-],
-"decor:HAY_BALE": [
-[
-0.8936170212765957,
-0.8936170212765957
-],
-[
-32.5,
-60.0
-],
-[
-32,
-60.0
-]
-],
-"decor:HERB_RACK": [
-[
-0.7924528301886793,
-0.7924528301886793
-],
-[
-32.5,
-62.0
-],
-[
-32,
-62.0
-]
-],
+"decor:HATCH": null,
+"decor:HAY_BALE": null,
+"decor:HERB_RACK": null,
 "decor:HORN_POST": null,
-"decor:IVY_WALL": [
-[
-0.84,
-0.84
-],
-[
-33.0,
-36.0
-],
-[
-32,
-36.0
-]
-],
-"decor:JAR_SHELF": [
-[
-0.9333333333333333,
-0.9333333333333333
-],
-[
-32.5,
-61.0
-],
-[
-32,
-61.0
-]
-],
+"decor:IVY_WALL": null,
+"decor:JAR_SHELF": null,
 "decor:LANTERN": null,
 "decor:LEVER": null,
-"decor:LOOM": [
-[
-0.7924528301886793,
-0.7924528301886793
-],
-[
-32.5,
-62.0
-],
-[
-32,
-62.0
-]
-],
+"decor:LOOM": null,
 "decor:MENHIR": null,
 "decor:OBELISK": null,
-"decor:PALISADE": [
-[
-0.7368421052631579,
-0.7368421052631579
-],
-[
-32.5,
-62.0
-],
-[
-32,
-62.0
-]
-],
-"decor:PELT_RUG": [
-[
-0.711864406779661,
-0.711864406779661
-],
-[
-32.5,
-43.5
-],
-[
-32,
-32
-]
-],
+"decor:PALISADE": null,
+"decor:PELT_RUG": null,
 "decor:PLANT_POT": null,
-"decor:POTS_RACK": [
-[
-0.7924528301886793,
-0.7924528301886793
-],
-[
-32.5,
-62.0
-],
-[
-32,
-62.0
-]
-],
-"decor:ROOT_CUTTER": [
-[
-0.8235294117647058,
-0.8235294117647058
-],
-[
-32.5,
-64.0
-],
-[
-32,
-63.0
-]
-],
-"decor:ROOT_DELVER": [
-[
-0.8235294117647058,
-0.8235294117647058
-],
-[
-32.5,
-64.0
-],
-[
-32,
-63.0
-]
-],
-"decor:ROOT_HOLLOW": [
-[
-0.6885245901639344,
-0.6885245901639344
-],
-[
-32.5,
-64.0
-],
-[
-32,
-63.0
-]
-],
-"decor:ROOT_TENDER": [
-[
-0.75,
-0.75
-],
-[
-35.0,
-64.0
-],
-[
-32,
-63.0
-]
-],
-"decor:RUBBLE": [
-[
-0.84,
-0.84
-],
-[
-33.0,
-46.5
-],
-[
-32,
-32
-]
-],
-"decor:RUG": [
-[
-0.7636363636363637,
-0.7636363636363637
-],
-[
-33.5,
-46.5
-],
-[
-32,
-32
-]
-],
+"decor:POTS_RACK": null,
+"decor:ROOT_CUTTER": null,
+"decor:ROOT_DELVER": null,
+"decor:ROOT_HOLLOW": null,
+"decor:ROOT_TENDER": null,
+"decor:RUBBLE": null,
+"decor:RUG": null,
 "decor:RUNE_STELE": null,
-"decor:SCARECROW": [
-[
-0.7777777777777778,
-0.7777777777777778
-],
-[
-32.0,
-62.0
-],
-[
-32,
-62.0
-]
-],
+"decor:SCARECROW": null,
 "decor:SHELF": null,
-"decor:SIGNPOST": [
-[
-0.6885245901639344,
-0.6885245901639344
-],
-[
-32.5,
-62.0
-],
-[
-32,
-62.0
-]
-],
-"decor:SOIL": [
-[
-0.711864406779661,
-0.9767441860465116
-],
-[
-32.5,
-39.5
-],
-[
-32,
-32
-]
-],
-"decor:SPIKE_TRAP": [
-[
-0.9333333333333333,
-0.9333333333333333
-],
-[
-32.5,
-46.0
-],
-[
-32,
-32
-]
-],
-"decor:SPINNING_WHEEL": [
-[
-0.8571428571428571,
-0.8571428571428571
-],
-[
-32.5,
-62.0
-],
-[
-32,
-62.0
-]
-],
+"decor:SIGNPOST": null,
+"decor:SOIL": null,
+"decor:SPIKE_TRAP": null,
+"decor:SPINNING_WHEEL": null,
 "decor:STANDING_STONE": null,
 "decor:STATUE": null,
 "decor:STONE_PEDESTAL": null,
-"decor:STONE_PLANTER": [
-[
-0.9333333333333333,
-0.9333333333333333
-],
-[
-32.5,
-62.0
-],
-[
-32,
-62.0
-]
-],
+"decor:STONE_PLANTER": null,
 "decor:STONE_SHARD": null,
 "decor:STOOL": null,
-"decor:TABLE": [
-[
-0.8936170212765957,
-0.8936170212765957
-],
-[
-32.5,
-61.0
-],
-[
-32,
-61.0
-]
-],
-"decor:TOOL_RACK": [
-[
-0.7924528301886793,
-0.7924528301886793
-],
-[
-32.5,
-63.0
-],
-[
-32,
-63.0
-]
-],
+"decor:TABLE": null,
+"decor:TOOL_RACK": null,
 "decor:TORCH": null,
 "decor:TROPHY_STAND": null,
 "decor:WALL_CARVING": null,
 "decor:WALL_TORCH": null,
 "decor:WAYSTONE": null,
 "decor:WAYSTONE_LIT": null,
-"decor:WEAPON_RACK": [
-[
-0.8571428571428571,
-0.8571428571428571
-],
-[
-32.5,
-61.0
-],
-[
-32,
-61.0
-]
-],
-"decor:WELL": [
-[
-0.7924528301886793,
-0.7924528301886793
-],
-[
-32.5,
-61.0
-],
-[
-32,
-61.0
-]
-],
-"decor:WRITING_DESK": [
-[
-0.8571428571428571,
-0.8571428571428571
-],
-[
-32.5,
-62.0
-],
-[
-32,
-62.0
-]
-],
+"decor:WEAPON_RACK": null,
+"decor:WELL": null,
+"decor:WRITING_DESK": null,
 "decor:YARN_BASKET": null
 }

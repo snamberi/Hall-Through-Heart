@@ -1824,6 +1824,15 @@ PROPS_V2 = {
 
 
 def decor(kind):
+    # Redrawn in our own code in the reference pack's look (tools/decor_own.py).
+    import decor_own
+    import generate_props
+    import buildings_own
+    if kind in buildings_own.SMALL_DECOR:
+        return buildings_own.small_picture(buildings_own.SMALL_DECOR[kind])
+    if kind in decor_own.PROPS:
+        decor_own.LIT = generate_props.LIT
+        return decor_own.picture(kind)
     c = Canvas(64, 64)
     if kind in PROPS_V2:
         PROPS_V2[kind](c)
@@ -3611,9 +3620,10 @@ def write_flora_sheets():
     import small_flora_topdown
     bushes_topdown.main()
     small_flora_topdown.main()
-    # Trees, bushes and the first flowers as the user's reference draws them.
-    import trees_reference
-    trees_reference.main([])
+    # Trees, bushes and the first flowers, drawn by tools/trees_own.py in the
+    # reference pack's look (.claude/skills/hth-dimraeth-reference).
+    import trees_own
+    trees_own.main([])
 
 
 def write_decor_sheet():
@@ -3646,4 +3656,5 @@ if __name__ == "__main__":
     import generate_critters
     generate_critters.main()
     write_decor_sheet()
-    manor().save(os.path.join(ROOT, "manor.png"))
+    import buildings_own
+    buildings_own.manor_art().save(os.path.join(ROOT, "manor.png"))
