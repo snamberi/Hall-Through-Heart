@@ -227,7 +227,7 @@ def bump(cv, cx, cy, rx, ry, mat, bias=0.0, sep=True):
 
 def shadow(cv, half, ry=2.6, cx=CX, alpha=60):
     cv.foot = FOOT
-    cv.shadow(cx, half, ry=ry, alpha=alpha)
+    cv.shadow(cx, half, ry=ry, alpha=alpha, contact=False)
 
 
 def flame_off(cv):

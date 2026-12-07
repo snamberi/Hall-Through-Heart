@@ -133,7 +133,7 @@ def blades(cv, ramp, seed, n=11, h=(6, 13), spread=6.5, lean=0.5, width=2.4, tip
 
 def grass(ramp, seed, tip=None, **kw):
     cv = Canvas(32, 32, 29)
-    cv.shadow(16, 10, ry=2)
+    cv.shadow(16, 10, ry=2, contact=False)
     blades(cv, ramp, seed, tip=tip, **kw)
     return cv
 
@@ -152,7 +152,7 @@ def cattails(cv, xs, seed):
 
 def mushrooms(cap, seed, spots=False, glow=False):
     cv = Canvas(32, 32, 29)
-    cv.shadow(16, 10, ry=2)
+    cv.shadow(16, 10, ry=2, contact=False)
     foot = cv.foot
     so = darker(CREAM[0], 0.7)
     co = darker(cap[0], 0.75)
@@ -182,7 +182,7 @@ def mushrooms(cap, seed, spots=False, glow=False):
 
 def stones(ramp, seed, spec=((-5, 3.2, 6.2, 4.4), (5, 2.6, 4.6, 3.4), (10, 1.6, 2.6, 2.0)), cracks=True):
     cv = Canvas(32, 32, 29)
-    cv.shadow(16, 11, ry=2)
+    cv.shadow(16, 11, ry=2, contact=False)
     foot = cv.foot
     out = darker(ramp[0], 0.8)
     for dx, lift, rx, ry in spec:
@@ -361,7 +361,7 @@ def fern(ramp, seed, frost=False):
     """A fern: arching fronds that taper to a point, their edges cut into
     leaflets (a sawtooth silhouette), a lit midrib down each."""
     cv = Canvas(32, 32, 29)
-    cv.shadow(16, 12, ry=2)
+    cv.shadow(16, 12, ry=2, contact=False)
     out = darker(ramp[0], 0.75)
     foot = cv.foot
     fronds = [(-163, 13, True), (-17, 13, True), (-128, 15, False), (-52, 15, False), (-92, 14, False)]
@@ -404,7 +404,7 @@ def ivy():
 
 def nettles(seed):
     cv = Canvas(32, 32, 29)
-    cv.shadow(16, 10, ry=2)
+    cv.shadow(16, 10, ry=2, contact=False)
     ramp = r5("6a9a48", "3e6a34", "24442a")
     out = darker(ramp[0], 0.75)
     for k, (x0, h) in enumerate(((10, 19), (16, 24), (22, 17))):
@@ -428,7 +428,7 @@ def nettles(seed):
 
 def aloe():
     cv = Canvas(32, 32, 29)
-    cv.shadow(16, 11, ry=2)
+    cv.shadow(16, 11, ry=2, contact=False)
     ramp = r5("b8d090", "7a9a5a", "4a6a3a")
     out = darker(ramp[0], 0.75)
     for k, (deg, ln) in enumerate(((-165, 10), (-15, 10), (-140, 13), (-40, 13), (-112, 15), (-70, 15), (-92, 17))):
@@ -444,7 +444,7 @@ def aloe():
 
 def rare_root():
     cv = Canvas(32, 32, 29)
-    cv.shadow(16, 10, ry=2)
+    cv.shadow(16, 10, ry=2, contact=False)
     root = r5("e0b07a", "b0784a", "7a4a2a")
     out = darker(root[0], 0.75)
     for pts, w0 in (([(16, 22), (14, 26), (9, 29)], 4.5), ([(16, 22), (18, 26), (23, 29)], 4.0), ([(16, 18), (16, 23), (16, 28)], 6.5)):
@@ -479,7 +479,7 @@ def lotus():
 
 def bones():
     cv = Canvas(32, 32, 29)
-    cv.shadow(16, 12, ry=2)
+    cv.shadow(16, 12, ry=2, contact=False)
     b = T.BONE
     out = darker(b[0], 0.7)
     for pts in (((4, 26), (12, 24.5)), ((9, 27), (16, 26.5))):
@@ -545,14 +545,14 @@ def picture(i):
         posts = [(12, 16), (19, 13)]
     elif i == 15:
         cv = Canvas(32, 32, 29)
-        cv.shadow(16, 11, ry=2)
+        cv.shadow(16, 11, ry=2, contact=False)
         out = darker(T.CRYSTAL[0], 0.7)
         for bx, deg, L, w in ((9, -24, 11, 5), (23, 26, 12, 5), (16, 4, 20, 7), (12, -6, 8, 4)):
             prism(cv, bx, cv.foot - 1, deg, L, w, T.CRYSTAL, out)
         posts = [(14, 9)]
     elif i == 16:
         cv = Canvas(32, 32, 29)
-        cv.shadow(16, 12, ry=2)
+        cv.shadow(16, 12, ry=2, contact=False)
         out = darker(T.SALT[0], 0.6)
         for x, y, a, h in ((9, 28.5, 4, 5), (22, 28.5, 4, 4), (16, 28, 6, 8), (13, 29.5, 3, 3)):
             cube(cv, x, y, a, h, T.SALT, out)
@@ -560,7 +560,7 @@ def picture(i):
         cv = bones()
     elif i == 18:
         cv = Canvas(32, 32, 29)
-        cv.shadow(16, 10, ry=2)
+        cv.shadow(16, 10, ry=2, contact=False)
         rnd = random.Random(18)
         for k in range(6):
             x0 = 16 + rnd.uniform(-6, 6)
@@ -630,7 +630,7 @@ def picture(i):
         cv = fern(r5("c0dcd8", "6a8a84", "34504c"), 53, frost=True)
     elif i == 54:
         cv = Canvas(32, 32, 29)
-        cv.shadow(16, 10, ry=2)
+        cv.shadow(16, 10, ry=2, contact=False)
         blades(cv, r5("9ac060", "5a8a3a", "34582a"), 54, n=9, h=(12, 20), lean=0.3, width=2.0, spread=6)
         cattails(cv, ((11, 6), (17, 3), (22, 8)), 54)
     elif i == 55:

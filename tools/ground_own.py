@@ -90,32 +90,40 @@ class Ground:
         self.a = np.zeros((N, N, 4), np.uint8)
         self.r = random.Random(seed)
         self.used = np.zeros((N, N), bool)
+        self.key, self.variant = 0, 0
 
     def base(self, f=None, lo=0.37, hi=0.63, tones=(1, 2, 3), patches=None):
-        """Flat ground (so tile edges never show a grid) with soft patches a
-        half tone darker or lighter, each the tile's own, kept inside it;
-        a big patch has a core one more step off."""
+        """The ground in four close shades of its own colour (two a little
+        darker, the base, one a little lighter), cut from a seamless soft
+        field roughened by a fine grain, so the shades meet in ragged,
+        irregular clusters instead of flat areas with round patches. Lone
+        pixels are folded into their neighbours (no speckle)."""
         t = self.t
         mid = t[tones[1]]
-        self.a[:] = mid
-        dark1, light1 = mix(mid, t[tones[0]], 0.5), mix(mid, t[tones[2]], 0.5)
-        dark2, light2 = t[tones[0]], t[tones[2]]
+        shades = [mix(mid, t[tones[0]], 0.62), mix(mid, t[tones[0]], 0.3), mid, mix(mid, t[tones[2]], 0.42)]
+        if f is None:
+            f = field(self.key, self.variant)
+        grain = field(self.key + 7, self.variant, scales=((11, 0.45), (22, 0.55)))
+        # The broad field calms toward the tile's edges (where every variant
+        # shares it), so no ring repeats tile after tile; the fine grain
+        # carries the texture across the joins.
+        v = 0.5 + (f - 0.5) * (0.3 + 0.7 * EDGE) + 0.26 * (grain - 0.5)
+        span = hi - lo
+        cuts = (lo - 0.02, lo + span * 0.32, hi + 0.01)
+        levels = np.digitize(v, cuts)
+        levels = clean(clean(levels))
+        # A few tiny clusters (2-4 px) a shade off, inside the tile, where
+        # the ground would otherwise lie flat.
         r = self.r
-        n = patches if patches is not None else r.randint(2, 4)
-        ys, xs = np.mgrid[0:N, 0:N] + 0.5
-        for k in range(n):
-            big = r.random() < 0.45
-            rx, ry = (r.uniform(7, 12), r.uniform(5, 8)) if big else (r.uniform(3.5, 6), r.uniform(2.5, 4))
-            cx, cy = r.uniform(2 + rx, N - 2 - rx), r.uniform(2 + ry, N - 2 - ry)
-            ph = [r.uniform(0, 6.3) for _ in range(3)]
-            ang = np.arctan2(ys - cy, xs - cx)
-            wob = 1 + 0.16 * np.sin(3 * ang + ph[0]) + 0.1 * np.sin(5 * ang + ph[1]) + 0.06 * np.sin(8 * ang + ph[2])
-            d = np.sqrt(((xs - cx) / rx) ** 2 + ((ys - cy) / ry) ** 2) / wob
-            darkp = r.random() < 0.55
-            inner = d <= 1.0
-            self.a[inner] = dark1 if darkp else light1
-            if big:
-                self.a[d <= 0.5] = dark2 if darkp else light2
+        for _ in range(r.randint(4, 8)):
+            x, y = r.randint(4, N - 6), r.randint(4, N - 6)
+            k = levels[y, x]
+            k2 = max(0, min(3, k + r.choice((-1, -1, 1))))
+            for dx, dy in r.choice((((0, 0), (1, 0)), ((0, 0), (1, 0), (1, 1)), ((0, 0), (0, 1), (1, 1)),
+                                    ((0, 0), (1, 0), (2, 1), (1, 1)))):
+                levels[y + dy, x + dx] = k2
+        for k in range(4):
+            self.a[levels == k] = shades[k]
         return None
 
     def put(self, x, y, c, margin=2):
@@ -137,6 +145,17 @@ class Ground:
         for _ in range(tries):
             x, y = self.r.uniform(margin + w / 2, N - margin - w / 2), self.r.uniform(margin + h / 2, N - margin - h / 2)
             if self.free(x, y, w, h, margin):
+                return x, y
+        return None
+
+    def spot_near(self, w, h, centre, margin=3, tries=40):
+        """A free spot close to `centre`, looking further out the more
+        tries fail."""
+        cx, cy = centre
+        for k in range(tries):
+            spread = 4 + k * 0.4
+            x, y = self.r.gauss(cx, spread), self.r.gauss(cy, spread * 0.8)
+            if margin + w / 2 <= x <= N - margin - w / 2 and margin + h / 2 <= y <= N - margin - h / 2 and self.free(x, y, w, h, margin):
                 return x, y
         return None
 
@@ -263,14 +282,23 @@ def palette(t, **extra):
 
 
 def scatter(g, items, count):
-    """Places `count` details, each from items: (weight, w, h, draw(x, y))."""
+    """Places about `count` details, each from items: (weight, w, h,
+    draw(x, y)), grouped round one or two spots of the tile rather than
+    spread evenly: some tiles come out nearly bare, some lush."""
+    r = g.r
+    roll = r.random()
+    if roll < 0.45:
+        count = r.choice((0, 0, 1))
+    elif roll > 0.75:
+        count += 3
+    centres = [(r.uniform(13, N - 13), r.uniform(13, N - 13)) for _ in range(r.choice((1, 1, 2)))]
     total = sum(w for w, *_ in items)
-    for _ in range(count):
-        pick = g.r.uniform(0, total)
+    for k in range(count):
+        pick = r.uniform(0, total)
         for w, bw, bh, fn in items:
             pick -= w
             if pick <= 0:
-                spot = g.spot(bw, bh)
+                spot = g.spot_near(bw, bh, centres[k % len(centres)])
                 if spot:
                     fn(int(spot[0]), int(spot[1]))
                 break
@@ -283,6 +311,7 @@ def ground(name, tones, variant, seed):
     t = tones
     key = sum(ord(ch) * (k + 1) for k, ch in enumerate(name))
     g = Ground(t, seed)
+    g.key, g.variant = key, variant
     r = g.r
     featured = variant >= 6
     P = palette(t)
@@ -290,14 +319,15 @@ def ground(name, tones, variant, seed):
 
     def grassy(low, mid, tip, n, extras=(), feature=None, lo=0.36, hi=0.64):
         g.base(field(key, variant), lo, hi)
-        items = [(3, 5, 5, lambda x, y: clump(g, x, y, low, mid, tip, size=r.choice((5, 7, 7)), shade=shade))] + list(extras)
+        items = [(3, 5, 5, lambda x, y: clump(g, x, y, low, mid, tip, size=r.choice((5, 7, 7)), shade=shade)),
+                 (2, 3, 4, lambda x, y: clump(g, x, y, low, mid, tip, size=3, shade=shade))] + list(extras)
         if featured and feature:
             feature()
         scatter(g, items, n)
 
     if name == "dead_grass":
         straw = (C("8a8650"), C("a8a464"), C("d0c880"))
-        grassy(*straw, r.randint(2, 4), extras=[
+        grassy(*straw, r.randint(3, 6), extras=[
             (1, 4, 4, lambda x, y: [bloom(g, x, y, C("e8d890"), C("b08a30")), bloom(g, x + 3, y + 2, C("e8d890"), C("b08a30"))]),
             (1, 11, 7, lambda x, y: stones(g, x, y, P, 2))],
             feature=lambda: stones(g, 18 + r.randint(-6, 6), 20 + r.randint(-6, 6), P, 3))
@@ -316,7 +346,7 @@ def ground(name, tones, variant, seed):
                 y = y0 + int(2.2 * math.sin(x * 0.25))
                 g.put(x, y, C("4e3624"))
                 g.put(x, y - 1, C("6e5034"))
-        grassy(*moss, r.randint(2, 4), extras=[(2, 9, 6, leaves), (1, 11, 7, lambda x, y: stones(g, x, y, P, 2))], feature=root)
+        grassy(*moss, r.randint(3, 6), extras=[(2, 9, 6, leaves), (1, 11, 7, lambda x, y: stones(g, x, y, P, 2))], feature=root)
     elif name == "frostpine":
         g.base(field(key, variant))
         snow = (C("e8eef4"), C("c4d0dc"), C("94a4b8"))

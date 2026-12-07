@@ -2658,17 +2658,31 @@ def draw_fringes():
         if family == "grass":
             colours = (rgba(base), _shift_rgb(rgba(light), 12), rgba(dark), rgba(accent))
         r = random.Random(row * 7 + 3)
-        # A wandering edge with a broad swell, so borders read as shapes
-        # rather than a row of squares.
+        # A ragged, organic edge: a broad swell, a jumpy wander, and narrow
+        # tongues reaching out and bays cut back in, so borders read as torn
+        # shapes rather than a smooth line.
         depth, depths = 9, []
         swell = r.uniform(0.0, math.tau)
+        swell2 = r.uniform(0.0, math.tau)
         for x in range(N):
-            depth = max(4, min(12, depth + r.choice((-2, -1, -1, 0, 0, 1, 1, 2))))
-            depths.append(max(3, min(13, depth + int(round(3.0 * math.sin(swell + x * 0.16))))))
+            depth = max(4, min(13, depth + r.choice((-3, -2, -1, -1, 0, 0, 1, 1, 2, 3))))
+            wave = 3.0 * math.sin(swell + x * 0.16) + 1.5 * math.sin(swell2 + x * 0.47)
+            depths.append(depth + wave)
+        for _ in range(r.randint(2, 4)):
+            at, width, reach = r.randint(6, N - 8), r.randint(2, 5), r.choice((-3, -2, 3, 4, 5))
+            for k in range(width):
+                taper = 1.0 - abs(k - (width - 1) / 2) / width
+                depths[at + k] += reach * (0.5 + taper)
+        depths = [max(2, min(15, int(round(d)))) for d in depths]
         # Ease the ends so strips meet neighbours of any depth without a step.
         for x in range(6):
             depths[x] = min(depths[x], 5 + x)
             depths[N - 1 - x] = min(depths[N - 1 - x], 5 + x)
+        # Little islands of the terrain broken off beyond the edge.
+        islands = []
+        for _ in range(r.randint(1, 3)):
+            ix = r.uniform(6, N - 8)
+            islands.append((ix, depths[int(ix)] + r.uniform(2.0, 4.5), r.uniform(1.0, 2.2), r.uniform(0.8, 1.4)))
         # Blades and pebbles along the edge (t runs along it).
         blades = []
         t = r.uniform(0.0, 2.0)
@@ -2682,7 +2696,12 @@ def draw_fringes():
                 pebbles.append((t, r.uniform(-0.5, 0.8), r.uniform(1.4, 2.6), r.uniform(1.1, 1.8)))
             t += r.uniform(3.0, 5.5)
 
-        def paint(px, py, s, t):
+        def paint(px, py, s, t, strip=False):
+            if strip and s >= 0.0 and family != "water":
+                for ix, iy, irx, iry in islands:
+                    if ((px + 0.5 - ix) / irx) ** 2 + ((py + 0.5 - iy) / iry) ** 2 <= 1.0:
+                        s = -1.0
+                        break
             if s < 0.0:
                 # Water's own body is its flat colour (its ripples animate
                 # in the tile itself and would sit still here).
@@ -2700,12 +2719,12 @@ def draw_fringes():
                 s = y - depths[x]
                 if s >= 0 and min(x, N - 1 - x) < 3:
                     continue
-                paint(x, y, s, x)
+                paint(x, y, s, x, strip=True)
         # Column 1: the corner, around the top-right point.
         # Rounder in the middle, back to the usual reach where it meets
         # the strips of the tiles beside it.
         bulge = r.uniform(1.0, 3.5)
-        reach_by_angle = [max(6, min(13, 9 + int(round(bulge * math.sin(math.pi * k / 23))) + r.choice((-1, 0, 0, 1)))) for k in range(24)]
+        reach_by_angle = [max(5, min(14, 9 + int(round(bulge * math.sin(math.pi * k / 23))) + (r.choice((-2, -1, 0, 1, 2)) if 2 < k < 21 else 0))) for k in range(24)]
         for y in range(N // 2):
             for x in range(N // 2, N):
                 dist = math.hypot(N - 1 - x, y)

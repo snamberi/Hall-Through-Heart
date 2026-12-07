@@ -82,8 +82,48 @@ func cell_to_chunk(cell: Vector2i) -> Vector2i:
 	return Vector2i((Vector2(cell) / CHUNK_SIZE).floor())
 
 
+## How far a shore drawn on a water tile reaches into it from the land beside
+## it (tools/generate_shores.py D0), and on land to the north, with the
+## bank's face below its lip.
+const SHORE_REACH := 8.0
+const BANK_REACH := 12.0
+
+
+## The ground at a point. Where land meets water its ground is drawn a few
+## pixels out over the water tile (shores.png): a point there is on that
+## land, so nobody swims while standing on the bank they are drawn on.
 func tile_type_at_position(world_position: Vector2) -> int:
-	return generator.tile_type_at(world_to_cell(world_position))
+	var cell := world_to_cell(world_position)
+	var type := generator.tile_type_at(cell)
+	if not TerrainTiles.is_water(type):
+		return type
+	var size := float(TerrainTiles.TILE_SIZE)
+	var local := world_position - Vector2(cell) * size
+	var from_north := local.y
+	var from_east := size - local.x
+	var from_south := size - local.y
+	var from_west := local.x
+	var land := -1
+	var nearest := INF
+	for side: Array in [[Vector2i.UP, from_north, BANK_REACH], [Vector2i.RIGHT, from_east, SHORE_REACH],
+			[Vector2i.DOWN, from_south, SHORE_REACH], [Vector2i.LEFT, from_west, SHORE_REACH]]:
+		var distance: float = side[1]
+		if distance < side[2] and distance < nearest:
+			var other := generator.tile_type_at(cell + (side[0] as Vector2i))
+			if not TerrainTiles.is_water(other):
+				land = other
+				nearest = distance
+	if land >= 0:
+		return land
+	# Land only across a corner: a rounded piece reaching in from it.
+	var dx := from_west if from_west < from_east else from_east
+	var dy := from_north if from_north < from_south else from_south
+	if Vector2(dx, dy).length() < SHORE_REACH:
+		var corner := Vector2i(-1 if from_west < from_east else 1, -1 if from_north < from_south else 1)
+		var other := generator.tile_type_at(cell + corner)
+		if not TerrainTiles.is_water(other):
+			return other
+	return type
 
 
 func tile_set() -> TileSet:
