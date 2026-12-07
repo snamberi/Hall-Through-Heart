@@ -14,15 +14,17 @@ import monster_kit as K  # noqa: E402
 
 NAMES = ["ghost", "giant_spider", "web_spider", "carrion_bat", "shore_crab", "marsh_toad", "magma_slime", "ember_wisp", "void_eye", "cinder_imp", "bone_archer", "rot_cultist", "dune_mummy", "rotten_corpse", "matron", "masked_noble", "ash_wraith", "dire_boar", "thorn_stalker", "void_stalker", "bog_lurker", "spore_shambler", "veinheart", "crimson_fiend", "storm_harpy", "crag_golem", "frost_troll", "treant", "heartsworn_knight",
          # Drawn by hand from the user's creature references (look only, nothing copied).
-         "sheep"]
+         "sheep",
+         # Redrawn on the shared skeletons (biped.py, spider_body.py, goblin_body.py).
+         "goblin", "goblin_raider", "goblin_chief", "risen_dead", "bound_archer", "familiar",
+         "bog_slime"]
 
-# The giant spider, web spinner, shore crab and marsh toad: their sheets
-# come from tools/generate_animals.py (seen from above, as the game is),
-# which the full art run writes after this. Drawn side-on, long and low,
-# their modules here read as ants, and the two tools overwrote each other.
-# They stay listed (so no other tool draws them as rigs or back views) but
-# are not written here.
-NOT_WRITTEN = ["giant_spider", "web_spider", "shore_crab", "marsh_toad"]
+# The shore crab and marsh toad: their sheets come from
+# tools/generate_animals.py, which the full art run writes after this. They
+# stay listed (so no other tool draws them as rigs or back views) but are
+# not written here. (The spiders are drawn here again, from the side and a
+# little above like everything else: spider_body.py.)
+NOT_WRITTEN = ["shore_crab", "marsh_toad"]
 
 
 def load(name):

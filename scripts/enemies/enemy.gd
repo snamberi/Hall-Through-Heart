@@ -460,26 +460,7 @@ func is_area_attack() -> bool:
 	return _attack["kind"] in ["slam", "cloud", "explode", "spin", "burrow"]
 
 
-## Walking toward or away from us, a creature shows a narrower profile, as
-## if turned (in tenths, so its pixels do not shimmer); side-on, its full
-## width. Upright folk (bandits, guards) are drawn in eight views instead.
-var _turn := 1.0
-
-
-func _turn_to_heading() -> void:
-	if _look == null:
-		return
-	var heading := velocity
-	var want := 1.0
-	if heading.length() > 15.0:
-		var upright := absf(heading.y) / heading.length()
-		want = 1.0 - 0.3 * smoothstep(0.6, 0.95, upright)
-	_turn = move_toward(_turn, snappedf(want, 0.1), 0.05)
-	_look.set_shader_parameter("turn", snappedf(_turn, 0.1))
-
-
 func _physics_process(delta: float) -> void:
-	_turn_to_heading()
 	if net_puppet:
 		_puppet_step(delta)
 		return

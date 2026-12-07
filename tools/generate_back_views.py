@@ -66,6 +66,9 @@ def main(only=()):
     for name, (rig, order, animations) in rigs().items():
         if only and name not in only:
             continue
+        import monster_restyle
+        if name in monster_restyle.MONSTERS:
+            continue        # monsters keep nine rows: the game never shows their backs
         path = os.path.join(out, name + ".png") if name != "husk" else os.path.join(GA.ROOT, "sprites", "husk_sheet.png")
         if not os.path.exists(path):
             continue

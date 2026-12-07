@@ -17,6 +17,10 @@ const DRAWN := {
 	"frost_troll": 1.4500,
 	"frost_wolf": 1.0000,
 	"ghost": 1.0000,
+	"giant_spider": 1.2500,
+	"goblin": 0.9500,
+	"goblin_chief": 1.1500,
+	"goblin_raider": 0.9500,
 	"heartsworn_knight": 1.1200,
 	"husk": 1.0000,
 	"magma_slime": 1.0000,
@@ -33,4 +37,5 @@ const DRAWN := {
 	"veinheart": 1.0500,
 	"void_eye": 1.0000,
 	"void_stalker": 1.0500,
+	"web_spider": 1.0000,
 }

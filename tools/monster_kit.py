@@ -261,7 +261,11 @@ def sheet(draw, anims, size=96):
 
 
 def save(name, draw, anims, size=96):
-    sheet(draw, anims, size).save(os.path.join(OUT, name + ".png"))
+    import monster_restyle
+    img = sheet(draw, anims, size)
+    if name in monster_restyle.MONSTERS:
+        img = monster_restyle.restyle_sheet(img)
+    img.save(os.path.join(OUT, name + ".png"))
 
 
 def preview(name, draw, anims, path, size=96, zoom=3, rows=("idle", "walk", "windup", "lunge", "hurt", "death")):

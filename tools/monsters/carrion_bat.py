@@ -1,140 +1,140 @@
 """The carrion bat: a big, ragged bat with a furred body, tall ears, small
 red eyes and bared fangs. Its wings are leather stretched between long
-finger bones, torn at the edges, and beat in a full stroke: up, spread,
-down and folded. It rears back with its wings high, then swoops down fangs
-first; struck, its wings crumple; it dies dropping to the ground with its
-wings spread flat.
+finger bones, torn at the edges, and beat in a full stroke: raised, swept
+back, driven down and drawn in. Wing tip to wing tip it stays inside one
+tile. It rears back with its wings high, then swoops down fangs first;
+struck, its wings crumple; it dies dropping to the ground with its wings
+spread flat. Seen as the world is, three-quarters from the front, head turned the way it flies.
 """
 import math
 
-import monster_kit as K
-from monster_kit import C, ramp, ellipse, capsule, polygon, union
+import monster_paint as P
 
 SIZE = 96
-FUR = ramp("8a7468", "6a564c", "4e3e38", "362a26", "221a18")
-SKIN = ramp("b07a6e", "8e5c54", "6c4240", "4c2c2e", "30191c")
-BONE = ramp("a88a80", "866a62", "644c48", "48343a", "2e2226")
-EYE = C("ff3a2a")
-FANG = C("f4ecdc")
-OUT = C("140c0e")
+G = P.GROUND
+FUR = P.ramp("6e544a", "463430", "2a1e1e")
+LEATHER = P.ramp("c88e7c", "8e5650", "58303a")
+BONE = P.H("3a2628")
+EYE = P.H("ff4a3a")
+FANG = P.H("f4ecdc")
+MOUTH = P.H("2a1416")
+
+# One wingbeat as how high the wings are raised (1 up in a V, 0 out level,
+# -1 driven down) with how far the fingers are spread.
+BEAT = [(1.0, 1.0), (0.35, 1.0), (-0.7, 0.9), (-0.1, 0.55)]
 
 
 def pose(**kw):
-    p = dict(bx=0.0, by=0.0, flap=0.0, tilt=0.0, mouth=0.3, crumple=0.0, ground=0.0, eye=1.0, shadow=1.0, ears=0.0)
+    p = dict(bx=0.0, by=0.0, t=0.0, wing=1.0, spread=1.0, tilt=0.0, mouth=0.0, eye=1.0, ground=0.0, flat=0.0)
     p.update(kw)
     return p
 
 
-def _beat(fast=False):
+def _beat(n, by=0.0):
     out = []
-    n = 8 if fast else 4
-    for i in range(n):
-        a = i / n * math.tau
-        out.append(pose(flap=math.sin(a), by=-math.cos(a) * 1.5, tilt=1.0 if fast else 0.0, mouth=0.3))
+    for k in range(n):
+        s = k / n * len(BEAT)
+        i = int(s) % len(BEAT)
+        j = (i + 1) % len(BEAT)
+        f = s - int(s)
+        out.append(pose(t=k / n, wing=P.lerp(BEAT[i][0], BEAT[j][0], f), spread=P.lerp(BEAT[i][1], BEAT[j][1], f),
+                        by=by + math.sin(k / n * math.tau) * 1.5))
     return out
 
 
 ANIMS = {
-    "idle": _beat(),
-    "walk": _beat(True),
-    "windup": [pose(flap=1.0, by=-k * 0.8, bx=-k * 0.6, tilt=-k * 0.4, mouth=0.3 + k * 0.15, ears=k * 0.3) for k in (0, 1, 2, 3, 3.6, 4)],
-    "lunge": [pose(flap=-0.2, bx=4, by=3, tilt=2.5, mouth=1.0), pose(flap=-0.8, bx=9, by=6, tilt=3.0, mouth=1.0),
-              pose(flap=-1.0, bx=11, by=7, tilt=3.0, mouth=0.8), pose(flap=-0.4, bx=9, by=5, tilt=2.0, mouth=0.5),
-              pose(flap=0.4, bx=4, by=2, tilt=1.0), pose(flap=0.8)],
-    "hurt": [pose(crumple=0.8, bx=-3, by=-2, eye=0.0, mouth=0.9), pose(crumple=0.5, bx=-2, eye=0.0, mouth=0.6), pose(crumple=0.2, bx=-1)],
-    "death": [pose(crumple=0.9, eye=0.0, mouth=1.0), pose(crumple=1.0, by=5, eye=0.0, mouth=0.8), pose(crumple=0.8, by=11, eye=0.0),
-              pose(crumple=0.4, by=16, eye=0.0, ground=0.6), pose(ground=1.0, eye=0.0, shadow=1.3), pose(ground=1.0, eye=0.0, shadow=1.3),
-              pose(ground=1.0, eye=0.0, shadow=1.3), pose(ground=1.0, eye=0.0, shadow=1.3)],
-    "rest": [pose(ground=0.5, flap=-1.2, eye=0.5), pose(ground=0.5, flap=-1.2, eye=0.5, by=0.5), pose(ground=0.5, flap=-1.2, eye=0.1), pose(ground=0.5, flap=-1.2, eye=0.5)],
-    "scratch": [pose(ears=1), pose(ears=-0.5), pose(ears=1), pose()],
-    "stretch": [pose(flap=0.5), pose(flap=1.3), pose(flap=1.6, mouth=0.9), pose(flap=0.6)],
+    "idle": _beat(4),
+    "walk": [dict(f, tilt=0.6) for f in _beat(8)],
+    "windup": [pose(t=k / 6, wing=1.0 + k * 0.04, spread=1.0, tilt=-0.5 - k * 0.15, by=-k * 0.8, mouth=k / 5) for k in range(6)],
+    "lunge": [pose(t=0.0, wing=0.6, spread=0.4, tilt=2.0, bx=2, by=2, mouth=1), pose(t=0.2, wing=0.5, spread=0.35, tilt=2.5, bx=6, by=6, mouth=1),
+              pose(t=0.4, wing=-0.3, spread=0.8, tilt=1.5, bx=8, by=7, mouth=1), pose(t=0.6, wing=-0.7, spread=0.9, tilt=0.5, bx=6, by=4, mouth=0.5),
+              pose(t=0.8, wing=0.4, spread=1.0, bx=3, by=1), pose(t=1.0, wing=1.0, spread=1.0)],
+    "hurt": [pose(t=0.1, wing=-0.6, spread=0.35, tilt=-1.5, bx=-3, eye=0.0, mouth=1), pose(t=0.4, wing=-0.3, spread=0.5, tilt=-0.8, bx=-2, eye=0.0),
+             pose(t=0.7, wing=0.4, spread=0.8, bx=-1)],
+    "death": [pose(t=0.1, wing=-0.6, spread=0.4, tilt=-1.5, eye=0.0, mouth=1), pose(t=0.25, wing=0.6, spread=0.7, tilt=-2.0, eye=0.0, by=4),
+              pose(t=0.4, wing=0.1, spread=0.9, tilt=-1.0, eye=0.0, by=9), pose(t=0.55, eye=0.0, ground=1.0, flat=0.6),
+              pose(t=0.7, eye=0.0, ground=1.0, flat=1.0), pose(t=0.8, eye=0.0, ground=1.0, flat=1.0),
+              pose(t=0.9, eye=0.0, ground=1.0, flat=1.0), pose(t=1.0, eye=0.0, ground=1.0, flat=1.0)],
+    "rest": [pose(t=k / 4, ground=1.0, eye=(0.0 if k in (2, 3) else 1.0)) for k in range(4)],
+    "scratch": [pose(ground=1.0, tilt=0.8), pose(ground=1.0, tilt=-0.4, mouth=0.5), pose(ground=1.0, tilt=0.8), pose(ground=1.0)],
+    "stretch": [pose(ground=1.0), pose(ground=1.0, flat=0.5, wing=0.6, spread=1.0), pose(ground=1.0, flat=0.6, wing=0.9, spread=1.0, mouth=1),
+                pose(ground=1.0)],
 }
 
 
-def _wing(cv, shoulder, flap, crumple, far, ground, tilt):
-    """A wing: the arm out to the wrist, three fingers fanning from it,
-    and the torn membrane between them and the body."""
-    skin = K.darker(SKIN, 0.72) if far else SKIN
-    bone = K.darker(BONE, 0.72) if far else BONE
-    side = -1 if far else 1
-    span = 34 * (1 - crumple * 0.55)
-    if ground >= 0.5:
-        # Spread flat on the ground.
-        ang = math.radians(180 if far else 0) + (0.15 if far else -0.15)
-        lift = 0.0
-    else:
-        # The stroke: flap 1 = raised high, -1 = swept down.
-        ang = math.radians(-26 - flap * 44 - tilt * 6)
-        if far:
-            ang = math.radians(-154 + flap * 44 - tilt * 6)
-        lift = 0.0
-    wrist = (shoulder[0] + math.cos(ang) * span * 0.55, shoulder[1] + math.sin(ang) * span * 0.55 - lift)
-    elbow = (K.lerp(shoulder[0], wrist[0], 0.5) - math.sin(ang) * 2, K.lerp(shoulder[1], wrist[1], 0.5) + math.cos(ang) * 2)
-    tips = []
-    for k, (spread, length) in enumerate(((-0.55, 1.0), (0.05, 0.92), (0.65, 0.72))):
-        a = ang + spread * (1 if not far else -1) + crumple * 0.9 * (1 if not far else -1)
-        tips.append((wrist[0] + math.cos(a) * span * 0.7 * length, wrist[1] + math.sin(a) * span * 0.7 * length))
-    hip = (shoulder[0] - 7, shoulder[1] + 5)
-    # Membrane, scalloped between the finger tips.
-    pts = [shoulder, wrist] + [tips[0]]
-    for a, b in ((tips[0], tips[1]), (tips[1], tips[2])):
-        mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-        cx, cy = (shoulder[0] + hip[0]) / 2, (shoulder[1] + hip[1]) / 2
-        pts.append((K.lerp(mid[0], cx, 0.18), K.lerp(mid[1], cy, 0.18)))
-        pts.append(b)
-    pts.append((K.lerp(tips[2][0], hip[0], 0.55), K.lerp(tips[2][1], hip[1], 0.55) + 1.5))
+def _wing(pic, sh, side, raise_, spread, mat, torn, drop=0.0):
+    """Arm out to the wrist, three finger bones fanned down from it towards
+    the body, leather stretched between them, scalloped and torn."""
+    def at(o, ang, ln):
+        r = math.radians(ang)
+        return (o[0] + side * math.cos(r) * ln, o[1] - math.sin(r) * ln + drop * ln * 0.15)
+    a = raise_ * 55
+    wrist = at(sh, a, 6.5)
+    k = 0.55 + 0.45 * spread
+    tips = [at(wrist, a - 8 - 30 * (1 - spread), 12.0 * k), at(wrist, a - 50 - 20 * (1 - spread), 10.5 * k), at(wrist, a - 92 - 10 * (1 - spread), 8.5 * k)]
+    hip = (sh[0] + side * 0.5, sh[1] + 5.5)
+    pts = [sh, wrist, tips[0]]
+    for j in range(2):
+        m = P.lerp2(tips[j], tips[j + 1], 0.5)
+        pts.append(P.lerp2(m, wrist, 0.3 + (0.15 if torn and j == 1 else 0)))
+        pts.append(tips[j + 1])
+    pts.append(P.lerp2(P.lerp2(tips[2], hip, 0.5), wrist, 0.22))
     pts.append(hip)
-    cv.paint(polygon(pts, nx=-0.2 * side, ny=-0.3), skin, bands=(0.7, 0.45, 0.1, -0.4))
-    # Veins and a tear in the leather.
-    for t in tips:
-        cv.line(wrist, t, bone[2])
-    cv.line(shoulder, elbow, bone[1])
-    cv.line(elbow, wrist, bone[1])
-    cv.paint(ellipse(wrist[0], wrist[1], 1.3, 1.3), bone)
-    cv.put(wrist[0] + math.cos(ang - 1.2) * 1.5, wrist[1] + math.sin(ang - 1.2) * 1.5 - 1, bone[0])
-    return tips
+    pic.poly(pts, mat, bias=0.1)
+    pic.line(sh, wrist, mat.r[1], True)
+    for tp in tips:
+        pic.line(wrist, P.lerp2(wrist, tp, 0.85), mat.r[1], True)
+    hook = at(wrist, a + 40, 1.6)
+    pic.px(hook[0], hook[1] - 0.5, BONE, False)
 
 
 def draw(p):
-    cv = K.Canvas()
-    G = K.GROUND
+    pic = P.Pic()
     ground = p["ground"]
     cx = 46 + p["bx"]
-    cy = G - 27 + p["by"] + ground * 23
-    if ground >= 1:
-        cy = G - 4
-    cv.shadow(cx, (10 if ground < 0.5 else 16) * p["shadow"] * (1 if ground > 0 else 0.8), alpha=55 if ground < 0.5 else 70)
+    cy = (G - 18 + p["by"]) if not ground else G - 5
     tilt = p["tilt"]
-    shoulder = (cx + 2 + tilt, cy - 3)
-    _wing(cv, (shoulder[0] - 2, shoulder[1] - 1), p["flap"], p["crumple"], True, ground, tilt)
-    # The body: a furred barrel, the legs tucked under with hooked claws.
-    body = union(ellipse(cx, cy, 6.5, 8 - ground * 2.5, tufts=(math.pi * 0.2, math.pi * 0.95, 7, 0.12)),
-                 ellipse(cx - 1, cy + 5 - ground * 2, 4.5, 4))
-    cv.paint(body, FUR)
-    cv.body = body[0].copy()
-    for dx in (-2, 1):
-        foot = (cx + dx - 2, cy + 10 - ground * 6)
-        cv.line((cx + dx, cy + 7 - ground * 3), foot, SKIN[2])
-        cv.put(foot[0] - 1, foot[1] + 1, BONE[1])
-    # The head: blunt snout, tall ears, red eyes, fangs.
-    head = (cx + 6 + tilt * 1.5, cy - 6 + tilt * 0.8 + ground * 3)
-    cv.paint(union(ellipse(head[0], head[1], 5, 4.5), ellipse(head[0] + 4, head[1] + 1.5, 2.6, 2.2)), FUR, seam=FUR[4], only=cv.body)
-    for dx, lean in ((-2.5, -1.5), (0.8, 0.5)):
-        e = p["ears"]
-        cv.paint(polygon([(head[0] + dx - 1.8, head[1] - 2), (head[0] + dx + lean - e, head[1] - 10 + abs(e)), (head[0] + dx + 2, head[1] - 2.5)], nx=-0.3), SKIN if dx > 0 else K.darker(SKIN, 0.8))
-        cv.put(head[0] + dx + lean * 0.5, head[1] - 5, SKIN[3])
-    if p["eye"] > 0.3:
-        cv.put(head[0] + 2, head[1] - 1, EYE, glow=True)
-        cv.put(head[0] + 2.8, head[1] - 1, C("ffb0a0"), glow=True)
+    pic.shadow(46 + p["bx"] * 0.6, 8 if not ground else 10, alpha=55 if not ground else 70)
+    shl, shr = (cx - 2.5, cy - 2.0), (cx + 2.5, cy - 2.0)
+    if ground:
+        f = p["flat"]
+        w = -0.15 if f else -0.9
+        sp = 0.5 + f * 0.5 if f else 0.3
+        _wing(pic, (shl[0], shl[1] + 2), -1, w + f * 0.1, sp, P.far(LEATHER), False, drop=f)
+        _wing(pic, (shr[0], shr[1] + 2), 1, w, sp, LEATHER, True, drop=f)
     else:
-        cv.line((head[0] + 1.5, head[1] - 1), (head[0] + 3, head[1] - 1), FUR[4])
+        _wing(pic, shl, -1, p["wing"], p["spread"], P.far(LEATHER), False)
+        _wing(pic, shr, 1, p["wing"] - 0.05, p["spread"], LEATHER, True)
+    # The body: a furred barrel between the wings, feet hooked under.
+    bx, by = cx, cy + 1.5
+    for dx, m in ((-1.5, P.far(FUR)), (1.5, FUR)):
+        ft = (bx + dx, by + 6 if not ground else G - 1)
+        pic.tube([(bx + dx, by + 3), ft], 1.4, 1.0, m)
+        pic.px(ft[0], ft[1], BONE, False)
+    pic.blob(bx, by, 3.6, 4.6, FUR, bias=0.1)
+    pic.line((bx - 0.5, by - 1), (bx + 0.5, by + 3), FUR.r[3])
+    # The head, turned the way it flies; tilt lifts or ducks it.
+    hx, hy = bx + 1.0 + tilt * 0.6, by - 6.0 + abs(tilt) * 0.6
+    for dx, m in ((-2.2, P.far(FUR)), (1.0, FUR)):
+        pic.poly([(hx + dx - 1.3, hy - 1.0), (hx + dx - 0.3 + dx * 0.25, hy - 5.2), (hx + dx + 1.3, hy - 1.4)], m)
+    pic.px(hx + 1.0, hy - 2.6, LEATHER.r[3])
+    pic.blob(hx, hy, 3.0, 2.7, FUR, bias=0.15)
+    # A pushed-up snout towards the right.
+    pic.blob(hx + 1.8, hy + 1.0, 1.6, 1.3, FUR, sep=False, lo=2)
+    pic.px(hx + 2.4, hy + 0.4, MOUTH)
+    if p["eye"] > 0.5:
+        pic.glow(hx - 0.8, hy - 0.6, EYE)
+        pic.glow(hx + 1.4, hy - 0.8, EYE)
+    else:
+        pic.line((hx - 1.4, hy - 0.4), (hx - 0.2, hy - 0.4), MOUTH)
+        pic.line((hx + 0.8, hy - 0.6), (hx + 2.0, hy - 0.6), MOUTH)
     m = p["mouth"]
-    mouth = ellipse(head[0] + 4.5, head[1] + 3 + m, 2.2, 0.6 + m * 1.5)[0]
-    cv.flat(mouth, C("2a0a0e"))
-    cv.put(head[0] + 3.6, head[1] + 2.5, FANG)
-    cv.put(head[0] + 3.6, head[1] + 3.5, FANG)
-    cv.put(head[0] + 5.4, head[1] + 2.5, FANG)
-    cv.put(head[0] + 5.5, head[1] + 1, SKIN[1])
-    _wing(cv, shoulder, p["flap"], p["crumple"], False, ground, tilt)
-    cv.outline(OUT)
-    return cv.image()
+    pic.line((hx + 0.2, hy + 2.0), (hx + 2.8, hy + 1.8), MOUTH)
+    if m > 0.3:
+        pic.line((hx + 0.4, hy + 2.8), (hx + 2.4, hy + 2.8), MOUTH, False)
+        pic.px(hx + 0.6, hy + 2.6, FANG, False)
+        pic.px(hx + 2.2, hy + 2.6, FANG, False)
+    else:
+        pic.px(hx + 0.8, hy + 2.6, FANG, False)
+        pic.px(hx + 2.2, hy + 2.4, FANG, False)
+    return pic.finish()

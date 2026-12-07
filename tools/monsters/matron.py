@@ -4,138 +4,148 @@ waist, a pale narrow face with a fixed small smile and eyes always shut.
 She glides more than walks, the hem sweeping. She carries a long brass
 warming pan, lifts it high over her head and brings it down in a slam
 that rings; struck, she stiffens; she dies folding down into a pool of
-black skirts, the keys spilling out across the floor.
+black skirts, the keys spilling out across the floor. Seen as the world is
+(biped.py).
 """
 import math
 
-import monster_kit as K
-from monster_kit import C, ramp, ellipse, capsule, polygon, union
+import monster_paint as P
+from monsters import biped as B
 
 SIZE = 96
-DRESS = ramp("4a4656", "36323e", "26222c", "1a1820", "100e14")
-APRON = ramp("fbf8f0", "e4dfd2", "c4bdac", "9a9282", "6e675a")
-SKIN = ramp("f0e4dc", "d8c8bc", "b4a296", "8a786e", "5e504a")
-BRASS = ramp("ffe8a0", "e8c060", "b8902c", "86641c", "5a4010")
-WOOD = ramp("6a4a30", "4e3420", "362414", "24180c", "160e08")
-IRON = ramp("9aa0a8", "767c86", "565a64", "3c4048", "26282e")
-LIPS = C("8a3a44")
-OUT = C("0c0a0e")
+G = P.GROUND
+DRESS = P.ramp("5a5266", "3a3444", "221e2a")
+APRON = P.ramp("ffffff", "e2e0ea", "a8a6b8")
+SKIN = P.ramp("f4e8dc", "d6c4b4", "a08e80")
+BRASS = P.ramp("ffe48a", "d8a03e", "906420")
+WOOD = P.ramp("8a6444", "604430", "3e2c20")
+KEY = P.ramp("c8ccd4", "8a90a0", "585e6c")
+SHUT = P.H("5a4648")
+LIP = P.H("a85a5e")
 
 
-def pose(**kw):
-    p = dict(bx=0.0, by=0.0, lean=0.0, sway=0.0, pan=0.0, ring=0.0, stiff=0.0, fold=0.0, head=0.0, keys=0.0, smile=1.0)
-    p.update(kw)
-    return p
+def _skirt(ctx, k=1.0):
+    """The long dress from the waist to the floor, the hem sweeping."""
+    pic, L, T, p = ctx["pic"], ctx["L"], ctx["T"], ctx["p"]
+    h = L["hip"]
+    sway = math.sin(p.get("t", 0) * math.tau) * 1.5 * p["walk"]
+    top = h[1] - 2.0
+    pts = [(h[0] - 3.5, top), (h[0] + 3.5, top), (h[0] + 6.5 + sway, G - 0.5), (h[0] + 3.0 + sway, G + 0.5), (h[0] - 1.0 + sway * 0.5, G),
+           (h[0] - 5.0 + sway * 0.3, G + 0.5), (h[0] - 7.5, G - 0.5)]
+    pic.poly([T(q) for q in pts], DRESS, bias=0.0)
+    for dx in (-2.0, 1.5):
+        pic.line(T((h[0] + dx * 0.6, top + 3)), T((h[0] + dx * 1.6 + sway * 0.4, G - 1.5)), DRESS.r[0])
+    # The apron down the front.
+    ap = [(h[0] + 0.5, top - 4.0), (h[0] + 3.4, top - 4.0), (h[0] + 5.5 + sway, G - 2.5), (h[0] + 1.5 + sway * 0.7, G - 2.0)]
+    pic.poly([T(q) for q in ap], APRON, bias=0.1)
+    # The ring of keys at her waist.
+    kc = T((h[0] - 2.5, top + 1.5))
+    pic.blob(kc[0], kc[1], 1.4, 1.4, KEY, sep=True)
+    for j in range(3):
+        a, b = T((h[0] - 2.5 + (j - 1) * 0.9, top + 2.5)), T((h[0] - 2.8 + (j - 1) * 1.2, top + 5.0))
+        pic.tube([a, b], 1.2, 1.0, KEY)
 
 
-ANIMS = {
-    "idle": [pose(sway=s, head=h) for s, h in ((0, 0), (0.4, 0.3), (0.8, 0.6), (0.4, 0.3))],
-    "walk": [pose(sway=math.sin(k / 8 * math.tau) * 1.2, by=-0.3 * (k % 2), lean=0.5, keys=math.sin(k / 8 * math.tau)) for k in range(8)],
-    "windup": [pose(pan=k / 5, lean=-k * 0.35, head=-k * 0.2) for k in range(6)],
-    "lunge": [pose(pan=1.2, lean=0.5), pose(pan=1.6, lean=2.5, bx=2), pose(pan=2.0, lean=3.5, bx=3, ring=1.0), pose(pan=2.0, lean=3, bx=3, ring=0.6),
-              pose(pan=1.4, lean=1.5, bx=1), pose()],
-    "hurt": [pose(stiff=1.0, bx=-3, lean=-2, smile=0.0), pose(stiff=0.5, bx=-2, lean=-1), pose(stiff=0.1, bx=-1)],
-    "death": [pose(stiff=1.0, lean=-2, smile=0.0), pose(fold=0.15, smile=0.0), pose(fold=0.3, smile=0.0), pose(fold=0.5, smile=0.0, keys=1),
-              pose(fold=0.7, smile=0.0, keys=2), pose(fold=0.9, smile=0.0, keys=3), pose(fold=1.0, smile=0.0, keys=3), pose(fold=1.0, smile=0.0, keys=3)],
-    "rest": [pose(by=1, head=1.5), pose(by=1, head=1.7), pose(by=1, head=1.9), pose(by=1, head=1.7)],
-    "scratch": [pose(head=-1.5), pose(head=1.5), pose(head=-1.5), pose()],
-    "stretch": [pose(), pose(pan=0.5), pose(pan=0.8, lean=-1), pose()],
-}
+def _torso(ctx):
+    pic, L, T = ctx["pic"], ctx["L"], ctx["T"]
+    hip, neck = L["hip"], L["neck"]
+    pic.tube([T((hip[0], hip[1] - 2)), T(neck)], 5.0, 5.6, DRESS, bias=0.0)
+    # Starched white collar.
+    pic.tube([T((neck[0] - 1.5, neck[1] + 0.5)), T((neck[0] + 2.0, neck[1] + 0.8))], 2.2, 2.2, APRON)
+
+
+def _head(ctx):
+    pic, L, T, p, s = ctx["pic"], ctx["L"], ctx["T"], ctx["p"], ctx["spec"]
+    h, r = L["head"], s["head_r"]
+    n0, n1 = T(L["neck"]), T((h[0] - 0.3, h[1] + r * 0.6))
+    pic.tube([n0, n1], 2.4, 2.4, SKIN)
+    # The bonnet behind and over the head, a frill round the face.
+    b = T((h[0] - r * 0.35, h[1] - r * 0.15))
+    pic.blob(b[0], b[1], r * 1.05, r * 1.1, APRON, bias=0.1)
+    c = T((h[0] + r * 0.25, h[1] + r * 0.15))
+    pic.blob(c[0], c[1], r * 0.75, r * 0.95, SKIN, bias=0.15, sep=True)
+    pic.line(T((h[0] - r * 0.25, h[1] - r * 0.95)), T((h[0] - r * 0.55, h[1] + r * 0.9)), APRON.r[1])
+    # Eyes always shut, a small fixed smile.
+    for dx in (0.25, 0.75):
+        e = T((h[0] + r * dx, h[1] - r * 0.05))
+        pic.px(e[0], e[1], SHUT)
+        pic.px(e[0] + 1, e[1] + 0.5, SHUT)
+    m0, m1 = T((h[0] + r * 0.4, h[1] + r * 0.55)), T((h[0] + r * 0.8, h[1] + r * 0.5))
+    pic.line(m0, m1, LIP)
+
+
+def _pan(ctx):
+    """A long brass warming pan: a wooden handle and a round lidded pan."""
+    pic, J, T, p = ctx["pic"], ctx["J"], ctx["T"], ctx["p"]
+    g = J["hand_n"]
+    a = math.radians(p["swing"]) - T.angle
+    ux, uy = math.cos(a), math.sin(a)
+    end = (g[0] + ux * 15, g[1] + uy * 15)
+    pic.tube([(g[0] - ux * 3, g[1] - uy * 3), end], 1.5, 1.5, WOOD)
+    c = (end[0] + ux * 4.0, end[1] + uy * 4.0)
+    pic.blob(c[0], c[1], 4.2, 4.2, BRASS, bias=0.1)
+    pic.blob(c[0] - 0.8, c[1] - 0.8, 2.0, 2.0, BRASS, sep=False, lo=3)
+    if p.get("ring"):
+        for k in range(10):
+            ang = k / 10 * math.tau
+            d = 6 + p["ring"] * 3
+            pic.glow(c[0] + math.cos(ang) * d, c[1] + math.sin(ang) * d * 0.5, P.H("fff4c0") if k % 2 else BRASS.r[3])
+
+
+def _foot(ctx, ft, near):
+    pass
+
+
+SPEC = dict(leg=13.0, torso_len=11.0, head_r=4.2, arm=12.5, arm_w=2.0, leg_w=2.0, head_fwd=1.2, head_up=2.0, stride=2.0, shadow=9, sh_x=0.8,
+            sh_y=2.0, skin=SKIN, arm_mat=DRESS, leg_mat=DRESS, hand_mat=SKIN, torso=_torso, head_draw=_head, foot=_foot, over_legs=_skirt,
+            near_gear=_pan, fall_dir=-1, lie=3.0, arm_swing=0.3)
+
+
+def _pool(p):
+    """Folded down into a pool of black skirts, the keys spilled out."""
+    pic = P.Pic()
+    k = p["pool"]
+    cx = 47
+    pic.shadow(cx, 13, alpha=55)
+    pic.blob(cx, G - 2.5 - (1 - k) * 4, 11 + k * 1.5, 3.0 + (1 - k) * 4, DRESS, bias=0.1)
+    pic.blob(cx + 3, G - 4.5 - (1 - k) * 6, 4, 2.0 + (1 - k), APRON, sep=True)
+    pic.blob(cx - 4, G - 5.0 - (1 - k) * 6, 3.0, 2.4, APRON, sep=True)
+    for j in range(3):
+        x = cx + 12 + j * 3 + k * j * 2
+        pic.tube([(x, G - 1), (x + 2, G - 1.5)], 1.2, 1.0, KEY)
+    pic.blob(cx + 9, G - 1.2, 1.3, 1.2, KEY)
+    pic.blob(cx - 13, G - 3, 4.2, 3.5, BRASS)
+    pic.tube([(cx - 9, G - 2.5), (cx - 1, G - 2)], 1.4, 1.4, WOOD)
+    return pic.finish()
+
+
+def _anims():
+    a = B.standard_anims()
+    for row, frames in a.items():
+        for k, f in enumerate(frames):
+            f["t"] = k / len(frames)
+            f["swing"] = -66
+            f["hand"] = (6.0, 8.0)
+            f["far_hand"] = (1.0, 8.5)
+    # She glides: no bob, only the hem sweeps.
+    for f in a["walk"]:
+        f["by"] = 0.0
+        f["walk"] = 0.6
+    a["windup"] = [dict(f, swing=-66 - k * 24, hand=(4 - k * 1.0, 6 - k * 2.8), far_hand=(4 - k * 0.8, 6 - k * 2.6), lean=-k * 0.4) for k, f in enumerate(a["windup"])]
+    slam = [(-160, (2, -9), 0), (-40, (8, -2), 0), (25, (10, 6), 1.0), (30, (10, 7), 0.6), (5, (7, 7), 0.2), (-50, (5, 7), 0)]
+    a["lunge"] = [dict(f, swing=sw, hand=h, far_hand=(h[0] - 1, h[1] + 0.5), ring=rg, lean=2 if rg else 0.5) for f, (sw, h, rg) in zip(a["lunge"], slam)]
+    a["hurt"] = [dict(f, lean=-1.0, bx=-1.5 + k * 0.5, mouth=0) for k, f in enumerate(a["hurt"])]
+    death = [dict(a["death"][0], lean=-1), dict(a["death"][1], fall=0, crouch=2), dict(a["death"][2], fall=0, crouch=5, lean=1)]
+    death += [B.pose(pool=v) for v in (0.0, 0.4, 0.8, 1.0, 1.0)]
+    a["death"] = death
+    a["rest"] = [dict(f, sit=0.0, eye=0.0) for f in a["rest"]]
+    return a
+
+
+ANIMS = _anims()
 
 
 def draw(p):
-    cv = K.Canvas()
-    G = K.GROUND
-    cx = 42 + p["bx"]
-    fold = p["fold"]
-    cv.shadow(cx + 2, 12 + fold * 6, alpha=65)
-    lean = p["lean"] - p["stiff"] * 1.5
-    tall = 40 * (1 - fold * 0.75)
-    waist = (cx + lean * 0.4, G - tall * 0.5)
-    sh = (cx + 1 + lean, G - tall * 0.78 + p["by"])
-    head = (sh[0] + 2 + p["head"] * 0.3, sh[1] - 6 + fold * 2)
-    sway = p["sway"]
-    # The warming pan: a long dark handle and a round lidded brass pan.
-    pan = p["pan"]
-    if fold < 0.4:
-        # 0: held upright before her; 1: raised back over her head; 2: slammed
-        # down in front.
-        if pan <= 1:
-            grip = (K.lerp(sh[0] + 6, sh[0] + 1, pan), K.lerp(sh[1] + 9, sh[1] - 4, pan))
-            ang = math.radians(K.lerp(-80, -160, pan))
-        else:
-            t = pan - 1
-            grip = (K.lerp(sh[0] + 1, sh[0] + 9, t), K.lerp(sh[1] - 4, sh[1] + 7, t))
-            ang = math.radians(K.lerp(-160, 55, t))
-        end = (grip[0] + math.cos(ang) * 18, grip[1] + math.sin(ang) * 18)
-        tail = (grip[0] - math.cos(ang) * 3, grip[1] - math.sin(ang) * 3)
-        cv.paint(capsule(tail[0], tail[1], end[0], end[1], 0.9, 0.9), WOOD)
-        cv.paint(ellipse(end[0] + math.cos(ang) * 4, end[1] + math.sin(ang) * 4, 5, 5), BRASS)
-        cv.paint(ellipse(end[0] + math.cos(ang) * 4 - 1, end[1] + math.sin(ang) * 4 - 1, 2.8, 2.8), [BRASS[0], BRASS[0], BRASS[1], BRASS[1], BRASS[2]])
-        for k in range(5):
-            a = k / 5 * math.tau
-            cv.put(end[0] + math.cos(ang) * 4 + math.cos(a) * 2.5, end[1] + math.sin(ang) * 4 + math.sin(a) * 2.5, BRASS[3])
-        if p["ring"]:
-            c0 = (end[0] + math.cos(ang) * 4, end[1] + math.sin(ang) * 4)
-            for k in range(3):
-                r = 7 + k * 3 + p["ring"] * 2
-                for j in range(-4, 5):
-                    a = -math.pi / 2 + j * 0.3
-                    cv.put(c0[0] + math.cos(a) * r, c0[1] + math.sin(a) * r * 0.5, C("fff4c0")[:3] + (200 - k * 50,), glow=True)
-    # The dress: a narrow bodice and a long skirt sweeping the floor.
-    hem_w = 11 + fold * 6
-    skirt_pts = [(waist[0] - 5, waist[1]), (waist[0] + 5, waist[1])]
-    for k in range(9):
-        t = k / 8
-        x = K.lerp(cx + hem_w + sway, cx - hem_w - 2 + sway, t)
-        skirt_pts.append((x, G - 1 + (1 if k % 2 else 0)))
-    skirt = polygon(skirt_pts, nx=-0.2)
-    bod = union(capsule(waist[0], waist[1], sh[0], sh[1] + 2, 4, 4.5), ellipse(sh[0], sh[1] + 1, 5.5, 3))
-    cv.paint(union(skirt, bod), DRESS, bands=(0.85, 0.55, 0.15, -0.35))
-    cv.body = cv.layer >= 0
-    for k, dx in enumerate((-6, -2, 3)):
-        cv.line((waist[0] + dx * 0.4, waist[1] + 2), (cx + dx * 1.5 + sway, G - 2), DRESS[3] if k != 1 else DRESS[2])
-    # The apron, starched white, with its bib and ties.
-    apron = polygon([(waist[0] - 3, waist[1]), (waist[0] + 5, waist[1]), (cx + 8 + sway, G - 4), (cx - 2 + sway, G - 4)], nx=-0.1)
-    cv.paint(apron, APRON, bands=(0.85, 0.5, 0.1, -0.4))
-    cv.paint(polygon([(sh[0] - 1, sh[1] + 3), (sh[0] + 4, sh[1] + 3), (waist[0] + 4, waist[1]), (waist[0] - 1, waist[1])]), APRON)
-    cv.line((waist[0] - 5, waist[1]), (waist[0] + 5, waist[1]), APRON[2])
-    # The ring of keys at her waist.
-    kr = (waist[0] - 4, waist[1] + 3)
-    if fold < 0.5:
-        cv.paint(ellipse(kr[0], kr[1], 2, 2), IRON)
-        cv.flat(ellipse(kr[0], kr[1], 1, 1)[0], DRESS[2])
-        for k in range(3):
-            a = math.radians(70 + k * 25 + p["keys"] * 15)
-            cv.line((kr[0], kr[1] + 1), (kr[0] + math.cos(a) * 5, kr[1] + math.sin(a) * 5), IRON[1])
-    else:
-        for k in range(int(p["keys"])):
-            x = cx - 12 + k * 9
-            cv.paint(ellipse(x, G - 1, 1.5, 1), IRON)
-            cv.line((x + 1, G - 1), (x + 5, G - 2), IRON[1])
-    # Her long thin arms: the far one stiff at her side, the near on the pan.
-    if fold < 0.5:
-        far_h = (sh[0] - 2, sh[1] + 13)
-        cv.paint(capsule(sh[0] - 3, sh[1] + 1, far_h[0], far_h[1], 1.6, 1.3), DRESS)
-        cv.paint(ellipse(far_h[0], far_h[1] + 1, 1.3, 1.6), SKIN)
-        if pan > 0.05 or True:
-            grip_hand = grip
-            el = K.ik((sh[0] + 2, sh[1] + 1), grip_hand, 7, 7, 1 if grip_hand[1] > sh[1] else -1)
-            cv.paint(union(capsule(sh[0] + 2, sh[1] + 1, el[0], el[1], 1.7, 1.5), capsule(el[0], el[1], grip_hand[0], grip_hand[1], 1.5, 1.3)), DRESS, seam=DRESS[4], only=cv.body)
-            cv.paint(ellipse(grip_hand[0], grip_hand[1], 1.4, 1.4), SKIN)
-            cv.put(grip_hand[0] + 1.5, grip_hand[1] + 1, SKIN[2])
-    # The head: a long pale face, closed eyes, a fixed small smile, bonnet.
-    hd = union(ellipse(head[0], head[1], 3.6, 4.8), ellipse(head[0] + 1.5, head[1] + 2, 2.4, 2.6))
-    cv.paint(hd, SKIN)
-    cv.paint(polygon([(head[0] - 5, head[1] + 2), (head[0] - 4.5, head[1] - 4), (head[0] - 1, head[1] - 6.5), (head[0] + 4, head[1] - 5.5),
-                      (head[0] + 5, head[1] - 3), (head[0] + 1, head[1] - 3), (head[0] - 2, head[1] - 1), (head[0] - 2.5, head[1] + 4)], nx=-0.3, ny=-0.5), APRON)
-    cv.line((head[0] - 4, head[1] + 3), (head[0] + 2, head[1] + 6), APRON[2])
-    for dx in (1.0, 3.2):
-        cv.line((head[0] + dx - 0.8, head[1] - 0.3), (head[0] + dx + 0.8, head[1] - 0.3), SKIN[4])
-    if p["smile"] > 0.5:
-        cv.line((head[0] + 1.5, head[1] + 3.2), (head[0] + 3.8, head[1] + 2.8), LIPS)
-        cv.put(head[0] + 1.2, head[1] + 2.8, LIPS)
-    else:
-        cv.flat(ellipse(head[0] + 2.8, head[1] + 3.2, 1, 1.2)[0], C("2a0a10"))
-    cv.outline(OUT)
-    return cv.image()
+    if "pool" in p:
+        return _pool(p)
+    return B.draw(SPEC, p)

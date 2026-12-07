@@ -153,6 +153,8 @@ def draw(p):
         for k in range(5):
             x = sh[0] + 6 + v * 30 + (k % 3) * 3
             y = sh[1] - 10 + k * 3 + v * k * 0.8
+            if x + 4 >= K.F:
+                continue            # already out of the frame
             cv.paint(polygon([(x - 3, y - 0.8), (x + 2, y), (x - 3, y + 0.8)]), THORN)
             cv.put(x - 4, y, THORN[3])
     cv.outline(OUT)

@@ -676,10 +676,10 @@ SCORP_ANIMS = {
     "lunge": [scorp_pose(strike=0.5, claw=1.0, bx=1), scorp_pose(strike=1.0, claw=0.8, bx=3, pinch=1.0), scorp_pose(strike=1.0, claw=0.6, bx=3, pinch=1.0),
               scorp_pose(strike=0.6, claw=0.4, bx=2), scorp_pose(strike=0.2, claw=0.2, bx=1), scorp_pose()],
     "hurt": [scorp_pose(bx=-3, curl=-0.3, eye="shut", claw=0.5), scorp_pose(bx=-4, by=1, curl=-0.2, eye="shut"), scorp_pose(bx=-1)],
-    "death": [scorp_pose(bx=-2, eye="shut", curl=-0.2), scorp_pose(bx=-3, by=1, droop=0.25, eye="shut"), scorp_pose(bx=-3, by=2, droop=0.5, eye="shut", shadow=1.1),
-              scorp_pose(bx=-3, by=3, droop=0.75, eye="dead", shadow=1.1), scorp_pose(bx=-3, by=3, droop=1.0, eye="dead", shadow=1.2),
-              scorp_pose(bx=-3, by=3, droop=1.0, eye="dead", shadow=1.2), scorp_pose(bx=-3, by=3, droop=1.0, eye="dead", shadow=1.2),
-              scorp_pose(bx=-3, by=3, droop=1.0, eye="dead", shadow=1.2)],
+    "death": [scorp_pose(bx=-2, eye="shut", curl=-0.2), scorp_pose(bx=-3, by=1, droop=0.25, eye="shut"), scorp_pose(bx=-2, by=2, droop=0.5, eye="shut", shadow=1.1),
+              scorp_pose(bx=-1, by=3, droop=0.75, eye="dead", shadow=1.1), scorp_pose(bx=0, by=3, droop=1.0, eye="dead", shadow=1.2),
+              scorp_pose(bx=0, by=3, droop=1.0, eye="dead", shadow=1.2), scorp_pose(bx=0, by=3, droop=1.0, eye="dead", shadow=1.2),
+              scorp_pose(bx=0, by=3, droop=1.0, eye="dead", shadow=1.2)],
     "rest": [scorp_pose(by=2, droop=0.3, sway=0.0), scorp_pose(by=2, droop=0.3, sway=0.3), scorp_pose(by=2, droop=0.3, sway=0.6, eye="shut"),
              scorp_pose(by=2, droop=0.3, sway=0.3, eye="shut")],
     "scratch": [scorp_pose(pinch=1.0, claw=0.3), scorp_pose(pinch=0.0, claw=0.4), scorp_pose(pinch=1.0, claw=0.3), scorp_pose(pinch=0.0, claw=0.2)],
@@ -1059,12 +1059,23 @@ def path_of(name):
     return os.path.join(OUT, name + ".png")
 
 
+def _hand_drawn():
+    """Names now drawn in tools/monsters/ (left alone here)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import monsters as M
+    return set(M.NAMES)
+
+
 def main(only=None):
+    skip = _hand_drawn()
     for name, (draw, spec, anims) in ALL().items():
-        if only and name not in only:
+        if only and name not in only or name in skip:
             continue
         sheet(draw, spec, anims).save(path_of(name))
-    print("predators drawn:", ", ".join(n for n in NAMES if not only or n in only))
+    import monster_restyle
+    mine = [n for n in NAMES if (not only or n in only) and n not in skip]
+    monster_restyle.main([n for n in mine if n in monster_restyle.MONSTERS])
+    print("predators drawn:", ", ".join(mine))
 
 
 if __name__ == "__main__":

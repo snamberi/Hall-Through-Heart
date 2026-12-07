@@ -1,139 +1,103 @@
 """The magma slime: a heavy blob of molten rock under a skin of cooling
 crust that breaks into dark plates, the orange melt glowing in the cracks
-between them and dripping from its lip. It squashes and stretches as it
-hops; it swells, opens a glowing maw and spits a gob of lava; struck, its
-plates jolt apart and the glow flares; it dies slumping into a puddle that
-cools to black stone with a few last embers.
+between them and dripping from its lip. Two white-hot slits for eyes. It
+hops, squashing and stretching so the cracks open and close; it swells,
+the cracks blazing, and spits a gob of lava; struck, it flares; it dies
+slumping into a puddle that cools to black stone with a few last embers.
+Seen as the world is (slime_body.py).
 """
 import math
 
 import numpy as np
 
-import monster_kit as K
-from monster_kit import C, ramp, ellipse, polygon
+import monster_paint as P
+from monsters import slime_body as S
 
 SIZE = 96
-CRUST = ramp("6a5a56", "4e4240", "38302e", "262020", "181414")
-MELT = ramp("fff0a0", "ffc040", "ff8020", "d04010", "8a2008")
-OUT = C("120a08")
+MELT = P.ramp("ffd060", "f07a20", "b03a18")
+CRUST = P.ramp("6a5050", "3e2e32", "221a20")
+STONE = P.ramp("5a5054", "3a3438", "221e24")
+HOT = P.H("fff4c0")
+EMBER = P.H("ffa030")
+RED = P.H("e8501c")
+
+# The plates: seeds on the unit dome, so the crust moves with the body.
+SEEDS = [(-0.7, -0.1), (-0.3, -0.55), (0.15, -0.7), (0.6, -0.35), (-0.55, 0.45), (-0.05, 0.05), (0.45, 0.3), (0.85, 0.2), (0.0, 0.7),
+         (-0.95, 0.5), (0.3, -0.2)]
 
 
-def pose(**kw):
-    p = dict(bx=0.0, sx=1.0, sy=1.0, air=0.0, mouth=0.0, glow=0.5, split=0.0, melt=0.0, cool=0.0, gob=0.0, drip=0.0)
-    p.update(kw)
-    return p
+def _inside(pic, b, p):
+    cv = pic.cv
+    cx, cy, rx, ry = b["cx"], b["cy"], b["rx"], b["ry"]
+    u = (cv.XX - cx - b["lean"] * 0.4) / rx
+    v = (cv.YY - cy) / ry
+    d = np.stack([(u - sx) ** 2 + (v - sy) ** 2 for sx, sy in SEEDS])
+    d.sort(axis=0)
+    gap = np.sqrt(d[1]) - np.sqrt(d[0])
+    # Cracks widen as it squashes, swells or flares.
+    width = 0.11 + max(0.0, b["p"]["sq"]) * 0.08 + b["p"]["swell"] * 0.12 + b["p"]["glow"] * 0.04
+    plate = b["mask"] & (gap > width)
+    edge = (u ** 2 + v ** 2) > 0.92
+    plate &= ~(edge & (v > 0.4))
+    tone = np.clip(P.lit_tone(cv, cx, cy, rx, ry, 0.15), 1, 3)
+    pic.lay(plate, tone, CRUST, sep=False)
+    # The melt shows brightest in the widest cracks.
+    hot = b["mask"] & ~plate & (gap < width * 0.35)
+    cv.rgba[hot] = MELT.r[4] if b["p"]["glow"] > 0.5 else MELT.r[3]
+    # A drip of melt from its lip.
+    t = b["p"]["t"]
+    fx = b["front"] - 3
+    for k in range(1 + int(t * 6) % 3):
+        pic.px(fx, b["base"] - 2 + k, MELT.r[3], solid_only=False)
 
 
-ANIMS = {
-    "idle": [pose(sy=1.0, glow=0.4), pose(sx=1.03, sy=0.97, glow=0.55, drip=0.3), pose(sx=1.06, sy=0.94, glow=0.7, drip=0.6), pose(sx=1.03, sy=0.97, glow=0.55, drip=0.9)],
-    "walk": [pose(sx=1.15, sy=0.82), pose(sx=0.9, sy=1.15, air=0.3, bx=2), pose(sx=0.88, sy=1.18, air=0.8, bx=5), pose(sx=0.95, sy=1.08, air=1.0, bx=8),
-             pose(sx=1.0, sy=1.0, air=0.7, bx=10), pose(sx=1.05, sy=0.95, air=0.3, bx=12), pose(sx=1.2, sy=0.78, bx=13), pose(sx=1.08, sy=0.92, bx=13)],
-    "windup": [pose(sx=1.0 + k * 0.04, sy=1.0 + k * 0.05, glow=0.5 + k * 0.12, mouth=k * 0.15, bx=-k * 0.3) for k in (0, 1, 2, 3, 3.6, 4)],
-    "lunge": [pose(sx=0.9, sy=1.12, mouth=1.0, glow=1.0, gob=0.2), pose(sx=1.15, sy=0.86, mouth=1.0, glow=1.0, gob=0.6, bx=-2),
-              pose(sx=1.1, sy=0.9, mouth=0.6, glow=0.8, gob=1.0, bx=-2), pose(sx=1.04, sy=0.96, mouth=0.3, glow=0.6, bx=-1), pose(glow=0.5), pose()],
-    "hurt": [pose(split=1.0, glow=1.0, sx=1.1, sy=0.9, bx=-2), pose(split=0.5, glow=0.8, bx=-2), pose(split=0.1, glow=0.6, bx=-1)],
-    "death": [pose(split=1.0, glow=1.0, sx=1.1, sy=0.9), pose(split=1.2, glow=0.9, melt=0.25, sx=1.25, sy=0.75), pose(split=1.4, glow=0.8, melt=0.5, sx=1.4, sy=0.55),
-              pose(glow=0.6, melt=0.75, sx=1.55, sy=0.4), pose(glow=0.45, melt=1.0, sx=1.65, sy=0.3, cool=0.25), pose(glow=0.3, melt=1.0, sx=1.65, sy=0.3, cool=0.55),
-              pose(glow=0.15, melt=1.0, sx=1.65, sy=0.3, cool=0.8), pose(glow=0.05, melt=1.0, sx=1.65, sy=0.3, cool=1.0)],
-    "rest": [pose(sx=1.15, sy=0.8, glow=0.3), pose(sx=1.16, sy=0.79, glow=0.35), pose(sx=1.17, sy=0.78, glow=0.4), pose(sx=1.16, sy=0.79, glow=0.35)],
-    "scratch": [pose(sx=1.05, sy=0.95, drip=0.5), pose(sx=0.97, sy=1.03), pose(sx=1.05, sy=0.95, drip=0.9), pose()],
-    "stretch": [pose(), pose(sx=0.85, sy=1.25, glow=0.7), pose(sx=0.8, sy=1.32, glow=0.9, mouth=0.5), pose(sx=1.1, sy=0.9)],
-}
+def _face(pic, b, p):
+    cx, cy, rx, ry, lean = b["cx"], b["cy"], b["rx"], b["ry"], b["lean"]
+    ex, ey = cx + rx * 0.35 + lean * 0.6, cy - ry * 0.1
+    for dx in (0, 4):
+        if p["eye"] > 0.5:
+            for ox in (-1, 0, 1, 2):
+                pic.glow(ex + dx + ox, ey - 1, CRUST.r[0])
+                pic.glow(ex + dx + ox, ey + 1, CRUST.r[0])
+            pic.glow(ex + dx - 1, ey, CRUST.r[0])
+            pic.glow(ex + dx + 2, ey, CRUST.r[0])
+            pic.glow(ex + dx, ey, HOT)
+            pic.glow(ex + dx + 1, ey, HOT)
+        else:
+            pic.px(ex + dx, ey + 1, EMBER)
+            pic.px(ex + dx + 1, ey + 1, EMBER)
+    if p["mouth"] > 0.2:
+        mx, my = ex + 0.5, ey + 3.5
+        for k in range(int(1 + p["mouth"] * 2)):
+            pic.line((mx + k * 0.3, my + k), (mx + 3 - k * 0.3, my + k), EMBER if k == 0 else HOT)
 
-# Seeds of the crust's plates over the blob (in units of its radius): each
-# pixel belongs to the nearest, and the melt shows where two meet.
-SEEDS = [(-0.6, -0.4), (-0.1, -0.65), (0.45, -0.45), (0.8, 0.0), (-0.85, 0.15), (-0.35, 0.1), (0.2, -0.05),
-         (0.55, 0.45), (-0.55, 0.6), (0.0, 0.55), (0.95, 0.5), (-0.95, -0.35)]
 
-# (Older layout kept for reference.) Where the crust's plates sit on the blob (in units of its radius), each
-# a rough polygon; between them the melt shows through.
-PLATES = [
-    [(-0.85, -0.05), (-0.55, -0.55), (-0.18, -0.62), (-0.25, -0.15), (-0.6, 0.15)],
-    [(-0.12, -0.68), (0.32, -0.7), (0.5, -0.32), (0.1, -0.2)],
-    [(0.56, -0.28), (0.82, -0.18), (0.9, 0.2), (0.55, 0.25), (0.4, -0.05)],
-    [(-0.5, 0.25), (-0.15, -0.05), (0.32, 0.02), (0.38, 0.4), (-0.05, 0.6), (-0.45, 0.55)],
-    [(-0.95, 0.25), (-0.65, 0.3), (-0.55, 0.65), (-0.88, 0.55)],
-    [(0.5, 0.35), (0.85, 0.32), (0.75, 0.62), (0.45, 0.6)],
-]
+def _shot(pic, x, y, k):
+    for dx in range(-3, 4):
+        for dy in range(-3, 4):
+            d = math.hypot(dx, dy)
+            if d <= 2.6:
+                pic.glow(x + dx, y + dy, HOT if d < 1.1 else MELT.r[3] if d < 2.0 else RED)
+    pic.glow(x - 1, y - 1, CRUST.r[1])
+    for j in range(4):
+        pic.glow(x - 4 - j * 2, y + j * 0.5 + (j % 2), EMBER if j % 2 else RED)
+
+
+def _puddle(pic, b, p):
+    cx, base = b["cx"], b["base"]
+    cv = pic.cv
+    m = b["mask"]
+    tone = np.clip(P.lit_tone(cv, cx, base - 2, b["rx"], 3, 0.1), 1, 3)
+    pic.lay(m, tone, STONE, sep=False)
+    for k, dx in enumerate((-6, -2, 3, 7)):
+        if (k + int(p["t"] * 4)) % 3:
+            pic.px(cx + dx, base - 2 - (k % 2), EMBER)
+    pic.px(cx + 1, base - 3, RED)
+
+
+SPEC = dict(mat=MELT, r=10.0, inside=_inside, face=_face, shot=_shot, puddle=_puddle)
+ANIMS = S.anims()
 
 
 def draw(p):
-    cv = K.Canvas()
-    G = K.GROUND
-    cx = 46 + p["bx"]
-    rx = 14 * p["sx"]
-    ry = 12 * p["sy"]
-    lift = p["air"] * 10
-    cy = G - ry - lift + 1
-    cv.shadow(cx, (rx + 2) * (1 - p["air"] * 0.3), alpha=int(75 - p["air"] * 25))
-    glow = p["glow"]
-    # The melt: a glowing body, brightest at its heart.
-    blob = ellipse(cx, cy, rx, ry)
-    inside = blob[0]
-    d = np.sqrt(((K.XX - cx) / rx) ** 2 + ((K.YY - cy) / ry) ** 2)
-    heat = np.clip(1.0 - d + glow * 0.5, 0, 1)
-    tone = np.select([heat > 0.85, heat > 0.6, heat > 0.35, heat > 0.15], [0, 1, 2, 3], 4)
-    for k in range(5):
-        cv.flat(inside & (tone == k), MELT[k], glow=True)
-    cv.body = inside.copy()
-    # The crust: plates over the whole blob, the melt glowing only in the
-    # cracks between them, which widen when it is struck or melting.
-    cool = p["cool"]
-    split = p["split"]
-    if p["melt"] < 1.0:
-        ux = (K.XX - cx) / rx
-        uy = (K.YY - cy) / ry
-        dists = np.stack([np.hypot(ux - sx, uy - sy) for sx, sy in SEEDS])
-        part = np.sort(dists, axis=0)
-        width = 0.07 + split * 0.09 + p["melt"] * 0.25 + (1 - np.clip(d, 0, 1)) * 0.02
-        crust = inside & ((part[1] - part[0]) > width) & (d < 0.97 - p["melt"] * 0.4)
-        nz = np.sqrt(np.clip(1 - d * d, 0, 1))
-        lit = ux * K.LIGHT[0] + uy * K.LIGHT[1] + nz * K.LIGHT[2]
-        which = np.argmin(dists, axis=0)
-        jitter = (which * 37 % 5) * 0.05 - 0.1
-        lit = lit + jitter
-        tone = np.select([lit > 0.8, lit > 0.5, lit > 0.15, lit > -0.25], [0, 1, 2, 3], 4)
-        for k in range(5):
-            m = crust & (tone == k)
-            cv.rgba[m] = CRUST[k]
-            cv.glow[m] = False
-        # Plates lift a little at their edges: a lit lip along each crack.
-        lip = crust & ~np.roll(crust, 1, axis=0)
-        cv.rgba[lip & (uy < 0.3)] = CRUST[0]
-    if cool > 0:
-        # Cooling to stone: the melt dulls from the edge inwards.
-        stone = inside & (d > 1.0 - cool * 1.1)
-        cv.rgba[stone] = CRUST[2]
-        cv.glow[stone] = False
-    # The maw opening, deep and white-hot.
-    if p["mouth"] > 0.1:
-        m = ellipse(cx + rx * 0.55, cy + ry * 0.1, 2.5 + p["mouth"] * 1.5, 1 + p["mouth"] * 2.2)[0]
-        cv.flat(m & inside, MELT[0], glow=True)
-        cv.flat(ellipse(cx + rx * 0.55, cy + ry * 0.1, 1.2 + p["mouth"], 0.5 + p["mouth"])[0] & inside, C("ffffff"), glow=True)
-    # Eyes: two slits of brighter melt in the crust.
-    if p["melt"] < 0.5 and cool == 0:
-        for dx in (0.25, 0.5):
-            ex, ey = cx + rx * dx, cy - ry * 0.25
-            cv.line((ex - 1, ey), (ex + 1, ey - 0.5), MELT[0], glow=True)
-    # A drip running from the lip.
-    if p["drip"] > 0:
-        x = cx - rx * 0.3
-        y0 = cy + ry * 0.7
-        for k in range(int(2 + p["drip"] * 4)):
-            cv.put(x, y0 + k, MELT[1 if k < 3 else 2], glow=True)
-    # The spat gob flying ahead.
-    if p["gob"] > 0:
-        gx = cx + rx + 4 + p["gob"] * 18
-        gy = cy - 2 - math.sin(p["gob"] * math.pi) * 6
-        g = ellipse(gx, gy, 3.2, 2.8)[0]
-        cv.flat(g, MELT[1], glow=True)
-        cv.flat(ellipse(gx - 0.8, gy - 0.8, 1.4, 1.2)[0], MELT[0], glow=True)
-        for k in range(4):
-            cv.put(gx - 4 - k * 2, gy + (k % 2), MELT[2 + (k > 1)], glow=True)
-    # Embers rising off it.
-    if glow > 0.6 and cool < 0.5:
-        for k in range(3):
-            cv.put(cx - 6 + k * 6, cy - ry - 3 - (k * 3 + int(glow * 4)) % 6, MELT[1], glow=True)
-    cv.outline(OUT)
-    cv.halo(MELT[2], alpha=int(70 * glow), reach=1)
-    return cv.image()
+    return S.draw(SPEC, p)

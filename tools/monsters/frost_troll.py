@@ -41,7 +41,7 @@ def _lumber():
 ANIMS = {
     "idle": [pose(), pose(by=0.6, breath=1), pose(by=1, head=0.5), pose(by=0.6)],
     "walk": _lumber(),
-    "windup": [pose(club=k / 5, lean=-k * 0.6, mouth=0.3 + k * 0.12) for k in range(6)],
+    "windup": [pose(club=k / 5 * 0.7, lean=-k * 0.6, mouth=0.3 + k * 0.12) for k in range(6)],
     "lunge": [pose(club=1.0, smash=0.3, mouth=1.0), pose(smash=0.7, lean=4, bx=2, mouth=1.0), pose(smash=1.0, lean=6, bx=3, shards=0.5, mouth=0.8),
               pose(smash=1.0, lean=6, bx=3, shards=1.0, mouth=0.6), pose(smash=0.5, lean=3, bx=2), pose(lean=2)],
     "hurt": [pose(sway=1.0, bx=-3, lean=-2, mouth=1.0, eye=0.0), pose(sway=0.5, bx=-2, lean=-1, mouth=0.6), pose(sway=0.1, bx=-1)],
@@ -49,7 +49,7 @@ ANIMS = {
               pose(fall=0.9, eye=0.0), pose(fall=1.0, eye=0.0), pose(fall=1.0, eye=0.0)],
     "rest": [pose(by=3, lean=4, head=2, eye=0.3) for _ in range(4)],
     "scratch": [pose(head=1.5, mouth=0.6), pose(head=-1), pose(head=1.5, mouth=0.6), pose()],
-    "stretch": [pose(), pose(club=0.5, mouth=0.8), pose(club=0.8, lean=-1.5, mouth=1.0), pose()],
+    "stretch": [pose(), pose(club=0.5, mouth=0.8), pose(club=0.65, lean=-1.5, mouth=1.0), pose()],
 }
 
 
