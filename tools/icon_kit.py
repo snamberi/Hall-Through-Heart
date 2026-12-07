@@ -24,6 +24,9 @@ from PIL import Image, ImageDraw
 
 SIZE = 32
 OUTLINE = (26, 20, 32)
+# One dark coloured outline all round reads cleaner at 32 px than a lit
+# upper-left edge in the material's deep tone (tried, too rough).
+LIT_OUTLINE = False
 BUDGET = 16  # opaque colours in one item picture (docs/STYLE_GUIDE.md, section 6)
 MID = 31  # the diagonal x + y = 31 runs from the lower left to the upper right
 
@@ -57,7 +60,7 @@ def _old_ramp(base, spread=1.0, floor=True):
     ]
 
 
-def ramp(base, spread=1.15, floor=True):
+def ramp(base, spread=0.92, floor=True):
     """Five tones from one colour: highlight, light, base, shade, deep.
     Lights lean toward warm yellow and grow paler; shadows lean toward cool
     blue-violet and grow richer, as in the reference pack's painted light."""
@@ -92,12 +95,13 @@ def ramp(base, spread=1.15, floor=True):
 
 
 def _volume(pixels, x0, x1, y0, y1):
-    """Tones for a part lit as a rounded form: each pixel's height rises
-    with its distance from the part's edge (a dome that flattens a few
-    pixels in), its slope faces the light from the upper left or turns
-    away from it. Gives a highlight, a core shadow and a lighter rim of
-    reflected light on the shadow side. None for thin parts."""
-    from collections import deque
+    """Tones for a part lit as a rounded form from the upper left, in a few
+    clean clusters: a light side, the base, a shadow side, one small
+    highlight spot and a deep core only where the form turns fully away.
+    Each pixel's height rises with its distance from the part's edge (a
+    dome that flattens a few pixels in); lone pixels take the tone round
+    them, so the shading reads as shapes, not noise. None for thin parts."""
+    from collections import deque, Counter
     dist = {}
     q = deque()
     for (x, y) in pixels:
@@ -114,29 +118,38 @@ def _volume(pixels, x0, x1, y0, y1):
     dmax = max(dist.values())
     if dmax < 2:
         return None
-    r = min(dmax, 5) + 0.5
+    r = min(dmax, 6) + 1.0
 
     def h(p):
-        d = dist.get(p, 0)
-        return math.sqrt(min(d / r, 1.0))
+        return math.sqrt(min(dist.get(p, 0) / r, 1.0))
     w, ht = max(x1 - x0, 1), max(y1 - y0, 1)
     lx, ly, lz = -0.6, -0.6, 0.53
-    out = {}
+    light = {}
     for (x, y) in pixels:
-        nx = (h((x - 1, y)) - h((x + 1, y))) * 1.6
-        ny = (h((x, y - 1)) - h((x, y + 1))) * 1.6
-        nz = 1.0
-        k = math.sqrt(nx * nx + ny * ny + nz * nz)
-        i = (nx * lx + ny * ly + nz * lz) / k
-        # a broad top still darkens a little toward the lower right
-        i -= 0.16 * ((x - x0) / w + (y - y0) / ht - 1.0)
-        tone = 0 if i > 0.86 else 1 if i > 0.64 else 2 if i > 0.44 else 3 if i > 0.22 else 4
-        out[(x, y)] = tone
-    # reflected light: the outermost pixel on the shadow side lifts one step
-    if dmax >= 3:
-        for p, t in out.items():
-            if t == 4 and dist[p] == 1:
-                out[p] = 3
+        # slope over two pixels each way: smoother than one
+        nx = (h((x - 1, y)) + h((x - 2, y)) - h((x + 1, y)) - h((x + 2, y))) * 0.8
+        ny = (h((x, y - 1)) + h((x, y - 2)) - h((x, y + 1)) - h((x, y + 2))) * 0.8
+        k = math.sqrt(nx * nx + ny * ny + 1.0)
+        i = (nx * lx + ny * ly + lz) / k
+        i -= 0.2 * ((x - x0) / w + (y - y0) / ht - 1.0)
+        light[(x, y)] = i
+    # mostly light, base and shade; the deep tone only along the edge that
+    # turns fully away from the light
+    out = {p: (1 if i > 0.6 else 2 if i > 0.3 else 3 if (i > 0.05 or dist[p] > 1) else 4) for p, i in light.items()}
+    # lone pixels and one-pixel slivers take the tone most of their
+    # neighbours have
+    for _ in range(2):
+        changed = {}
+        for (x, y), t in out.items():
+            ns = [out[n] for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)) if n in out]
+            if len(ns) >= 3 and ns.count(t) <= 1:
+                changed[(x, y)] = Counter(ns).most_common(1)[0][0]
+        out.update(changed)
+    # one small highlight where the light falls fullest, away from the edge
+    inner = sorted((p for p in out if dist[p] >= 2 and out[p] == 1), key=lambda p: -light[p])
+    spot = max(1, min(4, len(pixels) // 40))
+    for p in inner[:spot]:
+        out[p] = 0
     return out
 
 
@@ -385,7 +398,7 @@ class Icon:
                     # The side facing the light (the shape lies to the right
                     # of or below this pixel) is edged in the material's own
                     # deep tone; the shadow side keeps the dark edge.
-                    lit = all(p[0] > x or p[1] > y for p in touching)
+                    lit = LIT_OUTLINE and all(p[0] > x or p[1] > y for p in touching)
                     if lit:
                         out = min((self.lit_edge(*p, colours[p]) for p in touching), key=_lum)
                     else:
