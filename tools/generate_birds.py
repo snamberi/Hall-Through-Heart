@@ -12,11 +12,11 @@ Frames move the parts by whole pixels, nothing is stretched or turned:
 pecking at rest, a head-bobbing walk with legs stepping in turn, a crouch
 with wings lifting, a flapping leap, a flinch with a loose feather, a fall
 onto its side, sitting puffed up, scratching the ground and a wing
-stretch, then walking away seen from behind. Every bird faces right; the
-game mirrors it.
+stretch. Every bird faces right; the game mirrors it. Painted by
+tools/birds_own.py.
 
 Writes assets/sprites/enemies/<name>.png with the rows of
-tools/generate_beasts.py (EnemyAnimator.ROWS, the pets' rows, the back).
+tools/generate_beasts.py (EnemyAnimator.ROWS, then the pets' rows).
 
 Run from the repository root:  python3 tools/generate_birds.py
 """
@@ -375,15 +375,20 @@ def draw_back(spec, p):
 
 
 def sheet(spec):
-    out = Image.new("RGBA", (8 * F, (len(ROWS) + len(BACK_ROWS)) * F), (0, 0, 0, 0))
+    # Painted by tools/birds_own.py (own code, reference-pack look); the
+    # species and poses above stay the source of every frame. Nine rows: the
+    # game shows creatures from the side only, so no back view.
+    import animals_own
+    import birds_own
+    out = Image.new("RGBA", (8 * F, len(ROWS) * F), (0, 0, 0, 0))
+    cells, frames = [], []
     for row, (name, count) in enumerate(ROWS):
-        frames = ANIMS[name]
+        poses = ANIMS[name]
         for col in range(count):
-            out.paste(draw(spec, frames[col % len(frames)]), (col * F, row * F))
-    for k, (name, count) in enumerate(BACK_ROWS):
-        frames = ANIMS[name]
-        for col in range(count):
-            out.paste(draw_back(spec, frames[col % len(frames)]), (col * F, (len(ROWS) + k) * F))
+            cells.append((col * F, row * F))
+            frames.append(birds_own.draw(spec, poses[col % len(poses)]))
+    for at, img in zip(cells, animals_own.reduce_sheet(frames)):
+        out.paste(img, at)
     return out
 
 
