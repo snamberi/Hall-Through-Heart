@@ -391,8 +391,11 @@ def vines(cv, x0, x1, y0, y1, seed, count=4):
 
 
 def ground_shadow(cv, x0, x1, alpha=70):
+    """The soft shadow a building throws on the ground, and a darker,
+    tighter contact shadow along its foot."""
     m = ell(cv, (x0 + x1) / 2 + 6, GROUND - 1, (x1 - x0) / 2 + 14, 8) & (cv.rgba[..., 3] == 0)
     cv.rgba[m] = (0, 0, 0, alpha)
+    cv.contact_row = cv.foot
 
 
 def round_tower(cv, cx, r, height, mat, roof_mat, seed, cone=40, flag=True):

@@ -684,16 +684,25 @@ BACK_ROWS = [("idle", 4), ("walk", 8)]
 
 
 def sheet(spec):
+    # Painted by tools/animals_own.py (own code, reference-pack look); the
+    # species and poses above stay the source of every frame.
+    import animals_own
+    draw, draw_back = animals_own.draw, animals_own.draw_back
     out = Image.new("RGBA", (8 * F, (len(ROWS) + len(BACK_ROWS)) * F), (0, 0, 0, 0))
+    cells, frames = [], []
     for row, (name, count) in enumerate(ROWS):
-        frames = ANIMS[name]
+        poses = ANIMS[name]
         for col in range(count):
-            out.paste(draw(spec, frames[col % len(frames)]), (col * F, row * F))
+            cells.append((col * F, row * F))
+            frames.append(draw(spec, poses[col % len(poses)]))
     # Rows 9 and 10: walking away (EnemyAnimator.BACK_ROWS).
     for k, (name, count) in enumerate(BACK_ROWS):
-        frames = ANIMS[name]
+        poses = ANIMS[name]
         for col in range(count):
-            out.paste(draw_back(spec, frames[col % len(frames)]), (col * F, (len(ROWS) + k) * F))
+            cells.append((col * F, (len(ROWS) + k) * F))
+            frames.append(draw_back(spec, poses[col % len(poses)]))
+    for at, img in zip(cells, animals_own.reduce_sheet(frames)):
+        out.paste(img, at)
     return out
 
 

@@ -128,14 +128,21 @@ class Canvas:
                 self.count += 1
                 self.layer[y, x] = self.count
 
-    def shadow(self, cx, half, ry=3.0, alpha=70):
-        for y in range(int(self.foot - ry), int(self.foot + ry) + 1):
-            if not 0 <= y < self.h:
-                continue
-            w = half * math.sqrt(max(0.0, 1 - ((y - self.foot) / ry) ** 2))
-            for x in range(int(cx - w), int(cx + w) + 1):
-                if 0 <= x < self.w and self.rgba[y, x, 3] == 0:
-                    self.rgba[y, x] = (0, 0, 0, alpha)
+    def shadow(self, cx, half, ry=3.0, alpha=70, contact=True):
+        """A soft shadow on the ground round the foot, and (contact) a
+        darker, narrower one right where the thing meets the ground."""
+        def disc(h, r_y, a, x0):
+            cy = self.foot
+            for y in range(int(cy - r_y), int(cy + r_y) + 1):
+                if not 0 <= y < self.h:
+                    continue
+                w = h * math.sqrt(max(0.0, 1 - ((y - cy) / r_y) ** 2))
+                for x in range(int(x0 - w), int(x0 + w) + 1):
+                    if 0 <= x < self.w and self.rgba[y, x, 3] < a:
+                        self.rgba[y, x] = (0, 0, 0, a)
+        disc(half, ry, alpha, cx)
+        if contact:
+            disc(half * 0.6, max(1.5, ry * 0.5), min(150, alpha + 45), cx + 1)
 
     def outline(self):
         """One pixel round the silhouette, each in the material's own darkest
@@ -165,7 +172,35 @@ class Canvas:
         self.rgba[ring] = colour[ring]
 
     def image(self):
-        return Image.fromarray(self.rgba, "RGBA")
+        rgba = self.rgba
+        row = getattr(self, "contact_row", None)
+        if row is not None:
+            rgba = contact_shadow(rgba, row)
+        return Image.fromarray(rgba, "RGBA")
+
+
+def contact_shadow(rgba, row, depth=3, strength=(140, 105)):
+    """A darker, tight shadow right under where a building meets the
+    ground: two rows under the lowest solid pixel of each column near `row`,
+    reaching one pixel past either end."""
+    out = rgba.copy()
+    h, w = rgba.shape[:2]
+    solid = rgba[..., 3] >= 200
+    feet = {}
+    for x in range(w):
+        col = np.nonzero(solid[max(0, row - depth):row + 1, x])[0]
+        if len(col):
+            feet[x] = max(0, row - depth) + int(col[-1])
+    for x in list(feet):
+        for nx in (x - 1, x + 1):
+            if 0 <= nx < w and nx not in feet:
+                feet[nx] = feet[x] - 1
+    for x, y in feet.items():
+        for k, a in enumerate(strength):
+            yy = y + 1 + k
+            if yy < h and out[yy, x, 3] < a:
+                out[yy, x] = (0, 0, 0, a)
+    return out
 
 
 def _tone(lit):
