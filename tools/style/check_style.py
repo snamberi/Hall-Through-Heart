@@ -6,8 +6,9 @@
     python3 tools/style/check_style.py SHEET.png --frame 64x96 --budget 16
 
 Per frame it reports:
-  outline   the share of silhouette-edge pixels that are not INK (0c0a10);
-            foliage and effects are exempt (their kinds say so)
+  outline   the share of silhouette-edge pixels that break the outline rule:
+            not darker than the material inside, or near-black round a light
+            material (docs/STYLE_GUIDE.md, section 5)
   colours   opaque colours used, against the kind's budget
   noise     lone pixels unlike all eight neighbours (speckle, the "mess")
   clipped   solid pixels on the frame's sides or top (cut off)
@@ -22,7 +23,7 @@ import sys
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from palette import INK, rgb  # noqa: E402
+from palette import INK, rgb  # noqa: E402,F401
 
 # kind: (frame w, frame h, colour budget, outline required, ground row or None)
 # Kinds that must be at most one 44 px tile wide (docs/STYLE_GUIDE.md, section 2).
@@ -54,7 +55,7 @@ def check(frame, budget, need_outline, ground, one_tile=False):
     w, h = frame.size
     solid = lambda x, y: 0 <= x < w and 0 <= y < h and px[x, y][3] >= 200
     colours, edge, edge_off, noise, clipped, foot = set(), 0, 0, 0, 0, None
-    ink = rgb(INK)
+    lum = lambda c: 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
     for y in range(h):
         for x in range(w):
             p = px[x, y]
@@ -71,8 +72,16 @@ def check(frame, budget, need_outline, ground, one_tile=False):
                 foot = y
             if any(not solid(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
                 edge += 1
-                if p[:3] != ink:
-                    edge_off += 1
+                # The outline should be a darker tone of the material just
+                # inside it, never black round a light material (guide 5).
+                inner = [px[x + dx, y + dy][:3] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                         if solid(x + dx, y + dy) and solid(x + 2 * dx, y + 2 * dy)]
+                if inner:
+                    li = max(lum(c) for c in inner)
+                    if lum(p) > li * 0.92 + 4:
+                        edge_off += 1          # not darker than inside: no outline
+                    elif lum(p) < 26 and li > 70:
+                        edge_off += 1          # black round a light material
             near = [px[x + dx, y + dy][:3] for dx in (-1, 0, 1) for dy in (-1, 0, 1)
                     if (dx or dy) and solid(x + dx, y + dy)]
             if len(near) == 8 and all(abs(sum(n) - sum(p[:3])) > 60 for n in near):

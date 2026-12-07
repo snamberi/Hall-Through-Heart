@@ -3611,9 +3611,10 @@ def write_flora_sheets():
     import small_flora_topdown
     bushes_topdown.main()
     small_flora_topdown.main()
-    # Trees, bushes and the first flowers as the user's reference draws them.
-    import trees_reference
-    trees_reference.main([])
+    # Trees, bushes and the first flowers, drawn by tools/trees_own.py in the
+    # reference pack's look (.claude/skills/hth-dimraeth-reference).
+    import trees_own
+    trees_own.main([])
 
 
 def write_decor_sheet():

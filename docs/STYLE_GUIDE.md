@@ -86,17 +86,22 @@ it is never noise.
 
 ## 5. Outline
 
-* **One ink: `#0c0a10`.** Every actor, prop, building, item and icon has a
-  1 px outline in ink around its silhouette.
-* Inside the silhouette there is no ink: parts that overlap are separated
-  by the darker material's deep tone (a sleeve over a body, a roof over a
-  wall). Group the outline around overlapping parts instead of outlining
-  each.
-* Exceptions: ground tiles, effects, glows and the UI's inner fills have
-  no outline. Trees and plants use ink too (the season shader leaves
-  near-black pixels alone and drops them in bare winter crowns).
-* Light sides may soften the outline to the material's deep tone for a few
-  pixels; the dark side never does.
+* **Coloured, 1 px, never black** (the reference pack,
+  `.claude/skills/hth-dimraeth-reference`). Each part's silhouette is edged
+  in a darkened deep tone of **its own material**: leaves in their darkest
+  green, bark and wood in dark brown, stone in dark grey-violet, skin in
+  dark umber, cloth in its own darkest shade. Near-black (`#0c0a10`, the
+  palette's INK) only edges materials that are themselves near-black.
+* One pixel, once: never an old outline plus a new one.
+* Inside the silhouette, overlapping parts are separated by the darker
+  material's deep tone (a sleeve over a body, a roof over a wall); group the
+  outline around overlapping parts instead of outlining each.
+* Ground tiles, ground cover, effects, glows and the UI's inner fills have
+  no outline.
+* Lit edges against open air may fall back to the material's deep tone; the
+  shadow side keeps its darkest edge.
+* Older sprites edged in black are migrated to this rule family by family
+  (the checker reports them as `black-edge`).
 
 ## 6. Colour
 
@@ -144,7 +149,7 @@ it is never noise.
 | Kind | Rules beyond the above | Owning tool |
 | --- | --- | --- |
 | Ground | 12 variants per terrain (6 plain, 6 with one feature); quiet midtone; 4-7 colours; features rare. | `tools/generate_ground.py`, `tools/ground_v2.py` |
-| Trees, bushes | The user's reference (`tools/reference/trees.png`): round, chunky leaf clusters with bright tops, a dark ink outline, grass at the foot; 4 sway frames moving the whole crown. | `tools/trees_reference.py` (last step of `generate_flora.write_flora_sheets()` and `generate_trees.main()`) |
+| Trees, bushes | Crowns of overlapping leaf clusters lit on their upper left, thin blue-green hollows, the crown's underside in shade, earthy greens, coloured outlines, thick trunks with roots; 4 sway frames moving the whole crown (`hth-dimraeth-reference`). | `tools/trees_own.py` (last step of `generate_flora.write_flora_sheets()` and `generate_trees.main()`) |
 | Houses, structures | Front wall square to the camera, roof slopes seen from above, eave shadow on the wall, door and windows readable over a quiet roof. | `tools/houses_topdown.py`, `tools/generate_structures.py` |
 | Actors | Silhouette first; eyes 1-2 px, hands and held items legible; ground line on the frame's row 72 (row 88 in 128 frames). | `tools/monsters/`, `tools/generate_animals.py`, `tools/generate_people.py`, `tools/generate_mounts.py` |
 | Items | Centred, filling 26-30 of 32 px; the brightest pixels on a blade's working edge; one item, no background. | `tools/generate_item_icons.py`, `tools/item_icons/` |

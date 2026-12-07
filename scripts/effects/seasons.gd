@@ -44,15 +44,15 @@ const BARE := 7
 ## Tall sheet index -> [tone boundaries (luma), canopy line (share of the
 ## picture's height), modes for spring, summer, autumn, winter].
 ## (Autumn oak, cherry and red maple: measured from their redrawn pictures,
-## tools/trees_reference.py; the crown ends at the canopy line.)
+## tools/trees_own.py; the crown ends at the canopy line.)
 const SPECIES := {
 	Flora.Tall.OAK: [Vector4(0.404, 0.532, 0.655, 0.787), 1.0, [SPRING, KEEP, AUTUMN, BARE], true],
 	Flora.Tall.OAK_2: [Vector4(0.404, 0.532, 0.655, 0.787), 1.0, [SPRING, KEEP, AUTUMN, BARE], true],
 	Flora.Tall.BROAD_OAK: [Vector4(0.404, 0.532, 0.655, 0.787), 1.0, [SPRING, KEEP, AUTUMN, BARE], true],
 	Flora.Tall.TALL_OAK: [Vector4(0.404, 0.532, 0.655, 0.787), 1.0, [SPRING, KEEP, AUTUMN, BARE], true],
-	Flora.Tall.AUTUMN_OAK: [Vector4(0.302, 0.37, 0.543, 0.691), 0.75, [SPRING, SUMMER, KEEP, BARE]],
-	Flora.Tall.RED_MAPLE: [Vector4(0.211, 0.254, 0.382, 0.445), 0.74, [SPRING, SUMMER, KEEP, BARE]],
-	Flora.Tall.CHERRY: [Vector4(0.369, 0.487, 0.598, 0.755), 0.76, [KEEP, SUMMER, ORANGE, BARE]],
+	Flora.Tall.AUTUMN_OAK: [Vector4(0.174, 0.264, 0.565, 0.718), 0.635, [SPRING, SUMMER, KEEP, BARE]],
+	Flora.Tall.RED_MAPLE: [Vector4(0.139, 0.182, 0.384, 0.524), 0.604, [SPRING, SUMMER, KEEP, BARE]],
+	Flora.Tall.CHERRY: [Vector4(0.249, 0.391, 0.709, 0.855), 0.625, [KEEP, SUMMER, ORANGE, BARE]],
 	Flora.Tall.BUSH: [Vector4(0.404, 0.532, 0.655, 0.787), 1.0, [SPRING, KEEP, RUST, BARE], true],
 	Flora.Tall.BERRY_BUSH: [Vector4(0.404, 0.532, 0.655, 0.787), 1.0, [SPRING, KEEP, RUST, BARE], true],
 	# The grand broadleaves: painted in the summer greens; only green pixels
