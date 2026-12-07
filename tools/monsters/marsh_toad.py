@@ -1,140 +1,146 @@
-"""The marsh toad: a squat, warty toad the green-brown of bog water, a
-pale speckled belly, big golden eyes with a dark bar of a pupil, and a
-wide mouth. It sits on folded hind legs, its throat pulsing; it hops in
-long bounds, crouches, swells its throat and springs mouth agape; struck,
-it squashes flat; it dies rolled on its back, legs splayed.
+"""The marsh toad: a big squat warty toad the green-brown of bog water, a
+pale speckled belly, big golden eyes with a dark bar of a pupil set high
+on its head, and a wide mouth. It sits on folded hind legs, its throat
+pulsing; it hops in long bounds; it crouches, swells its throat and springs
+mouth agape; struck, it squashes flat; it dies rolled on its back, legs
+splayed. Seen as the world is, from the side and a little above.
 """
 import math
 
-import monster_kit as K
-from monster_kit import C, ramp, ellipse, capsule, polygon, union
+import monster_paint as P
 
 SIZE = 96
-SKIN = ramp("b2a868", "8a8044", "665e30", "454020", "2c2914")
-FAR = K.darker(SKIN, 0.74)
-BELLY = ramp("f0e8bc", "d8cc98", "b4a676", "8a7e58", "625a40")
-WART = ramp("c8b878", "a49458", "7e7040", "5a5030", "3c3420")
-EYE = ramp("ffe070", "f0c040", "c89020", "8a6018", "5a3e10")
-PUPIL = C("1a1408")
-MOUTH = C("4a1a1e")
-TONGUE = ramp("f0889a", "d8687a", "b04a5a", "7e3040", "521e2a")
-OUT = C("141a0c")
+G = P.GROUND
+SKIN = P.ramp("948c52", "62602e", "363618")
+BELLY = P.ramp("f0e8c0", "d0c49a", "9a8e6a")
+WART = P.H("c8c47a")
+WART2 = P.H("4e5a2c")
+EYE = P.H("f0c040")
+PUPIL = P.H("1a1408")
+MOUTH = P.H("2a2014")
+TONGUE = P.H("d0605a")
 
 
 def pose(**kw):
-    p = dict(bx=0.0, by=0.0, crouch=0.0, air=0.0, stretch=0.0, throat=0.0, mouth=0.0, squash=0.0, flip=0.0, eye=1.0, shadow=1.0, tongue=0.0)
+    p = dict(bx=0.0, by=0.0, t=0.0, tilt=0.0, stretch=0.0, throat=0.0, mouth=0.0, eye=1.0, squash=0.0, back=0.0, crouch=0.0, tongue=0.0)
     p.update(kw)
     return p
 
 
+def _hop(n):
+    out = []
+    for k in range(n):
+        f = k / n
+        air = math.sin(f * math.pi) if f < 1 else 0
+        out.append(pose(t=f, bx=-4 + f * 8, by=-air * 7, tilt=(0.5 - f) * 0.6 * (1 if air > 0.1 else 0), stretch=air * (1.0 if f < 0.5 else 0.4),
+                        crouch=(0.6 if k in (0, n - 1) else 0.0)))
+    return out
+
+
 ANIMS = {
-    "idle": [pose(throat=0.0), pose(throat=0.5), pose(throat=1.0), pose(throat=0.4)],
-    "walk": [pose(crouch=0.5), pose(crouch=0.8, bx=-1), pose(air=0.4, stretch=0.8, bx=2), pose(air=0.9, stretch=1.0, bx=5),
-             pose(air=1.0, stretch=0.7, bx=8), pose(air=0.6, stretch=0.3, bx=10), pose(air=0.1, crouch=0.6, bx=11), pose(crouch=0.4, bx=11)],
-    "windup": [pose(crouch=k / 4, throat=k / 4, bx=-k * 0.4) for k in (0, 1, 2, 3, 3.6, 4)],
-    "lunge": [pose(air=0.5, stretch=1.0, bx=6, mouth=1.0, tongue=0.5), pose(air=0.8, stretch=1.0, bx=12, mouth=1.0, tongue=1.0),
-              pose(air=0.5, stretch=0.6, bx=16, mouth=0.8, tongue=0.6), pose(air=0.1, crouch=0.6, bx=17, mouth=0.4),
-              pose(crouch=0.3, bx=17, mouth=0.1), pose(bx=17)],
-    "hurt": [pose(squash=1.0, eye=0.0, mouth=0.6, bx=-2), pose(squash=0.5, eye=0.0, bx=-2), pose(squash=0.1, bx=-1)],
-    "death": [pose(squash=1.0, eye=0.0, mouth=1.0), pose(air=0.4, flip=0.3, eye=0.0, mouth=0.8), pose(air=0.5, flip=0.7, eye=0.0),
-              pose(flip=1.0, eye=0.0, shadow=1.1), pose(flip=1.0, eye=0.0, shadow=1.1), pose(flip=1.0, eye=0.0, shadow=1.1),
-              pose(flip=1.0, eye=0.0, shadow=1.1), pose(flip=1.0, eye=0.0, shadow=1.1)],
-    "rest": [pose(crouch=0.6, eye=0.3), pose(crouch=0.6, eye=0.3, throat=0.4), pose(crouch=0.6, eye=0.0, throat=0.6), pose(crouch=0.6, eye=0.3)],
-    "scratch": [pose(mouth=0.5, tongue=0.3), pose(), pose(mouth=0.5, tongue=0.3), pose()],
-    "stretch": [pose(), pose(stretch=0.5, mouth=0.4), pose(stretch=0.8, mouth=1.0), pose(stretch=0.2)],
+    "idle": [pose(t=k / 4, throat=[0.2, 0.6, 1.0, 0.5][k], by=[0, -0.2, -0.3, -0.1][k]) for k in range(4)],
+    "walk": _hop(8),
+    "windup": [pose(t=k / 6, crouch=min(1.0, k / 4), throat=k / 5, mouth=0.0, bx=-k * 0.3) for k in range(6)],
+    "lunge": [pose(bx=2, by=-5, tilt=0.4, stretch=1.0, mouth=1.0), pose(bx=6, by=-7, tilt=0.15, stretch=0.9, mouth=1.0, tongue=1.0),
+              pose(bx=9, by=-4, tilt=-0.15, stretch=0.6, mouth=1.0, tongue=0.6), pose(bx=10, by=0, crouch=0.7, mouth=0.5),
+              pose(bx=8, crouch=0.3), pose(bx=4)],
+    "hurt": [pose(squash=1.0, eye=0.0, bx=-2), pose(squash=0.5, eye=0.0, bx=-1), pose(squash=0.1)],
+    "death": [pose(squash=0.8, eye=0.0), pose(by=-3, tilt=-0.6, eye=0.0), pose(by=-4, tilt=-1.4, eye=0.0), pose(back=1.0, eye=0.0, by=-1),
+              pose(back=1.0, eye=0.0), pose(back=1.0, eye=0.0), pose(back=1.0, eye=0.0), pose(back=1.0, eye=0.0)],
+    "rest": [pose(t=k / 4, crouch=0.5, throat=0.3, eye=(0.0 if k in (2, 3) else 1.0)) for k in range(4)],
+    "scratch": [pose(throat=0.8, mouth=0.4), pose(throat=0.3), pose(throat=0.8, mouth=0.4, tongue=0.3), pose()],
+    "stretch": [pose(), pose(stretch=0.4, by=-1), pose(stretch=0.7, by=-2, mouth=0.6), pose(crouch=0.3)],
 }
 
 
 def draw(p):
-    cv = K.Canvas()
-    G = K.GROUND
-    flip = p["flip"]
+    pic = P.Pic()
+    cx = 46 + p["bx"]
     sq = p["squash"]
-    cx = 40 + p["bx"]
-    lift = p["air"] * 12
-    crouch = p["crouch"]
+    cr = p["crouch"]
     st = p["stretch"]
-    cv.shadow(cx + 2, 15 * p["shadow"] * (1 - p["air"] * 0.3), alpha=int(70 - p["air"] * 25))
-    cy = G - 10 - lift + crouch * 2 + sq * 3 + flip * 2
-    hw = 12 + sq * 3 + st * 2
-    hh = 8.5 - sq * 3 - crouch * 0.5 - st * 0.5
-    if flip > 0.5:
-        # Rolled on its back: the pale belly up, legs splayed in the air.
-        belly = ellipse(cx, cy - 2, 12, 7)
-        cv.paint(belly, BELLY)
-        for (sx, sy, ex, ey) in ((-6, -4, -14, -14), (-2, -6, -6, -16), (5, -5, 9, -15), (8, -3, 16, -10)):
-            cv.paint(union(capsule(cx + sx, cy + sy, cx + (sx + ex) / 2, cy + ey + 3, 2.4, 1.8), capsule(cx + (sx + ex) / 2, cy + ey + 3, cx + ex, cy + ey, 1.8, 1.2)), SKIN)
-            for k in (-1, 0, 1):
-                cv.put(cx + ex + k, cy + ey - 1, SKIN[1])
-        cv.paint(ellipse(cx + 10, cy + 1, 5, 4), SKIN)
-        cv.line((cx + 11, cy + 3), (cx + 13, cy + 3), PUPIL)
-        cv.outline(OUT)
-        return cv.image()
-    # Far legs.
-    hip = (cx - 6, cy + 2)
-    if p["air"] > 0.2:
-        foot = (hip[0] - 10 - st * 4, hip[1] + 5)
+    base = G + p["by"]
+    pic.shadow(46 + p["bx"] * 0.6, 11 if p["by"] > -3 else 8, alpha=60)
+    if p["back"]:
+        # Rolled on its back: pale belly up, legs splayed in the air.
+        cy = G - 5
+        for dx, near in ((-6, False), (-3, True)):
+            m = SKIN if near else P.far(SKIN)
+            pic.bone([(cx + dx, cy - 2), (cx + dx - 3, cy - 8), (cx + dx - 7, cy - 7)], [2.6, 2.0, 1.4], m)
+        for dx, near in ((5, False), (7, True)):
+            m = SKIN if near else P.far(SKIN)
+            pic.bone([(cx + dx, cy - 2), (cx + dx + 2, cy - 6), (cx + dx + 4, cy - 6.5)], [1.8, 1.4, 1.0], m)
+        pic.blob(cx, cy, 10.5, 4.8, BELLY, bias=0.2)
+        for dx, dy in ((-4, -1), (-1, -2.5), (2, -1.5), (5, -0.5), (-6, 0.5)):
+            pic.px(cx + dx, cy + dy, BELLY.r[1])
+        pic.blob(cx + 9, cy + 1.5, 4.0, 2.8, SKIN, bias=0.1)
+        pic.line((cx + 10, cy + 3), (cx + 12, cy + 2.5), MOUTH)
+        return pic.finish()
+    # Body shape: a squat dome, flattened when struck, crouched low before a
+    # spring, long and lean in the air.
+    rx = 9.5 * (1 + sq * 0.35 + st * 0.15)
+    ry = 6.0 * (1 - sq * 0.45 - cr * 0.12 - st * 0.1)
+    cy = base - ry - 1.5 + cr * 1.2
+    tilt = p["tilt"]
+    # Far hind leg and far front leg.
+    hip = (cx - 6, cy + 1.5)
+    if st > 0.2:
+        far_hind = [hip, (hip[0] - 6 * st, hip[1] + 3 * st), (hip[0] - 11 * st, hip[1] + 5 * st)]
     else:
-        foot = (hip[0] + 3, G - 1)
-    cv.paint(union(capsule(hip[0] - 1, hip[1] - 1, foot[0] + 4, foot[1] - 3, 3.0, 2.0), capsule(foot[0] + 4, foot[1] - 3, foot[0], foot[1], 2.0, 1.5)), FAR)
-    arm = (cx + 7, cy + 4)
-    hand = (arm[0] + 4 + st * 5, G - 1 if p["air"] < 0.2 else cy + 8)
-    cv.paint(capsule(arm[0], arm[1], hand[0], hand[1], 1.8, 1.4), FAR)
-    # The body: broad and flat, lit from above, its belly pale.
-    body = union(ellipse(cx, cy, hw, hh), ellipse(cx + hw * 0.55, cy - 1.5, 7, hh * 0.8))
-    cv.paint(body, SKIN)
-    cv.body = body[0].copy()
-    cv.paint(ellipse(cx + 2, cy + hh * 0.55, hw * 0.8, hh * 0.45), BELLY, under=False)
-    # Re-draw the back over the belly's top edge so only the lower half shows.
-    cv.paint(ellipse(cx - 0.5, cy - hh * 0.25, hw * 0.95, hh * 0.78), SKIN)
-    # Warts and dark blotches along the back.
-    for k, (dx, dy) in enumerate(((-8, -3), (-4, -6), (0, -6), (4, -5), (-6, 0), (-1, -2), (6, -2), (-10, 1))):
-        x, y = cx + dx * hw / 12, cy + dy * hh / 8.5
-        if k % 3 == 0:
-            cv.paint(ellipse(x, y, 1.6, 1.3), [SKIN[3]] * 5)
+        far_hind = [(hip[0] + 1, hip[1]), (hip[0] + 4, hip[1] + 3), (hip[0] + 1, base - 0.5)]
+    pic.bone(far_hind, [2.8, 2.0, 1.6], P.far(SKIN))
+    pic.bone([(cx + 4, cy + 3), (cx + 6.5, base - 1.5 if st < 0.3 else cy + 6), (cx + 8, base - 0.5 if st < 0.3 else cy + 7.5)], [1.8, 1.4, 1.2],
+             P.far(SKIN))
+    # The body, the pale belly along its underside.
+    bx = cx - tilt * 1.5
+    pic.blob(bx, cy - tilt * 2, rx, ry, SKIN, bias=0.15)
+    pic.blob(bx + 1.5, cy + ry * 0.55, rx * 0.75, ry * 0.4, BELLY, sep=False, lo=1, hi=3)
+    # The throat, swelling.
+    th = p["throat"]
+    if th > 0.1:
+        pic.blob(bx + rx * 0.62, cy + ry * 0.45, 2.0 + th * 1.6, 1.4 + th * 1.4, BELLY, bias=0.2)
+    # Warts.
+    for dx, dy in ((-5, -3), (-2, -4.5), (1, -3), (-6.5, -0.5), (3.5, -2), (-3, -1.5)):
+        x, y = bx + dx * rx / 9.5, cy - tilt * 2 + dy * ry / 6
+        pic.px(x, y, WART)
+        pic.px(x + 1, y + 1, WART2)
+    # Head: the front of the dome, eyes standing up on top.
+    hx, hy = bx + rx * 0.7, cy - ry * 0.45 - tilt * 3
+    for dx, near in ((-1.5, False), (1.5, True)):
+        ex, ey = hx + dx, hy - 1.5
+        m = SKIN if near else P.far(SKIN)
+        pic.blob(ex, ey, 2.2, 2.0, m, bias=0.2)
+        if p["eye"] > 0.5:
+            pic.px(ex, ey - 0.5, EYE)
+            pic.px(ex + 1, ey - 0.5, EYE)
+            pic.px(ex, ey + 0.5, PUPIL)
+            pic.px(ex + 1, ey - 0.5, PUPIL if near else EYE)
         else:
-            cv.put(x, y, WART[0])
-            cv.put(x + 1, y + 1, WART[2])
-    # The throat sac.
-    if p["throat"] > 0.1:
-        cv.paint(ellipse(cx + hw * 0.6, cy + hh * 0.7, 3 + p["throat"] * 3, 2 + p["throat"] * 2.5), BELLY)
-    # The mouth: a long line, opening wide, the tongue lashing out.
-    mx, my = cx + hw * 0.55 + 6, cy + 1
-    if p["mouth"] > 0.1:
-        gap = p["mouth"] * 4
-        cv.paint(polygon([(mx - 9, my), (mx + 1.5, my - 0.5), (mx + 1.5, my + gap), (mx - 6, my + gap * 0.5)]), [MOUTH] * 5)
-        if p["tongue"] > 0:
-            tip = (mx + 2 + p["tongue"] * 18, my + gap * 0.5 + 1)
-            cv.paint(capsule(mx - 2, my + gap * 0.5, tip[0], tip[1], 1.3, 1.6), TONGUE)
-            cv.paint(ellipse(tip[0], tip[1], 2.4, 2), TONGUE)
+            pic.line((ex - 1, ey), (ex + 1, ey), SKIN.r[0])
+    # The wide mouth, agape when it springs.
+    m = p["mouth"]
+    mx0, my = bx + rx * 0.25, cy + ry * 0.05 - tilt * 2
+    pic.line((mx0, my), (bx + rx + 0.5, my - 0.5), MOUTH)
+    if m > 0.3:
+        for k in range(int(1 + m * 2.5)):
+            pic.line((mx0 + 2 + k, my + 1 + k), (bx + rx + 0.5 - k * 0.5, my + k), MOUTH)
+        if p["tongue"]:
+            tip = (bx + rx + 3 + p["tongue"] * 9, my + 1)
+            pic.line((bx + rx - 1, my + 1), tip, TONGUE, False)
+            pic.px(tip[0], tip[1] - 1, TONGUE, False)
+            pic.px(tip[0] + 1, tip[1], TONGUE, False)
+    # Near hind leg folded under, or kicked out behind in a leap.
+    hip = (bx - 5, cy + 2.5)
+    if st > 0.2:
+        leg = [hip, (hip[0] - 5 * st, hip[1] + 3.5 * st), (hip[0] - 10 * st, hip[1] + 5.5 * st)]
+        pic.bone(leg, [3.6, 2.4, 1.8], SKIN)
+        pic.tube([leg[-1], (leg[-1][0] - 3, leg[-1][1] + 1)], 1.8, 1.0, SKIN)
     else:
-        cv.line((mx - 9, my), (mx + 1, my - 0.5), SKIN[4])
-    # The eye: a golden bulge with a dark bar, a lid when shut.
-    ex, ey = cx + hw * 0.45, cy - hh * 0.85
-    cv.paint(ellipse(ex, ey, 3.6, 3.2), SKIN)
-    if p["eye"] > 0.2:
-        cv.paint(ellipse(ex + 0.4, ey - 0.3, 2.6, 2.3), EYE)
-        cv.line((ex - 1, ey - 0.3), (ex + 2, ey - 0.3), PUPIL)
-        cv.put(ex - 0.6, ey - 1.6, C("fff8d8"))
+        pic.blob(hip[0] + 0.5, hip[1] - 0.5, 4.2, 3.4 * (1 - sq * 0.3), SKIN, bias=0.2)
+        pic.tube([(hip[0] + 1, base - 1), (hip[0] + 7, base - 0.8)], 2.0, 1.4, SKIN)
+    # Near front leg.
+    if st > 0.3:
+        pic.bone([(bx + 5, cy + 3), (bx + 8, cy + 5), (bx + 10, cy + 6)], [2.0, 1.6, 1.2], SKIN)
     else:
-        cv.line((ex - 2, ey), (ex + 2.5, ey), SKIN[4])
-    # Near legs: the folded hind leg with its long foot, the front arm.
-    hip = (cx - 5, cy + 3)
-    if p["air"] > 0.2:
-        knee = (hip[0] - 5 - st * 2, hip[1] + 3)
-        foot = (hip[0] - 13 - st * 5, hip[1] + 6)
-    else:
-        knee = (hip[0] + 4 - crouch, hip[1] - 2 - crouch)
-        foot = (hip[0] + 1, G - 1)
-    cv.paint(union(ellipse(hip[0] - 1, hip[1] - 1, 5, 4), capsule(hip[0], hip[1], knee[0], knee[1], 3.4, 2.6), capsule(knee[0], knee[1], foot[0], foot[1], 2.4, 1.8)),
-             SKIN, seam=SKIN[4], only=cv.body)
-    cv.paint(capsule(foot[0], foot[1], foot[0] + 6, foot[1], 1.2, 1.0), SKIN)
-    for k in range(3):
-        cv.put(foot[0] + 6 + k * 0, foot[1] - 1 + k, SKIN[1])
-    arm = (cx + 8, cy + 4)
-    hand = (arm[0] + 3 + st * 5, G - 1 if p["air"] < 0.2 else cy + 9)
-    cv.paint(capsule(arm[0], arm[1], hand[0], hand[1], 2.2, 1.6), SKIN, seam=SKIN[4], only=cv.body)
-    for k in (-1, 0, 1):
-        cv.put(hand[0] + 1 + k, hand[1], SKIN[1])
-    cv.outline(OUT)
-    return cv.image()
+        pic.bone([(bx + 5, cy + 2.5), (bx + 7.5, base - 2.5), (bx + 9.5, base - 0.6)], [2.0, 1.6, 1.2], SKIN)
+    return pic.finish()

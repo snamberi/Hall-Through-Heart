@@ -4,167 +4,176 @@ shaggy white mane running down its back, a heavy brow over small eyes,
 tusks jutting from an underbite, a loincloth of hide, and a club that is a
 single jagged block of ice. It heaves the club over its head and brings it
 down in a burst of ice shards; struck, it grunts and sways; it dies
-toppling forward onto its face, the club shattering.
+toppling forward onto its face, the club shattering. Seen as the world is
+(biped.py), as big as a monster may be: one tile.
 """
 import math
 
-import monster_kit as K
-from monster_kit import C, ramp, ellipse, capsule, polygon, union
+import monster_paint as P
+from monsters import biped as B
 
 SIZE = 128
-S = 1.32
-HIDE = ramp("c4d0dc", "9aaabc", "74869a", "52627a", "364256")
-FAR = K.darker(HIDE, 0.74)
-MANE = ramp("ffffff", "e4eaf0", "c0ccd8", "92a0b0", "687484")
-FROST = ramp("ffffff", "e0f4ff", "b0e0ff", "7ab8e8", "4a88c0")
-ICE = ramp("f0fcff", "c8ecff", "90d0f4", "5aa8dc", "3478b0")
-HIDE_CLOTH = ramp("a88a64", "86684a", "644c34", "463422", "2c2014")
-TUSK = ramp("fffaf0", "ece0c8", "c8b898", "9a8a6c", "6a5e48")
-EYE = C("ffe060")
-OUT = C("10141c")
+G = P.GROUND
+HIDE = P.ramp("a4c0d8", "6a88ac", "3a4868")
+MANE = P.ramp("ffffff", "d4dce8", "94a0b4")
+FROST = P.H("f4fbff")
+LOIN = P.ramp("a08060", "6e5440", "40301e")
+ICE = P.ramp("eefaff", "a8dcf4", "5a9ac8")
+TUSK = P.H("f4f0e0")
+EYE = P.H("bfe8ff")
+SHARD = P.H("dff6ff")
 
 
-def pose(**kw):
-    p = dict(bx=0.0, by=0.0, lean=0.0, step=(0.0, 0.0), club=0.0, smash=0.0, shards=0.0, sway=0.0, fall=0.0, mouth=0.3, eye=1.0, head=0.0, breath=0.0)
-    p.update(kw)
-    return p
+def _behind(ctx):
+    """The mane, running from its crown down its back."""
+    pic, L, T = ctx["pic"], ctx["L"], ctx["T"]
+    h, neck, hip = L["head"], L["neck"], L["hip"]
+    pts = [T((h[0] - 2, h[1] - 3)), T((neck[0] - 4, neck[1] + 1)), T((hip[0] - 4.5, (neck[1] + hip[1]) / 2 + 2))]
+    pic.tube(pts, 6.0, 3.6, MANE, bias=0.2)
+    for k in range(3):
+        q = P.lerp2(pts[1], pts[2], 0.3 + k * 0.3)
+        pic.px(q[0] - 3, q[1], MANE.r[3], False)
 
 
-def _lumber():
-    out = []
-    for i in range(8):
-        a = i / 8 * math.tau
-        out.append(pose(by=-max(0, math.sin(a)) * 1.6, lean=2 + math.sin(a) * 0.8, step=(math.sin(a) * 6, max(0, math.cos(a)) * 3), head=math.sin(a) * 0.6, breath=(i % 4 == 0)))
-    return out
+def _torso(ctx):
+    pic, L, T = ctx["pic"], ctx["L"], ctx["T"]
+    hip, neck = L["hip"], L["neck"]
+    # A stooped back and a hanging pot belly.
+    chest = T(((hip[0] + neck[0]) / 2 + 0.5, (hip[1] + neck[1]) / 2 - 2))
+    pic.tube([T(hip), T(neck)], 9.0, 9.5, HIDE, bias=0.1)
+    belly = T((hip[0] + 3.5, hip[1] - 4))
+    pic.blob(belly[0], belly[1], 5.0, 5.2, HIDE, bias=0.15, sep=False)
+    pic.line((belly[0] + 1, belly[1] + 1), (belly[0] + 2, belly[1] + 2), HIDE.r[1])
+    # The loincloth.
+    h = T(hip)
+    pic.poly([(h[0] - 5, h[1] - 1.5), (h[0] + 6, h[1] - 1.5), (h[0] + 5, h[1] + 4), (h[0] + 1, h[1] + 3), (h[0] - 1, h[1] + 5), (h[0] - 5, h[1] + 3)],
+             LOIN, bias=0.1)
+    pic.line((h[0] - 5, h[1] - 1), (h[0] + 6, h[1] - 1), LOIN.r[0])
+    _ = chest
 
 
-ANIMS = {
-    "idle": [pose(), pose(by=0.6, breath=1), pose(by=1, head=0.5), pose(by=0.6)],
-    "walk": _lumber(),
-    "windup": [pose(club=k / 5 * 0.7, lean=-k * 0.6, mouth=0.3 + k * 0.12) for k in range(6)],
-    "lunge": [pose(club=1.0, smash=0.3, mouth=1.0), pose(smash=0.7, lean=4, bx=2, mouth=1.0), pose(smash=1.0, lean=6, bx=3, shards=0.5, mouth=0.8),
-              pose(smash=1.0, lean=6, bx=3, shards=1.0, mouth=0.6), pose(smash=0.5, lean=3, bx=2), pose(lean=2)],
-    "hurt": [pose(sway=1.0, bx=-3, lean=-2, mouth=1.0, eye=0.0), pose(sway=0.5, bx=-2, lean=-1, mouth=0.6), pose(sway=0.1, bx=-1)],
-    "death": [pose(sway=1.0, lean=-2, mouth=1.0, eye=0.0), pose(lean=2, mouth=0.8, eye=0.0), pose(fall=0.2, eye=0.0), pose(fall=0.4, eye=0.0), pose(fall=0.65, eye=0.0),
-              pose(fall=0.9, eye=0.0), pose(fall=1.0, eye=0.0), pose(fall=1.0, eye=0.0)],
-    "rest": [pose(by=3, lean=4, head=2, eye=0.3) for _ in range(4)],
-    "scratch": [pose(head=1.5, mouth=0.6), pose(head=-1), pose(head=1.5, mouth=0.6), pose()],
-    "stretch": [pose(), pose(club=0.5, mouth=0.8), pose(club=0.65, lean=-1.5, mouth=1.0), pose()],
-}
+def _head(ctx):
+    pic, L, T, p = ctx["pic"], ctx["L"], ctx["T"], ctx["p"]
+    h = T(L["head"])
+    # A low heavy head thrust forward, a heavy brow, an underbite with tusks.
+    pic.blob(h[0], h[1], 4.6, 4.2, HIDE, bias=0.2)
+    pic.blob(h[0] + 2.8, h[1] + 2.4, 3.0, 2.2, HIDE, sep=False, lo=2)
+    pic.tube([(h[0] - 2, h[1] - 2.2), (h[0] + 4.5, h[1] - 1.4)], 2.4, 2.0, HIDE, sep=False, lo=3)
+    pic.blob(h[0] + 4.8, h[1] + 0.6, 1.4, 1.2, HIDE, sep=False, lo=2)
+    if p["eye"] > 0.5:
+        pic.glow(h[0] + 2.4, h[1] - 0.6, EYE)
+    else:
+        pic.line((h[0] + 1.8, h[1] - 0.6), (h[0] + 3.2, h[1] - 0.6), HIDE.r[0])
+    m = p["mouth"]
+    pic.line((h[0] + 1.5, h[1] + 3.2 + m), (h[0] + 5, h[1] + 3.0 + m), HIDE.r[0])
+    pic.px(h[0] + 2.5, h[1] + 2.2 + m, TUSK)
+    pic.px(h[0] + 2.5, h[1] + 1.4 + m, TUSK)
+    pic.px(h[0] + 4.5, h[1] + 2.2 + m, TUSK)
+    # Small pointed ear, frost on its crown.
+    pic.poly([(h[0] - 3, h[1] - 0.5), (h[0] - 6, h[1] - 2.5), (h[0] - 2.5, h[1] + 1.5)], HIDE)
+    pic.px(h[0] - 1, h[1] - 4, FROST)
+    pic.px(h[0] + 1, h[1] - 4.3, FROST)
 
 
-def _club(cv, grip, ang, tones=ICE):
-    """A long, rough slab of ice, narrow at the grip and widening, its
-    edges broken into jagged teeth."""
-    length = 30
-    end = (grip[0] + math.cos(ang) * length, grip[1] + math.sin(ang) * length)
-    px, py = -math.sin(ang), math.cos(ang)
-    left, right = [], []
-    for k in range(9):
-        t = k / 8
-        w = 1.6 + t * 3.8 + (1.2 if k % 2 else 0) * (t > 0.3)
-        x, y = grip[0] + (end[0] - grip[0]) * t, grip[1] + (end[1] - grip[1]) * t
-        left.append((x + px * w, y + py * w))
-        right.append((x - px * (w - (0.8 if k % 2 else 0)), y - py * (w - (0.8 if k % 2 else 0))))
-    tip = (end[0] + math.cos(ang) * 3, end[1] + math.sin(ang) * 3)
-    cv.paint(polygon(left + [tip] + right[::-1], nx=-0.4, ny=-0.4), tones, bands=(0.8, 0.45, 0.05, -0.4))
-    cv.line(grip, (K.lerp(grip[0], end[0], 0.8), K.lerp(grip[1], end[1], 0.8)), tones[0])
-    for t in (0.45, 0.7, 0.9):
-        x, y = grip[0] + (end[0] - grip[0]) * t, grip[1] + (end[1] - grip[1]) * t
-        cv.line((x + px * 3, y + py * 3), (x - px * 1, y - py * 1), tones[3])
-    return end
+def _club(ctx):
+    """The club: a long jagged block of ice gripped in its near hand."""
+    pic, J, T, p = ctx["pic"], ctx["J"], ctx["T"], ctx["p"]
+    if p.get("shatter"):
+        return
+    hd = J["hand_n"]
+    ang = math.radians(p.get("swing", 60) - math.degrees(T.angle))
+    d = (math.cos(ang), math.sin(ang))
+    nrm = (-d[1], d[0])
+    grip = (hd[0] - d[0] * 2, hd[1] - d[1] * 2)
+    pic.tube([grip, (hd[0] + d[0] * 2, hd[1] + d[1] * 2)], 2.0, 2.0, ICE.__class__(ICE.r, ICE.out) if False else ICE)
+    a = (hd[0] + d[0] * 2, hd[1] + d[1] * 2)
+    b = (hd[0] + d[0] * 15, hd[1] + d[1] * 15)
+    pts = [(a[0] + nrm[0] * 1.5, a[1] + nrm[1] * 1.5), (P.lerp(a[0], b[0], 0.5) + nrm[0] * 3.2, P.lerp(a[1], b[1], 0.5) + nrm[1] * 3.2),
+           (b[0] + nrm[0] * 3.6, b[1] + nrm[1] * 3.6), (b[0] + d[0] * 1.5, b[1] + d[1] * 1.5), (b[0] - nrm[0] * 3.0, b[1] - nrm[1] * 3.0),
+           (P.lerp(a[0], b[0], 0.6) - nrm[0] * 2.2, P.lerp(a[1], b[1], 0.6) - nrm[1] * 2.2), (a[0] - nrm[0] * 1.5, a[1] - nrm[1] * 1.5)]
+    pic.poly(pts, ICE, bias=0.3)
+    pic.line(P.lerp2(a, b, 0.3), P.lerp2(a, b, 0.9), ICE.r[4])
+
+
+def _fists(ctx, near):
+    pic, J = ctx["pic"], ctx["J"]
+    hd = J["hand_n"] if near else J["hand_f"]
+    m = HIDE if near else P.far(HIDE)
+    pic.blob(hd[0], hd[1], 2.6, 2.4, m, bias=0.2)
+    pic.px(hd[0] - 0.5, hd[1] - 2, FROST)
+    pic.px(hd[0] + 1, hd[1] - 2, FROST)
+
+
+def _near_gear_back(ctx):
+    _fists(ctx, False)
+    # Frost on the shoulders.
+    pic, J = ctx["pic"], ctx["J"]
+    s = J["sh_n"]
+    pic.blob(s[0], s[1] - 0.5, 4.0, 3.2, HIDE, bias=0.25)
+    for k in range(3):
+        pic.px(s[0] - 2 + k * 1.6, s[1] - 3.2 + (k % 2) * 0.6, FROST)
+
+
+def _near_gear(ctx):
+    _fists(ctx, True)
+    _club(ctx)
+    p = ctx["p"]
+    if p.get("burst"):
+        pic, J = ctx["pic"], ctx["J"]
+        x0 = J["hand_n"][0] + 10
+        k = p["burst"]
+        for j in range(9):
+            a = math.radians(190 + j * 20)
+            r = 3 + k * 10
+            pic.glow(x0 + math.cos(a) * r, G - 2 + math.sin(a) * r * 0.6, SHARD if j % 2 else ICE.r[3])
+    if p.get("shatter"):
+        pic, J = ctx["pic"], ctx["J"]
+        x0 = J["hand_n"][0]
+        for j in range(8):
+            pic.glow(x0 + 2 + j * 2.2, G - 1 - (j % 3), SHARD if j % 2 else ICE.r[2])
+
+
+def _foot(ctx, ft, near):
+    pic = ctx["pic"]
+    m = HIDE if near else P.far(HIDE)
+    pic.tube([ft, (ft[0] + 4, ft[1] - 0.3)], 3.2, 2.2, m)
+
+
+SPEC = dict(leg=13.0, torso_len=15.0, head_r=4.2, arm=21.0, arm_w=3.8, leg_w=5.0, head_fwd=4.0, head_up=-1.5, stride=2.6, shadow=15, sh_x=2.0,
+            sh_y=2.5, skin=HIDE, hand_mat=HIDE, arm_mat=HIDE, leg_mat=HIDE, torso=_torso, head_draw=_head, foot=_foot, behind=_behind,
+            near_gear_back=_near_gear_back, near_gear=_near_gear, fall_dir=1, lie=6.0)
+
+
+def _anims():
+    a = B.standard_anims()
+    big = 1.6
+    for row, frames in a.items():
+        for k, f in enumerate(frames):
+            f["t"] = k / len(frames)
+            f["lean"] = f.get("lean", 0) + 3.0
+            f["hand"] = (f["hand"][0] * big, f["hand"][1] * big)
+            f["far_hand"] = (f["far_hand"][0] * big, f["far_hand"][1] * big)
+            f.setdefault("swing", 65)
+            if row in ("idle", "walk", "rest", "scratch"):
+                f["hand"] = (6.0, 15.0)
+                f["far_hand"] = (2.0, 16.0)
+                f["swing"] = 15
+    a["windup"] = [B.pose(t=k / 6, lean=3 - k * 0.8, crouch=k * 0.3, hand=(4 - k * 1.6, 12 - k * 5.0), far_hand=(1 - k * 1.2, 12 - k * 4.4),
+                          swing=15 - k * 36) for k in range(6)]
+    a["lunge"] = [B.pose(lean=2.0, hand=(10, -8), far_hand=(6, -6), swing=-60, mouth=1),
+                  B.pose(lean=5.0, crouch=2, hand=(14, 10), far_hand=(10, 10), swing=40, burst=0.3, mouth=1, bx=1),
+                  B.pose(lean=5.0, crouch=2.5, hand=(14, 12), far_hand=(10, 12), swing=60, burst=0.7, bx=1),
+                  B.pose(lean=4.5, crouch=2, hand=(13, 12), far_hand=(9, 12), swing=60, burst=1.0, bx=1),
+                  B.pose(lean=4.0, crouch=1, hand=(9, 13), far_hand=(5, 14), swing=40), B.pose(lean=3.0, hand=(6, 15), far_hand=(2, 16), swing=15)]
+    a["death"] = [B.pose(lean=1, eye=0.0, mouth=1, hand=(-2, 10), far_hand=(-4, 10), swing=30), B.pose(fall=0.15, eye=0.0, mouth=1, crouch=1, swing=40,
+                  hand=(6, 12)), B.pose(fall=0.35, eye=0.0, crouch=1.5, swing=50, hand=(8, 12)), B.pose(fall=0.6, eye=0.0, crouch=1.5, swing=60, hand=(10, 10)),
+                  B.pose(fall=0.85, eye=0.0, hand=(12, 6), shatter=1), B.pose(fall=1.0, eye=0.0, hand=(14, 4), shatter=1),
+                  B.pose(fall=1.0, eye=0.0, by=0.3, hand=(14, 4), shatter=1), B.pose(fall=1.0, eye=0.0, by=0.3, hand=(14, 4), shatter=1)]
+    return a
+
+
+ANIMS = _anims()
 
 
 def draw(p):
-    cv = K.Canvas()
-    G = K.GROUND
-    cx = 58 + p["bx"]
-    fall = p["fall"]
-    cv.shadow(cx + 3, 26 + fall * 10, alpha=75)
-    if fall >= 1.0:
-        body = union(capsule(cx - 24, G - 5, cx + 4, G - 6, 6, 9), ellipse(cx + 14, G - 6, 7, 5.5))
-        cv.paint(body, HIDE)
-        cv.paint(union(capsule(cx - 22, G - 11, cx + 6, G - 13, 3, 4)), MANE)
-        cv.paint(capsule(cx + 18, G - 3, cx + 34, G - 2, 3, 2.6), FAR)
-        for k in range(7):
-            x = cx + 30 + (k % 4) * 4 - 2
-            y = G - 3 - (k // 4) * 3
-            cv.paint(polygon([(x, y - 2), (x + 3, y), (x, y + 1.5), (x - 2, y)]), ICE)
-        cv.outline(OUT)
-        return cv.image()
-    lean = p["lean"] + fall * 14 + math.sin(p["sway"] * 3) * p["sway"] * 2
-    drop = fall * 18
-    hip = (cx - 2, G - 28 * S * 0.8 + p["by"] + drop * 0.5)
-    sh = (cx + 4 + lean, hip[1] - 20 * S * 0.8 + drop)
-    head = (sh[0] + 9 + p["head"] * 0.5 + fall * 3, sh[1] + 1 + p["head"] * 0.4 + fall * 2)
-    sx, up = p["step"]
-    club_k, smash = p["club"], p["smash"]
-    if smash > 0:
-        grip = (sh[0] + 6 + smash * 10, K.lerp(sh[1] - 12, sh[1] + 8, smash))
-        ang = math.radians(K.lerp(-110, 60, smash))
-    else:
-        grip = (K.lerp(sh[0] + 10, sh[0] + 2, club_k), K.lerp(sh[1] + 20, sh[1] - 12, club_k))
-        ang = math.radians(K.lerp(60, -110, club_k))
-    # Far leg and arm (resting on nothing: knuckles near the ground).
-    ff = (hip[0] - 4 - sx, G - 1)
-    knee = K.ik((hip[0] - 3, hip[1]), ff, 11, 11, -1)
-    cv.paint(union(capsule(hip[0] - 3, hip[1], knee[0], knee[1], 5, 4), capsule(knee[0], knee[1], ff[0], ff[1] - 2, 4, 3.4)), FAR)
-    cv.paint(ellipse(ff[0] + 2, ff[1] - 1.5, 4.5, 2.4), FAR)
-    fs = (sh[0] - 7, sh[1] + 2)
-    fh = (sh[0] - 8, G - 16 + drop * 0.3)
-    fe = K.ik(fs, fh, 12, 12, 1)
-    cv.paint(union(capsule(fs[0], fs[1], fe[0], fe[1], 4.2, 3.6), capsule(fe[0], fe[1], fh[0], fh[1], 3.6, 3.2)), FAR)
-    cv.paint(ellipse(fh[0], fh[1], 4, 3.5), FAR)
-    # The body: a hunched back, pot belly, loincloth.
-    body = union(ellipse(hip[0], hip[1] - 4, 11, 10), ellipse(sh[0] - 3, sh[1] + 5, 12, 10), ellipse(hip[0] + 4, hip[1] - 2, 10, 9))
-    cv.paint(body, HIDE)
-    cv.body = body[0].copy()
-    cv.paint(polygon([(hip[0] - 8, hip[1] + 2), (hip[0] + 10, hip[1] + 2), (hip[0] + 8, hip[1] + 12), (hip[0] + 2, hip[1] + 10), (hip[0] - 5, hip[1] + 12)], ny=-0.2), HIDE_CLOTH)
-    cv.line((hip[0] - 9, hip[1] + 2), (hip[0] + 11, hip[1] + 2), HIDE_CLOTH[4])
-    # The mane down its back, and frost on the shoulders.
-    mane = []
-    for k in range(7):
-        t = k / 6
-        x = K.lerp(sh[0] - 4, hip[0] - 9, t)
-        y = K.lerp(sh[1] - 4, hip[1] - 4, t)
-        mane.append(ellipse(x - 2, y, 4.5 - t, 4 - t * 0.5, tufts=(math.pi * 0.6, math.pi * 1.4, 4, 0.3)))
-    cv.paint(union(*mane), MANE)
-    for k in range(8):
-        cv.put(sh[0] - 6 + k * 2, sh[1] - 2 + abs(k - 3.5) * 0.6, FROST[k % 3])
-    # The head jutting forward: heavy brow, small eyes, tusks, mane over it.
-    hd = union(ellipse(head[0], head[1], 6.5, 6), ellipse(head[0] + 4, head[1] + 3, 4.5, 3.6))
-    cv.paint(hd, HIDE, seam=HIDE[4], only=cv.body)
-    cv.paint(ellipse(head[0] - 1, head[1] - 4, 6, 3.5, tufts=(math.pi, math.pi * 2, 5, 0.3)), MANE)
-    cv.line((head[0] + 1, head[1] - 1.5), (head[0] + 6, head[1] - 1), HIDE[4])
-    if p["eye"] > 0.3:
-        cv.put(head[0] + 3.5, head[1] - 0.5, EYE, glow=True)
-    m = p["mouth"]
-    cv.paint(polygon([(head[0] + 2, head[1] + 3), (head[0] + 8.5, head[1] + 2.5), (head[0] + 8, head[1] + 3.5 + m * 3), (head[0] + 3, head[1] + 4 + m * 2)]), [C("2a1418")] * 5)
-    for dx in (3.5, 7):
-        cv.paint(polygon([(head[0] + dx - 1, head[1] + 4 + m * 2), (head[0] + dx + 0.5, head[1] - 0.5), (head[0] + dx + 1, head[1] + 4 + m * 2)]), TUSK)
-    if p["breath"]:
-        for k in range(4):
-            cv.put(head[0] + 11 + k * 2, head[1] + 2 - k * 0.5, FROST[1][:3] + (160 - k * 30,))
-    # Near leg.
-    nf = (hip[0] + 6 + sx, G - 1 - up)
-    knee = K.ik((hip[0] + 4, hip[1] + 1), nf, 11, 11, -1)
-    cv.paint(union(capsule(hip[0] + 4, hip[1] + 1, knee[0], knee[1], 5.4, 4.4), capsule(knee[0], knee[1], nf[0], nf[1] - 2, 4.4, 3.6)), HIDE, seam=HIDE[4], only=cv.body)
-    cv.paint(ellipse(nf[0] + 2.5, nf[1] - 1.5, 5, 2.6), HIDE)
-    # The near arm and its ice club.
-    ns = (sh[0] + 2, sh[1] + 2)
-    ne = K.ik(ns, grip, 11, 11, 1 if grip[1] > ns[1] - 4 else -1)
-    _club(cv, grip, ang) if smash == 0 or True else None
-    cv.paint(union(capsule(ns[0], ns[1], ne[0], ne[1], 4.6, 4), capsule(ne[0], ne[1], grip[0], grip[1], 4, 3.4)), HIDE, seam=HIDE[4], only=cv.body)
-    cv.paint(ellipse(grip[0], grip[1], 4, 3.6), HIDE)
-    for k in range(3):
-        cv.put(grip[0] - 2 + k * 2, grip[1] - 3, FROST[1])
-    # The burst of ice shards from the impact.
-    if p["shards"] > 0:
-        base = (grip[0] + math.cos(ang) * 18, G - 2)
-        for k in range(9):
-            a = math.radians(200 + k * 17)
-            r = 6 + p["shards"] * 14 + (k % 3) * 2
-            x, y = base[0] + math.cos(a) * r, base[1] + math.sin(a) * r * 0.8
-            cv.paint(polygon([(x, y - 2.5), (x + 1.8, y), (x, y + 1.5), (x - 1.8, y)]), ICE)
-    cv.outline(OUT)
-    return cv.image()
+    return P.pad(B.draw(SPEC, p), SIZE)

@@ -1,24 +1,25 @@
 """The veinheart: a heart that kept beating after its body was gone, and
-grew veins to walk on. A great dark-red heart, glossy and furrowed, cut
-arteries rising from its top and dripping, a mesh of blue and red veins
-over its skin, carried on six thick vein-legs that writhe like roots. It
-swells and shrinks with every beat. It rears up on its veins and slams
-down; struck, it spurts; it dies as the beat slows and stops and it sags
-into a dark pool.
+grew veins to walk on. A great dark-red heart, glossy and furrowed, tilted
+as a heart sits, cut arteries rising from its top and dripping, a mesh of
+blue and red veins over its skin, carried on six thick vein-legs that
+writhe like roots. It swells and shrinks with every beat. It rears up on
+its veins and slams down; struck, it spurts; it dies as the beat slows and
+stops and it sags into a dark pool. Seen as the world is, from the side.
 """
 import math
 
-import monster_kit as K
-from monster_kit import C, ramp, ellipse, capsule, polygon, union
+import monster_paint as P
 
 SIZE = 96
-HEART = ramp("e8606a", "c03a48", "8e2232", "601422", "3a0a14")
-VEIN_R = ramp("d04a5a", "a83242", "7a2030", "541420", "340a12")
-VEIN_B = ramp("7a8ad0", "5a68b0", "404c88", "2c3462", "1c2040")
-ARTERY = ramp("f0b0b0", "d88a8e", "b0646a", "84444c", "582c32")
-FAT = ramp("f4e6c0", "dcc89a", "b8a274", "8a7854", "5e5238")
-BLOOD = ramp("c0202c", "981826", "70101c", "4a0a12", "2c060a")
-OUT = C("1a0408")
+G = P.GROUND
+HEART = P.ramp("c4404e", "861e30", "480c18")
+ARTERY = P.ramp("d0606c", "9a3040", "5a1626")
+VEIN = P.ramp("7a8ae0", "4a58b0", "2a3270")
+RED_VEIN = P.H("e8606a")
+BLOOD = P.H("8a1420")
+BLOOD2 = P.H("c02838")
+POOL = P.ramp("8a2030", "5a1420", "320a14")
+GLOSS = P.H("ffd0d4")
 
 
 def pose(**kw):
@@ -42,71 +43,91 @@ ANIMS = {
 }
 
 
+def _heart_pts(cx, cy, sx, sy, ang):
+    """The outline of a heart, its point turned down and a little back."""
+    pts = []
+    for k in range(40):
+        t = k / 40 * math.tau
+        x = 16 * math.sin(t) ** 3
+        y = -(13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))
+        x, y = x / 16 * sx, y / 16 * sy
+        c, s = math.cos(ang), math.sin(ang)
+        pts.append((cx + x * c - y * s, cy + x * s + y * c))
+    return pts
+
+
 def draw(p):
-    cv = K.Canvas()
-    G = K.GROUND
-    cx = 46 + p["bx"]
+    pic = P.Pic()
     sag = p["sag"]
-    cv.shadow(cx, 18 + sag * 4, alpha=70)
-    if p["pool"] > 0:
-        cv.paint(ellipse(cx, G - 1, 8 + p["pool"] * 14, 1.5 + p["pool"] * 2), BLOOD, bands=(0.95, 0.7, 0.3, -0.2))
-    beat = p["beat"]
-    rear = p["rear"]
+    beat = p["beat"] * (1 - sag)
+    rear = p["rear"] * (1 - p["slam"])
     slam = p["slam"]
-    lift = rear * 8 - slam * 6
-    ch = (cx + rear * -1 + slam * 3, G - 22 + p["by"] - lift + sag * 12)
-    s = 1.0 + beat * 0.07 - sag * 0.1
-    # The vein-legs: six thick roots from the heart's underside to the
-    # ground, writhing as it walks; splayed out when it slams.
+    cx = 46 + p["bx"]
+    lift = 7 * (1 - sag * 0.8) - p["by"] - rear * 4 + slam * 3
+    cy = G - lift - 9
+    sx, sy = 9.0 * (1 + beat * 0.08 + sag * 0.15), 10.0 * (1 + beat * 0.08 - sag * 0.4)
+    ang = math.radians(-18 - rear * 22 + slam * 20)
+    pic.shadow(cx, 12, alpha=60)
+    # The pool it sags into.
+    if p["pool"]:
+        pic.blob(cx, G - 1, 6 + p["pool"] * 9, 1.6 + p["pool"] * 0.8, POOL, bias=0.3)
+    # Six vein-legs writhing down to the ground, far ones first.
+    t = p["legs"]
     for k in range(6):
-        far = k % 2 == 0
-        tones = K.darker(VEIN_R if k % 3 else VEIN_B, 0.75) if far else (VEIN_R if k % 3 else VEIN_B)
-        root = (ch[0] - 7 + k * 2.8, ch[1] + 8 * s)
-        spread = (k - 2.5) * (5 + slam * 5 + rear * 2 + sag * 3)
-        foot = (root[0] + spread + math.sin(p["legs"] * math.tau + k) * 2.5, G - 1 - (1.5 if far else 0))
+        near = k % 2 == 1
+        a = (k - 2.5) / 2.5
+        base = (cx + a * 5 - 1, cy + sy * 0.45)
+        sway = math.sin(t * math.tau + k * 1.3) * 1.8
+        foot = (cx + a * 13 + sway + (rear * 3 if a > 0 else 0), G - (0 if near else 2) - (rear * 6 if a > 0.3 else 0))
+        # Out and down like a root: bowed outward, then gripping.
+        mid = (base[0] + (foot[0] - base[0]) * 0.75 + a * 2 + sway * 0.5, base[1] + (foot[1] - base[1]) * 0.35 - 1 + sag * 3)
         if sag > 0.5:
-            foot = (root[0] + spread * 1.3, G - 1)
-        mid = (K.lerp(root[0], foot[0], 0.5) + math.sin(k * 1.9 + p["legs"] * 6) * 2, K.lerp(root[1], foot[1], 0.5) - 2 - rear * 3)
-        cv.paint(union(capsule(root[0], root[1], mid[0], mid[1], 2.4, 1.9), capsule(mid[0], mid[1], foot[0], foot[1], 1.9, 1.3)), tones)
-        for j in (-1, 1):
-            cv.line(foot, (foot[0] + j * 3, foot[1] + 0.5), tones[2])
-    # The heart: two lobes and a point, glossy, furrowed between the
-    # chambers, banded with fat at the top.
-    heart = union(ellipse(ch[0] - 4 * s, ch[1] - 2, 8 * s, 8.5 * s), ellipse(ch[0] + 5 * s, ch[1] - 1, 7 * s, 8 * s),
-                  polygon([(ch[0] - 11 * s, ch[1]), (ch[0] + 11 * s, ch[1] + 1), (ch[0] + 3, ch[1] + 13 * s), (ch[0] - 1, ch[1] + 13 * s)], ny=0.3))
-    cv.paint(heart, HEART)
-    cv.body = heart[0].copy()
-    cv.line((ch[0], ch[1] - 7 * s), (ch[0] + 1.5, ch[1] + 9 * s), HEART[3])
-    cv.line((ch[0] + 1, ch[1] - 7 * s), (ch[0] + 2.5, ch[1] + 9 * s), HEART[1])
-    cv.paint(ellipse(ch[0] - 1, ch[1] - 7 * s, 8 * s, 2.5), FAT)
-    # Veins over the skin.
-    for (a, b, col) in (((ch[0] - 8, ch[1] - 4), (ch[0] - 4, ch[1] + 6), VEIN_B[1]), ((ch[0] - 4, ch[1] + 6), (ch[0] - 1, ch[1] + 10), VEIN_B[1]),
-                        ((ch[0] + 4, ch[1] - 5), (ch[0] + 8, ch[1] + 3), VEIN_R[0]), ((ch[0] + 8, ch[1] + 3), (ch[0] + 4, ch[1] + 9), VEIN_R[0]),
-                        ((ch[0] - 6, ch[1] + 1), (ch[0] - 9, ch[1] + 4), VEIN_B[2])):
-        cv.line(a, b, col)
-    # A highlight glint, brighter on the beat.
-    cv.put(ch[0] - 6, ch[1] - 5, C("ffd0d4"))
-    if beat > 0.5:
-        cv.put(ch[0] - 7, ch[1] - 4, C("ffd0d4"))
-        cv.put(ch[0] - 5, ch[1] - 6, C("fff0f0"))
-    # The cut arteries rising from the top, dripping.
-    for k, (dx, h, w) in enumerate(((-4, 8, 2.6), (1, 10, 2.2), (6, 6, 2.0))):
-        base = (ch[0] + dx * s, ch[1] - 7 * s)
-        top = (base[0] + (k - 1) * 1.5, base[1] - h * (1 - sag * 0.5))
-        cv.paint(capsule(base[0], base[1], top[0], top[1], w, w * 0.9), ARTERY if k != 1 else VEIN_B)
-        cv.flat(ellipse(top[0], top[1], w * 0.7, w * 0.4)[0], BLOOD[3])
-        if (p["drip"] * 3 + k) % 1.0 < 0.5 and sag < 0.5:
-            cv.put(top[0] + w, top[1] + 2 + (p["drip"] * 8 + k * 3) % 6, BLOOD[0])
-    # A spurt when struck.
-    if p["spurt"] > 0:
-        for k in range(8):
-            t = k / 7
-            cv.put(ch[0] + 1 + t * 10 * p["spurt"], ch[1] - 14 - math.sin(t * math.pi) * 8 * p["spurt"], BLOOD[0 if k % 2 else 1])
-    # The slam's shock: cracks and a ring of dust.
+            foot = (foot[0] + a * 4 * sag, G - 0.5)
+            mid = ((base[0] + foot[0]) / 2, G - 1.5)
+        mat = (ARTERY if near else P.far(ARTERY)) if k % 3 else (VEIN if near else P.far(VEIN))
+        pic.tube([base, mid, foot], 2.6, 1.2, mat, bias=0.1)
+        # Root-like fingers where it grips the ground.
+        if sag < 0.5:
+            for d in (-1, 1):
+                pic.px(foot[0] + d, foot[1] + 0.5, mat.r[1], False)
+    # Arteries cut off at the top, rising from the heart.
+    top = (cx - 1, cy - sy * 0.55)
+    for k, (dx, h, bend, m) in enumerate(((-3.5, 7, -2, ARTERY), (0.5, 9, 2, ARTERY), (3.5, 5.5, 3, VEIN))):
+        b = (top[0] + dx, top[1] + 2)
+        e = (b[0] + bend, b[1] - h * (1 - sag * 0.5))
+        pic.tube([b, (b[0] + bend * 0.3, b[1] - h * 0.6), e], 3.0 if k < 2 else 2.4, 2.6 if k < 2 else 2.0, m, bias=0.2)
+        # The cut end, dark inside, a drop of blood forming.
+        pic.px(e[0], e[1], BLOOD)
+        pic.px(e[0] + 0.8, e[1], BLOOD)
+        if k < 2:
+            dl = (p["drip"] * 3 + k * 1.5) % 3
+            pic.px(e[0] + 1.5, e[1] + 1 + dl, BLOOD2, False)
+    # The heart itself.
+    pts = _heart_pts(cx, cy, sx, sy, ang)
+    pic.poly(pts, HEART, bias=0.0, hi=3)
+    # The furrow between the chambers, and the veins over its skin.
+    pic.line((cx - 1, cy - sy * 0.35), (cx + 2.5, cy + sy * 0.55), HEART.r[1])
+    for (a, b, c) in (((cx - 5, cy - 3), (cx - 3, cy + 1), (cx - 4, cy + 5)), ((cx + 2, cy - 4), (cx + 5, cy - 1), (cx + 4, cy + 3))):
+        pic.line(a, b, VEIN.r[3])
+        pic.line(b, c, VEIN.r[2])
+    pic.line((cx - 2, cy + 3), (cx + 1, cy + 5), RED_VEIN)
+    pic.line((cx + 3, cy - 2), (cx + 6, cy + 0), RED_VEIN)
+    # Gloss on the lit shoulder.
+    if sag < 0.7:
+        pic.px(cx - 5, cy - sy * 0.35, GLOSS)
+        pic.px(cx - 4, cy - sy * 0.45, GLOSS)
+        pic.px(cx - 5.5, cy - sy * 0.2, HEART.r[4])
+    # Spurting when struck.
+    if p["spurt"]:
+        for k in range(int(3 + p["spurt"] * 5)):
+            a = math.radians(-60 - k * 14)
+            r = 4 + k * 1.3 * p["spurt"]
+            pic.glow(cx + 5 + math.cos(a) * r, cy - 2 + math.sin(a) * r, BLOOD2 if k % 2 else BLOOD)
+    # The slam: a ring of dust where it lands.
     if slam > 0.7:
-        for k in range(10):
-            a = k / 10 * math.tau
-            r = 18 + (slam - 0.7) * 20
-            cv.put(ch[0] + math.cos(a) * r, G - 1 + math.sin(a) * 2.5, C("c8b8a0"))
-    cv.outline(OUT)
-    return cv.image()
+        for k in range(14):
+            a = k / 14 * math.tau
+            x, y = cx + math.cos(a) * 15, G - 1 + math.sin(a) * 3
+            if k % 3:
+                pic.glow(x, y, POOL.r[2] if k % 2 else HEART.r[2])
+    return pic.finish()
