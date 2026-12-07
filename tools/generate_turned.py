@@ -165,6 +165,17 @@ FRAMES = [fence_ns, fence_post, palisade_ns, palisade_post, bench_n, bench_e, ch
 
 
 def main():
+    # Redrawn in our own code (tools/decor_own.py); the drawings below are
+    # the older ones, kept for reference.
+    import decor_own
+    sheet = Image.new("RGBA", (64 * len(decor_own.TURNED), 64), (0, 0, 0, 0))
+    for index, name in enumerate(decor_own.TURNED):
+        sheet.paste(decor_own.picture(name), (index * 64, 0))
+    sheet.save(os.path.join(ROOT, "decor_turned.png"))
+    print("turned:", len(decor_own.TURNED))
+
+
+def old_main():
     sheet = Image.new("RGBA", (64 * len(FRAMES), 64), (0, 0, 0, 0))
     for index, draw in enumerate(FRAMES):
         c = Canvas(64, 64)

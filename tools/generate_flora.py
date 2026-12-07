@@ -1824,6 +1824,12 @@ PROPS_V2 = {
 
 
 def decor(kind):
+    # Redrawn in our own code in the reference pack's look (tools/decor_own.py).
+    import decor_own
+    import generate_props
+    if kind in decor_own.PROPS:
+        decor_own.LIT = generate_props.LIT
+        return decor_own.picture(kind)
     c = Canvas(64, 64)
     if kind in PROPS_V2:
         PROPS_V2[kind](c)

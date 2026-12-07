@@ -3716,6 +3716,10 @@ def main():
     for index, image in ((2, generate_flora.chest(False)), (3, generate_flora.chest(True)), (4, generate_flora.altar()),
                          (7, generate_flora.ladder()), (13, generate_flora.house())):
         props.paste(image, (index * NODE, 0))
+    # Redrawn in our own code: pillar, wall, chests, altar, ladder, table,
+    # bed, door, campfire, totem (tools/decor_own.py).
+    import decor_own
+    decor_own.paste_art(props)
     props.save(os.path.join(ROOT, "sprites", "props.png"))
     # Everything but trees, houses and structures fits one tile.
     import fit_one_tile
