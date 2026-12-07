@@ -834,59 +834,263 @@ def _hide_panels(cv, m, seed, cx):
                 px(cv, x, y, main[0])
 
 
+WAR = mat3("d8684e", "aa3e2c", "6e2218", out="3a0e08")
+FURM = mat3("ece2cc", "c8b898", "8e7e62", out="4a3e2c")
+
+
+def cone_mask(cv, cx, ay, by, R, ry):
+    """A cone standing on an ellipse: apex (cx, ay), base centre (cx, by)."""
+    t = np.clip((cv.YY - ay) / (by - ay), 0, None)
+    u = (cv.XX - cx) / R
+    within = (cv.YY >= ay) & (np.abs(cv.XX - cx) <= R * np.minimum(t, 1) + 0.5)
+    return within & (cv.YY <= by + ry * np.sqrt(np.clip(1 - u * u, 0, 1)))
+
+
+def side_tone(u):
+    """Light from the upper left on a round body: lit, mid, shade, a highlight."""
+    tone = np.where(u < -0.25, 3, np.where(u < 0.3, 2, 1))
+    return np.where((u > -0.72) & (u < -0.48), 4, tone)
+
+
+def hide_cone(cv, m, cx, ay, by, R, ry, seed, gores=7, bands=(0.55,)):
+    """Hides sewn in gores from the top down, lit to the left, a band of war
+    paint round it and a fringe of fur along its foot."""
+    r = rnd("cone", seed)
+    t = np.clip((cv.YY - ay) / (by - ay), 0.02, 1)
+    u = np.clip((cv.XX - cx) / (R * t), -1, 1)
+    a = np.arcsin(u)
+    g = (a + math.pi / 2) / (math.pi / gores)
+    gi = np.floor(g).astype(int)
+    tone = side_tone(u)
+    main = HIDES[seed % 3]
+    other = HIDES[(seed + 1) % 3]
+    picks = [main if k % 2 == 0 else other for k in range(gores + 1)]
+    if gores > 3:
+        picks[r.randrange(1, gores)] = HIDES[(seed + 2) % 3]
+    for k, mat in enumerate(picks):
+        gm = m & (gi == k)
+        cv.shaded(gm, tone, mat.r, mat.out)
+    frac = g % 1
+    seam = m & ((frac < 0.06) | (frac > 0.94)) & (t > 0.12)
+    tint(cv, seam, main[0])
+    tint(cv, seam & ((cv.YY.astype(int) % 7) == 0) & (np.abs(u) < 0.8), FURM[2])
+    for b in bands:
+        zig = b + 0.035 * np.sign(np.sin(a * gores * 2))
+        band = m & (np.abs(t - zig) < 0.03)
+        tint(cv, band & (tone >= 3), WAR[3])
+        tint(cv, band & (tone == 2), WAR[2])
+        tint(cv, band & (tone <= 1), WAR[1])
+    # Fur along the foot.
+    foot = by + ry * np.sqrt(np.clip(1 - ((cv.XX - cx) / R) ** 2, 0, 1))
+    fur = m & (foot - cv.YY < 5 + 1.5 * np.sin(cv.XX * 1.3))
+    cv.shaded(fur, np.clip(tone, 1, 4), FURM.r, FURM.out)
+
+
+def skull(cv, x, y, s=1.0, horns=False):
+    if horns:
+        for side in (-1, 1):
+            path = [(x + side * (4 + 6 * q) * s, y - 1 * s - 7 * q * q * s) for q in np.linspace(0, 1, 10)]
+            tube(cv, path, 3 * s, 1, D.BONE.r, D.BONE.out)
+    bump(cv, x, y, 5 * s, 4.4 * s, D.BONE)
+    paint(cv, rect(cv, x - 3 * s, y + 2 * s, x + 3 * s + 1, y + 6 * s), D.BONE, 2, sep=False)
+    for side in (-1, 1):
+        tint(cv, ell(cv, x + side * 2 * s, y, 1.3 * s, 1.5 * s), D.DARKWOOD[0])
+    for k in range(-2, 3, 2):
+        px(cv, x + k * s, y + 4 * s, D.BONE[1])
+
+
+def tent_door(cv, m, cx, bottom, top, w, flap=HIDES[0]):
+    """A triangle opening on the dark inside, a fire glowing on its floor,
+    the right flap tied back."""
+    hole = polym(cv, [(cx - w, bottom + 1), (cx - 1, top), (cx + 1, top), (cx + w, bottom + 1)]) & m
+    cv.rgba[hole] = D.DARKWOOD[0]
+    tint(cv, hole & (cv.YY > bottom - (bottom - top) * 0.3), C("3a1a10"))
+    tint(cv, hole & ell(cv, cx, bottom, w * 0.45, 4), C("7a2c12"))
+    tint(cv, hole & ell(cv, cx, bottom, w * 0.2, 2), C("e08a3a"))
+    fl = polym(cv, [(cx + 1, top), (cx + w + 1, bottom + 1), (cx + w * 0.55, bottom + 1), (cx + w * 0.25, top + (bottom - top) * 0.45)]) & m
+    paint(cv, fl, flap, 3, sep=False)
+    tint(cv, fl & (cv.XX < cx + w * 0.38), flap[4])
+    ty = top + (bottom - top) * 0.5
+    hline(cv, cx + w * 0.3, cx + w * 0.75, ty, D.CLOTH[1])
+
+
+def stakes(cv, x0, x1, y_rope):
+    for side in (-1, 1):
+        xx = (x0 if side < 0 else x1) + side * 10
+        vline(cv, xx, GROUND - 6, GROUND, D.WOOD[1])
+        px(cv, xx, GROUND - 7, D.WOOD[3])
+        ex, ey = (x0 if side < 0 else x1) - side * 2, y_rope
+        n = int(max(abs(ex - xx), abs(ey - GROUND + 6)))
+        for k in range(n):
+            q = k / n
+            px(cv, xx + (ex - xx) * q, GROUND - 6 + (ey - GROUND + 6) * q, C("c8b48a"))
+
+
+def war_banner(cv, x, top, side, mat=D.RED):
+    vline(cv, x, top, GROUND, D.WOOD[1])
+    vline(cv, x + 1, top, GROUND, D.WOOD[2])
+    px(cv, x, top - 1, D.BONE[3])
+    f = rect(cv, x + (2 if side > 0 else -13), top + 3, x + (14 if side > 0 else -1), top + 24)
+    f |= polym(cv, [(x + (2 if side > 0 else -13), top + 24), (x + (8 if side > 0 else -7), top + 30), (x + (14 if side > 0 else -1), top + 24)])
+    paint(cv, f, mat, 2)
+    cx = x + (8 if side > 0 else -7)
+    tint(cv, ell(cv, cx, top + 13, 4, 3), D.BONE[3])
+    tint(cv, ell(cv, cx, top + 13, 1.4, 1.6), D.DARKWOOD[0])
+
+
 def goblin_tent(kind, seed):
     cv = Canvas(W, H, GROUND)
-    r = rnd("tent", seed)
     if kind == "cone":
-        m = polym(cv, [(CX - 34, GROUND), (CX - 3, GROUND - 92), (CX + 3, GROUND - 92), (CX + 34, GROUND)])
-        x0, x1, depth = CX - 34, CX + 34, 40
+        R, ay, by, ry = 46, GROUND - 124, GROUND - 7, 7
+        x0, x1, depth = CX - R, CX + R, 44
+        ground_shadow(cv, x0 - 6, x1 + 6)
+        for dx in (-9, -2, 6):
+            tube(cv, [(CX + dx * (1 - q), ay + 14 - 26 * q) for q in np.linspace(0, 1, 12)][::-1], 2, 2, D.WOOD.r, D.WOOD.out)
+        m = cone_mask(cv, CX, ay, by, R, ry)
+        separate(cv, m, HIDES[1][0])
+        hide_cone(cv, m, CX, ay, by, R, ry, seed, gores=7, bands=(0.42,))
+        tent_door(cv, m, CX, GROUND, GROUND - 46, 15)
+        skull(cv, CX, GROUND - 56, 1.0)
+        stakes(cv, x0, x1, GROUND - 30)
     elif kind == "ridge":
-        m = polym(cv, [(CX - 44, GROUND), (CX - 30, GROUND - 52), (CX + 30, GROUND - 52), (CX + 44, GROUND)])
-        x0, x1, depth = CX - 44, CX + 44, 40
-    elif kind == "lean":
-        m = polym(cv, [(CX - 40, GROUND), (CX - 40, GROUND - 56), (CX + 40, GROUND - 30), (CX + 40, GROUND)])
-        x0, x1, depth = CX - 40, CX + 40, 36
-    elif kind == "yurt":
-        m = (rect(cv, CX - 40, GROUND - 34, CX + 40, GROUND) | (ell(cv, CX, GROUND - 34, 44, 24) & (cv.YY < GROUND - 34)))
-        x0, x1, depth = CX - 44, CX + 44, 44
-    else:
-        m = polym(cv, [(CX - 62, GROUND), (CX - 4, GROUND - 120), (CX + 4, GROUND - 120), (CX + 62, GROUND)])
-        x0, x1, depth = CX - 62, CX + 62, 60
-    ground_shadow(cv, x0, x1)
-    separate(cv, m, HIDES[1][0])
-    _hide_panels(cv, m, seed, CX)
-    ys, xs = np.nonzero(m)
-    # Poles poking out of the top, a flap open on the dark inside.
-    top = ys.min()
-    if kind in ("cone", "leader"):
-        for dx in (-6, 0, 5):
-            tube(cv, [(CX + dx * (1 + t / 10), top + 4 - t) for t in range(12)], 2, 2, D.WOOD.r, D.WOOD.out)
-    hole_h = 34 if kind != "leader" else 52
-    hole = polym(cv, [(CX - hole_h * 0.4, GROUND), (CX, GROUND - hole_h), (CX + hole_h * 0.4, GROUND)])
-    cv.rgba[hole & m] = D.DARKWOOD[0]
-    tint(cv, hole & m & (cv.YY > GROUND - 6), C("6a2410"))
-    flap = polym(cv, [(CX - hole_h * 0.4, GROUND), (CX, GROUND - hole_h), (CX - hole_h * 0.18, GROUND)])
-    paint(cv, flap & m, HIDES[0], 3, sep=False)
-    # Bones and a skull over the door; stakes and ropes at the corners.
-    sk_y = GROUND - hole_h - 8
-    bump(cv, CX, sk_y, 5, 4.4, D.BONE)
-    for x in (CX - 3, CX + 1):
-        tint(cv, rect(cv, x, sk_y - 1, x + 2, sk_y + 1), D.BONE[0])
-    for side in (-1, 1):
-        xx = (x0 if side < 0 else x1) + side * 8
-        vline(cv, xx, GROUND - 6, GROUND, D.WOOD[1])
-        n = 12
-        for t in range(n):
-            px(cv, xx - side * t * 0.8, GROUND - 6 - t * 1.6, D.CLOTH[1])
-    if kind == "leader":
+        h, run, hw = 66, 36, 52
+        x0, x1, depth = CX - hw, CX + hw, 48
+        ground_shadow(cv, x0 - 6, x1 + 6)
+        apex = GROUND - h
+        main, other = HIDES[seed % 3], HIDES[(seed + 1) % 3]
         for side in (-1, 1):
-            xx = CX + side * 70
-            vline(cv, xx, GROUND - 44, GROUND, D.WOOD[1])
-            f = polym(cv, [(xx, GROUND - 44), (xx + side * 10, GROUND - 40), (xx, GROUND - 36)])
-            paint(cv, f, D.RED, 2)
-        vline(cv, CX, top - 24, top, D.WOOD[1])
-        f = polym(cv, [(CX + 1, top - 24), (CX + 16, top - 20), (CX + 1, top - 15)])
+            ex = CX + side * hw
+            sl = polym(cv, [(ex, GROUND), (CX, apex), (CX, apex - run), (ex, GROUND - run)])
+            s = np.abs(cv.XX - CX) / hw
+            v = (apex + (GROUND - apex) * s) - cv.YY
+            bandi = np.floor(v / 12).astype(int)
+            tone = np.where(side < 0, 3, 1) + np.where(s < 0.25, (0 if side < 0 else 1), 0)
+            tone = np.where((side < 0) & (s > 0.55) & (s < 0.7), 4, tone)
+            for k in range(4):
+                mat = main if k % 2 == 0 else other
+                cv.shaded(sl & (bandi == k), tone, mat.r, mat.out)
+            tint(cv, sl & ((v % 12) < 1), main[0])
+            fur = sl & (cv.YY > (GROUND - run) + (np.abs(cv.XX - ex) / hw) * 0 - 1) & (np.abs(cv.XX - ex) < 4)
+            cv.shaded(fur, np.full(cv.XX.shape, 3 if side < 0 else 2), FURM.r, FURM.out)
+        # The ridge pole, out at both ends.
+        tube(cv, [(CX, apex - run - 6 + q) for q in range(run + 10)], 3, 3, D.WOOD.r, D.WOOD.out)
+        gm = polym(cv, [(CX - hw, GROUND), (CX, apex), (CX + hw, GROUND)])
+        separate(cv, gm, main[0])
+        u = (cv.XX - CX) / hw
+        cv.shaded(gm, side_tone(u * 1.4), main.r, main.out)
+        band = gm & (np.abs(cv.YY - (apex + h * 0.4) - 2 * np.sign(np.sin(cv.XX * 0.6))) < 2)
+        tint(cv, band, WAR[2])
+        edge = gm & (np.abs(np.abs(cv.XX - CX) - (cv.YY - apex) * hw / h) < 3)
+        cv.shaded(edge, np.where(cv.XX < CX, 3, 2), FURM.r, FURM.out)
+        tent_door(cv, gm, CX, GROUND, GROUND - 42, 14, flap=other)
+        skull(cv, CX, apex + 10, 0.9)
+        stakes(cv, x0, x1, GROUND - 20)
+    elif kind == "lean":
+        x0, x1, depth = CX - 50, CX + 50, 40
+        ground_shadow(cv, x0 - 6, x1 + 10)
+        front, back = GROUND - 40, GROUND - 74
+        # Inside: the back wall, the floor, a bedroll and a pot.
+        inner = rect(cv, x0 + 3, back + 6, x1 - 3, GROUND)
+        separate(cv, inner, D.DARKWOOD[0])
+        cv.fill(inner, HIDES[1][1], HIDES[1].out)
+        tint(cv, inner & (cv.YY > GROUND - 22), D.SOIL[1])
+        tint(cv, inner & (cv.YY > GROUND - 22) & (cv.YY < GROUND - 19), D.DARKWOOD[1])
+        roll = ell(cv, CX - 18, GROUND - 12, 18, 6)
+        paint(cv, roll, FURM, 2, sep=False)
+        tint(cv, roll & (cv.YY < GROUND - 14), FURM[3])
+        for x in (CX - 28, CX - 18, CX - 8):
+            vline(cv, x, GROUND - 17, GROUND - 7, FURM[1])
+        cylinder(cv, CX + 22, GROUND - 16, GROUND - 6, 6, 2, D.IRON, open_top=True)
+        # The roof: hides over a frame, seen from above, low at the front.
+        roofm = polym(cv, [(x0 - 4, front), (x0 + 2, back), (x1 + 6, back + 6), (x1 + 4, front + 4)])
+        main, other = HIDES[seed % 3], HIDES[(seed + 2) % 3]
+        bandi = np.floor((cv.XX - x0) / 17).astype(int)
+        tone = np.where(cv.YY > front - 6, 2, 3)
+        tone = np.where((cv.YY > back + 4) & (cv.YY < back + 8), 4, tone)
+        separate(cv, roofm, main[0])
+        for k in range(8):
+            mat = main if k % 2 == 0 else other
+            cv.shaded(roofm & (bandi == k), tone, mat.r, mat.out)
+        tint(cv, roofm & (((cv.XX - x0) % 17) < 1), main[0])
+        band = roofm & (np.abs(cv.YY - (back + 18)) < 2) & ((cv.XX // 4) % 2 == 0)
+        tint(cv, band, WAR[2])
+        fur = roofm & (cv.YY > front - 3 + (cv.XX - x0) * 4 / 100)
+        cv.shaded(fur, np.full(cv.XX.shape, 2), FURM.r, FURM.out)
+        for x in (x0 + 2, x1 - 4):
+            beam(cv, x, front - 2, x + 4, GROUND, D.WOOD)
+        tube(cv, [(x0 - 8 + q, front + 2 - q * 0.04) for q in range(116)], 3, 3, D.WOOD.r, D.WOOD.out)
+        skull(cv, CX + 2, front + 6, 0.9, horns=True)
+        # A ring of stones round the cold fire.
+        for k in range(8):
+            ang = k * math.tau / 8
+            bump(cv, x1 + 12 + 8 * math.cos(ang), GROUND - 5 + 3 * math.sin(ang), 2.4, 2, D.STONE, sep=False)
+        tint(cv, ell(cv, x1 + 12, GROUND - 5, 4, 1.4), C("4a4440"))
+    elif kind == "yurt":
+        R = 54
+        wall_top, base = GROUND - 44, GROUND - 6
+        x0, x1, depth = CX - R - 8, CX + R + 8, 56
+        ground_shadow(cv, x0, x1)
+        wallm = rect(cv, CX - R, wall_top, CX + R + 1, base) | (ell(cv, CX, base, R, 6) & (cv.YY >= base))
+        separate(cv, wallm, HIDES[0][0])
+        u = np.clip((cv.XX - CX) / R, -1, 1)
+        a = np.arcsin(u)
+        tone = side_tone(u)
+        main, other = HIDES[(seed + 1) % 3], HIDES[seed % 3]
+        pi_ = np.floor((a + math.pi / 2) / (math.pi / 6)).astype(int)
+        for k in range(7):
+            mat = main if k % 2 == 0 else other
+            cv.shaded(wallm & (pi_ == k), tone, mat.r, mat.out)
+        # Posts between the hides, ropes lashed round.
+        fr = ((a + math.pi / 2) / (math.pi / 6)) % 1
+        tint(cv, wallm & ((fr < 0.05) | (fr > 0.95)), D.WOOD[1])
+        for y0 in (wall_top + 12, base - 10):
+            ring = wallm & (np.abs(cv.YY - (y0 + 6 * np.sqrt(1 - u * u))) < 1.2)
+            tint(cv, ring, C("c8b48a"))
+            tint(cv, ring & (((cv.XX + cv.YY).astype(int) % 3) == 0), C("8a7650"))
+        # Door: a wooden frame, a rolled flap above.
+        df = rect(cv, CX - 13, GROUND - 40, CX + 14, GROUND)
+        paint(cv, df, D.WOOD, 2)
+        dh = rect(cv, CX - 10, GROUND - 34, CX + 11, GROUND)
+        cv.rgba[dh] = D.DARKWOOD[0]
+        tint(cv, dh & (cv.YY > GROUND - 8), C("3a1a10"))
+        tint(cv, dh & ell(cv, CX, GROUND, 7, 3), C("7a2c12"))
+        rollm = ell(cv, CX, GROUND - 38, 15, 4)
+        paint(cv, rollm, other, 3)
+        tint(cv, rollm & (cv.YY > GROUND - 37), other[2])
+        # The roof: a low cone of hides, fur at the eave, a smoke ring on top.
+        R2, ay = R + 10, wall_top - 52
+        rm = cone_mask(cv, CX, ay, wall_top + 2, R2, 10) & (cv.YY >= ay + 9)
+        rm |= ell(cv, CX, ay + 9, R2 * 9 / (wall_top + 2 - ay) + 1, 3)
+        separate(cv, rm, HIDES[2][0])
+        hide_cone(cv, rm, CX, ay, wall_top + 2, R2, 10, seed + 1, gores=9, bands=(0.62,))
+        hole = ell(cv, CX, ay + 9, 8, 2.4)
+        paint(cv, hole & rm, D.WOOD, 2, sep=False)
+        tint(cv, ell(cv, CX, ay + 9, 6, 1.4), D.DARKWOOD[0])
+        for dx in (-7, -3, 3, 7):
+            tube(cv, [(CX + dx + dx * 0.25 * q, ay + 9 - q) for q in range(7)], 2, 2, D.WOOD.r, D.WOOD.out)
+        skull(cv, CX, wall_top + 2, 1.0, horns=True)
+        stakes(cv, x0, x1, wall_top + 4)
+    else:
+        R, ay, by, ry = 66, GROUND - 158, GROUND - 9, 9
+        x0, x1, depth = CX - R, CX + R, 66
+        ground_shadow(cv, x0 - 24, x1 + 24)
+        for dx in (-12, -4, 5, 13):
+            tube(cv, [(CX + dx * (1 - q), ay + 18 - 34 * q) for q in np.linspace(0, 1, 14)][::-1], 3, 2, D.WOOD.r, D.WOOD.out)
+        vline(cv, CX + 1, ay - 40, ay - 6, D.WOOD[1])
+        f = polym(cv, [(CX + 2, ay - 40), (CX + 20, ay - 35), (CX + 2, ay - 29)])
         paint(cv, f, D.GREEN, 3)
+        m = cone_mask(cv, CX, ay, by, R, ry)
+        separate(cv, m, HIDES[1][0])
+        hide_cone(cv, m, CX, ay, by, R, ry, seed, gores=9, bands=(0.36, 0.7))
+        tent_door(cv, m, CX, GROUND, GROUND - 64, 20)
+        skull(cv, CX, GROUND - 76, 1.3, horns=True)
+        # Great tusks either side of the door.
+        for side in (-1, 1):
+            path = [(CX + side * (30 - 8 * q - 6 * q * q), GROUND - 2 - 40 * q) for q in np.linspace(0, 1, 18)]
+            tube(cv, path, 7, 2, D.BONE.r, D.BONE.out)
+        war_banner(cv, x0 - 16, GROUND - 76, -1)
+        war_banner(cv, x1 + 16, GROUND - 76, 1)
+        stakes(cv, x0 + 4, x1 - 4, GROUND - 40)
     finish(cv)
     record(3, seed, x0, x1, depth, CX)
     return cv
@@ -992,7 +1196,7 @@ def smithy():
     x0, x1 = CX - 64, CX + 62
     ground_shadow(cv, x0, x1 + 22)
     roof_mat = ROOFS["slate"][0]
-    roof, beam_y = gable_house(cv, x0, x1, 62, roof_mat, "slate", 41, k=0.55)
+    roof, beam_y = gable_house(cv, x0, x1, 62, roof_mat, "slate", 41, k=0.55, run=48)
     # Open on the left: the forge's glow inside, the hearth, bellows.
     hole = rect(cv, x0 + 8, beam_y + 10, x0 + 84, GROUND - 4)
     cv.rgba[hole] = D.DARKSTONE[1]
@@ -1109,7 +1313,7 @@ def mausoleum():
     for x in (x0 + 6, x0 + 26, x1 - 32, x1 - 12):
         cylinder(cv, x + 3, GROUND - 72, GROUND - 14, 4, 1.4, stone)
         paint(cv, rect(cv, x - 2, GROUND - 76, x + 9, GROUND - 72), stone, 3)
-    roof = Roof(CX, GROUND - 112, 62, 0.5, 60)
+    roof = Roof(CX, GROUND - 112, 62, 0.5, 34)
     draw_roof(cv, roof, stone, "slate", 3, fascia=stone)
     ped = polym(cv, [(x0 - 8, GROUND - 74), (CX, GROUND - 112 + 4), (x1 + 8, GROUND - 74)])
     paint(cv, ped, stone, 3)
@@ -1133,29 +1337,67 @@ def mausoleum():
 
 def crypt():
     cv = Canvas(W, H, GROUND)
-    x0, x1 = CX - 48, CX + 48
-    ground_shadow(cv, x0, x1 + 34)
     stone = DWARF_STONES[1]
-    # A low stone surround over steps that go down into the dark.
-    D.box(cv, x0, x1, GROUND - 40, 10, 30, stone, seams=2)
-    pit = polym(cv, [(x0 + 18, GROUND - 2), (x0 + 22, GROUND - 30), (x1 - 22, GROUND - 30), (x1 - 18, GROUND - 2)])
-    cv.rgba[pit] = D.DARKSTONE[0]
-    for k2 in range(5):
-        y = GROUND - 28 + k2 * 6
-        inset = 22 - k2
-        tint(cv, pit & rect(cv, x0 + inset, y, x1 - inset, y + 2), D.DARKSTONE[2 if k2 < 2 else 1])
-    arch = polym(cv, [(x0 + 14, GROUND - 38), (x0 + 14, GROUND - 60), (CX, GROUND - 74), (x1 - 14, GROUND - 60), (x1 - 14, GROUND - 38)])
-    paint(cv, arch, stone, 2)
-    tint(cv, arch & (cv.XX < CX - 20), stone[3])
-    inner = polym(cv, [(x0 + 22, GROUND - 38), (x0 + 22, GROUND - 56), (CX, GROUND - 66), (x1 - 22, GROUND - 56), (x1 - 22, GROUND - 38)])
-    cv.rgba[inner] = D.DARKSTONE[0]
-    bump(cv, CX, GROUND - 68, 4, 3.4, D.BONE)
-    # The slab that closed it, leaning on the side.
-    slab = polym(cv, [(x1 + 6, GROUND), (x1 + 14, GROUND - 46), (x1 + 34, GROUND - 42), (x1 + 30, GROUND)])
+    dark = D.DARKSTONE
+    x0, x1 = CX - 40, CX + 40
+    ground_shadow(cv, x0 - 16, x1 + 40)
+    # A low gabled stone house of the dead, its roof of heavy slabs.
+    wall_h = 62
+    top = GROUND - wall_h
+    k = 0.5
+    apex = top - 44 * k
+    roof = Roof(CX, apex, 48, k, 30)
+    draw_roof(cv, roof, stone, "slate", 13, fascia=stone)
+    face = rect(cv, x0, top, x1 + 1, GROUND)
+    u = np.abs(cv.XX - CX)
+    gab = (u <= 40) & (cv.YY >= apex + u * k + 2) & (cv.YY < top)
+    separate(cv, face | gab, stone[0])
+    stone_courses(cv, face | gab, stone, 71, rows=(9, 8), sizes=(12, 20))
+    # Corner buttresses with stone urns on top.
+    for bx in (x0 - 8, x1 - 2):
+        D.box(cv, bx, bx + 10, top + 6, 4, wall_h - 10, stone, seams=4)
+        cylinder(cv, bx + 5, top - 4, top + 6, 4, 1.6, stone, open_top=True)
+    # A moulded cornice and the pediment's edge.
+    paint(cv, rect(cv, x0 - 2, top - 2, x1 + 3, top + 3), stone, 4)
+    hline(cv, x0 - 2, x1 + 3, top + 3, stone[1])
+    edge = (np.abs(cv.YY - (apex + u * k)) < 2.5) & (u <= 44)
+    paint(cv, edge, stone, 4, sep=False)
+    # Pointed doorway, steps going down into the dark.
+    door = polym(cv, [(CX - 16, GROUND), (CX - 16, GROUND - 30), (CX - 10, GROUND - 42), (CX, GROUND - 50),
+                      (CX + 10, GROUND - 42), (CX + 16, GROUND - 30), (CX + 16, GROUND)])
+    surround = polym(cv, [(CX - 21, GROUND), (CX - 21, GROUND - 31), (CX - 13, GROUND - 46), (CX, GROUND - 56),
+                          (CX + 13, GROUND - 46), (CX + 21, GROUND - 31), (CX + 21, GROUND)])
+    paint(cv, surround & ~door, stone, 3)
+    tint(cv, surround & ~door & (cv.XX > CX + 8), stone[2])
+    cv.rgba[door] = dark[0]
+    for s_ in range(5):
+        y = GROUND - 4 - s_ * 5
+        w = 15 - s_ * 2
+        tint(cv, door & rect(cv, CX - w, y, CX + w + 1, y + 2), dark[2 - min(s_, 2) // 2])
+    # The iron gate, one leaf shut, one swung open.
+    for x in range(CX - 15, CX, 4):
+        tint(cv, door & rect(cv, x, 0, x + 1, 256), IRON[2])
+    tint(cv, door & (cv.XX < CX) & (np.abs(cv.YY - (GROUND - 22)) < 1), IRON[2])
+    for i in range(4):
+        x = CX + 20 + i * 3
+        vline(cv, x, GROUND - 32 + i, GROUND - 2 + i // 2, IRON[2])
+    for y in (GROUND - 30, GROUND - 18, GROUND - 6):
+        hline(cv, CX + 19, CX + 30, y, IRON[1])
+    # A carved skull for a keystone.
+    skull(cv, CX, GROUND - 60, 1.1)
+    # Moss on the slabs and the stones.
+    for x, y in ((CX - 30, top - 6), (CX + 18, apex - 10), (x0 + 2, GROUND - 8), (x1 - 6, top + 12)):
+        moss_on(cv, x, y, 3)
+    # Grave markers: a leaning slab with a cross, a little round headstone.
+    slab = polym(cv, [(x1 + 18, GROUND), (x1 + 22, GROUND - 40), (x1 + 38, GROUND - 38), (x1 + 36, GROUND)])
     paint(cv, slab, stone, 2)
-    tint(cv, slab & (cv.XX < x1 + 16), stone[3])
-    for x, y in ((x0 - 6, GROUND - 3), (x0 + 6, GROUND - 1)):
-        bump(cv, x, y, 4, 2.6, stone, sep=False)
+    tint(cv, slab & (cv.XX < x1 + 23), stone[3])
+    vline(cv, x1 + 29, GROUND - 32, GROUND - 16, stone[1])
+    hline(cv, x1 + 25, x1 + 33, GROUND - 27, stone[1])
+    hs = rect(cv, x0 - 26, GROUND - 16, x0 - 14, GROUND) | ell(cv, x0 - 20, GROUND - 16, 6, 6)
+    paint(cv, hs, stone, 2)
+    tint(cv, hs & (cv.XX < x0 - 22), stone[3])
+    moss_on(cv, x0 - 20, GROUND - 2, 2)
     finish(cv)
     s_record("crypt")
     return cv
@@ -1165,28 +1407,87 @@ def shrine():
     cv = Canvas(W, H, GROUND)
     x0, x1 = CX - 54, CX + 54
     ground_shadow(cv, x0 - 10, x1 + 10)
-    stone = PALESTONE = mat3("e0dacc", "bcb4a2", "8a8272", out="4a4438")
-    D.box(cv, x0 - 10, x1 + 10, GROUND - 14, 4, 10, stone, seams=1)
-    # The statue inside, on its block.
-    D.box(cv, CX - 12, CX + 12, GROUND - 34, 3, 20, stone)
-    fig = polym(cv, [(CX - 8, GROUND - 34), (CX - 6, GROUND - 62), (CX + 6, GROUND - 62), (CX + 8, GROUND - 34)])
-    paint(cv, fig, stone, 3)
-    tint(cv, fig & (cv.XX > CX + 2), stone[2])
-    bump(cv, CX, GROUND - 67, 5, 6, stone)
+    stone = mat3("e0dacc", "bcb4a2", "8a8272", out="4a4438")
+    lacq = D.RED
+    green = mat3("7ab08c", "4a8a66", "2c5e46", out="14301e")
+    # The platform and its step.
+    D.box(cv, x0 - 10, x1 + 10, GROUND - 20, 7, 13, stone, seams=1)
+    D.box(cv, CX - 22, CX + 22, GROUND - 7, 3, 4, stone)
+    floor = GROUND - 20
+    # Back posts and a lattice screen between them.
+    screen = rect(cv, x0 + 8, GROUND - 92, x1 - 8, floor)
+    separate(cv, screen, D.DARKWOOD[0])
+    cv.fill(screen, D.DARKWOOD[1], D.DARKWOOD.out)
+    lat = screen & ((((cv.XX + cv.YY) % 8) == 0) | (((cv.XX - cv.YY) % 8) == 0))
+    tint(cv, lat, lacq[1])
+    for x in (x0 + 6, x1 - 12):
+        beam(cv, x, GROUND - 94, x + 6, floor, mat3("9a3428", "6e2018", "4a140e"))
+    # The saint: a hooded figure in robes on a pedestal, a halo behind.
+    halo = ell(cv, CX, GROUND - 78, 13, 13) & ~ell(cv, CX, GROUND - 78, 10, 10)
+    paint(cv, halo, D.GOLD, 3)
+    D.box(cv, CX - 13, CX + 13, GROUND - 40, 3, 18, stone, seams=1)
+    robe = polym(cv, [(CX - 14, GROUND - 40), (CX - 9, GROUND - 70), (CX + 9, GROUND - 70), (CX + 14, GROUND - 40)])
+    separate(cv, robe, stone[0])
+    u = (cv.XX - CX) / 14
+    cv.shaded(robe, side_tone(u), stone.r, stone.out)
+    for dx in (-5, 0, 5):
+        for y in range(GROUND - 62, GROUND - 41, 1):
+            if (y + dx) % 5:
+                px(cv, CX + dx + (y - (GROUND - 62)) * dx * 0.02, y, stone[1])
+    hood = ell(cv, CX, GROUND - 76, 8, 9)
+    paint(cv, hood, stone, 3)
+    tint(cv, hood & (cv.XX > CX + 2), stone[2])
+    tint(cv, ell(cv, CX, GROUND - 74, 4.4, 5), stone[1])
+    tint(cv, ell(cv, CX - 0.5, GROUND - 73, 3, 4), stone[2])
+    for side in (-1, 1):
+        hands = ell(cv, CX + side * 3, GROUND - 56, 3.4, 2.6)
+        paint(cv, hands, stone, 4, sep=False)
+    # Offerings: a bowl, candles, flowers.
+    cylinder(cv, CX, GROUND - 26, GROUND - 22, 5, 1.6, D.CLAY, open_top=True)
     for x in (CX - 18, CX + 18):
-        cylinder(cv, x, GROUND - 22, GROUND - 16, 2, 1, D.WAX)
-    # Red lacquered posts and a green tiled roof.
-    posts = (x0, x1 - 6)
-    for x in posts:
-        beam(cv, x, GROUND - 92, x + 7, GROUND - 14, D.RED)
-    roof_mat = mat3("6aa080", "3e7a5e", "28543e", out="12281c")
-    roof = Roof(CX, GROUND - 120, 70, 0.62, 60, curl=10)
-    draw_roof(cv, roof, roof_mat, "tile", 9, fascia=D.RED)
-    bargeboards(cv, roof, D.RED, 4)
-    paint(cv, rect(cv, x0 - 4, GROUND - 96, x1 + 4, GROUND - 90), D.RED, 3)
-    for x in (x0 + 10, x1 - 12):
-        lantern(cv, x, GROUND - 86, chain=6)
-    bump(cv, CX, GROUND - 124, 3, 3, D.GOLD)
+        cylinder(cv, x, GROUND - 28, GROUND - 20, 2, 1, D.WAX)
+        px(cv, x, GROUND - 30, D.GLOW[4])
+        px(cv, x, GROUND - 29, D.GLOW[3])
+    for x, c in ((CX - 28, D.PURPLE), (CX + 28, D.RED)):
+        for k in range(3):
+            bump(cv, x + (k - 1) * 3, GROUND - 24 - (k % 2) * 2, 1.8, 1.8, c, sep=False)
+    # Front posts, a beam with lanterns.
+    for x in (x0, x1 - 7):
+        beam(cv, x, GROUND - 96, x + 8, floor, lacq)
+        paint(cv, rect(cv, x - 2, floor - 5, x + 10, floor), stone, 3)
+    paint(cv, rect(cv, x0 - 6, GROUND - 100, x1 + 6, GROUND - 93), lacq, 3)
+    hline(cv, x0 - 6, x1 + 6, GROUND - 93, lacq[1])
+    for x in (x0 + 18, x1 - 18):
+        lantern(cv, x, GROUND - 88, chain=4)
+    # A hipped roof of green tiles, its eaves turned up at the corners.
+    ye, yr = GROUND - 100, GROUND - 140
+    ex0, ex1, rx = x0 - 14, x1 + 14, 26
+    front = polym(cv, [(ex0, ye), (CX - rx, yr), (CX + rx, yr), (ex1, ye)])
+    for side in (-1, 1):
+        ex = ex0 if side < 0 else ex1
+        front |= polym(cv, [(ex, ye + 1), (ex + side * 10, ye - 9), (ex - side * 8, ye - 6)])
+    separate(cv, front, green[0])
+    t = np.clip((cv.YY - yr) / (ye - yr), 0, 1)
+    half = rx + (ex1 - CX - rx) * t
+    s = (cv.XX - CX) / np.maximum(half, 1)
+    chan = np.floor((s + 1) * 9).astype(int)
+    tone = np.where(chan % 2 == 0, 3, 2)
+    tone = np.where(s > 0.55, tone - 1, tone)
+    tone = np.where(s < -0.6, tone + 1, tone)
+    cv.shaded(front, np.clip(tone, 1, 4), green.r, green.out)
+    for y in range(yr + 6, ye, 7):
+        tint(cv, front & (np.abs(cv.YY - y) < 0.6), green[1])
+    ends = np.zeros(cv.XX.shape, bool)
+    for x in range(ex0 + 2, ex1 - 1, 5):
+        ends |= ell(cv, x, ye, 2.4, 2.2)
+    paint(cv, ends & ~rect(cv, 0, 0, 256, ye - 2), green, 4, sep=False)
+    ridge = rect(cv, CX - rx - 3, yr - 5, CX + rx + 4, yr + 1)
+    paint(cv, ridge, green, 2)
+    hline(cv, CX - rx - 3, CX + rx + 4, yr - 5, green[4])
+    for x in (CX - rx - 4, CX + rx + 4):
+        tube(cv, [(x, yr - 2), (x + (-4 if x < CX else 4), yr - 9)], 3, 2, D.GOLD.r, D.GOLD.out)
+    bump(cv, CX, yr - 8, 4, 4, D.GOLD)
+    vline(cv, CX, yr - 16, yr - 11, D.GOLD[2])
     finish(cv)
     s_record("shrine")
     return cv
@@ -1198,7 +1499,7 @@ def barn():
     ground_shadow(cv, x0 - 24, x1)
     red = mat3("c0503e", "9a3428", "6a2018", out="3a100a")
     roof_mat = ROOFS["brown"][0]
-    roof, beam_y = gable_house(cv, x0, x1, 70, roof_mat, "tile", 61, k=0.72, over=8, wall="planks", wallmat=red)
+    roof, beam_y = gable_house(cv, x0, x1, 70, roof_mat, "tile", 61, k=0.72, over=8, wall="planks", wallmat=red, run=50)
     # White trim, the big doors with their cross braces, a loft door.
     for x in (x0, x1 - 4):
         beam(cv, x, beam_y, x + 5, GROUND, D.CLOTH)
@@ -1261,7 +1562,7 @@ def wall_block(cv, x0, x1, top, bottom, mat, seed, walk=6):
     merlons(cv, x0, x1, top, mat)
 
 
-def castle_tower(cv, cx, r, base, height, seed, cone=56):
+def castle_tower(cv, cx, r, base, height, seed, cone=56, flag=True):
     top = base - height
     body = rect(cv, cx - r, top, cx + r, base) | ell(cv, cx, base, r, r * 0.3)
     separate(cv, body, CSTONE[0])
@@ -1283,76 +1584,125 @@ def castle_tower(cv, cx, r, base, height, seed, cone=56):
     rows = (np.floor((cv.YY - (top - cone)) / 6) % 2 == 0) & (np.abs(uu) > 1)
     tone = np.where(rows, np.maximum(tone - 1, 1), tone)
     cv.shaded(cm, tone, CROOF.r, CROOF.out)
-    vline(cv, cx, top - cone - 16, top - cone, IRON[2])
-    f = polym(cv, [(cx + 1, top - cone - 16), (cx + 16, top - cone - 12), (cx + 1, top - cone - 8)])
-    paint(cv, f, D.RED, 3)
+    if flag:
+        vline(cv, cx, top - cone - 16, top - cone, IRON[2])
+        f = polym(cv, [(cx + 1, top - cone - 16), (cx + 16, top - cone - 12), (cx + 1, top - cone - 8)])
+        paint(cv, f, D.RED, 3)
+    else:
+        bump(cv, cx, top - cone - 1, 2, 2, D.GOLD, sep=False)
+
+
+PAVE = mat3("d2cab8", "b0a896", "867e70", out="4a443a")
 
 
 def castle():
     cv = Canvas(512, 384, 376)
     G = 376
-    m = ell(cv, 262, G, 190, 12) & (cv.rgba[..., 3] == 0)
+    m = ell(cv, 256, G, 196, 12) & (cv.rgba[..., 3] == 0)
     cv.rgba[m] = (0, 0, 0, 60)
-    # Back: the far wall and its two towers.
-    for cx in (120, 392):
-        castle_tower(cv, cx, 24, 260, 150, 3 + cx, cone=48)
-    wall_block(cv, 140, 372, 170, 260, CSTONE, 11)
-    # The keep: a tall hall with a slate roof running back, turrets at its corners.
-    kx0, kx1 = 196, 316
-    roof, beam_y = gable_house(cv, kx0, kx1, 150, CROOF, "slate", 21, k=0.62, over=8, wall="stone", wallmat=CSTONE,
-                               run=54, fascia=mat3("5a4a3e", "3e2e22", "261a12"))
-    bargeboards(cv, roof, mat3("5a4a3e", "3e2e22", "261a12"), 4)
-    for wy in (beam_y + 14, beam_y + 50, beam_y + 86):
-        for wx in (kx0 + 18, 250, kx1 - 30):
-            window(cv, wx, wy, 12, 18, frame=CSTONE, arched=True, lit=(wx + wy) % 3 == 0, sill=False)
-    rose = ell(cv, 256, roof.apex + 30, 8, 8)
+    yard_top, yard_bot = 206, 322
+    # The courtyard floor, paved, seen from above, the walls' shadow on it.
+    yard = rect(cv, 124, yard_top, 389, yard_bot)
+    separate(cv, yard, PAVE[0])
+    stone_courses(cv, yard, PAVE, 5, rows=(7, 6), sizes=(9, 16), lip=False)
+    tint(cv, yard & (cv.YY < yard_top + 8), PAVE[1])
+    tint(cv, yard & (cv.XX < 134), PAVE[1])
+    path = rect(cv, 240, 290, 273, yard_bot) & yard
+    tint(cv, path, PAVE[3])
+    tint(cv, path & ((cv.YY % 7) == 0), PAVE[2])
+    # The far wall and its towers.
+    wall_block(cv, 118, 394, 152, yard_top, CSTONE, 11)
+    for cx in (118, 394):
+        castle_tower(cv, cx, 22, yard_top + 4, 124, 3 + cx, cone=46)
+    # The side walls: their wall-walks seen from above, merlons on the outside.
+    for xa, xb, out_x in ((104, 124, 104), (389, 409, 403)):
+        walk = rect(cv, xa, yard_top - 4, xb, yard_bot)
+        separate(cv, walk, CSTONE[0])
+        stone_courses(cv, walk, CSTONE, xa, rows=(6, 6), sizes=(8, 12), lip=False)
+        tint(cv, walk & (cv.XX >= xb - 3), CSTONE[1] if xa < 200 else CSTONE[3])
+        for y in range(yard_top, yard_bot - 4, 10):
+            mm = rect(cv, out_x, y, out_x + 6, y + 6)
+            paint(cv, mm, CSTONE, 4)
+            hline(cv, out_x, out_x + 6, y + 6, CSTONE[1])
+    # In the yard: a well, a cart, crates and hay by the walls.
+    cylinder(cv, 166, 254, 270, 11, 4, CSTONE, top_mat=D.WATER)
+    for x in (156, 174):
+        vline(cv, x, 236, 258, D.WOOD[1])
+        vline(cv, x + 1, 236, 258, D.WOOD[2])
+    wr = polym(cv, [(150, 240), (165, 228), (180, 240)])
+    paint(cv, wr, D.RED, 2)
+    tint(cv, wr & (cv.XX < 165), D.RED[3])
+    hline(cv, 157, 175, 244, D.WOOD[1])
+    D.box(cv, 342, 360, 252, 4, 12, D.WOOD, seams=1)
+    D.box(cv, 360, 374, 258, 3, 9, D.WOOD)
+    D.box(cv, 140, 160, 296, 5, 10, D.STRAW, seams=0)
+    cylinder(cv, 364, 290, 304, 6, 2.4, D.WOOD, hoops=(294, 300))
+    # The keep, standing in the yard: two floors, a door up steps, a slate
+    # roof and turrets at its front corners.
+    kx0, kx1, kfoot = 200, 312, 292
+    ktop = kfoot - 98
+    kk = 0.56
+    kapex = ktop - 56 * kk
+    kroof = Roof(256, kapex, 64, kk, 40)
+    draw_roof(cv, kroof, CROOF, "slate", 21, fascia=mat3("5a4a3e", "3e2e22", "261a12"))
+    u = np.abs(cv.XX - 256)
+    kface = rect(cv, kx0, ktop, kx1 + 1, kfoot)
+    kgab = (u <= 56) & (cv.YY >= kapex + u * kk + 2) & (cv.YY < ktop)
+    separate(cv, kface | kgab, CSTONE[0])
+    stone_courses(cv, kface | kgab, CSTONE, 61)
+    bargeboards(cv, kroof, mat3("5a4a3e", "3e2e22", "261a12"), 4)
+    eave_shadow(cv, kroof, kx0, kx1)
+    paint(cv, rect(cv, kx0 - 2, kfoot - 8, kx1 + 3, kfoot), CSTONE, 2)
+    hline(cv, kx0 - 2, kx1 + 3, kfoot - 8, CSTONE[4])
+    hline(cv, kx0, kx1, ktop + 44, CSTONE[4])
+    for wx in (214, 250, 286):
+        window(cv, wx, ktop + 14, 12, 20, frame=CSTONE, arched=True, lit=wx != 250, sill=False)
+    for wx in (214, 286):
+        window(cv, wx, ktop + 54, 12, 20, frame=CSTONE, arched=True, lit=wx == 214, sill=False)
+    rose = ell(cv, 256, kapex + 22, 7, 7)
     paint(cv, rose, CSTONE, 2)
-    tint(cv, ell(cv, 256, roof.apex + 30, 5.5, 5.5), WARMGLASS[3])
-    for a in range(0, 180, 45):
-        t = math.radians(a)
-        for rr in range(-5, 6):
-            px(cv, 256 + rr * math.cos(t), roof.apex + 30 + rr * math.sin(t), CSTONE[1])
-    chimney(cv, 288, int(roof.top + 50), 28, CSTONE, w=12, seed=2)
-    for cx in (kx0 - 2, kx1 + 2):
-        castle_tower(cv, cx, 11, beam_y + 120, 150, 7 + cx, cone=34)
-    # The courtyard behind the front wall: the wall-walk of the side walls.
-    for x0, x1 in ((140, 196), (316, 372)):
-        yard = rect(cv, x0, 262, x1, 300)
-        paint(cv, yard, D.SOIL, 2, sep=False)
-        tint(cv, yard & (cv.YY > 292), D.SOIL[1])
-    D.box(cv, 160, 180, 280, 4, 14, D.WOOD, seams=1)
-    cylinder(cv, 344, 284, 296, 6, 2, D.WOOD, hoops=(287, 293))
-    # Front: the curtain wall and the gatehouse, towers at the corners.
-    wall_block(cv, 136, 376, 300, G, CSTONE, 13)
-    gh = rect(cv, 220, 268, 292, G)
+    tint(cv, ell(cv, 256, kapex + 22, 4.5, 4.5), WARMGLASS[3])
+    door(cv, 256, kfoot, 20, 30, iron=True, round_top=True, step=CSTONE)
+    chimney(cv, 292, int(kroof.top + 34), 24, CSTONE, w=12, seed=2)
+    for cx in (kx0 - 1, kx1 + 2):
+        castle_tower(cv, cx, 11, kfoot, 128, 7 + cx, cone=34, flag=False)
+    # The front wall, lower, so the yard shows over it.
+    wall_block(cv, 112, 400, yard_bot, G, CSTONE, 13)
+    for wx in (164, 342):
+        window(cv, wx, 340, 5, 14, frame=CSTONE, sill=False, panes=False, glass=mat3("3a3640", "2e2a34", "1e1c24"))
+    # The gatehouse stands out in front of the wall.
+    gx0, gx1, gtop = 214, 298, 300
+    D.box(cv, gx0, gx1, gtop - 8, 8, 0, CSTONE, lip=True)
+    gh = rect(cv, gx0, gtop, gx1 + 1, G)
     separate(cv, gh, CSTONE[0])
     stone_courses(cv, gh, CSTONE, 17, rows=(8, 7), sizes=(10, 18))
-    paint(cv, rect(cv, 220, 262, 292, 268), CSTONE, 3, sep=False)
-    merlons(cv, 220, 292, 268, CSTONE, step=9)
-    arch = rect(cv, 236, 326, 276, G + 1) | ell(cv, 256, 326, 20, 20)
-    paint(cv, arch, CSTONE, 1)
-    gate = rect(cv, 240, 328, 272, G + 1) | ell(cv, 256, 328, 16, 16)
+    tint(cv, gh & (cv.XX > gx1 - 4), CSTONE[1])
+    merlons(cv, gx0, gx1 + 1, gtop - 8, CSTONE, step=10)
+    arch = rect(cv, 234, 330, 279, G + 1) | ell(cv, 256, 330, 22, 22)
+    paint(cv, arch, CSTONE, 4)
+    gate = rect(cv, 239, 332, 274, G + 1) | ell(cv, 256, 332, 17, 17)
     cv.rgba[gate] = D.DARKSTONE[0]
-    tint(cv, gate & (cv.YY > G - 6), D.SOIL[1])
-    for x in range(242, 272, 5):
-        tint(cv, gate & rect(cv, x, 0, x + 2, G - 16), IRON[2])
-    for y in range(318, G - 16, 7):
+    tint(cv, gate & (cv.YY > G - 8), PAVE[1])
+    for x in range(241, 273, 5):
+        tint(cv, gate & rect(cv, x, 0, x + 2, G - 14), IRON[2])
+    for y in range(320, G - 14, 7):
         tint(cv, gate & rect(cv, 0, y, 512, y + 2), IRON[2])
-    tint(cv, gate & (cv.YY >= G - 18) & (cv.YY < G - 16) & (cv.XX % 5 < 2), IRON[3])
-    for x in (226, 280):
-        ban = polym(cv, [(x, 282), (x + 10, 282), (x + 10, 312), (x + 5, 318), (x, 312)])
+    tint(cv, gate & (cv.YY >= G - 16) & (cv.YY < G - 14) & (cv.XX % 5 < 2), IRON[3])
+    for x in (222, 280):
+        ban = polym(cv, [(x, 304), (x + 11, 304), (x + 11, 336), (x + 5, 342), (x, 336)])
         paint(cv, ban, D.RED, 2)
         tint(cv, ban & (cv.XX < x + 3), D.RED[3])
-        bump(cv, x + 5, 296, 2.6, 2.6, D.GOLD, sep=False)
-    crest = polym(cv, [(248, 292), (264, 292), (264, 304), (256, 310), (248, 304)])
+        bump(cv, x + 5, 318, 2.6, 2.6, D.GOLD, sep=False)
+    crest = polym(cv, [(248, 304), (264, 304), (264, 316), (256, 322), (248, 316)])
     paint(cv, crest, D.BLUE, 2)
-    tint(cv, polym(cv, [(251, 295), (256, 293), (261, 295), (259, 300), (253, 300)]), D.GOLD[3])
-    for wx in (160, 340):
-        window(cv, wx, 330, 5, 14, frame=CSTONE, sill=False, panes=False, glass=mat3("3a3640", "2e2a34", "1e1c24"))
-    for cx in (118, 394):
-        castle_tower(cv, cx, 32, G, 190, 31 + cx, cone=62)
-    vines(cv, 140, 200, 320, G - 2, 4, 3)
-    vines(cv, 320, 370, 320, G - 2, 8, 3)
+    tint(cv, polym(cv, [(251, 307), (256, 305), (261, 307), (259, 312), (253, 312)]), D.GOLD[3])
+    for cx in (gx0, gx1 + 1):
+        castle_tower(cv, cx, 12, G, 80, 41 + cx, cone=28, flag=False)
+    # The great corner towers.
+    for cx in (112, 400):
+        castle_tower(cv, cx, 30, G, 150, 31 + cx, cone=60)
+    vines(cv, 146, 200, 340, G - 2, 4, 3)
+    vines(cv, 318, 366, 340, G - 2, 8, 3)
     cv.outline()
     return cv
 
@@ -1698,56 +2048,129 @@ def decor_ruined_tower(cv):
         bump(cv, x, 60, 3, 2, HSTONE, sep=False)
 
 
-def decor_waygate(cv):
-    D.shadow(cv, 26)
-    stone = mat3("a8b0c4", "7c849c", "545a72", out="2c3044")
-    for x in (10, 47):
-        D.box(cv, x, x + 7, 10, 3, 48, stone, side=2)
-    lintel = rect(cv, 6, 4, 58, 12)
-    paint(cv, lintel, stone, 3)
-    hline(cv, 6, 58, 4, stone[4])
-    inner = rect(cv, 17, 13, 47, 61)
-    cv.rgba[inner] = D.PURPLE[1]
-    tint(cv, ell(cv, 32, 38, 12, 20), D.PURPLE[2])
-    tint(cv, ell(cv, 32, 38, 7, 13), D.GLOW[2])
-    tint(cv, ell(cv, 30, 34, 3, 6), D.GLOW[4])
-    for y in (20, 34, 48):
-        px(cv, 13, y, D.GLOW[4])
-        px(cv, 50, y, D.GLOW[4])
-    bump(cv, 32, 8, 3, 3, D.GLOW, sep=False)
+ROCK = mat3("a29eb0", "7a768e", "545066", out="2a2836")
+RUNE_STONE = mat3("b4bccc", "8890a8", "5e6480", out="2c3044")
+CRYSTAL = mat3("d8f6ff", "7ad0f4", "3484c4", out="18406a")
+
+
+def lumps(cv, parts, mat, seed=0):
+    """Rock made of a few boulders, each lit from the upper left, with
+    a crack or two across them."""
+    from trees_own import lit_tone
+    whole = np.zeros(cv.XX.shape, bool)
+    for cx, cy, rx, ry in parts:
+        whole |= ell(cv, cx, cy, rx, ry)
+    whole &= cv.YY <= 61
+    separate(cv, whole, mat[0])
+    for cx, cy, rx, ry in parts:
+        mm = ell(cv, cx, cy, rx, ry) & (cv.YY <= 61)
+        cv.shaded(mm, np.clip(lit_tone(cv, cx, cy, rx, ry, 0.25), 1, 4), mat.r, mat.out)
+        # Each boulder's outline where it lies over the one behind.
+        rim = mm & ~ell(cv, cx, cy, rx - 1, ry - 1) & (cv.YY > cy) & (cv.XX > cx - rx * 0.3)
+        tint(cv, rim, mat[1])
+    return whole
 
 
 def art_cave(cv):
-    rock = mat3("9a96a4", "746f80", "504c5a", out="2a2832")
-    mound = ell(cv, 32, 60, 30, 46) & (cv.YY <= 61)
-    separate(cv, mound, rock[0])
-    from trees_own import lit_tone
-    cv.shaded(mound, np.clip(lit_tone(cv, 32, 60, 30, 46, 0.2), 1, 4), rock.r, rock.out)
-    mouth = ell(cv, 32, 62, 16, 26) & (cv.YY <= 61)
-    cv.rgba[mouth] = D.DARKSTONE[0]
-    for x, y in ((22, 40), (28, 37), (36, 37), (42, 40)):
-        tri = polym(cv, [(x - 2, y), (x + 2, y), (x, y + 5)])
-        paint(cv, tri, D.BONE, 3, sep=False)
-    for x, y in ((10, 30), (48, 24)):
-        bump(cv, x, y, 4, 2.4, D.GREEN, sep=False)
+    D.shadow(cv, 30)
+    m = lumps(cv, [(32, 46, 22, 22), (13, 52, 12, 11), (51, 52, 12, 11), (22, 30, 12, 11), (42, 31, 11, 11),
+                   (32, 22, 10, 8)], ROCK)
+    mouth = ell(cv, 32, 62, 14, 26) & (cv.YY <= 61)
+    paint(cv, mouth & ~ell(cv, 32, 62, 12, 24), ROCK, 1, sep=False)
+    inner = ell(cv, 32, 62, 12, 24) & (cv.YY <= 61)
+    cv.rgba[inner] = D.DARKSTONE[1]
+    cv.rgba[ell(cv, 32, 64, 9, 20) & (cv.YY <= 61)] = D.DARKSTONE[0]
+    for x, y, h in ((24, 41, 5), (29, 38, 6), (35, 38, 5), (40, 41, 4)):
+        tri = polym(cv, [(x - 2, y), (x + 2, y), (x, y + h)])
+        paint(cv, tri, ROCK, 3, sep=False)
+        px(cv, x - 1, y, ROCK[4])
+    for x, y in ((17, 42), (46, 40)):
+        for k in range(5):
+            px(cv, x + (k % 2), y + k, ROCK[1])
+    for x, y, rx in ((18, 15, 6), (44, 20, 5), (8, 42, 4)):
+        moss = ell(cv, x, y + 3, rx, 3) & m & ~ell(cv, x, y + 6, rx + 1, 3)
+        tint(cv, moss, D.GREEN[3])
+        tint(cv, moss & (cv.XX > x + 1), D.GREEN[2])
+    for x in (4, 58):
+        bump(cv, x, 59, 3, 2.4, ROCK, sep=False)
 
 
 def art_portal(cv):
-    stone = mat3("a8b0c4", "7c849c", "545a72", out="2c3044")
+    D.shadow(cv, 24)
+    cx, cy = 32, 31
+    # The swirl: arms of light turning in toward a bright heart.
+    inner = ell(cv, cx, cy, 14, 18)
+    dx, dy = cv.XX - cx, (cv.YY - cy) * 14 / 18
+    rr = np.sqrt(dx * dx + dy * dy)
+    th = np.arctan2(dy, dx)
+    arm = ((th + rr * 0.42) % (math.tau / 3)) / (math.tau / 3)
+    tone = np.where(arm < 0.33, 1, np.where(arm < 0.66, 2, 3))
+    tone = np.where(rr < 5, 4, tone)
+    separate(cv, inner, D.PURPLE[0])
+    cv.shaded(inner, tone, D.PURPLE.r, D.PURPLE.out)
+    tint(cv, inner & (rr >= 12.5), D.PURPLE[1])
+    tint(cv, ell(cv, cx, cy, 2.5, 3), D.GLOW[4])
+    # The ring: ten dressed stones, lit from the upper left, a rune on each.
+    ring = ell(cv, cx, cy, 22, 26) & ~inner
+    separate(cv, ring, RUNE_STONE[0])
+    ang = np.arctan2((cv.YY - cy) / 26, (cv.XX - cx) / 22)
+    seg = np.floor((ang + math.pi) / (math.tau / 10)).astype(int)
+    light = -np.cos(ang - math.radians(-135))
+    for k in range(10):
+        mm = ring & (seg == k)
+        a_mid = -math.pi + (k + 0.5) * math.tau / 10
+        l = -math.cos(a_mid - math.radians(-135))
+        t = 4 if l > 0.6 else 3 if l > 0 else 2 if l > -0.6 else 1
+        cv.shaded(mm, np.full(cv.XX.shape, t), RUNE_STONE.r, RUNE_STONE.out)
+        rx, ry = cx + 18.5 * math.cos(a_mid), cy + 22.5 * math.sin(a_mid)
+        px(cv, rx, ry, D.PURPLE[4])
+        px(cv, rx, ry + 1, D.PURPLE[3])
+    joint = ring & ((((ang + math.pi) / (math.tau / 10)) % 1) < 0.08)
+    tint(cv, joint, RUNE_STONE[1])
+    tint(cv, ring & ~ell(cv, cx, cy, 21, 25), RUNE_STONE[1])
+    _ = light
+    # It stands on two blocks and a step.
+    D.box(cv, 6, 58, 55, 2, 4, RUNE_STONE)
+    for x0 in (8, 42):
+        D.box(cv, x0, x0 + 14, 46, 3, 6, RUNE_STONE)
+    for x, y in ((6, 14), (57, 22), (10, 44), (54, 8)):
+        px(cv, x, y, D.GLOW[4])
+
+
+def decor_waygate(cv):
+    """The waystone: a squared pillar on a heap of rubble, banded in gold,
+    runes glowing up its face, a crystal floating over its cap."""
     D.shadow(cv, 22)
-    ring = ell(cv, 32, 34, 22, 26) & ~ell(cv, 32, 34, 15, 19)
-    separate(cv, ring, stone[0])
-    from trees_own import lit_tone
-    cv.shaded(ring, np.clip(lit_tone(cv, 32, 34, 22, 26, 0.2), 1, 4), stone.r, stone.out)
-    inner = ell(cv, 32, 34, 15, 19)
-    cv.rgba[inner] = D.PURPLE[1]
-    for k, r in enumerate((12, 8, 4)):
-        tint(cv, ell(cv, 32, 34, r, r * 1.25) & ~ell(cv, 32, 34, r - 1.5, r * 1.25 - 1.5), D.PURPLE[3 if k % 2 == 0 else 2])
-    tint(cv, ell(cv, 32, 34, 2, 2.5), D.GLOW[4])
-    D.box(cv, 12, 52, 53, 3, 5, stone)
-    for a in range(0, 360, 60):
-        x, y = 32 + 18.5 * math.cos(math.radians(a)), 34 + 22.5 * math.sin(math.radians(a))
-        px(cv, x, y, D.PURPLE[4])
+    for x, y, rx, ry in ((16, 58, 6, 4), (48, 58, 6, 4), (24, 60, 6, 3), (40, 60, 6, 3), (32, 59, 8, 3)):
+        bump(cv, x, y, rx, ry, ROCK)
+    shaft = rect(cv, 25, 20, 37, 58)
+    sidef = rect(cv, 37, 20, 40, 58)
+    separate(cv, shaft | sidef, RUNE_STONE[0])
+    stone_courses(cv, shaft, RUNE_STONE, 3, rows=(7, 6), sizes=(6, 13))
+    paint(cv, sidef, RUNE_STONE, 1, sep=False)
+    for y in range(26, 54, 6):
+        px(cv, 39, y, RUNE_STONE[0])
+    for y in (25, 50):
+        paint(cv, rect(cv, 24, y, 41, y + 3), D.GOLD, 3, sep=False)
+        hline(cv, 24, 41, y, D.GOLD[4])
+        tint(cv, rect(cv, 38, y, 41, y + 3), D.GOLD[2])
+    for y in range(31, 48, 5):
+        px(cv, 31, y, CRYSTAL[3])
+        px(cv, 30, y + 1, CRYSTAL[4])
+        px(cv, 32, y + 1, CRYSTAL[3])
+        px(cv, 31, y + 2, CRYSTAL[2])
+    D.box(cv, 22, 42, 15, 3, 5, RUNE_STONE)
+    for x in (24, 39):
+        tube(cv, [(x, 15), (x + (2 if x < 30 else -2), 10)], 2, 1, D.GOLD.r, D.GOLD.out)
+    gem = polym(cv, [(32, 2), (37, 8), (32, 13), (27, 8)])
+    separate(cv, gem, CRYSTAL[0])
+    cv.fill(gem, CRYSTAL[2], CRYSTAL.out)
+    tint(cv, gem & (cv.XX < 32), CRYSTAL[3])
+    tint(cv, gem & (cv.XX < 32) & (cv.YY < 8), CRYSTAL[4])
+    tint(cv, gem & (cv.XX > 32) & (cv.YY > 8), CRYSTAL[1])
+    for x, y in ((24, 4), (40, 6), (31, 0)):
+        if y > 0:
+            px(cv, x, y, CRYSTAL[4])
 
 
 def art_house(cv):
