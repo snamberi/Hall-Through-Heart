@@ -590,12 +590,12 @@ def _bow_limb(icon, tones, span, depth, thick_mid=2.0, tip=1.0):
 @item("bow")
 def bow():
     # A hunter's longbow held upright on the diagonal: a curved yew stave,
-    # a pale string, a leather grip, horn nocks at the tips.
+    # a thin waxed string, a leather grip, horn nocks at the tips.
     icon = Icon()
-    for k in range(-22, 23):
-        _px(icon, k, 5, "e8e0d0")
-    _bow_limb(icon, ramp(WOOD), 22, 8)
-    icon.km(lambda k, d: abs(k) <= 2 and abs(d + 8) <= 1.6, ramp(LEATHER))
+    for k in range(-21, 22):
+        _px(icon, k, 4, "b8a888", outline=False)
+    _bow_limb(icon, ramp(WOOD), 22, 8, 2.2)
+    icon.km(lambda k, d: abs(k) <= 2 and abs(d + 8) <= 1.8, ramp(LEATHER))
     for k in (-22, 22):
         icon.km(lambda kk, d, k=k: abs(kk - k) <= 1 and abs(d - 0.5) <= 1.2, ramp(BONE))
     return icon
@@ -604,11 +604,11 @@ def bow():
 @item("heartstring")
 def heartstring():
     # A recurve of dark red wood with gold-capped tips that curl back, a
-    # pink string, a heart-shaped grip plate.
+    # thin pink string, a heart-shaped grip plate.
     icon = Icon()
-    for k in range(-21, 22):
-        _px(icon, k, 4, "ff9aa8")
-    _bow_limb(icon, ramp("a83040"), 21, 8, 2.1)
+    for k in range(-20, 21):
+        _px(icon, k, 3, "e07a8a", outline=False)
+    _bow_limb(icon, ramp("a83040"), 21, 8, 2.2)
     g = ramp(GOLD)
     for s in (-1, 1):
         icon.km(lambda k, d, s=s: abs(k - s * 22) <= 1.2 and -1 <= d <= 3, g)
@@ -618,18 +618,23 @@ def heartstring():
 
 @item("splitshot")
 def splitshot():
-    # A double bow: two dark staves joined at the grip, two strings, steel
-    # tips, for loosing two arrows at once.
+    # A dark horn-backed recurve with two arrows nocked side by side, for
+    # loosing both at once: steel tips on the stave, steel arrowheads, red
+    # fletching.
     icon = Icon()
-    for k in range(-22, 23):
-        _px(icon, k, 5, "e8e0d0")
-    for k in range(-18, 19):
-        _px(icon, k, 1, "c8c0b0")
-    _bow_limb(icon, ramp(DARK_WOOD), 22, 9, 1.8)
-    _bow_limb(icon, ramp(WOOD), 17, 4, 1.4)
+    for k in range(-20, 21):
+        _px(icon, k, 4, "b8a888", outline=False)
+    shaft = ramp(PALE_WOOD)
+    for kc in (-4, 4):
+        icon.km(lambda k, d, kc=kc: k == kc and -12 <= d <= 7, shaft, gradient=0.0)
+    _bow_limb(icon, ramp(DARK_WOOD), 22, 8, 2.0)
     for k in (-22, 22):
         icon.km(lambda kk, d, k=k: abs(kk - k) <= 1 and abs(d - 0.5) <= 1.2, ramp(STEEL))
-    icon.km(lambda k, d: abs(k) <= 2 and -10 <= d <= -4, ramp(LEATHER))
+    icon.km(lambda k, d: abs(k) <= 2 and abs(d + 8) <= 1.8, ramp(LEATHER))
+    for kc in (-4, 4):
+        # broad steel heads past the stave, pale goose fletching at the string
+        icon.km(lambda k, d, kc=kc: -17 <= d <= -11 and abs(k - kc) <= min(d + 17, 4) * 0.6, ramp(IRON))
+        icon.km(lambda k, d, kc=kc: 3 <= d <= 7 and 0 < abs(k - kc) <= 1.2, ramp(BONE))
     return icon
 
 

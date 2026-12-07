@@ -5,7 +5,10 @@ size and shrinking, no rotating finished pictures), each pixel decided once.
 Every shape is a "part": it is shaded from a five-tone ramp with light from
 the upper left (a highlight on edges that face the light, a deep tone on
 edges that face away), and where one part meets another below or to the
-right a darker seam keeps them apart. A dark outline goes round the whole.
+right a seam in the darker part's deep tone keeps them apart. A 1 px
+outline goes round the whole, coloured: each outline pixel is a darkened
+deep tone of the part it edges (docs/STYLE_GUIDE.md, section 5), never
+black. Then the picture's colours are merged down to the item budget.
 
 Weapons and tools lie on the diagonal from the lower left (the grip) to the
 upper right (the tip). For those, a shape is given in (k, m): k = x - y runs
@@ -21,6 +24,7 @@ from PIL import Image, ImageDraw
 
 SIZE = 32
 OUTLINE = (26, 20, 32)
+BUDGET = 16  # opaque colours in one item picture (docs/STYLE_GUIDE.md, section 6)
 MID = 31  # the diagonal x + y = 31 runs from the lower left to the upper right
 
 
@@ -37,7 +41,10 @@ def ramp(base, spread=1.0):
 
     def shift(dv, ds, dh):
         hh = (h + dh) % 1.0
-        return tuple(int(round(c * 255)) for c in colorsys.hsv_to_rgb(hh, min(max(s + ds, 0.0), 1.0), min(max(v + dv, 0.0), 1.0)))
+        # A dark colour's shade tones keep some of its own value instead of
+        # falling to black.
+        vv = max(v + dv, v * 0.38) if dv < 0 else v + dv
+        return tuple(int(round(c * 255)) for c in colorsys.hsv_to_rgb(hh, min(max(s + ds, 0.0), 1.0), min(max(vv, 0.0), 1.0)))
 
     warm = 0.03 if 0.15 < h < 0.65 else -0.02
     cool = -warm
@@ -62,6 +69,7 @@ class Icon:
         self.part = {}
         self.parts = 0
         self.no_outline = set()
+        self.tones = {}
 
     # --- placing shaded parts
 
@@ -79,6 +87,7 @@ class Icon:
             return set()
         self.parts += 1
         pid = self.parts
+        self.tones[pid] = [tuple(t) for t in tones]
         xs = [p[0] for p in pixels]
         ys = [p[1] for p in pixels]
         x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
@@ -148,26 +157,199 @@ class Icon:
 
     # --- finishing
 
-    def image(self, seams=True):
+    def deep(self, x, y, colour):
+        """The deep tone of the part at x, y (its ramp's darkest), or a
+        darkened copy of a loose pixel's own colour."""
+        tones = self.tones.get(self.part.get((x, y)))
+        if tones:
+            return tones[4]
+        return tuple(int(c * 0.62) for c in colour)
+
+    def base(self, x, y, colour):
+        tones = self.tones.get(self.part.get((x, y)))
+        return tones[2] if tones else colour
+
+    def _room(self):
+        """Leaves room for the outline: a picture that touches a side of
+        the frame moves one pixel away from it when the other side has
+        room, and a picture one pixel too wide or tall loses one repeated
+        middle column or row (never resampled)."""
         n = self.size
+        for axis in (0, 1):
+            vals = [p[axis] for p in self.colour]
+            lo, hi = min(vals), max(vals)
+            if hi - lo + 1 > n - 2:
+                self._drop(axis, lo, hi)
+                vals = [p[axis] for p in self.colour]
+                lo, hi = min(vals), max(vals)
+            shift = 0
+            if lo == 0 and hi < n - 2:
+                shift = 1
+            elif hi == n - 1 and lo > 1 and axis == 0:
+                shift = -1
+            if shift:
+                self._move(axis, shift)
+
+    def _move(self, axis, d):
+        f = (lambda p: (p[0] + d, p[1])) if axis == 0 else (lambda p: (p[0], p[1] + d))
+        self.colour = {f(p): c for p, c in self.colour.items()}
+        self.part = {f(p): c for p, c in self.part.items()}
+        self.no_outline = {f(p) for p in self.no_outline}
+
+    def _drop(self, axis, lo, hi):
+        """Removes the middle column (axis 0) or row (axis 1) that is most
+        like its neighbour, closing the gap toward the centre."""
+        mid = (lo + hi) / 2.0
+
+        def line(i):
+            return [self.colour.get((i, j) if axis == 0 else (j, i)) for j in range(self.size)]
+        best = None
+        for i in range(lo + 3, hi - 2):
+            a, b = line(i), line(i + 1)
+            same = sum(1 for u, v in zip(a, b) if u == v)
+            score = (same, -abs(i - mid))
+            if best is None or score > best[0]:
+                best = (score, i)
+        if best is None:
+            return
+        cut = best[1]
+        while True:
+            vals = [p[axis] for p in self.colour]
+            if max(vals) - min(vals) + 1 <= self.size - 2:
+                break
+            def f(p):
+                v = p[axis]
+                if v < cut:
+                    return p
+                return (p[0] - 1, p[1]) if axis == 0 else (p[0], p[1] - 1)
+            for name in ("colour", "part"):
+                m = getattr(self, name)
+                setattr(self, name, {f(p): c for p, c in m.items() if p[axis] != cut})
+            self.no_outline = {f(p) for p in self.no_outline if p[axis] != cut}
+
+    def image(self, seams=True, legacy=False, budget=None):
+        """The finished picture. `legacy` keeps the old near-black outline
+        and seams (the interface's touch icons, until the interface is
+        redone)."""
+        n = self.size
+        if budget is None:
+            budget = BUDGET if n >= 32 else 10
         img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+        if not legacy:
+            self._room()
         colours = dict(self.colour)
         if seams:
             for (x, y), pid in self.part.items():
                 below = self.part.get((x, y + 1))
                 right = self.part.get((x + 1, y))
-                if (below is not None and below > pid and (x, y + 1) in colours) or (right is not None and right > pid and (x + 1, y) in colours):
+                other = None
+                if below is not None and below > pid and (x, y + 1) in colours:
+                    other = (x, y + 1)
+                elif right is not None and right > pid and (x + 1, y) in colours:
+                    other = (x + 1, y)
+                if other is None:
+                    continue
+                if legacy:
                     colours[(x, y)] = mix(colours[(x, y)], (20, 14, 30), 0.38)
-        for (x, y), c in colours.items():
-            img.putpixel((x, y), c + (255,))
+                else:
+                    # The darker material's deep tone, a step darker than
+                    # this pixel so the seam always reads.
+                    a, b = self.deep(x, y, colours[(x, y)]), self.deep(*other, colours[other])
+                    seam = min(a, b, key=_lum)
+                    if _lum(seam) >= _lum(colours[(x, y)]) - 12:
+                        seam = edge_tone(seam)
+                    colours[(x, y)] = seam
         filled = set(colours)
+        edge = {}
         for y in range(n):
             for x in range(n):
                 if (x, y) in filled:
                     continue
-                if any((x + dx, y + dy) in filled and (x + dx, y + dy) not in self.no_outline for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
-                    img.putpixel((x, y), OUTLINE + (255,))
+                touching = [(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                            if (x + dx, y + dy) in filled and (x + dx, y + dy) not in self.no_outline]
+                if not touching:
+                    continue
+                if legacy:
+                    edge[(x, y)] = OUTLINE
+                else:
+                    # Grouped round overlapping parts: the darkest of the
+                    # neighbours' outlines wins.
+                    out = min((edge_tone(self.base(*p, colours[p])) for p in touching), key=_lum)
+                    # Always darker than what it edges (a dark grip, a
+                    # seam): near-black only round near-black material.
+                    darkest = min(_lum(colours[p]) for p in touching)
+                    target = max(darkest * 0.82, 27.0)
+                    if _lum(out) > target:
+                        k = target / max(_lum(out), 1)
+                        out = tuple(int(round(c * k)) for c in out)
+                    edge[(x, y)] = out
+        colours.update(edge)
+        if not legacy:
+            colours = limit(colours, budget, keep=set(edge))
+        for (x, y), c in colours.items():
+            img.putpixel((x, y), tuple(c) + (255,))
         return img
+
+
+
+def _lum(c):
+    return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+
+
+def edge_tone(colour):
+    """An outline from a part's base colour: about half its value, a little
+    more saturated and cooler, so it stays the material's own hue (wood
+    edges in dark brown, steel in slate) and is never black."""
+    r, g, b = [c / 255.0 for c in colour]
+    h, s, v = colorsys.rgb_to_hsv(r, g, b)
+    v = min(max(v * 0.48, 0.17), 0.4)
+    s = min(s * 1.15 + 0.12, 0.8)
+    h = (h + (0.02 if 0.15 < h < 0.65 else -0.015)) % 1.0
+    out = tuple(int(round(c * 255)) for c in colorsys.hsv_to_rgb(h, s, v))
+    while _lum(out) < 27:
+        out = tuple(min(255, c + 3) for c in out)
+    return out
+
+
+def _dist(a, b):
+    dr, dg, db = a[0] - b[0], a[1] - b[1], a[2] - b[2]
+    return 2 * dr * dr + 4 * dg * dg + 3 * db * db
+
+
+def limit(colours, budget, keep=()):
+    """Merges the picture's closest colours until at most `budget` remain:
+    the rarer of the two closest becomes the commoner. Outline colours only
+    merge with other outline colours, so no edge turns into a face."""
+    from collections import Counter
+    count = Counter(colours.values())
+    edge_set = {colours[p] for p in keep}
+    face_set = {colours[p] for p in colours if p not in keep}
+    mapping = {}
+    live = set(count)
+    while len(live) > budget:
+        best = None
+        cols = sorted(live)
+        for i, a in enumerate(cols):
+            for b in cols[i + 1:]:
+                # an outline colour that is also a face colour may merge either way
+                if (a in edge_set and a not in face_set) != (b in edge_set and b not in face_set):
+                    continue
+                d = _dist(a, b)
+                if best is None or d < best[0]:
+                    best = (d, a, b)
+        if best is None:
+            break
+        _, a, b = best
+        keep_c, drop = (a, b) if count[a] >= count[b] else (b, a)
+        count[keep_c] += count.pop(drop)
+        live.discard(drop)
+        mapping[drop] = keep_c
+        edge_set |= {keep_c} if drop in edge_set else set()
+        face_set |= {keep_c} if drop in face_set else set()
+        for k, v in list(mapping.items()):
+            if v == drop:
+                mapping[k] = keep_c
+    return {p: mapping.get(c, c) for p, c in colours.items()}
 
 
 # --- diagonal weapon pieces (k along the weapon, d across it)

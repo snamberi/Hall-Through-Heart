@@ -198,7 +198,7 @@ ICONS = [("dash", dash), ("parry", parry), ("swap", swap), ("run", run), ("walk"
 def main():
     sheet = Image.new("RGBA", (32 * len(ICONS), 32), (0, 0, 0, 0))
     for index, (_name, draw) in enumerate(ICONS):
-        sheet.alpha_composite(draw().image(), (index * 32, 0))
+        sheet.alpha_composite(draw().image(legacy=True), (index * 32, 0))
     out = os.path.join(ROOT, "assets", "icons", "touch.png")
     sheet.save(out)
     print("touch icons: " + ", ".join(name for name, _draw in ICONS))

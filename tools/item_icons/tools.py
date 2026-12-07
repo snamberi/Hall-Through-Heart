@@ -39,10 +39,21 @@ def _head_light(icon, pixels, tones):
 
 @item("garden_hoe")
 def garden_hoe():
+    # A garden hoe: a long ash haft, an iron neck running out from the top
+    # at a right angle, and a flat blade turned down toward the ground,
+    # its ground edge bright.
     icon = Icon()
-    _haft(icon, -23, 17, "9d693e")
-    icon.poly([(20, 8), (24, 4), (28, 8), (21, 15), (18, 12)], ramp(DARK_IRON))
-    icon.poly([(20, 9), (24, 5), (27, 8), (23, 12)], ramp(IRON))
+    _haft(icon, -24, 17, "9d693e")
+    di = ramp(DARK_IRON)
+    icon.km(lambda k, d: 15 <= k <= 19 and abs(d) <= 1.4, di)
+    icon.km(lambda k, d: 16 <= k <= 19 and -10 <= d <= -1, di)
+    t = ramp(IRON)
+    p = icon.km(lambda k, d: 6 <= k <= 19 and -13 <= d <= -10 - max(0, 10 - k) * 0.5, t)
+    _head_light(icon, p, t)
+    lo = min(x - y for (x, y) in p)
+    for (x, y) in p:
+        if x - y <= lo + 1:
+            icon.colour[(x, y)] = hex_rgb("e4e8f0")
     return icon
 
 
@@ -83,11 +94,11 @@ def worn_hatchet():
     icon = Icon()
     _haft(icon, -23, 18, "8a7a62")
     t = ramp("8a8a92")
-    p = icon.km(lambda k, d: _wedge(k, d, 14, 9, 5, 2.5, 1.5), t)
+    p = icon.km(lambda k, d: _wedge(k, d, 14, 11, 6.5, 2.5, 1.5), t)
     _bit_light(icon, p, t, "a8a8b0")
     for (k, d) in ((12, -4), (15, -6), (13, -7), (16, -3), (11, -2)):
         _set(icon, k, d, "8a5a3a")
-    for (k, d) in ((17, -10), (18, -9)):
+    for (k, d) in ((18, -12), (19, -11)):
         p0 = at(k, d) or at(k, d + 1)
         if p0 in icon.colour:
             del icon.colour[p0]
@@ -104,7 +115,7 @@ def bronze_hatchet():
     icon = Icon()
     _haft(icon, -23, 18, WOOD)
     t = ramp(BRONZE)
-    p = icon.km(lambda k, d: _wedge(k, d, 14, 10, 7, 2.2, 0), t)
+    p = icon.km(lambda k, d: _wedge(k, d, 14, 12, 8.5, 2.4, 0), t)
     _bit_light(icon, p, t, "f0c890")
     icon.km(lambda k, d: 11 <= k <= 17 and abs(d) <= 1.5, ramp("a87038"))
     for k in (12, 16):
@@ -120,7 +131,7 @@ def iron_hatchet():
     icon = Icon()
     _haft(icon, -23, 18, WOOD)
     t = ramp(IRON)
-    p = icon.km(lambda k, d: _wedge(k, d, 15, 11, 6.5, 2.6, 3.5), t)
+    p = icon.km(lambda k, d: _wedge(k, d, 15, 13, 8, 2.8, 3.5), t)
     _bit_light(icon, p, t, "e4e8f0")
     icon.km(lambda k, d: 12 <= k <= 16 and 1 <= d <= 3, ramp(DARK_IRON))
     grip(icon, ramp(LEATHER), -23, -14, 1, wrap=ramp(DARK_LEATHER)[2])
@@ -134,10 +145,10 @@ def mithril_hatchet():
     icon = Icon()
     _haft(icon, -23, 19, PALE_WOOD)
     t = ramp(MITHRIL)
-    p = icon.km(lambda k, d: _wedge(k, d, 15, 12, 7.5, 2.0, 2.5) and not (math.hypot(k - 14, d + 2) < 4.5 and d < -3), t)
+    p = icon.km(lambda k, d: _wedge(k, d, 15, 13, 9, 2.2, 2.5) and not (math.hypot(k - 13, d + 2) < 5 and d < -3), t)
     _bit_light(icon, p, t, WHITE)
     icon.km(lambda k, d: 12 <= k <= 16 and abs(d) <= 1.5, ramp("4a8a9a"))
-    icon.sparkle(*near(16, -11))
+    icon.sparkle(*near(17, -13))
     grip(icon, ramp("3a5a6a"), -23, -15, 1, wrap=ramp("8ac8d8")[2])
     return icon
 
@@ -149,10 +160,10 @@ def adamantite_hatchet():
     icon = Icon()
     _haft(icon, -23, 18, DARK_WOOD)
     t = ramp(ADAMANT)
-    pts = icon.km(lambda k, d: _wedge(k, d, 14, 12, 8, 3.2, 2), t)
+    pts = icon.km(lambda k, d: _wedge(k, d, 14, 13, 9, 3.4, 2), t)
     _bit_light(icon, pts, t, "ffc8a0")
-    for k in range(9, 21):
-        _set(icon, k, -11 if k % 2 == 0 else -10, "ffc8a0")
+    for k in range(7, 22):
+        _set(icon, k, -12 if k % 2 == 0 else -11, "ffc8a0")
     icon.km(lambda k, d: 13 <= k <= 15 and 1 <= d <= 6 - abs(k - 14) * 2, t)
     icon.km(lambda k, d: 11 <= k <= 17 and abs(d) <= 1.4, ramp("3a2228"))
     grip(icon, ramp("2a1a1a"), -23, -15, 1, wrap=ramp(ADAMANT)[3])
