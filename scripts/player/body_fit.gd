@@ -6,7 +6,7 @@ extends RefCounted
 ## by tools/generate_people.py). Layers are drawn for the average figure:
 ## those on the head or body move up for taller legs, those held in a hand
 ## also move out for a broader build, armour fitted to the torso has a sheet
-## per build and leg armour a sheet per height. Nothing is scaled, so every
+## per build and leg armour and boots a sheet per height. Nothing is scaled, so every
 ## pixel stays one pixel.
 
 ## How each layer is worn, by layer name (look slots carry "look_").
@@ -71,7 +71,8 @@ static func sheet_for(path: String, layer: String, appearance: Dictionary) -> St
 		if race != "human" and _exists("%s_%s" % [path, race]):
 			return "%s_%s" % [path, race]
 	match kind_of(layer):
-		"legs":
+		"legs", "feet":
+			# Leg armour, and boots for the seated leg of the riding pose.
 			var height := height_of(appearance)
 			if height != BodyFrames.AVERAGE_HEIGHT and _exists("%s_h%d" % [path, height]):
 				return "%s_h%d" % [path, height]

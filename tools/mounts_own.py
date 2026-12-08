@@ -11,11 +11,11 @@ and the frost elk with ice antlers.
 Two sheets per mount (scripts/player/mount.gd):
   <name>.png        the whole beast in its tack, under the rider;
   <name>_front.png  its near side from the seat down (barrel, blanket,
-                    saddle flap) with the rider's near leg in the stirrup,
-                    drawn over the rider so they sit in the saddle. The leg
-                    is in the body sheet's own trouser colours
-                    (Appearance.SOURCE), which the game swaps for the
-                    rider's.
+                    saddle flap), drawn over the rider only while they
+                    strike from the saddle in a standing pose, so their legs
+                    stay hidden. In the riding pose the body sheet's own
+                    "ride" row sits them in the saddle, near leg in the
+                    stirrup (generate_people.RIDE_LEG), over the whole beast.
 
 Seven rows: idle, walk, windup, lunge, hurt, death, gallop.
 SEAT (below) is how high the rider sits on each, for mount.gd.
@@ -220,7 +220,8 @@ def line(a, p0, p1, colour, solid_only=False):
 
 
 def tack(img, spec, p, blanket):
-    """The saddle, blanket, girth, stirrup, bridle and reins over the beast.
+    """The saddle, blanket, girth, bridle and reins over the beast (the
+    rider's own foot is in the stirrup: generate_people.ride_leg).
     Returns the frame and the seat row (where the rider sits)."""
     a = np.array(img)
     solid = a[..., 3] >= 200
@@ -270,14 +271,6 @@ def tack(img, spec, p, blanket):
     lay(a, seat | flap, SEAT_LEATHER, np.where(flap & ~seat, 1, lit(seat)))
     # A stitched seam where the flap meets the seat.
     a[flap & ~seat & (YY == top + 1) & ((XX + sx) % 2 == 0)] = SEAT_LEATHER["r"][2]
-    # The stirrup: a leather from the flap, an iron at its foot.
-    st_x = sx + 1
-    st_y = top + round(H * 0.42)
-    foot = st_y + max(3, round(H * 0.3))
-    line(a, (st_x, st_y), (st_x, foot - 1), LEATHER["r"][1])
-    iron = box(st_x - 1, foot, st_x + 2, foot + 2)
-    lay(a, iron, IRON, np.where(YY == foot, 3, 2))
-    a[(YY == foot + 1) & (XX == st_x)] = IRON["out"]
     # The bridle: a headstall behind the eye, a noseband, a bit, and reins
     # back to the pommel.
     sx0 = x0h + hw - 3
@@ -303,44 +296,6 @@ def lifted(img, rows):
     return out
 
 
-# ------------------------------------------------------------------ the rider's leg
-TROUSERS = [C("4c4a5e"), C("383648"), C("272633")]
-TROUSER_LINE = C("1f1e29")
-BOOT = mat("6a4a34", "4e3426", "34221a")
-
-
-def _nearest(c, palette):
-    return min(palette, key=lambda p: 2 * (p[0] - c[0]) ** 2 + 4 * (p[1] - c[1]) ** 2 + 3 * (p[2] - c[2]) ** 2)
-
-
-def rider_leg(seat_x, seat_y, palette):
-    """The near leg in the stirrup: the thigh forward over the flap to a
-    bent knee, the shin down to the iron in a riding boot."""
-    a = np.zeros((F, F, 4), np.uint8)
-    thigh = poly([(seat_x - 2, seat_y), (seat_x + 2, seat_y), (seat_x + 5, seat_y + 2), (seat_x + 5, seat_y + 4.5),
-                  (seat_x + 1.5, seat_y + 4.5), (seat_x - 2, seat_y + 3.5)])
-    shin = poly([(seat_x + 1.5, seat_y + 4), (seat_x + 5, seat_y + 4), (seat_x + 4.2, seat_y + 8), (seat_x + 1.6, seat_y + 8)])
-    boot = poly([(seat_x + 1.4, seat_y + 7.5), (seat_x + 4.4, seat_y + 7.5), (seat_x + 4.6, seat_y + 9), (seat_x + 6, seat_y + 9.4),
-                 (seat_x + 6, seat_y + 10.5), (seat_x + 1.2, seat_y + 10.5)])
-    leg = thigh | shin
-    rim = _grow(leg | boot) & ~(leg | boot)
-    a[rim] = TROUSER_LINE
-    boot_r = [_nearest(c, palette) for c in BOOT["r"]]
-    a[rim & (YY >= seat_y + 8)] = _nearest(BOOT["out"], palette)
-    t = lit(leg)
-    a[leg & (t <= 1)] = TROUSERS[2]
-    a[leg & (t == 2)] = TROUSERS[1]
-    a[leg & (t >= 3)] = TROUSERS[0]
-    # The knee catches the light.
-    a[leg & (YY == int(seat_y + 4)) & (XX == int(seat_x + 4))] = TROUSERS[0]
-    bt = lit(boot)
-    for k in range(4):
-        a[boot & (bt == k)] = boot_r[k]
-    # Seen from the side the leg's top is the seat: open there.
-    a[(YY < seat_y) & (a[..., 3] > 0)] = 0
-    return Image.fromarray(a, "RGBA")
-
-
 # ------------------------------------------------------------------ sheets
 SEAT = {}
 
@@ -356,9 +311,8 @@ def sheets(name):
             frames.append(lifted(img, LIFT))
             seats.append(seat_y - LIFT)
             poses.append((q, np.roll(saddle, -LIFT, axis=0)))
-    # Eighteen, so the near side with the rider's trousers and the eyes
-    # stays in budget.
-    frames = AO.reduce_sheet(frames, limit=18)
+    # Twenty, and the eyes set again after: 22.
+    frames = AO.reduce_sheet(frames, limit=20)
     # The eyes are a pixel or two, the first a merge would take: set again.
     for f, (q, _s) in zip(frames, poses):
         if q["lying"] or q["eye"] != "open":
@@ -371,8 +325,6 @@ def sheets(name):
         if f.getpixel((ex, ey))[3] >= 200:
             f.putpixel((ex, ey), shine)
             f.putpixel((ex, ey + 1), eye)
-    every = np.concatenate([np.array(f).reshape(-1, 4) for f in frames])
-    palette = [tuple(int(v) for v in c) for c in np.unique(every[every[:, 3] >= 200], axis=0)]
     base = Image.new("RGBA", (8 * F, len(ROWS) * F), (0, 0, 0, 0))
     near = Image.new("RGBA", base.size, (0, 0, 0, 0))
     i = 0
@@ -382,18 +334,18 @@ def sheets(name):
             i += 1
             base.paste(img, (col * F, row * F))
             a = np.array(img)
-            # The near side: the whole saddle and pad, everything from the
-            # seat down (which hides the rider's own legs), and all of the
-            # beast clear of the rider either side, so it is only ever cut
-            # along its own edges.
+            # The near side, shown only while the rider is not in the riding
+            # pose (a blow struck from the saddle uses the standing body):
+            # the whole saddle and pad, everything from the seat down (which
+            # hides the standing legs), and all of the beast clear of the
+            # rider either side, so it is only ever cut along its own edges.
             keep = (YY >= seat_y + 1) | saddle | (XX < RIDER[0]) | (XX > RIDER[1])
             a[~keep] = 0
-            front = Image.fromarray(a, "RGBA")
-            if not q["lying"]:
-                front.alpha_composite(rider_leg(SADDLE_X, seat_y + 1, palette))
-            near.paste(front, (col * F, row * F))
-    # The rider's hips (row 63 of the body sheet, drawn 23 px over the
-    # player, the mount 19 px over them) land on the seat.
+            near.paste(Image.fromarray(a, "RGBA"), (col * F, row * F))
+    # The rider's seat (the torso's lower edge, row 63 of the body sheet's
+    # riding frames at the average height; the body is drawn 23 px over the
+    # player, the mount 19 px) lands on the saddle's seat. The game lowers
+    # it for taller riders (BodyFrames.lift).
     SEAT[name] = 63 - 4 - seats[0]
     return base, near
 
@@ -411,7 +363,7 @@ def main(only=None):
 
 def preview(out, zoom=4):
     cells = []
-    body = Image.open(os.path.join(ROOT, "..", "player_sheet.png")).crop((0, 0, F, F))
+    body = Image.open(os.path.join(ROOT, "..", "player_sheet.png")).crop((0, 9 * F, F, 10 * F))
     for name in MOUNTS:
         base, near = sheets(name)
         f = base.crop((0, 0, F, F))
@@ -419,7 +371,6 @@ def preview(out, zoom=4):
         rider = Image.new("RGBA", (F, F), (0, 0, 0, 0))
         rider.paste(body, (-2, -4 - SEAT[name]))
         r.alpha_composite(rider)
-        r.alpha_composite(near.crop((0, 0, F, F)))
         cells.append((f, r, base.crop((0, 6 * F, F * 6, 7 * F))))
     w = F * 2 * len(cells)
     sheet = Image.new("RGBA", (w, F * 2), (120, 140, 110, 255))

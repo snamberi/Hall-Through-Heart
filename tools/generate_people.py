@@ -510,7 +510,10 @@ ANIMATIONS = [
         F(arm_l=("up", 0, 0), arm_r=("up", 0, 0), weapon=0, body=(0, -1)),
         F(),
     ]),
-    ("ride", [F(body=(0, 2 + b), crouch=2, legs="ride", arm_r=("fwd_down", 0, 0), weapon=90) for b in (0, 1, 1, 0)]),
+    # In the saddle (see ride_leg), the near hand forward on the reins,
+    # rocking with the beast's stride.
+    ("ride", [F(body=(0, b), legs="ride", arm_l=("down", 0, 0), arm_r=("fwd_down", 0, 0), weapon=90,
+                shadow=0) for b in (0, 1, 1, 0)]),
     # Each weapon family's own attack (the plain swing is "attack" above).
     # A thrust: drawn back, then a lunge with the point straight ahead.
     ("thrust", [
@@ -752,7 +755,7 @@ def body_pixels(frame, height, build, race="human"):
             kneel[(x, y)] = ch
         layers.append(kneel)
     elif frame["legs"] == "ride":
-        layers.append(_ride_legs(bx, by))
+        layers.append(_ride_legs(bx, by, race, build))
     else:
         if race == "slime":
             layers.append(RACES.puddle(bx))
@@ -841,18 +844,123 @@ def _lum(hex_colour):
     return 0.299 * r + 0.587 * g + 0.114 * b
 
 
-def _ride_legs(bx, by):
-    """Sitting astride: both legs short, boots turned out to the sides."""
+# Sitting in the saddle: the near leg only (the far one is behind the
+# beast), at the standing leg's own size. It leaves the hip at the back of
+# the torso and runs down and forward in one long line to the knee,
+# then the shin drops straight to the foot in the stirrup: no hard corner.
+# x from the torso's left edge, y from its bottom row. T/t thigh (lit
+# upper edge, shaded under), S/s shin; the foot (side_foot) goes under
+# the shin at RIDE_SHIN_X.
+RIDE_LEG = [
+    ".ooooooo........",
+    ".oTTTTTToo......",
+    ".otTTTTTTTo.....",
+    "..oottttTTTo....",
+    "....oooottTTo...",
+    "........oSSso...",
+    "........oSSso...",
+    "........oSsso...",
+]
+RIDE_SHIN_X = 8
+
+
+def ride_leg(thigh, shin, foot):
+    """The seated leg as {(col, row): letter}: `thigh` and `shin` are
+    (light, dark) letters, `foot` the foot's rows (see side_foot), or None
+    for the leg alone; with thigh None, the foot alone."""
     out = {}
-    for side, x, boot_x in (("l", 17, 15), ("r", 23, 24)):
-        y = TORSO_Y + by + 8
-        for col, ch in enumerate("oPpo"):
-            out[(x + col + bx, y)] = ch
-            out[(x + col + bx, y + 1)] = "o" if col in (0, 3) else "p"
-        for row, line in enumerate(["occco", "oBBbo", "ooooo"]):
+    if thigh:
+        letters = {"T": thigh[0], "t": thigh[1], "S": shin[0], "s": shin[1]}
+        for row, line in enumerate(RIDE_LEG):
             for col, ch in enumerate(line):
-                out[(boot_x + col + bx, y + 2 + row)] = ch
+                if ch != ".":
+                    out[(col, row)] = letters.get(ch, ch)
+    if foot:
+        for row, line in enumerate(foot):
+            for col, ch in enumerate(line):
+                if ch != ".":
+                    out[(RIDE_SHIN_X + col, len(RIDE_LEG) + row)] = ch
     return out
+
+
+# The seated foot seen from the side: heel back under the shin, toes
+# ahead, the sole flat on the stirrup. A: cuff, F/f: light/dark, n: toe.
+SIDE_BOOT = [
+    "oAAAo.",
+    "oFFfo.",
+    "oFFffo",
+    "oooooo",
+]
+SIDE_BARE = [
+    "oFfo..",
+    "oFFfo.",
+    "oFFfno",
+    ".oooo.",
+]
+SIDE_HOOF = [
+    "oFfo.",
+    "oFFfo",
+    "oFFfo",
+    "ooooo",
+]
+
+
+def side_foot(feet, legend=None):
+    """The seated foot for a standing foot's rows (5 wide, front view): its
+    own letters laid on the side view of a boot, a bare foot or a hoof."""
+    letters = [c for row in feet[1:3] for c in row if c not in "o."]
+    accent = [c for row in feet for c in row if c == "i"]
+    letters = [c for c in letters if c != "i"] or ["B"]
+    def lum(c):
+        colour = (legend or BODY).get(c) or "808080"
+        return _lum(colour) if len(colour) == 6 else 128
+    # The boot's own colour is its second row (trim and toes come after).
+    main = [c for c in feet[1] if c not in "o.i"] or letters
+    light = max(set(main), key=lum)
+    dark = min(set(letters), key=lum)
+    top = [c for c in feet[0] if c not in "o."]
+    cuff = top[len(top) // 2] if top else light
+    bare = feet[0].startswith(".") or "S" in letters
+    hoof = "H" in letters
+    shape = SIDE_HOOF if hoof else SIDE_BARE if bare else SIDE_BOOT
+    toe = accent[0] if accent else ("o" if hoof else dark)
+    return ["".join({"A": cuff, "F": light, "f": dark, "n": toe}.get(ch, ch) for ch in line) for line in shape]
+
+
+def _race_ride_leg(race):
+    def pair(row, fallback):
+        chars = [c for c in (row or "") if c not in "o."]
+        return (chars[0], chars[-1]) if chars else fallback
+    thigh = pair(RACES.trouser_row(race, 0, 4, "r"), ("P", "p"))
+    shin = pair(RACES.trouser_row(race, 3, 4, "r"), ("P", "p"))
+    return ride_leg(thigh, shin, side_foot(RACES.FEET.get(race) or DEFAULT_BOOT))
+
+
+def _ride_armour(spec, body, build):
+    """Leg armour or boots on the seated leg (ride_leg), in the piece's own
+    leg rows and boot rows. The torso's bottom edge stays over the thigh,
+    as it does on the body."""
+    bx, by = body
+    x0 = TORSO_X[build] + bx
+    y0 = TORSO_Y + len(TORSOS[build]) - 1 + by
+    width = len(TORSOS[build][0])
+    if "trouser" in spec:
+        top, low = spec["trouser"](0, 4), spec["trouser"](3, 4)
+        pixels = ride_leg((top[1], top[2]), (low[1], low[2]), None)
+    else:
+        pixels = ride_leg(None, None, side_foot(spec["boot"], LAYER_LEGEND))
+    out = {}
+    for (col, row), ch in pixels.items():
+        if row == 0 and col < width:
+            continue
+        out[(x0 + col, y0 + row)] = LAYER_LEGEND.get(ch, ch)
+    return out
+
+
+def _ride_legs(bx, by, race="human", build=1):
+    x0 = TORSO_X[build] + bx
+    y0 = TORSO_Y + len(TORSOS[build]) - 1 + by
+    return {(x0 + col, y0 + row): ch for (col, row), ch in _race_ride_leg(race).items()}
 
 
 def to_image(pixel_layers, legend):
@@ -898,6 +1006,9 @@ def shadow_under(img, frame):
         width = 7
     else:
         width = frame["shadow"]
+    if width <= 0:
+        # In the saddle: the mount casts the shadow.
+        return img
     shade = Image.new("RGBA", img.size, (0, 0, 0, 0))
     gy = GROUND + OY
     ImageDraw.Draw(shade).ellipse((22 + OX - width, gy - 1, 22 + OX + width, gy + 2), fill=(0, 0, 0, 90))
@@ -2367,7 +2478,7 @@ def layer_frame(spec, frame, height, build):
     name = spec.get("name", "")
     layers = []
     trail = frame.get("trail", 0)
-    if "sleeve" in spec and frame["legs"] != "ride" and view != "side":
+    if "sleeve" in spec and view != "side":
         # Armour on the arms too, on exactly the pixels the arms have in
         # this frame, so a chest piece is worn, not a vest over a shirt.
         for side in ("l", "r"):
@@ -2403,6 +2514,8 @@ def layer_frame(spec, frame, height, build):
             lift, dx = frame["leg_" + side]
             pixels = leg(side, rows, lift, dx, trouser=spec.get("trouser"), boot=spec.get("boot"), parts=parts, view=view)
             layers.append({p: LAYER_LEGEND[ch] for p, ch in pixels.items()})
+    elif ("trouser" in spec or "boot" in spec) and frame["legs"] == "ride":
+        layers.append(_ride_armour(spec, where["body"], build))
     if spec.get("look") or spec.get("armour"):
         layers = look_outline(layers)
     img = to_image(layers, {})
@@ -2611,7 +2724,9 @@ def write_layer(spec, folder, name):
     if spec.get("fit"):
         for build in (0, 2):
             save(sheet(lambda frame: layer_frame(spec, frame, AVERAGE_HEIGHT, build)), folder, "%s_b%d.png" % (name, build))
-    if "trouser" in spec:
+    if "trouser" in spec or "boot" in spec:
+        # Leg armour, and boots for the seated leg (it hangs from the torso,
+        # which sits higher on taller legs).
         for height in range(len(HEIGHT_ROWS)):
             if height != AVERAGE_HEIGHT:
                 save(sheet(lambda frame: layer_frame(spec, frame, height, AVERAGE_BUILD)), folder, "%s_h%d.png" % (name, height))

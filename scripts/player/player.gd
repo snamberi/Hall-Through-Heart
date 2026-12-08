@@ -1376,7 +1376,7 @@ func ride(id: String) -> String:
 	mount_id = id
 	_mount.ride(id)
 	stable.apply_riding(true)
-	_visual.position.y = -Mount.seat(id)
+	_visual.position.y = -Mount.seat(id, BodyFit.height_of(appearance))
 	RingBurst.spawn(get_parent(), global_position, Color(0.9, 0.85, 0.7), 40.0)
 	Events.codex_event.emit("mounts", 1)
 	return ""
@@ -1631,7 +1631,7 @@ func land() -> void:
 		return
 	flying = false
 	_update_ground_mask()
-	_visual.position.y = -Mount.seat(mount_id) if mount_id != "" else 0.0
+	_visual.position.y = -Mount.seat(mount_id, BodyFit.height_of(appearance)) if mount_id != "" else 0.0
 	Audio.play("flutter", -8.0)
 	apply_look()
 

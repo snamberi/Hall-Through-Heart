@@ -4,9 +4,11 @@ extends AnimatedSprite2D
 ## whistle; each is faster than walking and some have gifts of their own.
 ##
 ## Each mount fits one tile and is painted by tools/mounts_own.py, never
-## stretched. A second sheet holds its near side (flank, saddle, a boot in
-## the stirrup), drawn over the rider, so the rider sits in the saddle
-## rather than standing on the beast's back.
+## stretched. The rider's body has a riding pose of its own (the "ride"
+## row: seated, near leg down the flank to the stirrup), drawn over the
+## whole beast. A second sheet holds the beast's near side (flank, saddle),
+## drawn over the rider only while they strike from the saddle in a
+## standing pose, so their legs stay hidden in the beast.
 
 const MOUNTS := {
 	"pony": {"name": "Pony", "sheet": "pony", "speed": 1.4, "seat": 10.0, "text": "Sturdy and willing. 40% faster than walking."},
@@ -35,9 +37,10 @@ var _id := ""
 var _front: AnimatedSprite2D
 
 
-## How high the rider sits on a mount.
-static func seat(id: String) -> float:
-	return float(MOUNTS.get(id, {}).get("seat", SEAT))
+## How high the rider sits on a mount (for the average height: taller
+## legs lift the torso in the body sheet, so they sit that much lower).
+static func seat(id: String, height: int = BodyFrames.AVERAGE_HEIGHT) -> float:
+	return float(MOUNTS.get(id, {}).get("seat", SEAT)) - BodyFrames.lift(height)
 
 
 func setup(player: Player) -> void:
@@ -64,6 +67,8 @@ func ride(id: String) -> void:
 	modulate = Color.WHITE
 	scale = Vector2.ONE
 	position = Vector2(2.0, -19.0)
+	flip_h = false
+	_front.flip_h = false
 	visible = true
 	_play("idle")
 
@@ -92,8 +97,13 @@ func _process(_delta: float) -> void:
 	# The two sheets stay on the same frame.
 	if _front.frame != frame:
 		_front.frame = frame
-	if absf(_player.velocity.x) > 5.0:
-		flip_h = _player.velocity.x < 0.0
-		_front.flip_h = flip_h
+	var body := _player.get_node_or_null("Visual/Sprite") as AnimatedSprite2D
+	_front.visible = body == null or body.animation != &"ride"
+	# The beast faces where the rider faces.
+	var visual := _player.get_node_or_null("Visual") as Node2D
+	var left := visual.scale.x < 0.0 if visual else _player.velocity.x < 0.0
+	if left != flip_h:
+		flip_h = left
+		_front.flip_h = left
 		# The saddle sits a little behind the middle of the beast.
-		position.x = -2.0 if flip_h else 2.0
+		position.x = -2.0 if left else 2.0
