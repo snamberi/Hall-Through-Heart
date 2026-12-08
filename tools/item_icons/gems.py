@@ -5,82 +5,251 @@ emerald a step-cut octagon, topaz a long pendeloque, amethyst crystal
 points, diamond a brilliant seen from the side, garnet a round
 dodecahedron. A chipped gem is a broken shard, a flawed one small with a
 crack, then cut, then large and clean, then perfect in a gold setting.
+
+Drawn by hand (hand.py): every cut is a map of facets, and each facet's
+tone is chosen by which way it faces: the upper-left facets catch the
+light, the lower-right ones fall into the stone's darkest colour.
 """
-from icon_kit import Icon, ramp, hex_rgb, mix
+import math
+
+from icon_kit import Icon
 from item_icons import item
-from palette import GOLD, WHITE
+from hand import H, part, paint, poly
 
-RUBY, SAPPHIRE, EMERALD, TOPAZ = "e0303e", "3a6ae0", "30b860", "f0a830"
-AMETHYST, DIAMOND, GARNET = "a050e0", "e8f4ff", "b02848"
-ROCK = "6e6a78"
-
-
-def _ln(icon, a, b, colour):
-    """Recolours the pixels already drawn along a line: a facet edge."""
-    colour = hex_rgb(colour) if isinstance(colour, str) else colour
-    (x0, y0), (x1, y1) = a, b
-    n = max(abs(x1 - x0), abs(y1 - y0), 1)
-    for i in range(n + 1):
-        p = (round(x0 + (x1 - x0) * i / n), round(y0 + (y1 - y0) * i / n))
-        if p in icon.colour:
-            icon.colour[p] = colour
+# glint, shine, lit, base, shade, dark
+RUBY = ("fff2f4", "ffb4bc", "ff6474", "dc2c44", "a41632", "620c28")
+SAPPH = ("f4fbff", "b0dcff", "62a8f8", "3a6ae0", "263ea4", "16205e")
+EMER = ("f2fff2", "b0f8b8", "5cd878", "2ea456", "1a7044", "0e4432")
+TOPAZ = ("fffce4", "ffe8a0", "ffc850", "f0a030", "c07420", "804818")
+AMETH = ("fcf2ff", "e8c0ff", "c488f4", "a050e0", "6e2ca8", "421670")
+DIAM = ("ffffff", "f2f8ff", "d8eafa", "b0cce8", "86a6cc", "5a78a4")
+GARN = ("ffe0e6", "f48a9e", "d04866", "a02848", "6e1636", "420a24")
+GOLD = ("fff0b0", "f6d870", "e0a838", "a86a20")
+ROCK = ("c4c0cc", "a09ca8", "7a7684", "56525e")
 
 
-def _cushion(icon, cx, cy, rx, ry, t, table=0.45, sectors=8):
-    """A faceted oval: a flat table in the middle and a ring of facets
-    round it, each facet lit by how much it faces the upper left."""
-    import math
-    pix = {(x, y) for y in range(32) for x in range(32) if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1.0}
-    icon.shade(pix, t)
-    light = math.atan2(-1, -1)
-    for (x, y) in pix:
-        nx, ny = (x - cx) / rx, (y - cy) / ry
-        r = math.hypot(nx, ny)
-        if r <= table - 0.1:
-            tone = 1 if nx + ny > -0.3 else 0
-        elif r <= table + 0.05:
-            # the table's rim: lit on the upper left, dark on the lower right
-            tone = 0 if nx + ny < -0.1 else 3
-        else:
-            a = math.atan2(ny, nx)
-            sector = round(a / (2 * math.pi) * sectors) % sectors
-            mid = sector * 2 * math.pi / sectors
-            f = math.cos(mid - light)
-            tone = 0 if f > 0.75 else 1 if f > 0.2 else 2 if f > -0.35 else 3 if f > -0.8 else 4
-            # neighbouring facets alternate a step, so the cut shows
-            tone = min(tone + sector % 2, 4)
-            if r > 0.86 and tone < 2 and nx + ny > 0:
-                tone = 2
-        icon.colour[(x, y)] = t[tone]
+def _cut(icon, cols, cx, cy, sx, sy, fn):
+    """Paints a gem from a facet map: fn(nx, ny) gives the tone index (0
+    glint .. 5 dark) at a point of the unit gem, or None outside it."""
+    pix = {}
+    for y in range(32):
+        for x in range(32):
+            t = fn((x + 0.5 - cx) / sx, (y + 0.5 - cy) / sy)
+            if t is not None:
+                pix[(x, y)] = cols[t]
+    part(icon, set(pix), cols[3], pix)
     return pix
 
 
-def _glint(icon, pts):
-    icon.dots(pts, WHITE)
+def _sector(nx, ny, n=8):
+    a = math.atan2(ny, nx)
+    return int(((a + math.pi) / (2 * math.pi)) * n + 0.5) % n
+
+
+# facing: left, upper left, up, upper right, right, lower right, down, lower left
+RING = (2, 1, 2, 3, 4, 5, 4, 3)
+RING2 = (3, 2, 1, 2, 3, 4, 5, 4)
+
+
+def cushion(table=0.42, rings=1):
+    """An oval cushion: an octagonal table, a ring of kite facets round it
+    (two rings when rings=2)."""
+    def fn(nx, ny):
+        r = math.hypot(nx, ny)
+        if r > 1:
+            return None
+        t = table
+        if abs(nx) < t and abs(ny) < t and abs(nx) + abs(ny) < t * 1.42:
+            return 1 if nx + ny < -0.15 else 2
+        s = _sector(nx, ny)
+        if rings == 2 and r < 0.7:
+            return max(1, RING[(s + 1) % 8] - 1)
+        return RING[s]
+    return fn
+
+
+def pear(table=0.45):
+    """A pear: pointed above, round below, a pear-shaped table."""
+    def inside(nx, ny, k=1.0):
+        nx, ny = nx / k, (ny - 0.3) / k + 0.3
+        if ny >= 0.3:
+            return nx * nx + (ny - 0.3) ** 2 <= 0.49
+        if ny < -1:
+            return False
+        return abs(nx) <= 0.7 * ((ny + 1) / 1.3) ** 0.85
+
+    def fn(nx, ny):
+        if not inside(nx, ny):
+            return None
+        if inside(nx, ny - 0.05, table):
+            return 1 if nx + (ny - 0.2) < -0.1 else 2
+        return RING[_sector(nx, ny - 0.15)]
+    return fn
+
+
+def step(steps=2, table_glint=True):
+    """A step-cut octagon: rings of steps, each side lit by how it faces,
+    the inner rings turned the other way, a long flat table."""
+    side_t = {"T": 1, "L": 2, "UL": 1, "UR": 3, "R": 4, "B": 5, "LL": 3, "LR": 5}
+    side_t2 = {"T": 3, "L": 3, "UL": 2, "UR": 2, "R": 2, "B": 2, "LL": 4, "LR": 1}
+
+    def fn(nx, ny):
+        ax, ay = abs(nx), abs(ny)
+        if ax > 1 or ay > 1 or ax + ay > 1.6:
+            return None
+        dx, dy, dd = 1 - ax, 1 - ay, (1.6 - ax - ay) / 1.41
+        d = min(dx, dy, dd)
+        k = int(d / 0.17)
+        if k >= steps:
+            return 1 if nx + ny < -0.1 else 2
+        if d == dd:
+            side = ("U" if ny < 0 else "L") + ("L" if nx < 0 else "R")
+            side = {"UL": "UL", "UR": "UR", "LL": "LL", "LR": "LR"}[side]
+        elif d == dx:
+            side = "L" if nx < 0 else "R"
+        else:
+            side = "T" if ny < 0 else "B"
+        return (side_t if k % 2 == 0 else side_t2)[side]
+    return fn
+
+
+def pendeloque():
+    """A long upright hexagon: a long table, bevels down each side, caps."""
+    def fn(nx, ny):
+        ax, ay = abs(nx), abs(ny)
+        if ax > 1 or ay + 0.62 * ax > 1:
+            return None
+        if ax < 0.42 and ay + 0.62 * ax < 0.66:
+            return 2 if nx < -0.05 else 3
+        if ay + 0.62 * ax < 0.7 or (ax >= 0.42 and ay < 0.55):
+            return 1 if nx < 0 else 4
+        if ny < 0:
+            return 1 if nx < 0 else 3
+        return 3 if nx < 0 else 5
+    return fn
+
+
+def brilliant():
+    """A brilliant seen from the side: a crown with its table on top, the
+    girdle, a deep pavilion to the point."""
+    def fn(nx, ny):
+        if ny < -1 or ny > 1:
+            return None
+        if ny < -0.35:
+            hw = 0.55 + 0.45 * (ny + 1) / 0.65
+        elif ny < -0.22:
+            hw = 1.0
+        else:
+            hw = 1.0 - (ny + 0.22) / 1.22
+        if abs(nx) > hw:
+            return None
+        u = nx / hw
+        if ny < -0.82:
+            return 1 if u < 0.2 else 2
+        if ny < -0.35:
+            return (2, 0, 1, 3, 4)[min(4, int((u + 1) * 2.5))]
+        if ny < -0.22:
+            return 2 if u < 0 else 4
+        return (2, 1, 3, 5)[min(3, int((u + 1) * 2))]
+    return fn
+
+
+def dodeca():
+    """A round twelve-faced crystal: a diamond-shaped face to the front,
+    six faces round it, each lit as it faces."""
+    tones = {0: 2, 1: 1, 2: 3, 3: 4, 4: 5, 5: 4}
+
+    def fn(nx, ny):
+        ax, ay = abs(nx), abs(ny)
+        if ax > 0.95 or ay + 0.42 * ax > 1.04 or nx * nx + ny * ny > 1.0:
+            return None
+        if ax / 0.48 + ay / 0.6 <= 1:
+            return 1 if nx + ny < -0.12 else 2
+        a = math.atan2(ny, nx)
+        s = int(((a + math.pi + math.pi / 6) / (2 * math.pi)) * 6) % 6
+        return tones[s]
+    return fn
+
+
+def _glint(icon, pts, colour="ffffff"):
+    for p in pts:
+        if p in icon.colour:
+            icon.colour[p] = H(colour)
 
 
 def _halo(icon, pts, colour):
     for (x, y) in pts:
         if (x, y) not in icon.colour:
-            icon.put(x, y, hex_rgb(colour), part=False)
+            icon.put(x, y, H(colour), part=False)
             icon.no_outline.add((x, y))
 
 
-# ======================================================================= ruby
+def _shard(icon, cols, pts, top, left=None):
+    """A broken piece: outline pts, its broken top face `top` lit glassy,
+    `left` face lit, the rest in shade, the lowest edge darkest."""
+    pix = poly(pts)
+    tp = poly(top)
+    lf = poly(left) if left else set()
+    ys = max(y for _, y in pix)
+
+    def tone(x, y):
+        if (x, y) in tp:
+            return cols[1] if x + y < sum(top[0]) + 3 else cols[2]
+        if (x, y) in lf:
+            return cols[2] if (x - 1, y) in pix else cols[3]
+        if y >= ys - 1 or (x, y + 1) not in pix:
+            return cols[5]
+        return cols[4] if (x + 1, y) in pix else cols[5]
+    part(icon, pix, cols[3], tone)
+    return pix
+
+
+def _rock(icon, x0, x1, y0, y1):
+    """A grey slab of matrix stone, lit along its top."""
+    pix = poly([(x0 + 3, y0 + 1), (x0 + 7, y0), (x1 - 8, y0 + 1), (x1 - 3, y0), (x1, y0 + 3), (x1 - 1, y1), (x0 + 2, y1), (x0, y0 + 4)])
+    part(icon, pix, ROCK[2], lambda x, y: ROCK[0] if y <= y0 + 1 and x < x1 - 4 else ROCK[1] if y <= y0 + 2 else
+         ROCK[3] if (y >= y1 or x >= x1 - 1) else ROCK[2])
+    return pix
+
+
+def _crystal(icon, cols, x0, w, ytip, ybase, lean=0):
+    """A six-sided crystal point standing on its base: a lit left face, a
+    bright front face, a shaded right face, a pyramid tip."""
+    pix = {}
+    tip_h = max(2, w // 2 + 1)
+    for y in range(ytip, ybase + 1):
+        shift = round(lean * (ybase - y) / max(ybase - ytip, 1))
+        if y < ytip + tip_h:
+            k = (y - ytip + 1) / tip_h
+            half = max(0.5, w / 2 * k)
+            c = x0 + w / 2 + shift
+            for x in range(int(c - half), int(math.ceil(c + half))):
+                pix[(x, y)] = cols[1] if x < c - 0.5 else cols[3] if x < c + 0.5 else cols[4]
+        else:
+            for i in range(w):
+                x = x0 + i + shift
+                f = i / max(w - 1, 1)
+                pix[(x, y)] = cols[2] if f < 0.25 else cols[1] if f < 0.5 else cols[3] if f < 0.8 else cols[5]
+    part(icon, set(pix), cols[3], pix)
+    return pix
+
+
+def _claws(icon, pts):
+    for (x, y) in pts:
+        claw = {(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)}
+        part(icon, claw, GOLD[2], {(x, y): GOLD[0], (x + 1, y): GOLD[1], (x, y + 1): GOLD[2], (x + 1, y + 1): GOLD[3]})
+
+
+# ------------------------------------------------------------------- ruby
 
 @item("ruby_1")
 def ruby_1():
     # A chipped ruby: a broken red shard, a glassy lit break across its
     # top, its other faces turning away into shade.
     icon = Icon()
-    t = ramp(RUBY)
-    icon.poly([(10, 15), (14, 10), (20, 11), (23, 17), (19, 23), (12, 22)], t)
-    icon.poly([(16, 16), (23, 17), (19, 23), (14, 22)], [t[3]] * 5, flat=True, rim=False)
-    icon.poly([(10, 15), (16, 16), (14, 22), (12, 22)], [t[2]] * 5, flat=True, rim=False)
-    icon.poly([(14, 10), (20, 11), (22, 16), (16, 16), (11, 15)], [t[1]] * 5, flat=True, rim=False)
-    _ln(icon, (16, 16), (14, 22), t[4])
-    _ln(icon, (11, 15), (22, 16), t[0])
-    _glint(icon, [(15, 12), (16, 12)])
+    _shard(icon, RUBY, [(10, 15), (14, 10), (20, 11), (23, 17), (19, 23), (12, 22)],
+           [(14, 10), (20, 11), (18, 15), (12, 15)], [(10, 15), (12, 15), (14, 20), (12, 22)])
+    _glint(icon, [(15, 11), (16, 11)])
     return icon
 
 
@@ -88,11 +257,9 @@ def ruby_1():
 def ruby_2():
     # A flawed ruby: a small cushion, cloudy, a white crack across it.
     icon = Icon()
-    t = ramp(RUBY)
-    icon.ellipse((10, 11, 22, 21), t)
-    icon.ellipse((13, 13, 19, 18), [ramp(mix(hex_rgb(RUBY), (255, 255, 255), 0.2))[1]] * 5, flat=True, rim=False)
-    _ln(icon, (12, 14), (19, 19), "f0c8cc")
-    _glint(icon, [(13, 13)])
+    _cut(icon, RUBY, 16, 16, 6.5, 5.5, cushion(0.45))
+    paint(icon, [(13, 15), (14, 16), (15, 16), (16, 17), (17, 18)], "f8c8d0")
+    _glint(icon, [(14, 13)])
     return icon
 
 
@@ -101,9 +268,9 @@ def ruby_3():
     # A cut ruby: an oval cushion, a bright table, a ring of facets that
     # catch the light on the upper left and fall to deep red below.
     icon = Icon()
-    t = ramp(RUBY)
-    _cushion(icon, 16, 16, 8.4, 7.4, t)
+    _cut(icon, RUBY, 16, 16, 9, 8, cushion())
     _glint(icon, [(13, 13), (14, 13), (13, 14)])
+    icon.sparkle(25, 7)
     return icon
 
 
@@ -112,10 +279,9 @@ def ruby_4():
     # A flawless ruby: a large cushion with a double ring of facets, a
     # bright table, a sparkle.
     icon = Icon()
-    t = ramp(RUBY)
-    pix = _cushion(icon, 16, 16, 10.4, 9.4, t, table=0.4, sectors=12)
-    _glint(icon, [(12, 12), (13, 12), (12, 13)])
-    icon.sparkle(25, 6)
+    _cut(icon, RUBY, 16, 16, 11.5, 10.5, cushion(0.36, rings=2))
+    _glint(icon, [(13, 12), (14, 12), (13, 13), (8, 11)])
+    icon.sparkle(27, 4)
     return icon
 
 
@@ -123,32 +289,23 @@ def ruby_4():
 def ruby_5():
     # A perfect ruby held in four gold claws, light glowing round it.
     icon = Icon()
-    t = ramp(RUBY)
-    g = ramp(GOLD)
-    icon.ellipse((5, 6, 27, 26), t)
-    icon.ellipse((10, 11, 22, 21), [ramp(mix(hex_rgb(RUBY), (255, 255, 255), 0.3))[1]] * 5, flat=True, rim=False)
-    for a, b in (((10, 11), (6, 7)), ((22, 11), (26, 7)), ((10, 21), (6, 25)), ((22, 21), (26, 25))):
-        _ln(icon, a, b, t[0] if a[1] < 16 else t[3])
-    for (x, y) in ((6, 9), (25, 9), (6, 22), (25, 22)):
-        icon.poly([(x - 1, y - 2), (x + 1, y - 2), (x + 1, y + 2), (x - 1, y + 2)], g)
-    _glint(icon, [(12, 12), (13, 12), (12, 13), (14, 13)])
-    icon.sparkle(25, 4)
-    icon.sparkle(5, 27, (255, 220, 220))
-    _halo(icon, [(16, 3), (29, 16), (2, 16), (16, 29)], "ff8a90")
+    _cut(icon, RUBY, 16, 16, 10.5, 9.5, cushion(0.38, rings=2))
+    _claws(icon, [(7, 7), (23, 7), (7, 23), (23, 23)])
+    _glint(icon, [(13, 12), (14, 12), (13, 13)])
+    _halo(icon, [(3, 15), (28, 16), (16, 3), (15, 28), (5, 9), (26, 24)], "ff9aa4")
+    icon.sparkle(27, 4)
     return icon
 
 
-# =================================================================== sapphire
+# --------------------------------------------------------------- sapphire
 
 @item("sapphire_1")
 def sapphire_1():
     # A chipped sapphire: a blue splinter still stuck in grey rock.
     icon = Icon()
-    icon.poly([(6, 22), (10, 18), (18, 19), (26, 21), (25, 26), (8, 27)], ramp(ROCK))
-    t = ramp(SAPPHIRE)
-    icon.poly([(12, 20), (15, 9), (19, 12), (20, 20)], t)
-    icon.poly([(15, 9), (19, 12), (16, 15)], [t[1]] * 5, flat=True, rim=False)
-    _glint(icon, [(15, 11)])
+    _shard(icon, SAPPH, [(12, 21), (15, 8), (19, 12), (20, 21)], [(15, 8), (19, 12), (16, 13)], [(12, 21), (15, 8), (16, 13), (15, 21)])
+    _rock(icon, 5, 27, 19, 26)
+    _glint(icon, [(15, 10)])
     return icon
 
 
@@ -156,10 +313,9 @@ def sapphire_1():
 def sapphire_2():
     # A flawed sapphire: a small pear, a cloudy pale patch inside.
     icon = Icon()
-    t = ramp(SAPPHIRE)
-    icon.poly([(16, 9), (20, 15), (21, 19), (18, 22), (14, 22), (11, 19), (12, 15)], t)
-    icon.ellipse((14, 16, 18, 20), [mix(hex_rgb(SAPPHIRE), (230, 236, 255), 0.55)] * 5, flat=True, rim=False)
-    _glint(icon, [(15, 12)])
+    _cut(icon, SAPPH, 16, 16, 7.5, 8, pear())
+    paint(icon, [(15, 17), (16, 17), (15, 18), (16, 18), (17, 18)], "c8d8f4")
+    _glint(icon, [(14, 13)])
     return icon
 
 
@@ -167,12 +323,9 @@ def sapphire_2():
 def sapphire_3():
     # A pear-cut sapphire: pointed above, round below, a long table.
     icon = Icon()
-    t = ramp(SAPPHIRE)
-    icon.poly([(16, 6), (21, 13), (23, 19), (21, 24), (16, 26), (11, 24), (9, 19), (11, 13)], t)
-    icon.poly([(16, 11), (19, 16), (19, 21), (13, 21), (13, 16)], [ramp(mix(hex_rgb(SAPPHIRE), (255, 255, 255), 0.25))[1]] * 5, flat=True, rim=False)
-    for a, b in (((16, 11), (16, 6)), ((13, 21), (11, 24)), ((19, 21), (21, 24)), ((13, 16), (10, 16)), ((19, 16), (22, 16))):
-        _ln(icon, a, b, t[0] if a[0] <= 16 else t[3])
-    _glint(icon, [(14, 16), (14, 17), (15, 15)])
+    _cut(icon, SAPPH, 16, 16.5, 10, 10.5, pear())
+    _glint(icon, [(14, 14), (14, 15), (13, 16)])
+    icon.sparkle(24, 6)
     return icon
 
 
@@ -180,14 +333,10 @@ def sapphire_3():
 def sapphire_4():
     # A flawless sapphire: a big pear, deep blue, a star of light inside.
     icon = Icon()
-    t = ramp(SAPPHIRE)
-    icon.poly([(16, 4), (22, 12), (25, 19), (23, 25), (16, 28), (9, 25), (7, 19), (10, 12)], t)
-    icon.poly([(16, 10), (20, 16), (20, 22), (12, 22), (12, 16)], [ramp(mix(hex_rgb(SAPPHIRE), (255, 255, 255), 0.25))[1]] * 5, flat=True, rim=False)
-    for a, b in (((16, 10), (16, 4)), ((12, 22), (9, 25)), ((20, 22), (23, 25)), ((12, 16), (8, 17)), ((20, 16), (24, 17)), ((16, 22), (16, 28))):
-        _ln(icon, a, b, t[0] if a[0] <= 16 else t[3])
-    _ln(icon, (14, 19), (18, 19), WHITE)
-    _ln(icon, (16, 17), (16, 21), WHITE)
-    icon.sparkle(24, 7)
+    _cut(icon, SAPPH, 16, 16, 12, 12.5, pear(0.5))
+    paint(icon, [(16, y) for y in range(15, 23)] + [(x, 19) for x in range(12, 21)], SAPPH[1])
+    _glint(icon, [(16, 19), (13, 14)])
+    icon.sparkle(26, 5)
     return icon
 
 
@@ -195,31 +344,25 @@ def sapphire_4():
 def sapphire_5():
     # A perfect sapphire hanging from a gold bail, a star in it, blue light.
     icon = Icon()
-    t = ramp(SAPPHIRE)
-    g = ramp(GOLD)
-    icon.ring((13, 1, 19, 7), 1, g)
-    icon.poly([(16, 6), (22, 13), (25, 20), (23, 26), (16, 29), (9, 26), (7, 20), (10, 13)], t)
-    icon.poly([(13, 6), (19, 6), (16, 10)], g)
-    icon.poly([(16, 12), (20, 17), (20, 23), (12, 23), (12, 17)], [ramp(mix(hex_rgb(SAPPHIRE), (255, 255, 255), 0.3))[1]] * 5, flat=True, rim=False)
-    for a, b in (((12, 23), (9, 26)), ((20, 23), (23, 26)), ((12, 17), (8, 18)), ((20, 17), (24, 18)), ((16, 23), (16, 29))):
-        _ln(icon, a, b, t[0] if a[0] <= 16 else t[3])
-    _ln(icon, (13, 20), (19, 20), WHITE)
-    _ln(icon, (16, 17), (16, 23), WHITE)
-    icon.sparkle(26, 9)
-    _halo(icon, [(4, 20), (28, 20), (16, 31), (6, 12), (27, 13)], "8ab0ff")
+    _cut(icon, SAPPH, 16, 18, 10.5, 11, pear(0.5))
+    bail = {(15, 2), (16, 2), (14, 3), (17, 3), (14, 4), (17, 4), (15, 5), (16, 5), (15, 6), (16, 6), (15, 7), (16, 7)}
+    part(icon, bail, GOLD[2], lambda x, y: GOLD[0] if x < 16 and y < 5 else GOLD[1] if x < 16 else GOLD[3] if y < 5 else GOLD[2])
+    paint(icon, [(16, y) for y in range(17, 25)] + [(x, 21) for x in range(12, 21)], SAPPH[1])
+    _glint(icon, [(16, 21), (13, 16)])
+    _halo(icon, [(4, 18), (27, 19), (8, 10), (24, 10), (16, 31)], "a4d4ff")
+    icon.sparkle(26, 5)
     return icon
 
 
-# ==================================================================== emerald
+# ---------------------------------------------------------------- emerald
 
 @item("emerald_1")
 def emerald_1():
     # A chipped emerald: a green prism snapped off, its broken end pale.
     icon = Icon()
-    t = ramp(EMERALD)
-    icon.poly([(10, 12), (17, 9), (22, 14), (21, 21), (14, 23), (10, 19)], t)
-    icon.poly([(10, 12), (17, 9), (14, 14)], [mix(hex_rgb(EMERALD), (255, 255, 255), 0.4)] * 5, flat=True, rim=False)
-    _ln(icon, (14, 14), (14, 23), t[3])
+    _shard(icon, EMER, [(10, 12), (17, 9), (22, 14), (21, 21), (14, 23), (10, 19)],
+           [(10, 12), (17, 9), (15, 14)], [(10, 12), (15, 14), (14, 23), (10, 19)])
+    _glint(icon, [(13, 11)])
     return icon
 
 
@@ -228,14 +371,8 @@ def emerald_2():
     # A flawed emerald: a small step-cut octagon, its steps lit on the
     # upper left, a pale crack running through the table.
     icon = Icon()
-    t = ramp(EMERALD)
-    icon.poly([(12, 10), (20, 10), (22, 12), (22, 20), (20, 22), (12, 22), (10, 20), (10, 12)], t)
-    icon.rect((12, 12, 20, 20), [t[2]] * 5, flat=True, rim=False)
-    icon.rect((14, 14, 18, 18), [t[1]] * 5, flat=True, rim=False)
-    for a, b in (((12, 10), (14, 14)), ((20, 10), (18, 14)), ((12, 22), (14, 18)), ((20, 22), (18, 18))):
-        _ln(icon, a, b, t[0] if a[1] < 16 else t[3])
-    _ln(icon, (13, 19), (19, 13), "b8f0c8")
-    _glint(icon, [(14, 14)])
+    _cut(icon, EMER, 16, 16, 6.5, 6.5, step(1, table_glint=False))
+    paint(icon, [(14, 18), (15, 17), (16, 16), (17, 15), (18, 14)], "d4f8dc")
     return icon
 
 
@@ -244,13 +381,9 @@ def emerald_3():
     # A step-cut emerald: an octagon with corners cut, bands of steps
     # down to a long flat table.
     icon = Icon()
-    t = ramp(EMERALD)
-    icon.poly([(10, 7), (22, 7), (25, 10), (25, 22), (22, 25), (10, 25), (7, 22), (7, 10)], t)
-    icon.poly([(11, 10), (21, 10), (22, 11), (22, 21), (21, 22), (11, 22), (10, 21), (10, 11)], [t[2]] * 5, flat=True, rim=False)
-    icon.rect((13, 13, 19, 19), [t[1]] * 5, flat=True, rim=False)
-    for a, b in (((10, 7), (13, 13)), ((22, 7), (19, 13)), ((10, 25), (13, 19)), ((22, 25), (19, 19))):
-        _ln(icon, a, b, t[0] if a[1] < 16 else t[3])
-    _glint(icon, [(14, 14), (15, 14), (14, 15)])
+    _cut(icon, EMER, 16, 16, 9.5, 9.5, step(2))
+    _glint(icon, [(13, 13)])
+    icon.sparkle(26, 6)
     return icon
 
 
@@ -258,15 +391,9 @@ def emerald_3():
 def emerald_4():
     # A flawless emerald: a large clear octagon, three rings of steps.
     icon = Icon()
-    t = ramp(EMERALD)
-    icon.poly([(9, 4), (23, 4), (27, 8), (27, 24), (23, 28), (9, 28), (5, 24), (5, 8)], t)
-    icon.poly([(10, 7), (22, 7), (24, 9), (24, 23), (22, 25), (10, 25), (8, 23), (8, 9)], [t[2]] * 5, flat=True, rim=False)
-    icon.poly([(11, 10), (21, 10), (21, 22), (11, 22)], [t[1]] * 5, flat=True, rim=False)
-    icon.rect((13, 12, 19, 20), [ramp(mix(hex_rgb(EMERALD), (255, 255, 255), 0.25))[1]] * 5, flat=True, rim=False)
-    for a, b in (((9, 4), (13, 12)), ((23, 4), (19, 12)), ((9, 28), (13, 20)), ((23, 28), (19, 20))):
-        _ln(icon, a, b, t[0] if a[1] < 16 else t[3])
-    _glint(icon, [(14, 13), (15, 13), (14, 14)])
-    icon.sparkle(26, 4)
+    _cut(icon, EMER, 16, 16, 12, 12.5, step(3))
+    _glint(icon, [(12, 12), (13, 12)])
+    icon.sparkle(27, 4)
     return icon
 
 
@@ -275,30 +402,31 @@ def emerald_5():
     # A perfect emerald in a gold bezel with a bead at each corner, green
     # light about it.
     icon = Icon()
-    t = ramp(EMERALD)
-    g = ramp(GOLD)
-    icon.poly([(8, 3), (24, 3), (29, 8), (29, 24), (24, 29), (8, 29), (3, 24), (3, 8)], g)
-    icon.poly([(9, 5), (23, 5), (27, 9), (27, 23), (23, 27), (9, 27), (5, 23), (5, 9)], t)
-    icon.poly([(11, 9), (21, 9), (23, 11), (23, 21), (21, 23), (11, 23), (9, 21), (9, 11)], [t[1]] * 5, flat=True, rim=False)
-    icon.rect((13, 12, 19, 20), [ramp(mix(hex_rgb(EMERALD), (255, 255, 255), 0.3))[1]] * 5, flat=True, rim=False)
-    for (x, y) in ((5, 5), (26, 5), (5, 26), (26, 26)):
-        icon.ellipse((x - 1, y - 1, x + 1, y + 1), g)
-    _glint(icon, [(14, 13), (15, 13), (14, 14)])
-    icon.sparkle(27, 2)
-    _halo(icon, [(16, 0), (0, 16), (31, 16), (16, 31)], "8af0a8")
+    bezel = {}
+    for y in range(32):
+        for x in range(32):
+            nx, ny = (x + 0.5 - 16) / 12, (y + 0.5 - 16) / 12
+            if abs(nx) <= 1 and abs(ny) <= 1 and abs(nx) + abs(ny) <= 1.6:
+                bezel[(x, y)] = GOLD[1] if nx + ny < -0.3 else GOLD[2] if nx + ny < 0.6 else GOLD[3]
+    part(icon, set(bezel), GOLD[2], bezel)
+    _cut(icon, EMER, 16, 16, 9.8, 9.8, step(2))
+    for (x, y) in ((8, 5), (23, 5), (5, 8), (26, 8), (5, 23), (26, 23), (8, 26), (23, 26)):
+        bead = {(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)}
+        part(icon, bead, GOLD[2], {(x, y): GOLD[0], (x + 1, y): GOLD[1], (x, y + 1): GOLD[1], (x + 1, y + 1): GOLD[3]})
+    _glint(icon, [(12, 11)])
+    _halo(icon, [(2, 16), (29, 15), (16, 2), (15, 29)], "a0f0ac")
+    icon.sparkle(28, 3)
     return icon
 
 
-# ====================================================================== topaz
+# ------------------------------------------------------------------ topaz
 
 @item("topaz_1")
 def topaz_1():
     # A chipped topaz: a golden splinter, its tip broken off square.
     icon = Icon()
-    t = ramp(TOPAZ)
-    icon.poly([(13, 9), (19, 10), (21, 20), (17, 24), (12, 21)], t)
-    icon.poly([(13, 9), (19, 10), (16, 12)], [mix(hex_rgb(TOPAZ), (255, 255, 255), 0.45)] * 5, flat=True, rim=False)
-    _ln(icon, (16, 12), (16, 23), t[3])
+    _shard(icon, TOPAZ, [(13, 9), (19, 10), (21, 20), (17, 24), (12, 21)], [(13, 9), (19, 10), (16, 12)], [(13, 9), (16, 12), (16, 23), (12, 21)])
+    _glint(icon, [(15, 10)])
     return icon
 
 
@@ -306,11 +434,9 @@ def topaz_1():
 def topaz_2():
     # A flawed topaz: a small long stone, a bubble and a dark fleck in it.
     icon = Icon()
-    t = ramp(TOPAZ)
-    icon.poly([(16, 7), (20, 12), (20, 21), (16, 25), (12, 21), (12, 12)], t)
-    icon.rect((14, 12, 18, 20), [t[1]] * 5, flat=True, rim=False)
-    icon.dots([(15, 15), (17, 18)], t[4])
-    icon.dots([(16, 13)], (255, 248, 220))
+    _cut(icon, TOPAZ, 16, 16, 5, 9, pendeloque())
+    paint(icon, [(15, 13)], "fff4d0")
+    paint(icon, [(16, 19)], "6a3a14")
     return icon
 
 
@@ -318,12 +444,9 @@ def topaz_2():
 def topaz_3():
     # A pendeloque topaz: a long hexagon standing upright, a long table.
     icon = Icon()
-    t = ramp(TOPAZ)
-    icon.poly([(16, 4), (22, 10), (22, 22), (16, 28), (10, 22), (10, 10)], t)
-    icon.poly([(16, 9), (19, 12), (19, 20), (16, 23), (13, 20), (13, 12)], [ramp(mix(hex_rgb(TOPAZ), (255, 255, 255), 0.25))[1]] * 5, flat=True, rim=False)
-    for a, b in (((16, 9), (16, 4)), ((13, 12), (10, 10)), ((19, 12), (22, 10)), ((13, 20), (10, 22)), ((19, 20), (22, 22)), ((16, 23), (16, 28))):
-        _ln(icon, a, b, t[0] if a[0] <= 16 else t[3])
-    _glint(icon, [(14, 13), (14, 14)])
+    _cut(icon, TOPAZ, 16, 16, 7, 12, pendeloque())
+    _glint(icon, [(14, 10), (14, 11)])
+    icon.sparkle(24, 6)
     return icon
 
 
@@ -331,13 +454,10 @@ def topaz_3():
 def topaz_4():
     # A flawless topaz: tall and clear, warm gold, light running down it.
     icon = Icon()
-    t = ramp(TOPAZ)
-    icon.poly([(16, 2), (24, 9), (24, 23), (16, 30), (8, 23), (8, 9)], t)
-    icon.poly([(16, 7), (20, 11), (20, 21), (16, 25), (12, 21), (12, 11)], [ramp(mix(hex_rgb(TOPAZ), (255, 255, 255), 0.25))[1]] * 5, flat=True, rim=False)
-    for a, b in (((16, 7), (16, 2)), ((12, 11), (8, 9)), ((20, 11), (24, 9)), ((12, 21), (8, 23)), ((20, 21), (24, 23)), ((16, 25), (16, 30))):
-        _ln(icon, a, b, t[0] if a[0] <= 16 else t[3])
-    _ln(icon, (14, 12), (14, 20), (255, 248, 220))
-    icon.sparkle(24, 4)
+    _cut(icon, TOPAZ, 16, 16, 8.5, 14, pendeloque())
+    paint(icon, [(14, y) for y in range(9, 21)], TOPAZ[1])
+    _glint(icon, [(14, 9), (14, 10)])
+    icon.sparkle(26, 5)
     return icon
 
 
@@ -345,31 +465,25 @@ def topaz_4():
 def topaz_5():
     # A perfect topaz capped in gold top and bottom, glowing like honey.
     icon = Icon()
-    t = ramp(TOPAZ)
-    g = ramp(GOLD)
-    icon.poly([(16, 3), (24, 9), (24, 23), (16, 29), (8, 23), (8, 9)], t)
-    icon.poly([(16, 7), (20, 11), (20, 21), (16, 25), (12, 21), (12, 11)], [ramp(mix(hex_rgb(TOPAZ), (255, 255, 255), 0.3))[1]] * 5, flat=True, rim=False)
-    icon.poly([(12, 4), (16, 1), (20, 4), (16, 7)], g)
-    icon.poly([(12, 28), (16, 25), (20, 28), (16, 31)], g)
-    for a, b in (((12, 11), (8, 9)), ((20, 11), (24, 9)), ((12, 21), (8, 23)), ((20, 21), (24, 23))):
-        _ln(icon, a, b, t[0] if a[0] <= 16 else t[3])
-    _ln(icon, (14, 12), (14, 20), (255, 248, 220))
-    icon.sparkle(26, 6)
-    _halo(icon, [(4, 16), (28, 16), (5, 8), (27, 24)], "ffd890")
+    _cut(icon, TOPAZ, 16, 16, 7.5, 12.5, pendeloque())
+    for y0, d in ((3, 1), (28, -1)):
+        cap = {(x, y0 + d * j) for j in range(3) for x in range(13 + j, 19 - j)} | {(15, y0 - d), (16, y0 - d)}
+        part(icon, cap, GOLD[2], lambda x, y: GOLD[0] if x < 15 and y < 16 else GOLD[1] if x < 16 else GOLD[2] if y < 16 else GOLD[3])
+    paint(icon, [(14, y) for y in range(10, 20)], TOPAZ[1])
+    _glint(icon, [(14, 10)])
+    _halo(icon, [(7, 16), (24, 15), (9, 8), (22, 24)], "ffe8a0")
+    icon.sparkle(25, 5)
     return icon
 
 
-# =================================================================== amethyst
+# --------------------------------------------------------------- amethyst
 
 @item("amethyst_1")
 def amethyst_1():
     # A chipped amethyst: one small violet point poking out of grey rock.
     icon = Icon()
-    icon.poly([(5, 20), (11, 16), (20, 17), (27, 20), (26, 26), (7, 27)], ramp(ROCK))
-    t = ramp(AMETHYST)
-    icon.poly([(13, 20), (14, 12), (16, 9), (18, 12), (19, 20)], t)
-    _ln(icon, (16, 10), (16, 19), t[1])
-    _glint(icon, [(15, 12)])
+    _crystal(icon, AMETH, 13, 5, 9, 21)
+    _rock(icon, 5, 27, 19, 26)
     return icon
 
 
@@ -377,12 +491,10 @@ def amethyst_1():
 def amethyst_2():
     # A flawed amethyst: two crooked points from a rock, one cracked.
     icon = Icon()
-    icon.poly([(5, 21), (11, 18), (21, 18), (27, 21), (25, 27), (7, 27)], ramp(ROCK))
-    t = ramp(AMETHYST)
-    icon.poly([(10, 21), (11, 12), (13, 9), (15, 12), (15, 21)], t)
-    icon.poly([(16, 21), (18, 14), (21, 12), (22, 15), (20, 21)], t)
-    _ln(icon, (11, 15), (15, 17), "e0c8f0")
-    _glint(icon, [(12, 11)])
+    _crystal(icon, AMETH, 16, 5, 10, 21, lean=2)
+    _crystal(icon, AMETH, 10, 5, 7, 21, lean=-1)
+    paint(icon, [(11, 13), (12, 14), (12, 15), (13, 16)], "f0dcff")
+    _rock(icon, 4, 28, 19, 26)
     return icon
 
 
@@ -390,13 +502,10 @@ def amethyst_2():
 def amethyst_3():
     # An amethyst: a cluster of three clean six-sided points.
     icon = Icon()
-    t = ramp(AMETHYST)
-    icon.poly([(6, 26), (7, 15), (10, 11), (13, 15), (13, 26)], t)
-    icon.poly([(19, 26), (19, 14), (23, 10), (26, 14), (26, 26)], t)
-    icon.poly([(12, 27), (12, 10), (16, 4), (20, 10), (20, 27)], t)
-    for (x0, y0, y1) in ((16, 5, 26), (10, 12, 25), (23, 11, 25)):
-        _ln(icon, (x0, y0), (x0, y1), t[1])
-    _glint(icon, [(14, 8), (14, 9)])
+    _crystal(icon, AMETH, 5, 7, 11, 27, lean=-2)
+    _crystal(icon, AMETH, 20, 7, 10, 27, lean=2)
+    _crystal(icon, AMETH, 12, 8, 4, 27)
+    _glint(icon, [(15, 7), (14, 9)])
     return icon
 
 
@@ -405,13 +514,27 @@ def amethyst_4():
     # A flawless amethyst: an open geode, a rind of grey stone round a
     # hollow lined with violet points.
     icon = Icon()
-    icon.ellipse((2, 5, 30, 29), ramp(ROCK))
-    icon.ellipse((5, 8, 27, 26), ramp("5a3080"))
-    t = ramp(AMETHYST)
-    for (x, y, h) in ((9, 21, 6), (13, 23, 8), (17, 23, 9), (21, 21, 7), (11, 15, 4), (19, 14, 5), (15, 17, 6)):
-        icon.poly([(x - 2, y), (x - 2, y - h + 2), (x, y - h), (x + 2, y - h + 2), (x + 2, y)], t)
-    _glint(icon, [(16, 9), (12, 16)])
-    icon.sparkle(25, 6)
+    rind = {(x, y) for y in range(32) for x in range(32) if ((x + 0.5 - 16) / 13) ** 2 + ((y + 0.5 - 16) / 11.5) ** 2 <= 1}
+    part(icon, rind, ROCK[2], lambda x, y: ROCK[1] if x + y < 26 else ROCK[2] if x + y < 38 else ROCK[3])
+    hollow = {(x, y) for (x, y) in rind if ((x + 0.5 - 16) / 10.5) ** 2 + ((y + 0.5 - 16) / 9) ** 2 <= 1}
+    pix = {}
+    for (x, y) in hollow:
+        # small points growing in from the wall toward the middle, each lit
+        # on one flank; the far (lower right) wall faces the light, the
+        # near wall is in the rim's shadow
+        nx, ny = (x + 0.5 - 16) / 10.5, (y + 0.5 - 16) / 9
+        r = math.hypot(nx, ny)
+        f = ((math.atan2(ny, nx) + math.pi) / (2 * math.pi) * 11) % 1
+        far = nx + ny > -0.2
+        if 1 - r < 0.62 * (1 - abs(2 * f - 1)):
+            pix[(x, y)] = (AMETH[1] if f < 0.5 else AMETH[3]) if far else (AMETH[3] if f < 0.5 else AMETH[4])
+        else:
+            pix[(x, y)] = AMETH[5] if not far else AMETH[4]
+    part(icon, hollow, AMETH[4], pix)
+    inner = {(x, y) for (x, y) in rind if ((x + 0.5 - 16) / 11.5) ** 2 + ((y + 0.5 - 16) / 10) ** 2 <= 1} - hollow
+    paint(icon, inner, lambda x, y: "e8e4ee" if x + y > 32 else ROCK[3])
+    _glint(icon, [(19, 18), (14, 21), (22, 13)])
+    icon.sparkle(27, 4)
     return icon
 
 
@@ -420,32 +543,37 @@ def amethyst_5():
     # A perfect amethyst: one tall double-ended crystal standing in a gold
     # cradle, violet light all round.
     icon = Icon()
-    t = ramp(AMETHYST)
-    icon.poly([(11, 23), (11, 8), (16, 2), (21, 8), (21, 23), (16, 29)], t)
-    _ln(icon, (16, 3), (16, 28), t[1])
-    _ln(icon, (13, 8), (13, 23), t[0])
-    _ln(icon, (19, 8), (19, 23), t[3])
-    icon.poly([(8, 20), (12, 24), (20, 24), (24, 20), (24, 23), (20, 27), (12, 27), (8, 23)], ramp(GOLD))
-    _glint(icon, [(14, 7), (14, 8)])
-    icon.sparkle(25, 6)
-    _halo(icon, [(5, 10), (27, 12), (4, 17), (28, 16), (16, 0)], "d0a0ff")
+    pix = {}
+    for y in range(2, 27):
+        k = min(y - 2, 26 - y)
+        half = min(4.0, 0.5 + k * 0.75)
+        for x in range(int(16 - half), int(math.ceil(16 + half))):
+            f = (x + 0.5 - (16 - half)) / (2 * half)
+            if k < 5:
+                pix[(x, y)] = AMETH[1] if f < 0.5 and y < 15 else AMETH[3] if f < 0.5 else AMETH[4] if y < 15 else AMETH[5]
+            else:
+                pix[(x, y)] = AMETH[2] if f < 0.2 else AMETH[0] if f < 0.35 else AMETH[2] if f < 0.55 else AMETH[3] if f < 0.85 else AMETH[5]
+    part(icon, set(pix), AMETH[3], pix)
+    cradle = {(x, y) for y in range(24, 28) for x in range(11 + (y - 24) // 2, 21 - (y - 24) // 2)}
+    cradle |= {(x, y) for y in range(19, 24) for x in (10, 11, 20, 21) if not (y == 19 and x in (10, 21))}
+    cradle |= {(14, 28), (15, 28), (16, 28), (17, 28), (13, 29), (14, 29), (15, 29), (16, 29), (17, 29), (18, 29)}
+    part(icon, cradle, GOLD[2], lambda x, y: GOLD[0] if (x in (10, 11) and y < 22) or (y == 24 and x < 15) else GOLD[1] if x < 15
+         else GOLD[2] if x < 19 and y < 27 else GOLD[3])
+    _halo(icon, [(8, 9), (24, 10), (6, 17), (26, 17), (16, 0)], "e4b4ff")
+    icon.sparkle(25, 5)
     return icon
 
 
-# ==================================================================== diamond
+# ---------------------------------------------------------------- diamond
 
 @item("diamond_1")
 def diamond_1():
     # A chipped diamond: a small broken crystal, a lit top face, a pale
     # blue side and a shaded underside.
     icon = Icon()
-    t = ramp(DIAMOND)
-    icon.poly([(11, 15), (15, 10), (21, 12), (22, 18), (16, 23), (11, 20)], t)
-    icon.poly([(11, 15), (15, 10), (21, 12), (16, 16)], [t[0]] * 5, flat=True, rim=False)
-    icon.poly([(16, 16), (21, 12), (22, 18), (16, 23)], [hex_rgb("a8c8e8")] * 5, flat=True, rim=False)
-    icon.poly([(11, 15), (16, 16), (16, 23), (11, 20)], [hex_rgb("cce0f4")] * 5, flat=True, rim=False)
-    _ln(icon, (16, 16), (16, 23), "8aa8cc")
-    _glint(icon, [(14, 12), (15, 12)])
+    _shard(icon, DIAM, [(11, 14), (15, 10), (21, 12), (22, 18), (17, 22), (11, 19)],
+           [(11, 14), (15, 10), (21, 12), (16, 15)], [(11, 14), (16, 15), (16, 21), (11, 19)])
+    _glint(icon, [(15, 11)])
     return icon
 
 
@@ -454,13 +582,8 @@ def diamond_2():
     # A flawed diamond: a small brilliant, faintly yellow, with a dark
     # fleck caught in its pavilion.
     icon = Icon()
-    t = ramp("f0ecd0")
-    icon.poly([(9, 14), (12, 11), (20, 11), (23, 14), (16, 23)], t)
-    _ln(icon, (9, 14), (23, 14), "d8d0a0")
-    for a, b in (((12, 11), (14, 14)), ((20, 11), (18, 14)), ((12, 14), (16, 22)), ((20, 14), (16, 22)), ((16, 14), (16, 22))):
-        _ln(icon, a, b, "c8bc8a")
-    icon.dots([(18, 17)], (70, 60, 52))
-    _glint(icon, [(13, 12), (12, 13)])
+    _cut(icon, ("fffff0", "fbf6dc", "ece4c0", "d4ca9e", "b4a87c", "887c58"), 16, 16, 7, 7, brilliant())
+    paint(icon, [(17, 18)], "5a5040")
     return icon
 
 
@@ -469,12 +592,8 @@ def diamond_3():
     # A brilliant-cut diamond: a flat table and a crown above the girdle,
     # a deep pointed pavilion below, facets catching blue and white.
     icon = Icon()
-    t = ramp(DIAMOND)
-    icon.poly([(6, 13), (11, 8), (21, 8), (26, 13), (16, 26)], t)
-    _ln(icon, (6, 13), (26, 13), "b8d8f0")
-    for a, b in (((11, 8), (13, 13)), ((21, 8), (19, 13)), ((16, 8), (16, 13)), ((11, 13), (16, 25)), ((21, 13), (16, 25)), ((16, 13), (16, 25))):
-        _ln(icon, a, b, "a8c8e8")
-    _glint(icon, [(12, 10), (13, 10), (9, 12)])
+    _cut(icon, DIAM, 16, 16.5, 10, 10, brilliant())
+    icon.sparkle(25, 6)
     return icon
 
 
@@ -483,15 +602,11 @@ def diamond_4():
     # A flawless diamond: large, its facets split into blue and white
     # planes, rainbow fire at one edge, a sparkle.
     icon = Icon()
-    t = ramp(DIAMOND)
-    icon.poly([(4, 12), (10, 6), (22, 6), (28, 12), (16, 28)], t)
-    _ln(icon, (4, 12), (28, 12), "b8d8f0")
-    for a, b in (((10, 6), (12, 12)), ((22, 6), (20, 12)), ((16, 6), (16, 12)), ((8, 12), (16, 27)), ((12, 12), (16, 27)), ((20, 12), (16, 27)), ((24, 12), (16, 27))):
-        _ln(icon, a, b, "a8c8e8")
-    icon.dots([(21, 16), (22, 15)], (255, 190, 200))
-    icon.dots([(20, 18)], (190, 230, 255))
-    _glint(icon, [(11, 8), (12, 8), (7, 11)])
-    icon.sparkle(26, 4)
+    _cut(icon, DIAM, 16, 16, 13, 13, brilliant())
+    paint(icon, [(24, 13), (25, 13)], "ffb0c8")
+    paint(icon, [(23, 15), (24, 15)], "b0f0c8")
+    paint(icon, [(22, 17)], "b8c8ff")
+    icon.sparkle(27, 3)
     return icon
 
 
@@ -500,32 +615,28 @@ def diamond_5():
     # A perfect diamond on a gold ring setting, light bursting from it in
     # four rays.
     icon = Icon()
-    t = ramp(DIAMOND)
-    icon.poly([(5, 11), (10, 6), (22, 6), (27, 11), (16, 24)], t)
-    _ln(icon, (5, 11), (27, 11), "b8d8f0")
-    for a, b in (((10, 6), (12, 11)), ((22, 6), (20, 11)), ((16, 6), (16, 11)), ((9, 11), (16, 23)), ((13, 11), (16, 23)), ((19, 11), (16, 23)), ((23, 11), (16, 23))):
-        _ln(icon, a, b, "a8c8e8")
-    icon.ring((8, 21, 24, 31), 2, ramp(GOLD))
-    icon.dots([(21, 14), (20, 15)], (255, 190, 200))
-    _glint(icon, [(11, 8), (12, 8), (8, 10)])
-    for (x, y) in ((16, 1), (16, 2), (1, 11), (2, 11), (30, 11), (29, 11)):
-        if (x, y) not in icon.colour:
-            icon.put(x, y, (240, 250, 255), part=False)
-            icon.no_outline.add((x, y))
+    band = {(x, y) for y in range(32) for x in range(32)
+            if ((x + 0.5 - 16) / 8) ** 2 + ((y + 0.5 - 25) / 4.5) ** 2 <= 1 and ((x + 0.5 - 16) / 5.5) ** 2 + ((y + 0.5 - 25) / 2.5) ** 2 > 1}
+    part(icon, band, GOLD[2], lambda x, y: GOLD[3] if (y < 25 and abs(x - 15.5) < 5) else GOLD[1] if x < 14 else GOLD[2] if x < 20 else GOLD[3])
+    _cut(icon, DIAM, 16, 12, 10, 9, brilliant())
+    _halo(icon, [(16, 0), (2, 9), (29, 9), (16, 1)], "ffffff")
+    _halo(icon, [(3, 9), (28, 9)], "d8eafa")
     icon.sparkle(27, 3)
     return icon
 
 
-# ===================================================================== garnet
+# ----------------------------------------------------------------- garnet
 
 @item("garnet_1")
 def garnet_1():
     # A chipped garnet: a dark red grain, half a rounded crystal.
     icon = Icon()
-    t = ramp(GARNET)
-    icon.poly([(11, 16), (14, 11), (20, 11), (22, 16), (18, 21), (13, 21)], t)
-    icon.poly([(11, 16), (14, 11), (16, 16)], [t[1]] * 5, flat=True, rim=False)
-    _glint(icon, [(14, 13)])
+    pix = _cut(icon, GARN, 16, 17, 7, 7, dodeca())
+    for (x, y) in list(pix):
+        if y < 15 and x > 16:
+            icon.colour.pop((x, y), None)
+            icon.part.pop((x, y), None)
+    paint(icon, [(x, 15) for x in range(17, 23)] + [(16, y) for y in range(11, 15)], GARN[1])
     return icon
 
 
@@ -533,12 +644,8 @@ def garnet_1():
 def garnet_2():
     # A flawed garnet: a small round crystal, its faces dull and pitted.
     icon = Icon()
-    t = ramp(GARNET)
-    icon.poly([(16, 9), (22, 12), (22, 19), (16, 23), (10, 19), (10, 12)], t)
-    _ln(icon, (16, 9), (16, 16), t[1])
-    _ln(icon, (10, 12), (16, 16), t[1])
-    _ln(icon, (22, 12), (16, 16), t[3])
-    icon.dots([(13, 19), (19, 18), (18, 13)], t[4])
+    _cut(icon, GARN, 16, 16, 7.5, 7.5, dodeca())
+    paint(icon, [(13, 14), (18, 13), (17, 19), (14, 18)], GARN[5])
     return icon
 
 
@@ -547,12 +654,9 @@ def garnet_3():
     # A garnet: a round twelve-sided crystal, its diamond-shaped faces lit
     # one by one.
     icon = Icon()
-    t = ramp(GARNET)
-    icon.poly([(16, 6), (24, 10), (26, 16), (24, 22), (16, 26), (8, 22), (6, 16), (8, 10)], t)
-    icon.poly([(16, 10), (20, 16), (16, 22), (12, 16)], [t[1]] * 5, flat=True, rim=False)
-    for a, b in (((16, 6), (16, 10)), ((8, 10), (12, 16)), ((24, 10), (20, 16)), ((8, 22), (12, 16)), ((24, 22), (20, 16)), ((16, 26), (16, 22))):
-        _ln(icon, a, b, t[0] if a[0] < 16 else t[3])
-    _glint(icon, [(15, 12), (14, 13)])
+    _cut(icon, GARN, 16, 16, 10.5, 10.5, dodeca())
+    _glint(icon, [(14, 13), (14, 14)])
+    icon.sparkle(25, 6)
     return icon
 
 
@@ -560,13 +664,9 @@ def garnet_3():
 def garnet_4():
     # A flawless garnet: large, wine-dark, faces sharp, a sparkle.
     icon = Icon()
-    t = ramp(GARNET)
-    icon.poly([(16, 3), (26, 8), (28, 16), (26, 24), (16, 29), (6, 24), (4, 16), (6, 8)], t)
-    icon.poly([(16, 8), (22, 16), (16, 24), (10, 16)], [t[1]] * 5, flat=True, rim=False)
-    for a, b in (((16, 3), (16, 8)), ((6, 8), (10, 16)), ((26, 8), (22, 16)), ((6, 24), (10, 16)), ((26, 24), (22, 16)), ((16, 29), (16, 24)), ((4, 16), (10, 16)), ((28, 16), (22, 16))):
-        _ln(icon, a, b, t[0] if a[0] < 16 else t[3])
-    _glint(icon, [(15, 10), (14, 11), (14, 12)])
-    icon.sparkle(26, 4)
+    _cut(icon, GARN, 16, 16, 13.5, 13.5, dodeca())
+    _glint(icon, [(14, 12), (14, 13), (8, 10)])
+    icon.sparkle(27, 3)
     return icon
 
 
@@ -574,14 +674,12 @@ def garnet_4():
 def garnet_5():
     # A perfect garnet set in a gold rosette of petals, glowing warm red.
     icon = Icon()
-    t = ramp(GARNET)
-    g = ramp(GOLD)
-    for (x, y) in ((16, 3), (28, 16), (16, 29), (4, 16), (7, 7), (25, 7), (7, 25), (25, 25)):
-        icon.ellipse((x - 3, y - 3, x + 3, y + 3), g)
-    icon.poly([(16, 6), (24, 10), (26, 16), (24, 22), (16, 26), (8, 22), (6, 16), (8, 10)], t)
-    icon.poly([(16, 10), (20, 16), (16, 22), (12, 16)], [ramp(mix(hex_rgb(GARNET), (255, 255, 255), 0.3))[1]] * 5, flat=True, rim=False)
-    for a, b in (((8, 10), (12, 16)), ((24, 10), (20, 16)), ((8, 22), (12, 16)), ((24, 22), (20, 16))):
-        _ln(icon, a, b, t[0] if a[0] < 16 else t[3])
-    _glint(icon, [(15, 12), (14, 13)])
+    for i in range(8):
+        a = i * math.pi / 4
+        cx, cy = 16 + 10.5 * math.cos(a), 16 + 10.5 * math.sin(a)
+        pet = {(x, y) for y in range(32) for x in range(32) if (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= 9}
+        part(icon, pet, GOLD[2], lambda x, y, cx=cx, cy=cy: GOLD[0] if (x - cx) + (y - cy) < -2.5 else GOLD[1] if (x - cx) + (y - cy) < 0 else GOLD[2] if (x - cx) + (y - cy) < 2 else GOLD[3])
+    _cut(icon, GARN, 16, 16, 10, 10, dodeca())
+    _glint(icon, [(14, 13), (14, 14)])
     icon.sparkle(28, 3, (255, 220, 200))
     return icon
