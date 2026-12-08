@@ -145,7 +145,7 @@ func setup(player: Player) -> void:
 	ego_bar.setup(player)
 	ego_bar.position = Vector2(4.0, 96.0)
 	add_child(ego_bar)
-	# Pride pressing in at the edges of the screen, from Vain on.
+	# Pride pressing in at the edges of the screen, from Arrogant on.
 	var pulse := EgoPulse.new()
 	pulse.setup(player)
 	add_child(pulse)

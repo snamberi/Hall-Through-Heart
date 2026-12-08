@@ -478,7 +478,7 @@ ANIMATIONS = [
     ]),
     ("dodge", [
         F(crouch=2, body=(0, 2), arm_r=("fwd_down", 0, 0), weapon=90),
-        F(crouch=3, body=(0, 3), arm_r=("fwd_down", 0, 0), weapon=90, turn=1),
+        F(crouch=3, body=(0, 3), arm_r=("fwd_down", 0, 0), weapon=50, turn=1),
         F(crouch=3, body=(0, 3), arm_r=("fwd_down", 0, 0), weapon=90, turn=2),
         F(crouch=3, body=(0, 3), arm_r=("fwd_down", 0, 0), weapon=90, turn=3),
         F(crouch=3, body=(0, 3), arm_r=("fwd_down", 0, 0), weapon=90),
@@ -520,7 +520,7 @@ ANIMATIONS = [
         F(body=(-1, 0), arm_r=("fwd", -2, 0), weapon=90, leg_l=(0, -1)),
         F(body=(-1, 0), arm_r=("fwd", -2, 0), weapon=90, leg_l=(0, -1), arm_l=("fwd_down", -1, 0)),
         F(body=(2, 0), arm_r=("fwd", 2, 0), weapon=90, leg_r=(0, 1)),
-        F(body=(3, 0), arm_r=("fwd", 3, 0), weapon=90, leg_r=(0, 2), arm_l=("out", 0, 0)),
+        F(body=(3, 0), arm_r=("fwd", 1, 0), weapon=90, leg_r=(0, 2), arm_l=("out", 0, 0)),
         F(body=(1, 0), arm_r=("fwd", 1, 0), weapon=90, leg_r=(0, 1)),
         F(arm_r=("down", 0, 0), weapon=60),
     ]),
@@ -2963,6 +2963,23 @@ def graded(parts, grade):
     return out
 
 
+# How far a weapon may reach past the hand (its art above GRIP) and still
+# stay inside the frame at full stretch. Longer ones are held further up:
+# poles slide through the hand (more shaft behind it), blades are shortened.
+REACH = 29.0
+
+
+def fit_reach(name, parts):
+    pts = [p for _, poly in parts for p in poly]
+    over = GRIP[1] - min(p[1] for p in pts) - REACH
+    if over <= 0:
+        return parts
+    if name in GRIPS["upright"][1]:
+        return [(m, [(x, y + over) for x, y in poly]) for m, poly in parts]
+    scale = REACH / (REACH + over)
+    return [(m, [(x, y if y >= GRIP[1] else GRIP[1] - (GRIP[1] - y) * scale) for x, y in poly]) for m, poly in parts]
+
+
 def write_weapons(only=None):
     row_of = {id(frame): row for row, frames in ANIMATIONS for frame in frames}
     for name, parts in GA.WEAPONS.items():
@@ -2976,7 +2993,7 @@ def write_weapons(only=None):
                 return dict(frame, weapon=angle)
             return frame
         for grade in range(0 if name in TOOLS else 0, 1 if name in TOOLS else GRADES + 1):
-            art = graded(parts, grade)
+            art = fit_reach(name, graded(parts, grade))
             suffix = "" if grade == 0 else "_g%d" % grade
             save(sheet(lambda frame, art=art, carried=carried: weapon_frame(art, carried(frame), AVERAGE_HEIGHT, AVERAGE_BUILD)), "weapons", name + suffix + ".png")
 

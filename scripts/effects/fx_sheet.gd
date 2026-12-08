@@ -6,7 +6,7 @@ extends Sprite2D
 ##     aura.png      8 x 2   (dark, dread)
 ##     portal.png    8 x 1
 ##     gate.png      8 x 8   (E, D, C, B, A, S, red, chapel)
-##     ego_aura.png  8 x 4   (Proud, Vain, Arrogant, Insufferable)
+##     ego_aura.png  8 x 4   (Proud, Bold, Arrogant, Vainglorious and up)
 ##     ego_aura_front.png  8 x 4   (what of it passes before the body)
 ## status.png and status_ground.png are drawn by StatusFX itself.
 

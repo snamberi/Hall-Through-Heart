@@ -244,7 +244,7 @@ func _base(id: String) -> float:
 			return 0.005 * _points("luck")
 		"mining_efficiency":
 			return 1.0
-		"damage_taken", "gold_find", "dodge_distance", "gather_speed":
+		"damage_taken", "gold_find", "dodge_distance", "gather_speed", "cooldown_multiplier", "healing_received", "dodge_cooldown", "ability_stamina_cost":
 			return 1.0
 		"stamina_regen":
 			return 22.0

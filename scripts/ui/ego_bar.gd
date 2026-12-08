@@ -1,11 +1,11 @@
 class_name EgoBar
 extends Control
 ## The Ego gauge under the pools: a little flame crown that grows taller
-## with each tier, a thick bar cut into the five tiers (Humble, Proud,
-## Arrogant, Vain, Insufferable) that fills violet and turns angry red, a
-## tick where it starts to cost, and the tier and its price beside it.
-## From Vain on the whole gauge throbs like a heartbeat. Point at it for
-## what it costs now and how to bring it down.
+## with each tier, a thick bar cut at every fifth (Proud, Bold, Arrogant,
+## Vainglorious, Unbound at the top) that fills violet and turns angry red,
+## and the tier and its damage bonus beside it. From Vainglorious on the
+## whole gauge throbs like a heartbeat. Point at it for what the tier gives
+## and costs.
 
 var _player: Player
 var _font: Font
@@ -26,7 +26,7 @@ func setup(player: Player) -> void:
 
 
 func _refresh() -> void:
-	tooltip_text = "Ego: %s (%d / 100)\n%s" % [_player.ego.tier(), roundi(_player.ego.value), _player.ego.describe()]
+	tooltip_text = "Ego: %s (%d%%)\n%s" % [_player.ego.tier(), roundi(_player.ego.value), _player.ego.describe()]
 
 
 func _process(delta: float) -> void:
@@ -41,26 +41,19 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-func _tier_index(value: float) -> int:
-	for index in Ego.TIERS.size():
-		if value < float(Ego.TIERS[index][0]):
-			return index
-	return Ego.TIERS.size() - 1
-
-
 func _draw() -> void:
 	if _player == null:
 		return
 	var ego := _player.ego
-	var hot := clampf((_shown - Ego.FREE) / (Ego.MAX - Ego.FREE), 0.0, 1.0)
+	var hot := clampf(_shown / Ego.MAX, 0.0, 1.0)
 	var fill := Color(0.6, 0.42, 0.95).lerp(Color(0.95, 0.25, 0.3), hot)
-	var tier := _tier_index(_shown)
-	var beat := pow(maxf(sin(_time * 4.0), 0.0), 6.0) if tier >= 3 else 0.0
+	var tier := Ego.index_of(_shown)
+	var beat := pow(maxf(sin(_time * 4.0), 0.0), 6.0) if tier >= 4 else 0.0
 	# The crown, a tongue taller for each tier.
 	var crown := Vector2(16, 13)
 	for k in 5:
 		var x := crown.x + (k - 2) * 4.0
-		var tall := 2.0 + tier * 1.6 + (1.0 if k == 2 else 0.0) + roundf(sin(_time * 8.0 + k) * (0.5 + tier * 0.3))
+		var tall := 2.0 + tier * 1.4 + (1.0 if k == 2 else 0.0) + roundf(sin(_time * 8.0 + k) * (0.5 + tier * 0.3))
 		draw_rect(Rect2(x - 1, crown.y - tall, 3, tall), Color(0.05, 0.03, 0.06, 0.9))
 		draw_rect(Rect2(x, crown.y - tall + 1, 1, tall - 1), fill.lightened(0.35) if tier > 0 else Color(0.5, 0.48, 0.55))
 	draw_rect(Rect2(crown.x - 10, crown.y, 21, 4), Color(0.05, 0.03, 0.06, 0.9))
@@ -78,15 +71,13 @@ func _draw() -> void:
 		draw_rect(Rect2(bar.position + Vector2(0, bar.size.y - 2), Vector2(width, 2)), fill.darkened(0.3))
 	for entry: Array in Ego.TIERS:
 		var at := float(entry[0])
-		if at >= Ego.MAX:
+		if at <= 0.0 or at >= Ego.MAX:
 			continue
 		var x := bar.position.x + roundf(bar.size.x * at / Ego.MAX)
 		draw_rect(Rect2(x, bar.position.y, 1, bar.size.y), Color(0.071, 0.054, 0.040, 0.8))
-	# Where it starts to cost.
-	var tick := bar.position.x + roundf(bar.size.x * Ego.FREE / Ego.MAX)
-	draw_rect(Rect2(tick, bar.position.y - 3, 1, bar.size.y + 6), Color(1, 1, 1, 0.7))
 	draw_rect(bar.grow(2.0), Color(0.55, 0.45, 0.3), false, 1.0)
-	var label := "%s%s" % [ego.tier(), "  -%d%%" % roundi(ego.damage_loss() * 100.0) if ego.weight() > 0.0 else ""]
+	var index := ego.tier_index()
+	var label := "%s%s" % [ego.tier(), "  +%d%%" % roundi(Ego.DAMAGE[index] * 100.0) if index > 0 else ""]
 	var colour := fill.lightened(0.3) if tier > 0 else Color(0.78, 0.74, 0.84)
 	draw_string_outline(_font, Vector2(bar.end.x + 8, 17), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 4, Color(0, 0, 0, 0.85))
 	draw_string(_font, Vector2(bar.end.x + 8, 17), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, colour)

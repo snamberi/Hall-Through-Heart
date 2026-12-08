@@ -12,6 +12,8 @@ signal died
 var current := 0.0
 ## Dev mode's "god": no damage is taken.
 var godmode := false
+## Scales every heal (the player's "healing_received" stat).
+var heal_multiplier := 1.0
 
 
 func _ready() -> void:
@@ -36,6 +38,7 @@ func take_damage(amount: float) -> float:
 
 
 func heal(amount: float, announce: bool = true) -> void:
+	amount *= heal_multiplier
 	if is_dead() or amount <= 0.0 or current >= max_health:
 		return
 	var restored := minf(amount, max_health - current)
