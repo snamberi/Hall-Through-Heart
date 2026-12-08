@@ -14,7 +14,7 @@ import math
 
 from icon_kit import Icon
 from item_icons import item
-from hand import H, part, paint, poly
+from hand import H, part, paint, poly, crystal as _crystal
 
 # glint, shine, lit, base, shade, dark
 RUBY = ("fff2f4", "ffb4bc", "ff6474", "dc2c44", "a41632", "620c28")
@@ -209,28 +209,6 @@ def _rock(icon, x0, x1, y0, y1):
     pix = poly([(x0 + 3, y0 + 1), (x0 + 7, y0), (x1 - 8, y0 + 1), (x1 - 3, y0), (x1, y0 + 3), (x1 - 1, y1), (x0 + 2, y1), (x0, y0 + 4)])
     part(icon, pix, ROCK[2], lambda x, y: ROCK[0] if y <= y0 + 1 and x < x1 - 4 else ROCK[1] if y <= y0 + 2 else
          ROCK[3] if (y >= y1 or x >= x1 - 1) else ROCK[2])
-    return pix
-
-
-def _crystal(icon, cols, x0, w, ytip, ybase, lean=0):
-    """A six-sided crystal point standing on its base: a lit left face, a
-    bright front face, a shaded right face, a pyramid tip."""
-    pix = {}
-    tip_h = max(2, w // 2 + 1)
-    for y in range(ytip, ybase + 1):
-        shift = round(lean * (ybase - y) / max(ybase - ytip, 1))
-        if y < ytip + tip_h:
-            k = (y - ytip + 1) / tip_h
-            half = max(0.5, w / 2 * k)
-            c = x0 + w / 2 + shift
-            for x in range(int(c - half), int(math.ceil(c + half))):
-                pix[(x, y)] = cols[1] if x < c - 0.5 else cols[3] if x < c + 0.5 else cols[4]
-        else:
-            for i in range(w):
-                x = x0 + i + shift
-                f = i / max(w - 1, 1)
-                pix[(x, y)] = cols[2] if f < 0.25 else cols[1] if f < 0.5 else cols[3] if f < 0.8 else cols[5]
-    part(icon, set(pix), cols[3], pix)
     return pix
 
 

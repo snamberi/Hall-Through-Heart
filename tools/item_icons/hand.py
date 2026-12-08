@@ -311,3 +311,25 @@ def bezier(p0, p1, p2, n=40):
 def lr(pixels):
     """The pixels of a shape with no neighbour to the right or below."""
     return {(x, y) for (x, y) in pixels if (x + 1, y) not in pixels or (x, y + 1) not in pixels}
+
+
+def crystal(icon, cols, x0, w, ytip, ybase, lean=0):
+    """A six-sided crystal point standing on its base: a lit left face, a
+    bright front face, a shaded right face, a pyramid tip."""
+    pix = {}
+    tip_h = max(2, w // 2 + 1)
+    for y in range(ytip, ybase + 1):
+        shift = round(lean * (ybase - y) / max(ybase - ytip, 1))
+        if y < ytip + tip_h:
+            k = (y - ytip + 1) / tip_h
+            half = max(0.5, w / 2 * k)
+            c = x0 + w / 2 + shift
+            for x in range(int(c - half), int(math.ceil(c + half))):
+                pix[(x, y)] = cols[1] if x < c - 0.5 else cols[3] if x < c + 0.5 else cols[4]
+        else:
+            for i in range(w):
+                x = x0 + i + shift
+                f = i / max(w - 1, 1)
+                pix[(x, y)] = cols[2] if f < 0.25 else cols[1] if f < 0.5 else cols[3] if f < 0.8 else cols[5]
+    part(icon, set(pix), cols[3], pix)
+    return pix
