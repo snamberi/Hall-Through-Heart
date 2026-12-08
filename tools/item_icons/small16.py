@@ -1,6 +1,6 @@
 """Hand-drawn 16x16 versions of the items whose 32 loses what makes it
 itself when halved: the patterns of wall blocks and floors (one-pixel
-mortar lines vanish), and long thin things (whistles, feathers, the rod).
+mortar lines vanish), and long thin things (feathers, the rod).
 Each is drawn pixel by pixel on the 16 grid, in the same colours and light
 as its 32."""
 from icon_kit import Icon, ramp, hex_rgb, mix
@@ -297,43 +297,6 @@ def harpy_feather():
     return icon
 
 
-@small("pony_whistle")
-def pony_whistle():
-    icon = Icon(N)
-    icon.poly([(4, 6), (7, 4), (14, 11), (11, 14)], ramp(PALE_WOOD))
-    icon.dots([(10, 10), (11, 11)], (58, 36, 24))
-    icon.dots([(1, 1), (2, 2), (3, 3), (4, 4)], (200, 168, 112))
-    icon.dots([(1, 8), (1, 9), (2, 10), (3, 10), (4, 9), (4, 8)], ramp(IRON)[2])
-    return icon
-
-
-@small("horse_whistle")
-def horse_whistle():
-    icon = Icon(N)
-    icon.poly([(4, 6), (7, 4), (14, 11), (11, 14)], ramp(GOLD))
-    icon.dots([(10, 10), (11, 11)], (90, 64, 32))
-    icon.dots([(1, 1), (2, 2), (3, 3), (2, 1), (3, 2)], ramp(LEATHER)[2])
-    return icon
-
-
-@small("sand_strider_whistle")
-def sand_strider_whistle():
-    icon = Icon(N)
-    icon.poly([(3, 5), (6, 3), (14, 11), (11, 14)], ramp(BONE))
-    icon.rect((5, 6, 8, 8), ramp("4a8ac8"))
-    icon.dots([(10, 10), (11, 11)], (106, 90, 64))
-    return icon
-
-
-@small("frost_elk_whistle")
-def frost_elk_whistle():
-    icon = Icon(N)
-    icon.line([(2, 14), (5, 9), (9, 5), (13, 2)], 3, ramp("e0d8c8"))
-    _h(icon, 10, 4, 6, SILVER)
-    icon.dots([(14, 1), (13, 1)], WHITE)
-    return icon
-
-
 @small("fishing_rod")
 def fishing_rod():
     icon = Icon(N)
@@ -343,14 +306,4 @@ def fishing_rod():
     _v(icon, 13, 3, 9, (232, 228, 216))
     icon.rect((12, 10, 14, 12), ramp(CLOTH_RED))
     icon.dots([(12, 12), (13, 12), (14, 12)], (240, 236, 228))
-    return icon
-
-
-@small("rowboat")
-def rowboat():
-    icon = Icon(N)
-    icon.poly([(0, 7), (15, 7), (13, 12), (2, 12)], ramp(WOOD))
-    _h(icon, 8, 1, 14, ramp(DARK_WOOD)[2])
-    icon.dots([(3, 4), (4, 5), (5, 6), (12, 4), (11, 5), (10, 6)], ramp(PALE_WOOD)[1])
-    icon.rect((2, 13, 13, 14), ramp("5a8ac8"))
     return icon
