@@ -83,6 +83,9 @@ func _lines() -> Array:
 	return result
 
 
+var _plate := UITheme.hud_plate()
+
+
 ## A panel under the minimap: each quest's title by a diamond (filled gold
 ## when you chose to track it), and its steps with tick boxes and counts.
 func _draw() -> void:
@@ -97,16 +100,25 @@ func _draw() -> void:
 	var compact := GameSettings.tracker_mode == "compact"
 	var font := UITheme.get_theme().default_font
 	var bold := UITheme.bold()
-	const WIDTH := 262.0
+	const WIDTH := 280.0
 	const LINE := 19.0
 	var height := 10.0
 	for entry: Array in entries:
 		height += 22.0 + (0.0 if compact else (entry[1] as Array).size() * LINE + 6.0)
-	var top := 202.0 if GameSettings.show_minimap else 14.0
-	var panel := Rect2(size.x - WIDTH, top, WIDTH, height)
-	draw_style_box(UITheme.tooltip_box(), panel)
+	var top := 246.0 if GameSettings.show_minimap else 14.0
+	var panel := Rect2(size.x - WIDTH - 6.0, top, WIDTH, height)
+	# A gold-rimmed plate with studs at its corners, as on the minimap.
+	draw_style_box(_plate, panel)
+	var stud := UITheme.art("stud")
+	for corner: Vector2 in [panel.position, Vector2(panel.end.x, panel.position.y), Vector2(panel.position.x, panel.end.y), panel.end]:
+		draw_texture(stud, (corner - stud.get_size() / 2.0).round())
 	var y := top + 8.0
+	var first := true
 	for entry: Array in entries:
+		if not first:
+			# A thin gold rule between quests.
+			draw_rect(Rect2(panel.position.x + 12.0, y - 4.0, WIDTH - 24.0, 1.0), Color(UITheme.METAL, 0.45))
+		first = false
 		var marker := Vector2(panel.position.x + 14.0, y + 9.0)
 		var diamond := PackedVector2Array([marker + Vector2(0, -6), marker + Vector2(6, 0), marker + Vector2(0, 6), marker + Vector2(-6, 0)])
 		draw_colored_polygon(diamond, UITheme.GOLD if entry[2] else Color(0.179, 0.136, 0.100))

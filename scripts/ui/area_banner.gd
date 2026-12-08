@@ -20,6 +20,8 @@ var _last_shown: Dictionary = {}
 var _title: Label
 var _detail: Label
 var _tween: Tween
+## The land the player stands in now (the minimap names it).
+static var current_land := ""
 
 
 func setup(player: Player) -> void:
@@ -31,11 +33,12 @@ func setup(player: Player) -> void:
 	anchor_bottom = 0.0
 	offset_left = -300.0
 	offset_right = 300.0
-	offset_top = 62.0
-	offset_bottom = 122.0
+	offset_top = 16.0
+	offset_bottom = 84.0
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.add_theme_constant_override("separation", 0)
+	box.add_theme_constant_override("separation", 2)
+	box.offset_top = 14.0
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
 	_title = UITheme.heading("", 26)
@@ -43,7 +46,7 @@ func setup(player: Player) -> void:
 	_title.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.04, 0.9))
 	_title.add_theme_constant_override("outline_size", 6)
 	box.add_child(_title)
-	_detail = UITheme.label("", 15, UITheme.ON_WORLD)
+	_detail = UITheme.label("", 15, UITheme.HEADING)
 	_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_detail.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.04, 0.9))
 	_detail.add_theme_constant_override("outline_size", 4)
@@ -79,6 +82,7 @@ func _process(delta: float) -> void:
 		return
 	var first := _current == ""
 	_current = land
+	current_land = land
 	_candidate = ""
 	var now := Time.get_ticks_msec() / 1000.0
 	if first or now - float(_last_shown.get(land, -1000.0)) < REPEAT_AFTER:
@@ -91,11 +95,39 @@ func show_area(land: String, level: int) -> void:
 	_title.text = land
 	var gap := level - _player.leveling.level
 	var warning := "  ·  dangerous for your level" if gap >= 8 else ("  ·  a little above you" if gap >= 3 else "")
-	_detail.text = "Area level %d%s" % [level, warning]
-	_detail.add_theme_color_override("font_color", UITheme.ON_WORLD_BAD if gap >= 8 else (UITheme.ON_WORLD_GOLD if gap >= 3 else UITheme.ON_WORLD))
+	_detail.text = "Lv %d%s" % [level, warning]
+	_detail.add_theme_color_override("font_color", UITheme.ON_WORLD_BAD if gap >= 8 else (UITheme.ON_WORLD_GOLD if gap >= 3 else UITheme.HEADING))
+	queue_redraw()
 	if _tween:
 		_tween.kill()
 	_tween = create_tween()
 	_tween.tween_property(self, "modulate:a", 1.0, 0.4)
 	_tween.tween_interval(SHOW_FOR)
 	_tween.tween_property(self, "modulate:a", 0.0, 0.8)
+
+
+## Behind the name: a soft dark band, the gold crest over a gold rule, and
+## a diamond either side of the level line.
+func _draw() -> void:
+	if _title == null or _title.text == "":
+		return
+	var middle := roundf(size.x / 2.0)
+	var font := UITheme.bold()
+	var wide := clampf(font.get_string_size(_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.px(26)).x + 80.0, 220.0, size.x)
+	for step in 6:
+		var shade := Color(0.06, 0.035, 0.02, 0.1)
+		draw_rect(Rect2(middle - wide / 2.0 + step * 10.0, 14.0, wide - step * 20.0, size.y - 14.0), shade)
+	var gold := Color("e0a640")
+	var deep := Color("2a1606")
+	draw_rect(Rect2(middle - wide / 2.0, 13.0, wide, 1.0), deep)
+	draw_rect(Rect2(middle - wide / 2.0, 12.0, wide, 1.0), gold)
+	var crest := UITheme.art("crest")
+	draw_texture(crest, Vector2(middle - crest.get_width() / 2.0, 14.0 - crest.get_height()).round())
+	var line_y := roundf(size.y - 11.0)
+	var detail_wide := UITheme.body().get_string_size(_detail.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.px(15)).x
+	for side in [-1.0, 1.0]:
+		var at := Vector2(middle + side * (detail_wide / 2.0 + 16.0), line_y)
+		draw_rect(Rect2(at + Vector2(side * 6.0 - (24.0 if side < 0 else 0.0), 0), Vector2(24.0, 1.0)), gold)
+		var diamond := PackedVector2Array([at + Vector2(0, -4), at + Vector2(4, 0), at + Vector2(0, 4), at + Vector2(-4, 0)])
+		draw_colored_polygon(diamond, gold)
+		draw_polyline(diamond + PackedVector2Array([diamond[0]]), deep, 1.0)

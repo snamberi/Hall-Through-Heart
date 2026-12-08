@@ -6,6 +6,8 @@ extends PanelContainer
 ## The panel frame and fonts come from UITheme.
 
 var player: Player
+## The window's title, shown on the plaque across its top edge ("" for none).
+var title := ""
 ## Add content to this.
 var content: VBoxContainer
 
@@ -16,6 +18,13 @@ func setup(p_player: Player) -> void:
 	content.add_theme_constant_override("separation", 14)
 	add_child(content)
 	_build()
+	UITheme.dress(self, title)
+
+
+## Changes the title on the window's plaque.
+func set_title(text: String) -> void:
+	title = text
+	UITheme.dress(self, title)
 
 
 func _build() -> void:

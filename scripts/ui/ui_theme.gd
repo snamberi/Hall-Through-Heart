@@ -1,56 +1,39 @@
 class_name UITheme
 extends RefCounted
-## The game's interface style: pixel-art boards of dark walnut bound in
-## bronze with gold trim (like the covers of an old book), aged-vellum
-## pages, wooden plaque buttons, leather slots, gold headings, and
-## the Almendra typeface. The art is drawn by tools/generate_ui.py at twice
-## size, so its pixels match the game's.
+## The game's interface, after the player's own design: dark carved-wood
+## pages in a gold frame with gold studs at the corners, leafy vines, a
+## dark title plaque under a gold crest with a red gem, and a red ribbon
+## with a heart below. Buttons are dark wood edged in copper; the main
+## action is gold; what cannot be undone is dark red. The art is drawn by
+## tools/ui_own.py (through tools/generate_ui.py) at twice size, so its
+## pixels match the game's. There is one style; there is no picker.
 ##
 ## Every screen uses this theme. New interface code should build from plain
 ## Controls and the helpers here rather than styling itself.
 ##
 ## Type: Almendra is the display face (titles and headings); everything
 ## meant to be read is set in Alegreya, with lining figures so numbers sit
-## level. Gold has one job: it marks what is chosen. Ordinary cards and
-## buttons wear dark oak; keyboard focus is a bright double ring.
+## level. Gold has one job: it marks what is chosen. Keyboard focus is a
+## bright double ring.
 
-## The interface styles the player can choose in Settings (art drawn by
-## tools/generate_ui_styles.py into assets/ui/themes/<style>/): name, and
-## the inks set on it: text, quiet text, headings, gold (what is chosen),
-## rules, good, bad, info.
-const STYLES := {
-	"heartwood": {"metal": "b88a3e", "tones": ["2a1c12", "4a3a2c", "6a5640"], "name": "Heartwood", "ink": ["1c1610", "4a4036", "4a2a10", "7a4a10", "6a5640", "2a6a24", "a02424", "1e4a8a"]},
-	"parchment": {"metal": "a8784a", "tones": ["2a1e12", "4a3826", "6a5034"], "name": "Parchment Book", "ink": ["3a2818", "6a5638", "5a2a10", "8a4a10", "a88a5a", "2e7a2a", "b02a2a", "1e5a9a"]},
-	"forge": {"metal": "d06020", "tones": ["111113", "2a2a2e", "45454e"], "name": "Forged Iron", "ink": ["e8e4dc", "8e8a84", "ffb060", "ff9a40", "45454e", "8fd66a", "ff5a5a", "6fb6ff"]},
-	"dwarven": {"metal": "a87a30", "tones": ["1e1e22", "34343a", "50505a"], "name": "Dwarven Hall", "ink": ["eceae4", "9c9a94", "f0c070", "e0b050", "50505a", "8fd66a", "e0555a", "6fb6ff"]},
-	"ashen": {"metal": "a89a80", "tones": ["0f0e0d", "2a2826", "3e3a36"], "name": "Ashen Bone", "ink": ["ece8e0", "8e8880", "f0e8d8", "e8dcc0", "3e3a36", "9ad890", "e06a6a", "8ac0ff"]},
-	"walnut": {"metal": "c8902e", "tones": ["120d09", "33281e", "403020"], "name": "Walnut & Gold (legacy)", "ink": ["e6dfcf", "9a8c74", "e8c878", "f2c14e", "5a4630", "8fd66a", "e0555a", "6fb6ff"]},
-	"navy": {"metal": "8a6234", "tones": ["0a0c14", "2a2c36", "39415a"], "name": "Midnight Navy (legacy)", "ink": ["e6dfcf", "8f8a80", "e8c878", "f2c14e", "39415a", "8fd66a", "e0555a", "6fb6ff"]},
-}
-const DEFAULT_STYLE := "heartwood"
-## The style in use (GameSettings.ui_style).
-static var style := DEFAULT_STYLE
-## Whether a style's inks have been put in use yet.
-static var styled := false
-
-static var TEXT := Color("e6dfcf")
-static var DIM := Color("9a8c74")
-static var GOLD := Color("f2c14e")
-static var HEADING := Color("e8c878")
-static var GOOD := Color("8fd66a")
-static var BAD := Color("e0555a")
-static var INFO := Color("6fb6ff")
+const TEXT := Color("ece0c6")
+const DIM := Color("a8977a")
+const GOLD := Color("f0b848")
+const HEADING := Color("f6e4bc")
+const GOOD := Color("8fd66a")
+const BAD := Color("e0555a")
+const INFO := Color("6fb6ff")
 ## A quiet line colour for rules and neutral borders.
-static var LINE := Color("5a4630")
-## The style's own darks: the deepest well (bar tracks, stages), a shade
-## for backdrops, and an edge for borders.
-## The style's trim metal, for thin rules and rings drawn over the world.
-static var METAL := Color("c8902e")
-static var WELL := Color("120d09")
-static var SHADE := Color("33281e")
-static var EDGE := Color("403020")
+const LINE := Color("7a4a12")
+## The trim metal, for thin rules and rings drawn over the world.
+const METAL := Color("c8902e")
+## The darks: the deepest well (bar tracks, stages), a shade for
+## backdrops, and an edge for borders.
+const WELL := Color("140c07")
+const SHADE := Color("21150d")
+const EDGE := Color("4a3018")
 ## Text drawn straight over the world (not on a panel): always light, with
-## a dark outline, whatever the style.
+## a dark outline.
 const ON_WORLD := Color("ece6d8")
 const ON_WORLD_DIM := Color("b0a690")
 const ON_WORLD_GOLD := Color("f2c14e")
@@ -60,46 +43,16 @@ const ON_WORLD_BAD := Color("e0555a")
 const ON_WORLD_INFO := Color("6fb6ff")
 
 
-## Puts a style in use: its art and its inks. Screens built before keep
-## what they had until they are built again (Settings reloads the scene).
-static func use_style(id: String) -> void:
-	if not STYLES.has(id):
-		id = DEFAULT_STYLE
-	style = id
-	styled = true
-	var ink_colors: Array = STYLES[id]["ink"]
-	TEXT = Color(ink_colors[0])
-	DIM = Color(ink_colors[1])
-	HEADING = Color(ink_colors[2])
-	GOLD = Color(ink_colors[3])
-	LINE = Color(ink_colors[4])
-	GOOD = Color(ink_colors[5])
-	BAD = Color(ink_colors[6])
-	INFO = Color(ink_colors[7])
-	METAL = Color(STYLES[id]["metal"])
-	var tones: Array = STYLES[id]["tones"]
-	WELL = Color(tones[0])
-	SHADE = Color(tones[1])
-	EDGE = Color(tones[2])
-	_theme = null
-	_textures.clear()
-
-
 static var _textures: Dictionary = {}
 
 
-## A piece of interface art in the style in use (falling back to the base
-## set in assets/ui/).
+## A piece of interface art (assets/ui/<file>.png).
 static func art(file: String) -> Texture2D:
 	if not _textures.has(file):
-		var themed := "res://assets/ui/themes/%s/%s.png" % [style, file]
-		_textures[file] = load(themed) if ResourceLoader.exists(themed) else load("res://assets/ui/%s.png" % file)
+		_textures[file] = load("res://assets/ui/%s.png" % file)
 	return _textures[file]
 
 
-## Whether the style's pages are light (so text on them is dark).
-static func light_pages() -> bool:
-	return style in ["parchment", "heartwood"]
 ## Text sizes: what is read, what is secondary, and the smallest allowed.
 const BODY := 16
 const SMALL := 14
@@ -218,28 +171,15 @@ static func refresh_contrast(tree: SceneTree) -> void:
 static func ink(color: Color) -> Color:
 	if not GameSettings.high_contrast:
 		return color
-	# On light pages contrast means darker ink; on dark ones, brighter.
-	if light_pages():
-		return TEXT if color == DIM else color.darkened(0.25)
 	if color == DIM:
 		return Color("cfc8ba")
 	return color.lightened(0.18)
 
 
-## A bright accent colour (a rarity's, a status's, a gem's) made readable
-## as text on this style's pages: on light pages it is darkened until it
-## stands out from the paper; dark pages take it as it is.
+## A bright accent colour (a rarity's, a status's, a gem's) as text on the
+## dark pages.
 static func accent(color: Color) -> Color:
-	if not light_pages():
-		return ink(color)
-	# Its hue kept and its colour kept strong; only its brightness drops.
-	var result := color
-	var saturation := maxf(color.s, 0.8) if color.s > 0.2 else color.s
-	for i in 8:
-		if result.get_luminance() <= 0.3:
-			break
-		result = Color.from_hsv(color.h, saturation, result.v * 0.86, color.a)
-	return ink(result)
+	return ink(color)
 
 
 ## Body text that wraps within a width.
@@ -464,19 +404,15 @@ static func hud_slot(kind: String = "hud_slot") -> StyleBoxTexture:
 	return _frame(kind, 8, 4)
 
 
-## The inside of what was opened, so its screen looks like it: "pack" (the
-## bag: stitched leather), "table" (a crafting table's planked top),
-## "chest" (dark boards in iron) or "stone" (a furnace's sooty brick).
-static func skin_panel(kind: String) -> StyleBoxTexture:
-	return _frame("skin_" + kind, 16, 14)
+## The page a container's screen sits on. Every container uses the one
+## frame now; `kind` is kept so callers need not change.
+static func skin_panel(_kind: String) -> StyleBoxTexture:
+	return _frame("panel", 24, 28)
 
 
-## A slot in a container's own look: a sewn pocket, a well cut in the
-## table, a box in the chest, a hollow in the brick. `state` is "slot",
-## "slot_hover" or "slot_active".
-static func skin_slot(kind: String, state: String = "slot") -> StyleBoxTexture:
-	var suffix := "" if state == "slot" else state.trim_prefix("slot")
-	return _frame("skin_%s_slot%s" % [kind, suffix], 8, 5)
+## A slot on a container's page: "slot", "slot_hover" or "slot_active".
+static func skin_slot(_kind: String, state: String = "slot") -> StyleBoxTexture:
+	return slot(state)
 
 
 ## An item slot in its rarity's look (0 common .. 5 mythic): the lip in
@@ -492,6 +428,76 @@ static func rarity_slot(rarity: int) -> StyleBoxTexture:
 ## The box tooltips sit in.
 static func tooltip_box() -> StyleBoxTexture:
 	return _frame("tooltip", 6, 10)
+
+
+## The design's dressing round a window: gold studs at its corners, leafy
+## vines over its top and bottom corners, its title (when it has one) on a
+## dark plaque across its top edge under a gold crest with a red gem, and a
+## red ribbon with a heart hanging below. Drawn by the window itself, so it
+## moves and scales with it; call again to change the title.
+static func dress(target: Control, title: String = "", ribbon: bool = true) -> void:
+	target.set_meta("ui_title", title)
+	target.set_meta("ui_ribbon", ribbon)
+	if not target.has_meta("ui_dressed"):
+		target.set_meta("ui_dressed", true)
+		target.draw.connect(_draw_dressing.bind(target))
+		target.add_to_group("ui_dressed")
+	# A titled window keeps its content clear of the plaque's lower half.
+	if title != "" and not target.has_theme_stylebox_override("panel"):
+		var box := _frame("panel", 24, 28)
+		box.content_margin_top = 44.0
+		target.add_theme_stylebox_override("panel", box)
+	target.queue_redraw()
+
+
+## How tall the plaque, crest and vines stand above a dressed window's top
+## edge (so callers can leave room for them).
+const DRESS_ABOVE := 44.0
+const DRESS_BELOW := 46.0
+
+
+static func _draw_dressing(target: Control) -> void:
+	var size := target.size
+	if size.x < 64.0 or size.y < 64.0:
+		return
+	var title: String = target.get_meta("ui_title", "")
+	# Vines first, so the studs sit over their stems.
+	var vine := art("vine")
+	var vine_size := vine.get_size()
+	if size.x >= vine_size.x * 2.0 + 260.0:
+		for bottom in [false, true]:
+			var y: float = size.y - 8.0 if bottom else -vine_size.y + 6.0
+			target.draw_texture(vine, Vector2(18.0, y))
+			target.draw_set_transform(Vector2(size.x, 0.0), 0.0, Vector2(-1.0, 1.0))
+			target.draw_texture(vine, Vector2(18.0, y))
+			target.draw_set_transform(Vector2.ZERO)
+	var stud := art("stud")
+	var half := (stud.get_size() / 2.0).floor()
+	for corner: Vector2 in [Vector2.ZERO, Vector2(size.x, 0.0), Vector2(0.0, size.y), size]:
+		target.draw_texture(stud, (corner - half).round())
+	if title != "":
+		var cap := art("plaque_cap")
+		var mid := art("plaque_mid")
+		var font := bold()
+		var font_px := px(26)
+		var text_width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px).x
+		var width := clampf(roundf(text_width + cap.get_width() * 2.0 + 36.0), 200.0, size.x - 80.0)
+		var left := roundf((size.x - width) / 2.0)
+		var top := roundf(-cap.get_height() / 2.0)
+		var middle := Rect2(left + cap.get_width(), top, width - cap.get_width() * 2.0, cap.get_height())
+		target.draw_texture_rect(mid, middle, true)
+		target.draw_texture(cap, Vector2(left, top))
+		target.draw_set_transform(Vector2(left + width, 0.0), 0.0, Vector2(-1.0, 1.0))
+		target.draw_texture(cap, Vector2(0.0, top))
+		target.draw_set_transform(Vector2.ZERO)
+		var crest := art("crest")
+		target.draw_texture(crest, Vector2(roundf((size.x - crest.get_width()) / 2.0), top - crest.get_height() + 6.0))
+		var baseline := roundf(top + cap.get_height() / 2.0 + (font.get_ascent(font_px) - font.get_descent(font_px)) / 2.0)
+		target.draw_string(font, Vector2(middle.position.x, baseline + 1.0), title, HORIZONTAL_ALIGNMENT_CENTER, middle.size.x, font_px, Color(WELL, 0.8))
+		target.draw_string(font, Vector2(middle.position.x, baseline), title, HORIZONTAL_ALIGNMENT_CENTER, middle.size.x, font_px, HEADING)
+	if target.get_meta("ui_ribbon", true):
+		var hanging := art("ribbon")
+		target.draw_texture(hanging, Vector2(roundf((size.x - hanging.get_width()) / 2.0), size.y - 8.0))
 
 
 ## A worked rule to put under a heading.
@@ -528,13 +534,13 @@ static func _build() -> Theme:
 	theme.default_font = body()
 	theme.default_font_size = px(BODY)
 
-	theme.set_stylebox("panel", "PanelContainer", _frame("panel", 20, 26))
+	theme.set_stylebox("panel", "PanelContainer", _frame("panel", 24, 28))
 	theme.set_type_variation("InsetPanel", "PanelContainer")
-	theme.set_stylebox("panel", "InsetPanel", _frame("inset", 6, 14))
+	theme.set_stylebox("panel", "InsetPanel", _frame("inset", 6, 12))
 	theme.set_stylebox("panel", "TooltipPanel", tooltip_box())
 
 	for state: Array in [["normal", "button"], ["hover", "button_hover"], ["pressed", "button_pressed"], ["disabled", "button_disabled"]]:
-		var box := _frame(state[1], 6, 6)
+		var box := _frame(state[1], 8, 6)
 		box.content_margin_left = 12.0
 		box.content_margin_right = 12.0
 		theme.set_stylebox(state[0], "Button", box)
@@ -542,7 +548,7 @@ static func _build() -> Theme:
 	# The main action: a gold face with dark lettering.
 	theme.set_type_variation("PrimaryButton", "Button")
 	for state: Array in [["normal", "button_primary"], ["hover", "button_primary_hover"], ["pressed", "button_primary_pressed"]]:
-		var box := _frame(state[1], 6, 6)
+		var box := _frame(state[1], 8, 6)
 		box.content_margin_left = 14.0
 		box.content_margin_right = 14.0
 		theme.set_stylebox(state[0], "PrimaryButton", box)
@@ -556,7 +562,7 @@ static func _build() -> Theme:
 	# own colour, joined to it.
 	theme.set_type_variation("TabButton", "Button")
 	for state: Array in [["normal", "tab"], ["hover", "tab_hover"], ["pressed", "tab_active"], ["hover_pressed", "tab_active"], ["disabled", "tab"]]:
-		var box := _frame(state[1], 6, 6)
+		var box := _frame(state[1], 8, 6)
 		box.content_margin_left = 14.0
 		box.content_margin_right = 14.0
 		box.content_margin_bottom = 4.0
@@ -567,7 +573,7 @@ static func _build() -> Theme:
 	# Destructive actions: red-rimmed.
 	theme.set_type_variation("DangerButton", "Button")
 	for state: Array in [["normal", "button_danger"], ["hover", "button_danger_hover"], ["pressed", "button_danger_hover"]]:
-		var box := _frame(state[1], 6, 6)
+		var box := _frame(state[1], 8, 6)
 		box.content_margin_left = 12.0
 		box.content_margin_right = 12.0
 		theme.set_stylebox(state[0], "DangerButton", box)
@@ -615,18 +621,18 @@ static func _build() -> Theme:
 
 	# Text boxes.
 	# Light pages get light boxes, so the dark ink reads in them.
-	var field_back := Color("d4ccc4") if style == "heartwood" else Color("f2e8cc") if light_pages() else Color("140f0a")
-	var field := _flat(field_back, Color("6a5034"), 1, 5)
+	var field_back := Color("140c07")
+	var field := _flat(field_back, Color("7a4a12"), 1, 5)
 	field.content_margin_left = 9
 	field.content_margin_right = 9
-	var field_focus := _flat(field_back.lightened(0.08) if light_pages() else Color("18120c"), GOLD, 2, 4)
+	var field_focus := _flat(Color("1c120a"), GOLD, 2, 4)
 	field_focus.content_margin_left = 8
 	field_focus.content_margin_right = 8
 	theme.set_stylebox("normal", "LineEdit", field)
 	theme.set_stylebox("focus", "LineEdit", field_focus)
 	theme.set_stylebox("read_only", "LineEdit", field)
 	theme.set_color("font_color", "LineEdit", TEXT)
-	theme.set_color("font_placeholder_color", "LineEdit", Color("6a5e50") if light_pages() else Color("8a7c66"))
+	theme.set_color("font_placeholder_color", "LineEdit", Color("8a7a60"))
 	theme.set_color("caret_color", "LineEdit", GOLD)
 
 	# Slim scroll bars that do not shout.

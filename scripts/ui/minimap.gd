@@ -85,11 +85,23 @@ func _render(center: Vector2i) -> void:
 		_texture.update(image)
 
 
+## How tall the bands above and below the map are.
+const BAND := 26.0
+var _plate := UITheme.hud_plate()
+
+
 func _draw() -> void:
 	var inner := Rect2(Vector2(4, 4), size - Vector2(8, 8))
-	# The map sits in a HUD plate of the style's material and metal.
-	draw_style_box(UITheme.hud_plate(), Rect2(Vector2(-2, -2), size + Vector2(4, 4)))
+	# The map sits in a gold-rimmed plate with a band above for the land's
+	# name and a band below for the season, day and time, gold studs at its
+	# corners.
+	var plate := Rect2(Vector2(-8, -BAND), size + Vector2(16, BAND * 2.0))
+	draw_style_box(_plate, plate)
+	draw_rect(Rect2(Vector2(2, 2), size - Vector2(4, 4)), Color("2a1606"), false, 2.0)
 	draw_rect(Rect2(Vector2(3, 3), size - Vector2(6, 6)), UITheme.METAL, false, 1.0)
+	var stud := UITheme.art("stud")
+	for corner: Vector2 in [plate.position, Vector2(plate.end.x, plate.position.y), Vector2(plate.position.x, plate.end.y), plate.end]:
+		draw_texture(stud, (corner - stud.get_size() / 2.0).round())
 	if _texture and _drawn_cell != Vector2i.MAX:
 		# The window of the drawn land centred on the player, moved by whole
 		# screen pixels as they walk, so the land glides with the markers.
@@ -120,20 +132,24 @@ func _draw() -> void:
 			_icon(inner, middle, enemy.global_position - origin, "monster", 8.0)
 	_icon(inner, middle, -origin, "temple", 12.0)
 	MapIcons.draw_player(self, middle, _player.facing, 14.0)
-	# The day count and time of day, just under the map.
+	var font := UITheme.body_bold()
+	var font_px := UITheme.px(14)
+	# The land underfoot, in the band above.
+	var land := AreaBanner.current_land if not _player.indoors else "Indoors"
+	if land != "":
+		draw_string(font, Vector2(-4, -BAND / 2.0 + 5.0), land, HORIZONTAL_ALIGNMENT_CENTER, size.x + 8.0, font_px, UITheme.HEADING)
+	# The season, day and time of day, in the band below.
 	if _day_night:
-		var font := UITheme.get_theme().default_font
-		var text := "%s  -  Day %d  -  %s" % [Seasons.name_of(_day_night.day, _day_night.time), _day_night.day, _day_night.phase()]
-		draw_string_outline(font, Vector2(0, size.y + 16.0), text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, 4, Color.BLACK)
-		draw_string(font, Vector2(0, size.y + 16.0), text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, UITheme.ON_WORLD_HEADING)
-		# Weather and blood moons, in a line of their own over the map.
+		var text := "%s  ·  Day %d  ·  %s" % [Seasons.name_of(_day_night.day, _day_night.time), _day_night.day, _day_night.phase()]
+		draw_string(font, Vector2(-4, size.y + BAND / 2.0 + 5.0), text, HORIZONTAL_ALIGNMENT_CENTER, size.x + 8.0, font_px, UITheme.TEXT)
+		# Weather and blood moons, in a line of their own under the plate.
 		var sky := Atmosphere.weather
 		if DayNight.blood_moon:
-			sky = "Blood Moon" if sky == "" else sky + "  -  Blood Moon"
+			sky = "Blood Moon" if sky == "" else sky + "  ·  Blood Moon"
 		if sky != "":
 			var color := Color(1.0, 0.45, 0.4) if DayNight.blood_moon else Color(0.75, 0.88, 1.0)
-			draw_string_outline(font, Vector2(-40, -5.0), sky, HORIZONTAL_ALIGNMENT_RIGHT, size.x + 40.0, 13, 4, Color.BLACK)
-			draw_string(font, Vector2(-40, -5.0), sky, HORIZONTAL_ALIGNMENT_RIGHT, size.x + 40.0, 13, color)
+			draw_string_outline(font, Vector2(-40, size.y + BAND + 18.0), sky, HORIZONTAL_ALIGNMENT_RIGHT, size.x + 48.0, 13, 4, Color.BLACK)
+			draw_string(font, Vector2(-40, size.y + BAND + 18.0), sky, HORIZONTAL_ALIGNMENT_RIGHT, size.x + 48.0, 13, color)
 
 
 ## Draws a map icon for something `offset` world pixels from the player.

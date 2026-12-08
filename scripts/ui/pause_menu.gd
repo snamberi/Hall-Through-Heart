@@ -11,32 +11,38 @@ var _host_invite: JOIN_ADDRESS_BUTTON
 
 
 func _build() -> void:
-	var title := UITheme.heading("Paused", 32)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	content.add_child(title)
-	var world := UITheme.label("", 15, UITheme.DIM)
+	title = "Paused"
+	content.add_theme_constant_override("separation", 12)
+	var world := UITheme.label("", 16, UITheme.TEXT)
 	world.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	world.name = "World"
 	content.add_child(world)
+	content.add_child(UITheme.divider(340.0))
 	var buttons := VBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 10)
+	buttons.add_theme_constant_override("separation", 12)
 	content.add_child(buttons)
-	var resume := UITheme.primary_button("Resume", _close, 320.0)
+	var resume := UITheme.primary_button("Resume", _close, 340.0)
 	resume.name = "Resume"
+	resume.custom_minimum_size.y = 48.0
 	buttons.add_child(resume)
-	buttons.add_child(UITheme.button("Settings", func() -> void: _manager().open("settings"), 320.0))
-	buttons.add_child(UITheme.button("Save now", _save, 320.0))
+	for entry: Array in [["Settings", func() -> void: _manager().open("settings")], ["Save Now", _save]]:
+		var button := UITheme.button(entry[0], entry[1], 340.0)
+		button.custom_minimum_size.y = 46.0
+		button.add_theme_font_override("font", UITheme.body_bold())
+		buttons.add_child(button)
 	_host_invite = JOIN_ADDRESS_BUTTON.new()
 	buttons.add_child(_host_invite)
 	_host_invite.size_flags_horizontal = Control.SIZE_FILL
 	_host_invite.hide()
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 6.0
-	buttons.add_child(gap)
-	buttons.add_child(UITheme.rule(320.0))
-	buttons.add_child(UITheme.danger_button("Save & Quit to Title", _quit, 320.0))
+	var quit := UITheme.danger_button("Save & Quit to Title", _quit, 340.0)
+	quit.custom_minimum_size.y = 46.0
+	quit.add_theme_font_override("font", UITheme.body_bold())
+	buttons.add_child(quit)
+	content.add_child(UITheme.divider(340.0))
 	_status = UITheme.label("", 15, UITheme.DIM)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.custom_minimum_size.x = 340.0
 	content.add_child(_status)
 
 
@@ -52,7 +58,7 @@ func refresh() -> void:
 		var hours := fposmod(float(day_night.time) * 24.0, 24.0)
 		clock = "  ·  Day %d, %02d:%02d" % [int(day_night.day), int(hours), int(fmod(hours, 1.0) * 60.0)]
 	@warning_ignore("integer_division")
-	(content.get_node("World") as Label).text = "%s  ·  %s%s\nPlayed %d h %02d min  ·  Seed %s" % [meta.get("name", "World"), Difficulty.display_name(), clock,
+	(content.get_node("World") as Label).text = "%s  ·  %s%s\nPlayed %dh %02dmin  ·  Seed %s" % [meta.get("name", "World"), Difficulty.display_name(), clock,
 		played / 3600, (played / 60) % 60, str(SaveGame.get_section("world").get("seed", "?"))]
 	_show_saved()
 	(content.find_child("Resume", true, false) as Button).grab_focus.call_deferred()
@@ -74,7 +80,7 @@ func _show_saved(just_now: bool = false) -> void:
 	var ago := roundi(Time.get_unix_time_from_system() - SaveGame.last_saved_at)
 	@warning_ignore("integer_division")
 	var when := "just now" if ago < 5 else ("%d seconds ago" % ago if ago < 60 else ("%d minute%s ago" % [ago / 60, "" if ago / 60 == 1 else "s"]))
-	_status.text = ("Saved. " if just_now else "") + "Last saved %s. Autosaves every %d seconds." % [when, roundi(SaveGame.AUTOSAVE_SECONDS)]
+	_status.text = ("Saved. " if just_now else "") + "Last saved %s.\nAutosaves every %d seconds." % [when, roundi(SaveGame.AUTOSAVE_SECONDS)]
 
 
 func _manager() -> Node:

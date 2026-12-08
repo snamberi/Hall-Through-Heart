@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
-"""Draws the interface art: panel frames, cards, slots, buttons, tooltips
-and the menu wheel, as pixel art at twice size (each art pixel is 2x2
-screen pixels), into assets/ui/.
+"""Draws the interface art into assets/ui/, as pixel art at twice size
+(each art pixel is 2x2 screen pixels). The frames, buttons, tabs, slots and
+the window dressing are drawn by tools/ui_own.py in the game's one style
+(after the player's own design); this draws the rest: rarity slots, the
+pointer, the lock and tick, the slider handles and the menu wheel.
 
 Run from the project folder:  python3 tools/generate_ui.py
 
-Frames are nine-slice: the game stretches the edges and tiles the middle,
-so each middle is drawn to tile seamlessly. Margins (in texture pixels,
-already doubled) are listed in scripts/ui/ui_theme.gd.
+Margins (in texture pixels, already doubled) are listed in
+scripts/ui/ui_theme.gd.
 """
 import math
 import os
 import random
 import zlib
 from PIL import Image
+
+import sys  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ui_own  # noqa: E402
 
 ROOT = os.environ.get("UI_OUT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "ui")
 SCALE = 2
@@ -25,61 +30,13 @@ def C(h, a=255):
 
 BRONZE = {"out": C("120c08"), "dark": C("4a3218"), "mid": C("8a6234"), "light": C("c89a52"), "hi": C("f0d088")}
 GOLD = {"out": C("1a1206"), "dark": C("7a5418"), "mid": C("c8902e"), "light": C("f2c14e"), "hi": C("fff0b0")}
+COPPER = {"out": ui_own.K_OUT, "dark": ui_own.K_DARK, "mid": ui_own.K_MID, "light": ui_own.K_LIGHT, "hi": ui_own.G_HI}
 IRON = {"out": C("0c0a08"), "dark": C("2e2924"), "mid": C("4a433a"), "light": C("6e6558"), "hi": C("9a8f7e")}
-# Ordinary cards and buttons are rimmed in dark oak, so that gold only ever
-# means "chosen". (The name is kept from the old steel skin.)
-STEEL = {"out": C("0c0805"), "dark": C("2e1f14"), "mid": C("4a3424"), "light": C("664a32"), "hi": C("8a6a48")}
-WOOD = {"dark": C("2a1a10"), "mid": C("3a2616"), "light": C("4a321e"), "grain": C("22150c"), "knot": C("1a1008")}
-
-# The skin in use (tools/ui_themes.py); UI_THEME=<name> draws another.
-import sys  # noqa: E402
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ui_themes  # noqa: E402
-THEME_NAME = os.environ.get("UI_THEME", "walnut")
-T = ui_themes.THEMES[THEME_NAME]
-
-
-def _metal(m):
-    return {k: C(v) for k, v in m.items()}
-
-
-def _shift(hexc, k):
-    c = C(hexc)
-    return tuple(max(0, min(255, int(v * k))) for v in c[:3]) + (255,)
-
-
-FRAME = _metal(T["frame"])
-TRIM = _metal(T["trim"])
-RIM = _metal(T["rim"])
-STEEL = RIM
-BRONZE = FRAME
-GOLD = TRIM if THEME_NAME != "walnut" else GOLD
-SURFACE_KIND, _surf = T["surface"]
-SURF = {k: C(v) for k, v in _surf.items()}
-RED = {"out": C("14060a"), "dark": C("5a1c24"), "mid": C("8e2c36"), "light": C("c0444e"), "hi": C("e8747c")}
 
 
 def save(img, name):
     img = img.resize((img.width * SCALE, img.height * SCALE), Image.NEAREST)
     img.save(os.path.join(ROOT, name + ".png"))
-
-
-def fill(img, x0, y0, x1, y1, base, seed, specks=0.08, light=None, dark=None, pattern=None):
-    """A tileable textured fill: base colour with scattered lighter and
-    darker pixels (wrapping, so the middle of a frame tiles cleanly)."""
-    r = random.Random(seed)
-    w, h = x1 - x0, y1 - y0
-    for y in range(h):
-        for x in range(w):
-            c = base
-            v = r.random()
-            if dark and v < specks:
-                c = dark
-            elif light and v > 1.0 - specks * 0.6:
-                c = light
-            if pattern and pattern(x, y):
-                c = dark if dark else c
-            img.putpixel((x0 + x, y0 + y), c)
 
 
 def frame(img, t, metal, inner_line=None):
@@ -110,232 +67,6 @@ def _band(metal, d, t, lit):
     return metal["light"] if lit else metal["mid"]
 
 
-def rivet(img, x, y, metal):
-    for dx, dy, c in ((0, 0, "light"), (1, 0, "mid"), (0, 1, "mid"), (1, 1, "dark")):
-        img.putpixel((x + dx, y + dy), metal[c])
-    img.putpixel((x, y), metal["hi"])
-
-
-def corner_piece(img, t, metal, gem=None):
-    """Ornate corners: a small square boss over each corner with a gem."""
-    w, h = img.size
-    s = t + 3
-    for cx, cy in ((0, 0), (w - s, 0), (0, h - s), (w - s, h - s)):
-        for y in range(s):
-            for x in range(s):
-                edge = x in (0, s - 1) or y in (0, s - 1)
-                lit = x <= 1 or y <= 1
-                img.putpixel((cx + x, cy + y), metal["out"] if edge else (metal["light"] if lit else metal["mid"]))
-        m = s // 2
-        if gem:
-            img.putpixel((cx + m, cy + m), gem)
-            img.putpixel((cx + m - 1, cy + m), gem)
-            img.putpixel((cx + m, cy + m - 1), gem)
-            img.putpixel((cx + m - 1, cy + m - 1), C("ffffff"))
-        else:
-            rivet(img, cx + m - 1, cy + m - 1, metal)
-
-
-def wood_grain(img, x0, y0, x1, y1, seed, palette=None):
-    """Dark walnut planks: long wavy grain lines running across, a seam
-    between planks every 11 pixels, the odd knot. Tiles cleanly."""
-    pal = palette or WOOD
-    r = random.Random(seed)
-    w, h = x1 - x0, y1 - y0
-    for y in range(h):
-        plank = y // 11
-        seam = y % 11 == 10
-        for x in range(w):
-            wave = math.sin((x / w) * math.tau * 2 + plank * 1.7) * 1.2
-            band = (y + wave + plank * 3) % 4
-            c = pal["mid"] if band < 2 else pal["dark"] if band < 3 else pal["light"] if r.random() < 0.15 else pal["mid"]
-            if r.random() < 0.025:
-                c = pal["grain"]
-            if seam:
-                c = pal["knot"]
-            img.putpixel((x0 + x, y0 + y), c)
-
-
-def surface(img, x0, y0, x1, y1, seed):
-    """The window's surface, in the theme's material; every pattern repeats
-    every 11 pixels so the middle of the frame tiles cleanly."""
-    pal = SURF
-    if SURFACE_KIND == "wood":
-        wood_grain(img, x0, y0, x1, y1, seed, pal)
-        return
-    r = random.Random(seed)
-    w, h = x1 - x0, y1 - y0
-    for y in range(h):
-        for x in range(w):
-            c = pal["mid"]
-            v = r.random()
-            if SURFACE_KIND == "cloth":
-                # A fine weave: alternate threads a shade apart.
-                c = pal["light"] if (x + y) % 2 == 0 and y % 2 == 0 else pal["mid"] if (x + y) % 2 == 0 else pal["dark"] if v < 0.4 else pal["mid"]
-                if v < 0.012:
-                    c = pal["knot"]
-            elif SURFACE_KIND == "stone":
-                # Dressed blocks 22 wide and 11 high, offset each course, with mortar.
-                row = y // 11
-                bx = (x + (11 if row % 2 else 0)) % 22
-                if y % 11 == 10 or bx == 21:
-                    c = pal["grain"] if v > 0.03 else pal["knot"]
-                else:
-                    c = pal["light"] if (y % 11 < 2 or bx < 2) else pal["dark"] if (y % 11 > 7 or bx > 18) else pal["mid"]
-                    if v < 0.05:
-                        c = pal["dark"]
-            elif SURFACE_KIND == "leather":
-                # Tooled leather: soft mottling and pores.
-                n = (math.sin(x * 0.57) + math.sin(y * 0.57 + 1.3) + math.sin((x + y) * 0.285))
-                c = pal["light"] if n > 1.2 else pal["dark"] if n < -1.2 else pal["mid"]
-                if v < 0.03:
-                    c = pal["grain"]
-            elif SURFACE_KIND == "slab":
-                # Smooth dressed stone: a soft mottle and sparse specks, no joints.
-                n = math.sin(x * 0.57) + math.sin(y * 0.57 + 2.1)
-                c = pal["light"] if n > 1.5 else pal["dark"] if n < -1.5 else pal["mid"]
-                if v < 0.035:
-                    c = pal["grain"]
-                elif v > 0.985:
-                    c = pal["knot"]
-            elif SURFACE_KIND == "glass":
-                # Frosted glass: faint diagonal streaks and the odd glint.
-                band = (x + y) % 11
-                c = pal["light"] if band == 0 else pal["mid"] if band < 6 else pal["dark"]
-                if v < 0.01:
-                    c = pal["knot"]
-            img.putpixel((x0 + x, y0 + y), c)
-
-
-def gold_trim(img, t):
-    """A gold inner rule just inside a frame of thickness t, with small
-    leaf flourishes at the corners."""
-    w, h = img.size
-    for x in range(t + 1, w - t - 1):
-        img.putpixel((x, t + 1), TRIM["mid"])
-        img.putpixel((x, h - t - 2), TRIM["dark"])
-    for y in range(t + 1, h - t - 1):
-        img.putpixel((t + 1, y), TRIM["mid"])
-        img.putpixel((w - t - 2, y), TRIM["dark"])
-    for (cx, cy, sx, sy) in ((t + 1, t + 1, 1, 1), (w - t - 2, t + 1, -1, 1), (t + 1, h - t - 2, 1, -1), (w - t - 2, h - t - 2, -1, -1)):
-        # (Kept within the nine-slice margin, so it never repeats.)
-        img.putpixel((cx, cy), TRIM["hi"])
-        img.putpixel((cx + sx, cy), TRIM["light"])
-        img.putpixel((cx, cy + sy), TRIM["light"])
-
-
-def panel():
-    # The main window: a book's board of dark walnut, bound in a heavy
-    # bronze frame with brass studs, a gold rule inside it, and worked gold
-    # corner bosses set with red gems.
-    w = h = 44
-    t = 7
-    img = Image.new("RGBA", (w, h))
-    surface(img, 0, 0, w, h, 1)
-    frame(img, t, FRAME, C("0a0604"))
-    for k in (range(t + 6, w - t - 6, 6) if THEME_NAME != "heartwood" else []):
-        rivet(img, k, 3, TRIM)
-        rivet(img, k, h - 4, TRIM)
-        rivet(img, 3, k, TRIM)
-        rivet(img, w - 4, k, TRIM)
-    gold_trim(img, t)
-    if THEME_NAME == "heartwood":
-        heartwood_corners(img, t)
-    else:
-        corner_piece(img, t, TRIM, C(T["gem"]))
-    save(img, "panel")
-
-
-LEAF = {"out": C("10200c"), "dark": C("24461c"), "mid": C("3a6a2a"), "light": C("5a9a3c"), "hi": C("8ac85a")}
-RIBBON = {"out": C("200608"), "dark": C("5a1418"), "mid": C("8a2026"), "light": C("b83a3a")}
-
-
-def heartwood_corners(img, t):
-    """Heartwood's corners (inside the nine-slice margin): a gold-capped
-    knot of wood, a red ribbon tail hanging from it and a sprig of three
-    leaves curling over the frame."""
-    w, h = img.size
-    for flip_x, flip_y in ((False, False), (True, False), (False, True), (True, True)):
-        def put(x, y, c):
-            px = w - 1 - x if flip_x else x
-            py = h - 1 - y if flip_y else y
-            if 0 <= px < w and 0 <= py < h:
-                img.putpixel((px, py), c)
-        # The gold cap on the corner.
-        for y in range(5):
-            for x in range(5):
-                edge = x in (0, 4) or y in (0, 4)
-                put(x + 1, y + 1, TRIM["out"] if edge else TRIM["light"] if x + y < 4 else TRIM["mid"])
-        put(2, 2, TRIM["hi"])
-        # The ribbon: two short tails down the side (top corners only).
-        if not flip_y:
-            for k in range(4):
-                put(2, 6 + k, RIBBON["mid"] if k < 3 else RIBBON["dark"])
-                put(3, 6 + k, RIBBON["light"] if k < 2 else RIBBON["mid"])
-                put(4, 6 + k, RIBBON["out"])
-            put(2, 10, RIBBON["dark"])
-            put(4, 10, RIBBON["dark"])
-        # Three leaves along the top (or bottom) edge.
-        for lx, ly in ((6, 0), (8, 2), (5, 3)):
-            for (dx, dy, c) in ((0, 0, "out"), (1, 0, "mid"), (2, 0, "out"), (0, 1, "mid"), (1, 1, "light"), (2, 1, "dark"), (1, 2, "out"), (1, -1, "out")):
-                put(lx + dx, ly + dy + 1, LEAF[c])
-            put(lx + 1, ly + 1, LEAF["hi"])
-
-
-def inset():
-    # A page of the book: aged, smoke-darkened vellum (dark enough that the
-    # cream ink of the text reads at a glance), with faint fibres, its edge
-    # sunk into the board and a thin gilt rule round it.
-    w = h = 20
-    img = Image.new("RGBA", (w, h))
-    base, fibre_light, fibre_dark, rule, lip = T["page"]
-    fill(img, 0, 0, w, h, C(base), 2, 0.03, C(fibre_light), C(fibre_dark))
-    for x in range(w):
-        img.putpixel((x, 0), C("0a0604"))
-        img.putpixel((x, 1), _shift(base, 0.5))
-        img.putpixel((x, 2), C(rule))
-        img.putpixel((x, h - 1), C(lip))
-        img.putpixel((x, h - 2), _shift(base, 0.5))
-        img.putpixel((x, h - 3), _shift(rule, 0.85))
-    for y in range(h):
-        img.putpixel((0, y), C("0a0604"))
-        img.putpixel((1, y), _shift(base, 0.5))
-        img.putpixel((2, y), C(rule))
-        img.putpixel((w - 1, y), C(lip))
-        img.putpixel((w - 2, y), _shift(base, 0.5))
-        img.putpixel((w - 3, y), _shift(rule, 0.85))
-    for p in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)):
-        img.putpixel(p, C("000000", 0))
-    save(img, "inset")
-
-
-def card(name, metal, base, light, dark, gem=None):
-    w = h = 24
-    t = 4
-    img = Image.new("RGBA", (w, h))
-    fill(img, 0, 0, w, h, base, zlib.crc32(name.encode()) & 0xff, 0.015, light, dark)
-    frame(img, t, metal, C("0a0604"))
-    if gem:
-        corner_piece(img, t - 1, metal, gem)
-    save(img, name)
-
-
-def slot(name, metal, base):
-    # An item slot: a sunken square with a thin metal lip.
-    w = h = 16
-    img = Image.new("RGBA", (w, h))
-    fill(img, 0, 0, w, h, base, 7, 0.05, None, C("080a10"))
-    frame(img, 3, metal)
-    for x in range(3, w - 3):
-        img.putpixel((x, 3), C("0a0604"))
-    for y in range(3, h - 3):
-        img.putpixel((3, y), C("0a0604"))
-    save(img, name)
-
-
-# One slot per rarity (common .. mythic): the lip is worked in that
-# rarity's metal, the well glows its colour from the middle out in hard
-# pixel bands, and finer things get gems and filigree in the corners.
 RARITY_SLOTS = [
     # (glow colour, metal, glow strength, corner style)
     ("c8c4b8", IRON, 0.0, None),
@@ -351,10 +82,10 @@ def rarity_slot(index):
     glow, metal, strength, corners = RARITY_SLOTS[index]
     glow = C(glow)
     if index == 0:
-        # Plain things sit in the style's own quiet rim.
-        metal = RIM
+        # Plain things sit in the frame's copper.
+        metal = COPPER
     w = h = 24
-    base = C(T["slot"])
+    base = ui_own.W_DEEP
     img = Image.new("RGBA", (w, h))
     for y in range(h):
         for x in range(w):
@@ -415,98 +146,6 @@ def rarity_slot(index):
     save(img, "slot_r%d" % index)
 
 
-def button(name, face, metal, edge_lit, edge_dark):
-    # A stone button with a bevel and a metal rim.
-    w, h = 20, 16
-    img = Image.new("RGBA", (w, h))
-    fill(img, 0, 0, w, h, face, 11, 0.0, edge_lit, edge_dark)
-    frame(img, 2, metal)
-    for x in range(2, w - 2):
-        img.putpixel((x, 2), edge_lit)
-        img.putpixel((x, h - 3), edge_dark)
-    for y in range(2, h - 2):
-        img.putpixel((2, y), edge_lit)
-        img.putpixel((w - 3, y), edge_dark)
-    save(img, name)
-
-
-def tab(name, face, metal, lit, dark):
-    """A folder tab for a page: chamfered top corners, a metal lip along
-    the top and sides, open at the bottom where it meets its page."""
-    w, h = 20, 14
-    img = Image.new("RGBA", (w, h))
-    for y in range(h):
-        for x in range(w):
-            corner = (x + y < 3) or (w - 1 - x + y < 3)
-            if corner:
-                continue
-            edge_top = y == 0 or (x + y == 3) or (w - 1 - x + y == 3)
-            edge_side = x == 0 or x == w - 1
-            if edge_top or edge_side:
-                c = metal["out"]
-            elif y == 1 or x == 1:
-                c = metal["light"] if y == 1 else metal["mid"]
-            elif x == w - 2:
-                c = metal["dark"]
-            elif y == 2:
-                c = lit
-            elif y >= h - 2:
-                c = dark
-            else:
-                c = face
-            img.putpixel((x, y), c)
-    save(img, name)
-
-
-def _night(c, most=58):
-    """A colour kept dark enough for light HUD text to read over it: a light
-    style's tone is brought down, keeping its hue; dark ones stay as they are."""
-    lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
-    if lum <= most:
-        return c
-    k = most / lum
-    return tuple(int(v * k) for v in c[:3]) + (c[3] if len(c) > 3 else 255,)
-
-
-def hud_plate():
-    # What the HUD's pieces sit on over the world (hotbar, hand dock,
-    # minimap, bars): the style's own material and metal, kept dark so the
-    # HUD's light text reads, and a touch see-through at the middle.
-    global SURF
-    w = h = 30
-    t = 3
-    img = Image.new("RGBA", (w, h))
-    keep = SURF
-    lum = sum(0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] for c in keep.values()) / len(keep)
-    if lum > 110:
-        # A light style (parchment): the plates are the book's own dark
-        # binding leather instead of its pale pages.
-        f = FRAME
-        dim = lambda c, k: tuple(int(v * k) for v in c[:3]) + (255,)
-        SURF = {"dark": dim(f["dark"], 0.62), "mid": dim(f["dark"], 0.78), "light": dim(f["mid"], 0.7), "grain": f["out"], "knot": dim(f["dark"], 0.5)}
-    else:
-        SURF = {k: _night(v, 52 if k != "knot" else 70) for k, v in keep.items()}
-    surface(img, 0, 0, w, h, 5)
-    SURF = keep
-    for y in range(t, h - t):
-        for x in range(t, w - t):
-            c = img.getpixel((x, y))
-            img.putpixel((x, y), c[:3] + (226,))
-    frame(img, t, FRAME, _night(C(T["slot"]), 18))
-    for (x, y) in ((0, 0), (w - 2, 0), (0, h - 2), (w - 2, h - 2)):
-        rivet(img, x, y, TRIM)
-    save(img, "hud_plate")
-
-
-def hud_slots():
-    # The HUD's own slots: the style's metal lip round a well dark enough
-    # for item pictures and key letters to stand out over the world.
-    base = _night(C(T["slot"]), 30)
-    slot("hud_slot", FRAME, base)
-    slot("hud_slot_hover", TRIM, tuple(min(255, int(v * 1.6)) for v in base[:3]) + (255,))
-    slot("hud_slot_active", TRIM, tuple(min(255, int(v * 2.1)) for v in base[:3]) + (255,))
-
-
 def cursor():
     """The pointer: an arrowhead in the style's trim metal, outlined, lit
     along its left edge (art 11x16, hotspot at its tip)."""
@@ -528,52 +167,13 @@ def cursor():
         "O....OLMO..",
         ".....OOO...",
     ]
-    keys = {"O": TRIM["out"], "h": TRIM["hi"], "L": TRIM["light"], "M": TRIM["mid"], "D": TRIM["dark"]}
+    keys = {"O": ui_own.G_OUT, "h": ui_own.G_SHINE, "L": ui_own.G_HI, "M": ui_own.G_LIGHT, "D": ui_own.G_MID}
     img = Image.new("RGBA", (11, 16))
     for y, row in enumerate(rows):
         for x, ch in enumerate(row):
             if ch in keys:
                 img.putpixel((x, y), keys[ch])
     save(img, "cursor")
-
-
-def focus_ring():
-    # Keyboard focus: a bright double line round a control, clear in the
-    # middle so it can be laid over anything.
-    w = h = 16
-    img = Image.new("RGBA", (w, h))
-    for x in range(w):
-        for y in range(h):
-            edge = min(x, y, w - 1 - x, h - 1 - y)
-            if edge == 0:
-                img.putpixel((x, y), C("fff6d0"))
-            elif edge == 1:
-                img.putpixel((x, y), C("f2c14e"))
-            elif edge == 2:
-                img.putpixel((x, y), C("06080c", 200))
-    for p in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)):
-        img.putpixel(p, C("000000", 0))
-    save(img, "focus")
-
-
-def check(name, on, lit=False):
-    # A tick box: a dark well with a clear lip; ticked, it holds a gold mark.
-    w = h = 12
-    img = Image.new("RGBA", (w, h))
-    rim = GOLD if lit else STEEL
-    for x in range(w):
-        for y in range(h):
-            edge = min(x, y, w - 1 - x, h - 1 - y)
-            if edge == 0:
-                img.putpixel((x, y), rim["out"])
-            elif edge == 1:
-                img.putpixel((x, y), rim["hi"] if (x == 1 or y == 1) else rim["light"])
-            else:
-                img.putpixel((x, y), C("0a0d15"))
-    if on:
-        for x, y in ((3, 6), (4, 7), (5, 8), (6, 7), (7, 6), (8, 5), (9, 4), (3, 7), (4, 8), (5, 9), (6, 8), (7, 7), (8, 6), (9, 5)):
-            img.putpixel((x, y), GOLD["light"] if y < 8 else GOLD["mid"])
-    save(img, name)
 
 
 def grabber(name, metal):
@@ -624,31 +224,6 @@ def tick_icon():
         if y + 2 < h:
             img.putpixel((x, y + 2), C("1a2a14"))
     save(img, "tick")
-
-
-def tooltip():
-    w = h = 20
-    img = Image.new("RGBA", (w, h))
-    tip = T["tooltip"]
-    fill(img, 0, 0, w, h, C(tip, 250), 13, 0.03, _shift(tip, 1.15)[:3] + (250,), _shift(tip, 0.85)[:3] + (250,))
-    frame(img, 3, TRIM)
-    for p in ((1, 1), (w - 2, 1), (1, h - 2), (w - 2, h - 2)):
-        img.putpixel(p, BRONZE["hi"])
-    save(img, "tooltip")
-
-
-def divider():
-    # A worked rule for under headings: a line with a diamond in the middle.
-    w, h = 64, 5
-    img = Image.new("RGBA", (w, h))
-    for x in range(2, w - 2):
-        img.putpixel((x, 2), BRONZE["mid"] if abs(x - w // 2) > 4 else BRONZE["light"])
-        img.putpixel((x, 3), BRONZE["out"])
-    m = w // 2
-    for dy, span in ((0, 0), (1, 1), (2, 2), (3, 1), (4, 0)):
-        for dx in range(-span, span + 1):
-            img.putpixel((m + dx, dy), GOLD["light"] if dx <= 0 and dy <= 2 else GOLD["mid"])
-    save(img, "divider")
 
 
 def wheel():
@@ -757,49 +332,19 @@ def wheel():
 
 
 def main():
+    """The kit (frames, buttons, tabs, slots, window dressing) is drawn by
+    ui_own.py in the game's one style; this draws the rest: rarity slots,
+    the cursor, the lock and tick, the grabbers and the menu wheel."""
     os.makedirs(ROOT, exist_ok=True)
-    panel()
-    inset()
-    for name, metal in (("card", RIM), ("card_hover", FRAME), ("card_selected", TRIM), ("card_dim", IRON)):
-        base = T[name]
-        card(name, metal, C(base), _shift(base, 1.15), _shift(base, 0.85), C("ffd860") if name == "card_selected" else None)
-    slot("slot", FRAME, C(T["slot"]))
-    slot("slot_hover", TRIM, _shift(T["slot"], 1.5))
-    slot("slot_active", TRIM, _shift(T["slot"], 2.0))
     for index in range(len(RARITY_SLOTS)):
         rarity_slot(index)
-    face, lit, dark = T["button"]
-    button("button", C(face), RIM, C(lit), C(dark))
-    button("button_primary", C("c8902e"), GOLD, C("f2c14e"), C("8a6220"))
-    button("button_primary_hover", C("dca43a"), GOLD, C("ffe08a"), C("9a6e24"))
-    button("button_primary_pressed", C("a8761f"), GOLD, C("c8902e"), C("6e4c14"))
-    button("button_danger", C("2e1c22"), RED, C("46262e"), C("1c1014"))
-    button("button_danger_hover", C("46222a"), RED, C("68323c"), C("281418"))
-    focus_ring()
-    check("check_off", False)
-    check("check_on", True)
-    check("check_off_hover", False, True)
-    check("check_on_hover", True, True)
     grabber("grabber", BRONZE)
     grabber("grabber_hover", GOLD)
     lock_icon()
     tick_icon()
-    for name in ("button_hover", "button_pressed"):
-        button(name, C(T[name]), TRIM, _shift(T[name], 1.3), _shift(T[name], 0.7))
-    button("button_disabled", C(T["button_disabled"]), IRON, _shift(T["button_disabled"], 1.2), _shift(T["button_disabled"], 0.8))
-    tooltip()
-    divider()
-    face, lit, dark = T["button"]
-    tab("tab", _shift(face, 0.85), RIM, C(lit), _shift(face, 0.6))
-    tab("tab_hover", C(T["button_hover"]), TRIM, _shift(T["button_hover"], 1.3), _shift(T["button_hover"], 0.7))
-    base = T["page"][0]
-    tab("tab_active", C(base), TRIM, _shift(base, 1.08), C(base))
     cursor()
-    hud_plate()
-    hud_slots()
-    # The menu wheel is shared by every style; it is drawn only with the base set.
-    if not os.environ.get("UI_OUT"):
-        wheel()
+    wheel()
+    ui_own.draw_kit()
 
 
 if __name__ == "__main__":

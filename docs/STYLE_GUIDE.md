@@ -155,7 +155,7 @@ it is never noise.
 | Items | Centred, filling 26-30 of 32 px; the brightest pixels on a blade's working edge; one item, no background. | `tools/generate_item_icons.py`, `tools/item_icons/` |
 | Props, decor | Sized by the scale table, front and top visible, standing on the frame's bottom. | `tools/props_topdown.py`, `tools/generate_props*.py` |
 | Effects | Frame animations, no outline, transparency kept, brightest at the source. | `tools/generate_fx.py`, `tools/generate_fire*.py` |
-| Interface | Quiet panel centres, borders carry hierarchy, normal / hover / pressed / disabled checked side by side; the Heartwood theme is the reference. | `tools/generate_ui*.py` and `assets/ui/` |
+| Interface | One style, after the player's own design (dark carved-wood pages, gold frame and studs, vines, title plaque under a gold crest, red ribbon); normal / hover / pressed / disabled checked side by side. | `tools/ui_own.py`, `tools/generate_ui.py` and `assets/ui/` |
 
 ## 9. Animation
 

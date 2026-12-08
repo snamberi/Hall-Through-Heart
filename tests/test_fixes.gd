@@ -253,19 +253,13 @@ func test_professions_main_and_side(t: TestContext) -> void:
 	t.check(player.trade.sell_price(item) >= plain, "a Merchant sells dearer")
 
 
-func test_interface_styles(t: TestContext) -> void:
-	t.equal(UITheme.STYLES.size(), 7, "seven interface styles to choose from")
-	t.equal(UITheme.DEFAULT_STYLE, "heartwood", "Heartwood is the default look")
-	var before := UITheme.style
-	for id: String in UITheme.STYLES:
-		UITheme.use_style(id)
-		t.check(UITheme.art("panel") != null and UITheme.art("button") != null, "%s has its art" % id)
-		t.check(ResourceLoader.exists("res://assets/ui/themes/%s/panel.png" % id), "%s's frame is drawn" % id)
-	UITheme.use_style("parchment")
-	t.check(UITheme.TEXT.get_luminance() < 0.4, "parchment pages take dark ink")
-	UITheme.use_style("heartwood")
-	t.check(UITheme.TEXT.get_luminance() < 0.4 and UITheme.light_pages(), "heartwood's stone pages take dark ink")
-	UITheme.use_style("forge")
-	t.check(UITheme.TEXT.get_luminance() > 0.6, "dark styles take light ink")
-	t.check(UITheme.ON_WORLD.get_luminance() > 0.6, "text over the world stays light in every style")
-	UITheme.use_style(before)
+func test_interface_style(t: TestContext) -> void:
+	for file: String in ["panel", "button", "button_primary", "button_danger", "slot", "card", "inset", "tooltip", "stud", "vine", "plaque_cap", "plaque_mid", "crest", "ribbon"]:
+		t.check(UITheme.art(file) != null, "the %s art is drawn" % file)
+	t.check(not DirAccess.dir_exists_absolute("res://assets/ui/themes"), "there is one interface style, with no others left over")
+	t.check(UITheme.TEXT.get_luminance() > 0.6, "the dark wooden pages take light ink")
+	t.check(UITheme.ON_WORLD.get_luminance() > 0.6, "text over the world stays light")
+	var window := PanelContainer.new()
+	UITheme.dress(window, "Paused")
+	t.check(window.has_meta("ui_dressed") and window.get_meta("ui_title") == "Paused", "a window can wear the plaque with its title")
+	window.free()
