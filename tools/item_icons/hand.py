@@ -272,3 +272,42 @@ def _axe_head(icon, base, cols, y, reach, half_edge, neck, beard=0.0, side=1, ed
         return cols[0] if t > (0.6 if side > 0 else -0.6) else cols[2]
     part(icon, pix, base, tone)
     return pix
+
+
+# ------------------------------------------------------- rounded bodies
+# Four-tone sets for these are (shine, lit, shade, dark).
+
+def cyl(cols, x0, x1, shine=True):
+    """Tone by column across an upright rounded body from x0 to x1, lit
+    from the left: a lit edge, a shine streak, the lit face, the shaded
+    face, a dark turn on the right."""
+    def tone(x, y):
+        t = (x - x0) / max(x1 - x0, 1)
+        if t < 0.09:
+            return cols[1]
+        if t < 0.24 and shine:
+            return cols[0]
+        if t < 0.58:
+            return cols[1]
+        if t < 0.88:
+            return cols[2]
+        return cols[3]
+    return tone
+
+
+def dome(cols, cx, cy, rx, ry, hi=0.62, mid=0.08, lo=-0.5):
+    """Tone a round form by how much it faces the upper-left light."""
+    def tone(x, y):
+        v = lit(x, y, cx, cy, rx, ry)
+        return cols[0] if v > hi else cols[1] if v > mid else cols[2] if v > lo else cols[3]
+    return tone
+
+
+def bezier(p0, p1, p2, n=40):
+    return [((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0],
+             (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1]) for t in (i / n for i in range(n + 1))]
+
+
+def lr(pixels):
+    """The pixels of a shape with no neighbour to the right or below."""
+    return {(x, y) for (x, y) in pixels if (x + 1, y) not in pixels or (x, y + 1) not in pixels}
