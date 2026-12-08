@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Draws the interface frames, combat effects, and projectile sprites.
+"""Draws the interface frames and the old white combat effects (the
+projectiles are drawn by fx_own.py, written by generate_fx.py).
 
 Run from the project folder:  python3 tools/generate_ui_fx.py
 Needs Pillow. Overwrites PNGs in assets/ui and assets/effects.
@@ -139,33 +140,6 @@ def spark_pixel(f, x, y):
     return best * (1 - f * 0.15)
 
 
-def make_projectiles():
-    """32x16 sprites pointing right: arrow, arcane bolt, fireball, frost shard."""
-    img = Image.new("RGBA", (32 * 4, 16), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    dark = (8, 8, 12, 255)
-    # arrow
-    d.line((5, 8, 25, 8), fill=dark, width=3)
-    d.line((5, 8, 24, 8), fill=(138, 106, 72, 255))
-    d.polygon([(24, 4), (31, 8), (24, 12)], fill=dark)
-    d.polygon([(25, 6), (29, 8), (25, 10)], fill=(238, 240, 240, 255))
-    d.polygon([(2, 4), (8, 8), (2, 12)], fill=dark)
-    d.polygon([(3, 6), (6, 8), (3, 10)], fill=(224, 85, 90, 255))
-    # the three magic bolts share a shape: a bright head with a fading tail
-    for index, (core, body, tail) in enumerate([
-        ((240, 225, 255), (176, 124, 255), (106, 56, 184)),
-        ((255, 243, 196), (240, 138, 46), (184, 64, 30)),
-        ((255, 255, 255), (143, 214, 238), (74, 147, 191)),
-    ]):
-        ox = 32 * (index + 1)
-        d.polygon([(ox + 2, 8), (ox + 18, 3), (ox + 18, 13)], fill=tail + (150,))
-        d.polygon([(ox + 9, 8), (ox + 20, 4), (ox + 20, 12)], fill=body + (220,))
-        d.ellipse((ox + 16, 2, ox + 29, 14), fill=dark)
-        d.ellipse((ox + 17, 3, ox + 28, 13), fill=body + (255,))
-        d.ellipse((ox + 20, 5, ox + 26, 11), fill=core + (255,))
-    return img
-
-
 def make_effects():
     out = os.path.join(ROOT, "effects")
     os.makedirs(out, exist_ok=True)
@@ -174,7 +148,6 @@ def make_effects():
     # The ring is drawn at double size because it is shown much larger.
     sheet(6, 128, lambda f, x, y: ring_pixel(f, x / 2, y / 2)).save(os.path.join(out, "ring.png"))
     sheet(4, 32, spark_pixel).save(os.path.join(out, "spark.png"))
-    make_projectiles().save(os.path.join(out, "projectiles.png"))
 
 
 if __name__ == "__main__":

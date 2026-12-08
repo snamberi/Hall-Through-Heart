@@ -101,11 +101,9 @@ const LAYERS: Array[Dictionary] = [
 	{"name": "look_cape", "behind": true},
 	{"name": "cape", "behind": true},
 	{"name": "look_ears", "behind": false},
-	{"name": "look_race", "behind": false},
 	{"name": "look_outfit", "behind": false},
 	{"name": "look_eyes", "behind": false},
 	{"name": "look_mark", "behind": false},
-	{"name": "look_race_accent", "behind": false},
 	{"name": "look_neck", "behind": false},
 	{"name": "look_face", "behind": false},
 	{"name": "look_beard", "behind": false},
@@ -182,6 +180,9 @@ uniform float water_line = 9999.0;
 // it that glow in its rarity's colour, +9 sets its outline smouldering.
 uniform float upgrade = 0.0;
 uniform vec4 trim : source_color = vec4(0.78, 0.56, 0.29, 1.0);
+// Light from a fire behind the wearer (the ego aura): its colour, and in
+// alpha how strongly the outermost pixels on the sides and top catch it.
+uniform vec4 rim_light : source_color = vec4(0.0);
 varying float local_y;
 varying vec2 local_pos;
 varying vec4 modulate;
@@ -206,7 +207,9 @@ void fragment() {
 	float spread = max(max(pixel.r, pixel.g), pixel.b) - min(min(pixel.r, pixel.g), pixel.b);
 	if (use_ramp > 0.5 && spread < 0.08 && outline < 0.5) {
 		float level = pixel.g;
-		vec3 tone = level > 0.88 ? tint.rgb : (level > 0.68 ? tint_mid.rgb : (level > 0.5 ? tint_dark.rgb : tint_dark.rgb * 0.78));
+		// Below 0.3 is a look's outline (generate_people.LOOK_LINE): the
+		// darkest tone darkened again, so it is never black.
+		vec3 tone = level > 0.88 ? tint.rgb : (level > 0.68 ? tint_mid.rgb : (level > 0.5 ? tint_dark.rgb : (level > 0.3 ? tint_dark.rgb * 0.78 : tint_dark.rgb * 0.5)));
 		body = tone * modulate.rgb + rarity_color.rgb * glow * 0.3;
 	}
 	vec3 edge = rarity_color.rgb;
@@ -248,12 +251,22 @@ void fragment() {
 		float h = hash(cell + floor(TIME * 3.0) * 17.31);
 		result = mix(result, vec3(1.0), step(1.0 - 0.006 * sparkle, h) * inside * 0.85);
 	}
+	if (rim_light.a > 0.0 && pixel.a > 0.5) {
+		float lit = 0.0;
+		for (int k = 0; k < 3; k++) {
+			vec2 d = k == 0 ? vec2(1.0, 0.0) : (k == 1 ? vec2(-1.0, 0.0) : vec2(0.0, -1.0));
+			lit = max(lit, 1.0 - step(0.5, texture(TEXTURE, UV + d * TEXTURE_PIXEL_SIZE).a));
+		}
+		result = mix(result, rim_light.rgb, lit * rim_light.a);
+	}
 	COLOR.rgb = result;
 }
 """
 ## Per rarity, for the weapon in hand: [gleam strength, seconds between
 ## gleams, twinkle]. Common and uncommon steel stays plain.
 const RARITY_LOOK: Array[Array] = [[0.0, 5.0, 0.0], [0.0, 5.0, 0.0], [0.45, 7.0, 0.0], [0.6, 5.5, 0.0], [0.8, 4.2, 0.6], [1.0, 3.2, 1.0]]
+## The worn pieces that catch the ego aura's light along their edges.
+const RIM_LAYERS: Array[String] = ["helmet", "hood", "chest", "shoulders", "legs", "boots", "shield"]
 ## Seconds between fading after-images while dodging.
 const GHOST_INTERVAL := 0.04
 
@@ -292,6 +305,14 @@ func _ready() -> void:
 		sprite.visible = false
 		add_child(sprite)
 		_layers[layer["name"]] = sprite
+
+
+## A fire behind the wearer lights the edges of their armour and helmet:
+## the colour, and in alpha how strongly (0 for none).
+func set_rim_light(light: Color) -> void:
+	for layer in RIM_LAYERS:
+		if _layers.has(layer):
+			(_layers[layer].material as ShaderMaterial).set_shader_parameter("rim_light", light)
 
 
 ## The sun shadow hides while the body is in water or in the saddle.
@@ -538,7 +559,6 @@ func _show_features() -> void:
 	var slots: Array[String] = []
 	for feature in Appearance.FEATURES:
 		slots.append(feature[0])
-	slots.append_array(Appearance.RACE_LAYERS)
 	for slot: String in slots:
 		var sprite := _layers["look_" + slot]
 		if not _features.has(slot) or (helmeted and slot in UNDER_HELMET):

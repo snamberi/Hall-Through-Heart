@@ -212,7 +212,9 @@ Measured with `check_style.py` on 2 December 2026; fix in this order.
    and hand-drawn monsters (`tools/monsters/`) differ in outline, colour
    count and ground line (row 71 against 72). Bring the rig animals to the
    hand-drawn standard.
-5. **Item outline** is `1a1420`; ability icons `120e18`; both to ink.
+5. **Item outline**: done. Item icons (32 and 16) are edged in a dark tone of
+   each part's own material by `tools/icon_kit.py` and kept to their colour
+   budget. Ability icons still use `120e18` and wait for the interface pass.
 6. Interface themes: seven themes of 43 pieces each; only Heartwood is the
    reference. The others follow it in shape and differ only in colour.
 

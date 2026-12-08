@@ -78,7 +78,7 @@ func _dress(frame: int, color: Color) -> void:
 	if _heavy:
 		add_to_group("heavy_enemy_shots")
 	z_index = 30
-	# Drawn in whole pixels along its flight, in the monster's own colour.
+	# Drawn by hand for the way it flies, in the monster's own colour.
 	var art: Node2D = BOLT_ART.new()
 	art.kind = frame
 	art.direction = _direction

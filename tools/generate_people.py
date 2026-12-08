@@ -8,6 +8,12 @@ quarter turns, so no pixel is ever resampled, rotated off the grid or
 scaled. Every layer sheet is made from the same frame plan as the body, so
 hair, hats and armour sit on the same pixels in every frame.
 
+Each race has a body of its own on the same skeleton (people_races.py):
+its own head, face, garment, hands and feet, one sheet per height and build
+its designs can have (people/<race>_h<h>_b<b>.png); humans wear the plain
+body. Outlines take the colour of what they edge (skin, clothes, trousers,
+leather), never black; the game recolours them with the look.
+
 Heights and builds are real pixel differences too: longer or shorter legs,
 a narrower or broader body. The body has one sheet per height and build;
 the game shifts the other layers by whole pixels to match (see
@@ -22,6 +28,8 @@ import os
 from PIL import Image, ImageDraw
 
 import generate_art as GA
+import people_races as RACES
+import people_looks as RACE_LOOKS
 
 ROOT = GA.ROOT
 FRAME = GA.FRAME
@@ -39,7 +47,18 @@ BODY = {
     "B": "4a3b33", "b": "382b26", "n": "261c1a", "c": "6a554a",
     "L": "5a4032", "l": "46312a", "G": "b89a52", "g": "8e7338",
     "e": "0b0a12", "w": "f4f4f0",
+    # Outlines in the colour of what they edge: these three are recoloured
+    # with the skin, the clothes and the trousers (Appearance.SOURCE), the
+    # last is the leather's own.
+    "O": "553f34", "Q": "3c372e", "R": "1f1e29", "Y": "2a1a14",
 }
+BODY.update(RACES.COLOURS)
+# What each outline pixel edges, by the letters beside it (most of them wins).
+OUTLINE_OF = {}
+for _letters, _key in (("SskhiIarmM", "O"), ("TtufWvVE", "Q"), ("Ppq", "R"), ("BbncLlGgHDF", "Y")):
+    for _ch in _letters:
+        OUTLINE_OF[_ch] = _key
+OUTLINE_RANK = {"O": 0, "Q": 1, "R": 2, "Y": 3}
 # Layers drawn in pale greys are tinted in the game (hair colour, skin, dye,
 # metal); named materials keep their own colours.
 GREY = {"M": "f4f6f8", "m": "c2c9d0", "d": "8c96a0", "D": "6c7682", "x": "4e5762", "o": OUTLINE}
@@ -695,12 +714,35 @@ def place(frame, height, build):
     return out
 
 
-def body_pixels(frame, height, build):
+def _race_leg(race, side, rows, lift, dx, view):
+    """One leg drawn for a race: its own trouser rows and feet."""
+    def trouser(index, n):
+        own = RACES.trouser_row(race, index, n, side)
+        return own or ("oPpo" if index < n - 1 else "oppo")
+    feet = RACES.FEET.get(race)
+    if feet is None:
+        return leg(side, rows, lift, dx, trouser=trouser, view=view)
+    out = leg(side, rows, lift, dx, trouser=trouser, parts=("trouser",), view=view)
+    x = LEG_X_SIDE[side] if view == "side" else LEG_X_Q[side] if view in QUARTER_VIEWS else LEG_X[side]
+    boot_top = GROUND - lift - 3
+    mirror_it = side == "l" and view != "side"
+    for row, line in enumerate(feet):
+        line = line[::-1] if mirror_it else line
+        # The left foot's inner edge stays at the trouser's, its toes out.
+        bx = x + 4 - len(line) if mirror_it else x
+        for col, ch in enumerate(line):
+            if ch != ".":
+                out[(bx + col + dx, boot_top + row)] = ch
+    return out
+
+
+def body_pixels(frame, height, build, race="human"):
     """The bare body of one frame, as box pixels -> letter, in drawing order."""
     where = place(frame, height, build)
     bx, by = where["body"]
     hx, hy = where["head"]
     rows = HEIGHT_ROWS[height] - frame["crouch"]
+    view = frame.get("view", "front")
     layers = []
     if frame["legs"] == "kneel":
         kneel = {}
@@ -710,30 +752,91 @@ def body_pixels(frame, height, build):
     elif frame["legs"] == "ride":
         layers.append(_ride_legs(bx, by))
     else:
+        if race == "slime":
+            layers.append(RACES.puddle(bx))
         for side in ("l", "r"):
             lift, dx = frame["leg_" + side]
-            layers.append(leg(side, max(rows, 1), lift, dx, view=frame.get("view", "front")))
-    view = frame.get("view", "front")
-    torso_map = TORSOS_BACK[build] if view in ("back", "bq") else _turned_details(TORSOS[build]) if view == "fq" else TORSOS[build]
+            layers.append(_race_leg(race, side, max(rows, 1), lift, dx, view))
+    base = TORSOS_BACK[build] if view in ("back", "bq") else _turned_details(TORSOS[build]) if view == "fq" else TORSOS[build]
+    torso_map, tshift = RACES.torso(race, base)
     torso = {}
-    for (x, y), ch in grid(torso_map, TORSO_X[build], TORSO_Y, {c: c for c in "oTtufLlGgPp"}).items():
+    for (x, y), ch in grid(torso_map, TORSO_X[build] + tshift, TORSO_Y, {c: c for c in set("".join(torso_map)) - {"."}}).items():
         torso[(x, y)] = ch
     if view == "side":
         torso = side_columns(torso, build)
     torso = {(x + bx, y + by): ch for (x, y), ch in torso.items()}
     arm_layers = []
+    extras = {}
     for side in ("l", "r"):
         pose, ox, oy, _hand = where["arms"][side]
-        arm_layers.append(grid(ARMS[pose][0], ox, oy, {c: c for c in "oTtuSs"}))
-    skull = {"back": SKULL_BACK, "side": SKULL_SIDE, "fq": SKULL_FQ, "bq": SKULL_BQ}.get(view, SKULL)
-    head = grid(skull, HEAD_X + hx, HEAD_Y + hy, {c: c for c in "oSskhe"})
-    if view in QUARTER_VIEWS:
-        # The far arm behind the body, the near one over it.
-        return layers + [arm_layers[0], torso, arm_layers[1], head]
+        rows_, ax, ay = ARMS[pose][0], ARMS[pose][1], ARMS[pose][2]
+        drawn = RACES.arm(race, rows_, (ax, ay))
+        arm_layers.append(grid(drawn, ox, oy, {c: c for c in set("".join(drawn)) - {"."}}))
+        if race == "merfolk" and view == "front":
+            extras.update(RACES.fins(pose, ox, oy, side))
+    if race == "stoneborn" and view not in ("side",):
+        w = len(TORSOS[build][0])
+        arm_layers.append({(x + bx, y + by): ch for (x, y), ch in RACES.boulders(TORSO_X[build], w, TORSO_Y).items()})
+    if extras:
+        arm_layers.append(extras)
     if view == "side":
+        skull = SKULL_SIDE
+        head = grid(skull, HEAD_X + hx, HEAD_Y + hy, {c: c for c in "oSskhe"})
+    else:
+        own = RACES.SKULLS.get(race, RACES.SKULLS["human"])
+        skull = RACES.skull_back(own) if view in ("back", "bq") else own
+        head = grid(skull, RACES.SKULL_X + hx, RACES.SKULL_Y + hy, {c: c for c in set("".join(skull)) - {"."}})
+    behind_head = []
+    if race == "vampire" and view not in ("side",):
+        behind_head.append(RACES.collar(hx, hy))
+    if view in QUARTER_VIEWS or view == "side":
         # The far arm behind the body, the near one over it.
-        return layers + [arm_layers[0], torso, arm_layers[1], head]
-    return layers + [torso] + arm_layers + [head]
+        return layers + [arm_layers[0], torso] + arm_layers[1:] + behind_head + [head]
+    return layers + [torso] + arm_layers + behind_head + [head]
+
+
+def coloured_outline(pixel_layers):
+    """The figure flattened, each outline pixel given the colour of what it
+    edges (skin, clothes, trousers or leather), never black."""
+    flat = {}
+    for layer in pixel_layers:
+        flat.update(layer)
+    out = dict(flat)
+    for (x, y), ch in flat.items():
+        if ch != "o":
+            continue
+        votes = {}
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)):
+            key = OUTLINE_OF.get(flat.get((x + dx, y + dy), "."))
+            if key:
+                votes[key] = votes.get(key, 0) + (2 if dx == 0 or dy == 0 else 1)
+        if not votes:
+            out[(x, y)] = "O"
+            continue
+        # The most of what it edges, unless something beside it is darker
+        # than that outline: then the next darker one, so it still reads.
+        darkest_beside = min((_lum(BODY[flat[(x + dx, y + dy)]]) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                              if flat.get((x + dx, y + dy), "o") not in "o." and len(flat[(x + dx, y + dy)]) == 1
+                              and flat[(x + dx, y + dy)] in BODY), default=999)
+        choices = sorted(votes, key=lambda k: (-votes[k], OUTLINE_RANK[k]))
+        pick = choices[0]
+        if _lum(BODY[pick]) > darkest_beside * 0.92 + 4:
+            darker = [k for k in ("O", "Q", "R", "Y") if _lum(BODY[k]) <= darkest_beside * 0.92 + 4]
+            pick = min(darker, key=lambda k: (-votes.get(k, 0), -_lum(BODY[k]))) if darker else "Y"
+        # A line inside the figure (nothing clear beside it) is drawn in the
+        # material's own dark tone: only the silhouette carries the outline.
+        if all((x + dx, y + dy) in flat for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+            pick = INNER_LINE[pick]
+        out[(x, y)] = pick
+    return [out]
+
+
+INNER_LINE = {"O": "k", "Q": "u", "R": "q", "Y": "n"}
+
+
+def _lum(hex_colour):
+    r, g, b = (int(hex_colour[i:i + 2], 16) for i in (0, 2, 4))
+    return 0.299 * r + 0.587 * g + 0.114 * b
 
 
 def _ride_legs(bx, by):
@@ -802,8 +905,32 @@ def shadow_under(img, frame):
     return shade
 
 
-def body_frame(frame, height, build):
-    img = to_image(body_pixels(frame, height, build), BODY)
+def within_budget(layers, budget=23):
+    """Fold a frame's rarest tones into their nearest neighbour until it
+    keeps the style's colour budget (the shadow under the feet is one more).
+    Outline keys are never folded away."""
+    flat = {}
+    for layer in layers:
+        flat.update(layer)
+    while True:
+        used = {}
+        for key in flat.values():
+            used[key] = used.get(key, 0) + 1
+        if len(used) <= budget:
+            return [flat]
+        rare = min((k for k in used if k not in "OQRY"), key=lambda k: (used[k], k))
+        rgb = _rgb(BODY[rare])
+        near = min((k for k in used if k != rare),
+                   key=lambda k: sum((a - b) ** 2 for a, b in zip(_rgb(BODY[k]), rgb)))
+        flat = {at: near if key == rare else key for at, key in flat.items()}
+
+
+def _rgb(hex6):
+    return tuple(int(hex6[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def body_frame(frame, height, build, race="human"):
+    img = to_image(within_budget(coloured_outline(body_pixels(frame, height, build, race))), BODY)
     return shadow_under(turned(img, frame), frame)
 
 
@@ -1498,54 +1625,13 @@ LOOK["mark_10"] = face([".#.", "###", ".#."], 20, 26)                           
 LOOK["mark_11"] = face(["yyy....yyy", "..........", "...yyyy..."], 21, 17)         # Gold paint
 LOOK["mark_12"] = face([".U.", "UeU", ".U."], 14, 20)                               # Third eye
 
-# --- what each race has of its own (pale = skin colour)
-LOOK["race_elf_accent"] = face(["w"], 15, 21)
-LOOK["race_dwarf"] = face([".oo.", "oMmo", "omdo", ".oo."], 20, 20)
-LOOK["race_orc"] = face(["ddd..ddd"], 18, 18)
-LOOK["race_orc_accent"] = face(["i....i", "i....i"], 22, 19)
-# A long hooked goblin nose between the eyes.
-LOOK["race_goblin"] = face(["..o.", ".oMo", "oMMo", "oMmo", "oMmdo", ".ooo."], 18, 20)
-# Slime runs off the jaw and cheeks in drips.
-LOOK["race_slime"] = merged(face(["oMo..........oMo", ".o............o."], 23, 14)["head"],
-                            face([".M....M.", ".M....M.", ".M......", ".o......"], 24, 17)["head"])
-LOOK["race_slime"] = {"head": LOOK["race_slime"]}
-LOOK["race_slime_accent"] = face(["++", "+."], 14, 16)
-# A skull: dark sockets round the eyes, a hollow nose, cheekbones.
-LOOK["race_undead"] = merged(face([".xx....xx.", "xxDx..xDxx", "xxDx..xDxx", ".xx....xx."], 18, 17)["head"],
-                             face(["xx", ".x"], 22, 21)["head"], face(["D", "D"], 21, 15)["head"], face(["D", "D"], 21, 28)["head"])
-LOOK["race_undead"] = {"head": LOOK["race_undead"]}
-LOOK["race_undead_accent"] = face(["vvvvvv", "e.e.e."], 22, 19)
-LOOK["race_demonkin_accent"] = face([".f.", "fFf"], 14, 20)
-# A fox's face: fur tufts out at the cheeks (in the coat's colour) and a
-# pale muzzle with a black nose.
-LOOK["race_beastkin"] = merged(face(["oM.", "oMM", ".oM"], 19, 12)["head"], face([".Mo", "MMo", "Mo."], 19, 29)["head"],
-                               face([".oMMMMo.", "oMMMMMMo"], 17, 18)["head"])
-LOOK["race_beastkin"] = {"head": LOOK["race_beastkin"]}
-LOOK["race_beastkin_accent"] = face(["..vvvv..", ".vvvvvv.", ".vveevv.", "..vVVv.."], 21, 18)
-# A lizard's snout jutting from the lower face, a crest of spines along
-# the top of the head and scales on the cheeks.
-LOOK["race_lizardfolk"] = merged(
-    face(["..o...o...o.", ".oMo.oMo.oMo", "oMMdoMMdoMMd"], 9, 16)["head"],
-    face([".oooooooo.", "oMMMMMMmmo", "oMdMMMMdmo", "omMMMMMmmo", ".oommmmoo."], 21, 17)["head"],
-    face(["d.d", ".d."], 17, 15)["head"], face(["d.d", ".d."], 17, 26)["head"])
-LOOK["race_lizardfolk"] = {"head": LOOK["race_lizardfolk"]}
-LOOK["race_fairy_accent"] = face(["p......p", "pp....pp"], 21, 17)
-# Stone: a heavy brow, cracks across the face, chipped cheeks.
-LOOK["race_stoneborn"] = merged(face(["xxxx....xxxx"], 18, 16)["head"], face(["x...", "x...", ".x..", ".x.x"], 13, 17)["head"],
-                                face(["..x", "..x", ".x.", ".x."], 21, 25)["head"], face(["D.", "DD"], 22, 15)["head"])
-LOOK["race_stoneborn"] = {"head": LOOK["race_stoneborn"]}
-LOOK["race_stoneborn_accent"] = face(["..77..", ".7887."], 11, 18)
-LOOK["race_vampire"] = face(["D....D", ".D..D.", "..DD.."], 13, 19)
-LOOK["race_vampire_accent"] = face(["i..i"], 23, 20)
-LOOK["race_merfolk"] = pair([
-    "o....",
-    "oMo..",
-    "oMdo.",
-    "oMMdo",
-    ".oooo",
-], 18, 10)
-LOOK["race_merfolk_accent"] = face(["u....u"], 17, 19)
+# What each race has of its own is drawn into its body (people_races.py).
 LOOK.update(HAIR)
+# What only some races wear (people_looks.py): crests, frills, moss and
+# crystals instead of hair, their own beards and face marks.
+for _drawn in (RACE_LOOKS.HAIR, RACE_LOOKS.BEARD, RACE_LOOKS.MARK):
+    for _name, _maps in _drawn.items():
+        LOOK[_name] = {"head": merged(*(layer_grid(rows, x0, y0) for rows, x0, y0 in _maps))}
 
 
 # --- worn on the body: anchored to the torso (x 16..27 at average build)
@@ -2303,7 +2389,48 @@ def layer_frame(spec, frame, height, build):
             lift, dx = frame["leg_" + side]
             pixels = leg(side, rows, lift, dx, trouser=spec.get("trouser"), boot=spec.get("boot"), parts=parts, view=view)
             layers.append({p: LAYER_LEGEND[ch] for p, ch in pixels.items()})
+    if spec.get("look"):
+        layers = look_outline(layers)
     return turned(to_image(layers, {}), frame)
+
+
+# A look's outline in the game: grey art round grey art takes this grey,
+# which the layer shader turns into the chosen colour's darkest tone
+# (PlayerAnimator.LAYER_SHADER); lines inside it take the dark grey.
+LOOK_LINE = "363b40"
+GREY_TONES = {GREY[k] for k in "MmdDx"}
+
+
+def _darker(hex6, by):
+    return "".join("%02x" % int(int(hex6[i:i + 2], 16) * by) for i in (0, 2, 4))
+
+
+def look_outline(layers):
+    """Every outline pixel of a look in a darker tone of what it edges,
+    never black: grey (tinted) art gets LOOK_LINE, coloured art its own
+    colour darkened. Lines with art on all four sides are softer."""
+    flat = {}
+    for layer in layers:
+        flat.update(layer)
+    out = {}
+    for (x, y), colour in flat.items():
+        if colour != OUTLINE:
+            out[(x, y)] = colour
+            continue
+        votes = {}
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                near = flat.get((x + dx, y + dy))
+                if (dx or dy) and near is not None and near != OUTLINE:
+                    votes[near] = votes.get(near, 0) + (1 if dx and dy else 2)
+        inner = all((x + dx, y + dy) in flat for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+        grey = sum(n for c, n in votes.items() if c in GREY_TONES)
+        if not votes or grey * 2 >= sum(votes.values()):
+            out[(x, y)] = GREY["D"] if inner else LOOK_LINE
+        else:
+            own = max((c for c in votes if c not in GREY_TONES), key=lambda c: votes[c])
+            out[(x, y)] = _darker(own, 0.72 if inner else 0.5)
+    return [out]
 
 
 def _trailed(pixels, trail, below):
@@ -2345,6 +2472,23 @@ def write_body():
             save(img, "people", "body_h%d_b%d.png" % (height, build))
             if (height, build) == (AVERAGE_HEIGHT, AVERAGE_BUILD):
                 save(img, "player_sheet.png")
+    write_race_bodies()
+
+
+def write_race_bodies():
+    """Each race's own body (people/<race>_h<h>_b<b>.png), for every height
+    and build its designs can be born with; humans wear body_h<h>_b<b>."""
+    pairs = RACES.pools(os.path.join(ROOT, "..", "scripts", "player", "appearance.gd"))
+    for race, combos in pairs.items():
+        if race == "human":
+            continue
+        for height, build in combos:
+            save(sheet(lambda frame: body_frame(frame, height, build, race)), "people", "%s_h%d_b%d.png" % (race, height, build))
+
+
+def write_looks():
+    for name, spec in LOOK.items():
+        write_layer(dict(spec, look=True), "looks", name)
 
 
 def write_layer(spec, folder, name):
@@ -2454,8 +2598,7 @@ def write_npcs():
 
 def main():
     write_body()
-    for name, spec in LOOK.items():
-        write_layer(spec, "looks", name)
+    write_looks()
     for name, spec in ARMOUR.items():
         write_layer(spec, "layers", name)
     for name, look in LEG_LOOKS.items():

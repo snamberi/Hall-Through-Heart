@@ -4,7 +4,7 @@ extends Node2D
 ## enemy, if it pierces) and stops at walls.
 ##
 ## Config keys (all optional except "sprite"):
-##   sprite     column in assets/effects/projectiles.png
+##   sprite     row in assets/effects/projectiles.png (0 arrow, 1 arcane, 2 fire, 3 frost)
 ##   speed      pixels/second            range    pixels before it fades
 ##   radius     how close counts as a hit
 ##   pierce     keep going through enemies
@@ -62,7 +62,7 @@ static func fire_copy(parent: Node, at: Vector2, direction: Vector2, config: Dic
 
 
 func _ready() -> void:
-	# Drawn in whole pixels along its flight, never a turned picture.
+	# Drawn by hand for the way it flies, never a turned picture.
 	var art: Node2D = BOLT_ART.new()
 	art.kind = int(_config.get("sprite", 0))
 	art.direction = _direction

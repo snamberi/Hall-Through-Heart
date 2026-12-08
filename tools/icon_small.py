@@ -14,6 +14,10 @@ from collections import Counter
 import numpy as np
 from PIL import Image
 
+import icon_kit
+
+SMALL_BUDGET = 10  # opaque colours in a 16 px item (docs/STYLE_GUIDE.md, section 6)
+
 
 def _lum(c):
     return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
@@ -54,14 +58,23 @@ def reduce(icon):
             if filled[by, bx] and not filled[max(by - 1, 0):by + 2, max(bx - 1, 0):bx + 2].sum() > 1:
                 out[by, bx] = 0
     filled = out[:, :, 3] > 0
+    edge = set()
     for (bx, by), deep in darkest.items():
         if not filled[by, bx]:
             continue
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             x, y = bx + dx, by + dy
             if not (0 <= x < n and 0 <= y < n) or not filled[y, x]:
-                out[by, bx] = deep if _lum(deep) <= dark else tuple(int(v * 0.45) for v in deep[:3]) + (255,)
+                # The big picture's own coloured outline where the block had
+                # one, else an outline made from the block's colour.
+                c = deep[:3] if _lum(deep) <= dark else icon_kit.edge_tone(tuple(int(v) for v in out[by, bx][:3]))
+                out[by, bx] = tuple(int(v) for v in c) + (255,)
+                edge.add((bx, by))
                 break
+    colours = {(x, y): tuple(int(v) for v in out[y, x][:3]) for y in range(n) for x in range(n) if out[y, x][3]}
+    if colours:
+        for (x, y), c in icon_kit.limit(colours, SMALL_BUDGET, keep=edge).items():
+            out[y, x, :3] = c
     return Image.fromarray(out.astype(np.uint8), "RGBA")
 
 

@@ -42,7 +42,7 @@ static func texture(appearance: Dictionary, whole: bool = false) -> Texture2D:
 			(behind if entry[1] else front).append(layer)
 	for layer: Dictionary in behind:
 		_lay(canvas, _layer_region(layer, worn, cut), layer["tint"])
-	var body_sheet := "people/body_h%d_b%d" % [BodyFit.height_of(worn), BodyFit.build_of(worn)]
+	var body_sheet := BodyFit.body_path(worn)
 	_lay(canvas, _recolour(_frame(body_sheet).get_region(cut), worn), Color.WHITE)
 	for layer: Dictionary in front:
 		_lay(canvas, _layer_region(layer, worn, cut), layer["tint"])
@@ -64,15 +64,7 @@ static func _layer_region(layer: Dictionary, worn: Dictionary, cut: Rect2i) -> I
 
 ## The body's own colours swapped for the look's (as the body shader does).
 static func _recolour(image: Image, worn: Dictionary) -> Image:
-	var targets: Array[Color] = []
-	for hex: String in Appearance.SKIN_TONES[worn["skin"]]:
-		targets.append(Color(hex))
-	for hex: String in Appearance.HAIR[worn["hair"]]:
-		targets.append(Color(hex))
-	for hex: String in Appearance.CLOTHES[worn["clothes"]]:
-		targets.append(Color(hex))
-	for hex: String in Appearance.TROUSERS[worn["trousers"]]:
-		targets.append(Color(hex))
+	var targets := Appearance.swap_targets(worn)
 	var sources: Array[Color] = []
 	for hex in Appearance.SOURCE:
 		sources.append(Color(hex))

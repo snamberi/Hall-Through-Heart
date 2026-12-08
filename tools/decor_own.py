@@ -2121,6 +2121,14 @@ def preview(out, names=None, zoom=3, old=None):
     sheet.resize((sheet.width * zoom, sheet.height * zoom), Image.NEAREST).save(out)
 
 
+# The chests, turned pieces, fences, benches, chairs, banners, the burning
+# props and the props.png pieces are drawn by tools/props_own.py, which
+# hands its drawings to this module when it loads.
+import props_own  # noqa: E402,F401
+# The rest of the decor sheet's pieces are redrawn in tools/decor_redraw.py.
+import decor_redraw  # noqa: E402,F401
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     if args and args[0] == "--preview":

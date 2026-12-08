@@ -83,6 +83,7 @@ static func small(id: String) -> Texture2D:
 	var index: int = INDEX[id]
 	var atlas := AtlasTexture.new()
 	atlas.atlas = _small_sheet
+	@warning_ignore("integer_division")
 	atlas.region = Rect2((index % COLUMNS) * SIZE / 2, (index / COLUMNS) * SIZE / 2, SIZE / 2, SIZE / 2)
 	_small_cache[id] = atlas
 	return atlas
@@ -104,6 +105,7 @@ static func texture(id: String) -> Texture2D:
 	var index: int = INDEX[id]
 	var atlas := AtlasTexture.new()
 	atlas.atlas = _sheet
+	@warning_ignore("integer_division")
 	atlas.region = Rect2((index % COLUMNS) * SIZE, (index / COLUMNS) * SIZE, SIZE, SIZE)
 	_cache[id] = atlas
 	return atlas

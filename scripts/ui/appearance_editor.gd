@@ -134,6 +134,8 @@ var _design_grid: GridContainer
 var _design_buttons: Array[Button] = []
 var _design_race := ""
 var _skin_rows: Array[Control] = []
+## Each row's heading and buttons, to show only what the race can grow.
+var _row_parts: Dictionary = {}
 
 
 func _build_designs(page: VBoxContainer) -> void:
@@ -237,6 +239,7 @@ func _build_row(page: VBoxContainer, key: String) -> void:
 	if key == "skin":
 		_skin_rows.append(heading)
 		_skin_rows.append(flow)
+	_row_parts[key] = [heading, flow, row[1]]
 	var entries := Appearance.list(row[2])
 	var buttons: Dictionary = {}
 	for index in entries.size():
@@ -330,6 +333,7 @@ func _mark() -> void:
 				var marker := button.get_node_or_null(part)
 				if marker:
 					marker.visible = on
+	_show_race_rows(worn["race"])
 	for race in _race_buttons:
 		_race_buttons[race].set_pressed_no_signal(race == worn["race"])
 	if _race_text:
@@ -337,6 +341,24 @@ func _mark() -> void:
 	if _design_grid:
 		_fill_designs()
 	_draw_pictures()
+
+
+## Each race shows only the hair, beards and face marks it can grow; a row
+## with nothing to choose (an elf's beard, a slime's hair colour) is hidden.
+func _show_race_rows(race: String) -> void:
+	for key: String in ["hair_style", "beard", "mark"]:
+		if not _choices.has(key) or not _row_parts.has(key):
+			continue
+		var allowed := Appearance.styles(race, key)
+		for index: int in _choices[key]:
+			(_choices[key][index] as Button).visible = index in allowed
+		var parts: Array = _row_parts[key]
+		(parts[0] as Label).text = "%s  (%d)" % [parts[2], allowed.size()]
+		for part: Control in [parts[0], parts[1]]:
+			part.visible = allowed.size() > 1
+	if _row_parts.has("hair"):
+		for part: Control in [_row_parts["hair"][0], _row_parts["hair"][1]]:
+			part.visible = Appearance.has_hair_colour(race)
 
 
 ## Draws the pictures on the shown tab: each option worn by this character.

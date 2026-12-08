@@ -17,14 +17,14 @@ NAMES = ["ghost", "giant_spider", "web_spider", "carrion_bat", "shore_crab", "ma
          "sheep",
          # Redrawn on the shared skeletons (biped.py, spider_body.py, goblin_body.py).
          "goblin", "goblin_raider", "goblin_chief", "risen_dead", "bound_archer", "familiar",
-         "bog_slime"]
+         "bog_slime",
+         # Beasts drawn on the approved animal painter (beast_body.py).
+         "frost_wolf", "rot_hound", "sand_scorpion"]
 
-# The shore crab and marsh toad: their sheets come from
-# tools/generate_animals.py, which the full art run writes after this. They
-# stay listed (so no other tool draws them as rigs or back views) but are
-# not written here. (The spiders are drawn here again, from the side and a
-# little above like everything else: spider_body.py.)
-NOT_WRITTEN = ["shore_crab", "marsh_toad"]
+# Names listed here are kept from other tools but not written by this one.
+# Empty now: the shore crab and marsh toad are drawn here again (they used to
+# come from tools/generate_animals.py, which skips them).
+NOT_WRITTEN = []
 
 
 def load(name):

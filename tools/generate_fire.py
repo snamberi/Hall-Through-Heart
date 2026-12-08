@@ -4,82 +4,146 @@ size, one sheet per size, into assets/effects/fire_<size>.png (frames in a
 row). Used by scripts/effects/flame_fx.gd for candles, torches, lanterns,
 braziers, campfires, hearths and altars.
 
+Each frame is drawn by hand in code, in the look of the burning props
+(tools/generate_fire_props.py) and the item icons: a few tongues of fire
+that sway and reach, their colours nested inward from the flame's own outline (a deep red
+rim, red, orange, a yellow heart and a pale core low down), a lick
+of flame breaking off a tip and rising, and sparks lifting above.
+
 Run from the project folder:  python3 tools/generate_fire.py
 """
 import math
 import os
-import random
+
 from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "effects")
 
+CORE = (255, 248, 206)
+YELLOW = (255, 214, 82)
+ORANGE = (255, 146, 44)
+RED = (222, 74, 30)
+DEEP = (150, 34, 18)
+SPARK = [(255, 236, 150), YELLOW, ORANGE]
 
-def C(h, a=255):
-    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) + (a,)
-
-
-# Outer to inner: deep red rim, red, orange, yellow, pale core.
-FIRE = [C("7a1c10"), C("c8361a"), C("f07a22"), C("ffc23a"), C("fff2a8")]
-EMBER = [C("ffc23a"), C("f07a22"), C("c8361a")]
-
-# name: (width, height, frames, base width share, tongues)
+# name: (width, height, frames, tongues as (x share, height share, width share))
 SIZES = {
-    "candle": (7, 11, 6, 0.8, 1),
-    "torch": (11, 17, 8, 0.7, 2),
-    "brazier": (19, 25, 8, 0.85, 3),
-    "campfire": (25, 27, 8, 0.95, 4),
-    "hearth": (29, 23, 8, 1.0, 5),
+    "candle": (7, 11, 6, [(0.0, 0.9, 0.84)]),
+    "torch": (11, 17, 8, [(-0.12, 0.7, 0.72), (0.1, 0.94, 0.74)]),
+    "brazier": (19, 25, 8, [(-0.24, 0.6, 0.56), (0.02, 0.92, 0.66), (0.26, 0.68, 0.54)]),
+    "campfire": (25, 27, 8, [(-0.28, 0.56, 0.5), (-0.08, 0.84, 0.56), (0.13, 0.94, 0.54), (0.31, 0.6, 0.44)]),
+    "hearth": (29, 23, 8, [(-0.33, 0.58, 0.4), (-0.17, 0.84, 0.44), (0.0, 0.94, 0.46), (0.17, 0.78, 0.44), (0.34, 0.56, 0.38)]),
 }
 
-
-def flame(width, height, frame, frames, base_share, tongues, seed):
-    """One frame: a body of fire built from a few tongues that sway and
-    stretch in their own rhythms. Their heat adds up, hottest low in the
-    middle, and is banded from a deep red rim to a pale core, with sparks
-    lifting off the top."""
-    img = Image.new("RGBA", (width, height))
+def tongue(width, height, base, k, sx, sh, sw, frame, frames, ws=1.0, hs=1.0):
+    """The pixels of one tongue of fire at one layer's scale: it bulges a
+    little above its base, narrows to a point, and its upper half sways
+    from side to side, the tip curling over."""
     phase = frame / frames * math.tau
-    cx = (width - 1) / 2.0
-    heat = [[0.0] * width for _ in range(height)]
-    for k in range(tongues):
-        offset = 0.0 if tongues == 1 else (k / (tongues - 1) - 0.5) * width * 0.5 * base_share
-        middle = 1.0 - abs(offset) / (width * 0.5 + 0.01)
-        tall = height * (0.55 + 0.45 * middle) * (0.85 + 0.15 * math.sin(phase * (1 + k % 2) + k * 1.9))
-        half = width * 0.5 * base_share * (0.5 + 0.35 * middle)
-        for y in range(height):
-            t = y / max(tall, 1.0)
-            if t >= 1.0:
-                continue
-            lean = math.sin(phase + t * 3.0 + k * 2.3) * (0.8 + 0.5 * k % 2) * t * 1.6
-            w = half * (1.0 - t) ** 0.8 * (0.75 + 0.25 * math.sin(math.pi * min(1.0, t * 2.0)))
-            x_mid = cx + offset + lean
-            for x in range(width):
-                d = (x - x_mid) / max(w, 0.4)
-                heat[height - 1 - y][x] += math.exp(-d * d * 1.6) * (1.0 - t) ** 0.6 / (0.6 + 0.4 * tongues ** 0.5)
-    for y in range(height):
-        rise = 1.0 - 0.45 * (height - 1 - y) / height
-        for x in range(width):
-            v = heat[y][x] * rise
-            if v < 0.14:
-                continue
-            band = 0 if v < 0.24 else 1 if v < 0.42 else 2 if v < 0.68 else 3 if v < 1.02 else 4
-            img.putpixel((x, y), FIRE[band])
-    # Sparks rising above the flame.
-    for s in range(1 + tongues // 2):
-        life = ((frame + s * 3) % frames) / frames
-        sx = int(round(cx + math.sin(s * 2.3 + frame * 0.9) * width * 0.28))
-        sy = int(round(height * 0.3 - life * height * 0.35))
-        if 0 <= sx < width and 0 <= sy < height and img.getpixel((sx, sy))[3] == 0:
-            img.putpixel((sx, sy), EMBER[min(2, int(life * 3))])
+    seed = k * 2.1 + 0.4
+    cx = (width - 1) / 2.0 + sx * width
+    tall = height * sh * hs * (0.9 + 0.1 * math.sin(phase * 2 + seed))
+    half0 = width * sw * 0.44 * ws
+    pix = set()
+    rows = max(2, int(round(tall)))
+    for r in range(rows):
+        t = r / rows
+        bulge = 1.0 if t > 0.25 else 0.86 + t * 0.56
+        half = max(0.35, half0 * (1.0 - t) ** 0.75 * bulge * (1.0 + 0.08 * math.sin(phase * 2 + seed + t * 5)))
+        lean = math.sin(phase + seed) * width * 0.11 * t ** 1.4 + math.sin(phase * 2 + seed * 1.3) * width * 0.05 * t ** 2.2
+        c = cx + lean
+        y = base - r
+        for x in range(int(math.floor(c - half - 1)), int(math.ceil(c + half + 1)) + 1):
+            if abs(x - c) <= half + 0.15 and 1 <= x < width - 1 and 1 <= y:
+                pix.add((x, y))
+    return pix
+
+
+BIG_LICK = {(0, -2): DEEP, (-1, -1): DEEP, (0, -1): RED, (-1, 0): DEEP, (0, 0): ORANGE, (1, 0): RED, (0, 1): DEEP}
+SMALL_LICK = {(0, -1): DEEP, (0, 0): RED}
+
+
+def lick(width, height, frame, frames, k, sx, sh):
+    """A small piece of flame broken off a tongue's tip, rising and
+    shrinking as the loop goes round: {(x, y): colour}."""
+    life = ((frame / frames) + k * 0.37) % 1.0
+    if life > 0.7:
+        return {}
+    cx = round((width - 1) / 2.0 + sx * width + math.sin(life * 4 + k) * 1.0)
+    top = max(3, round(height - 2 - height * sh * 0.9 - life * height * 0.22))
+    piece = BIG_LICK if life < 0.35 and width >= 11 else SMALL_LICK
+    return {(cx + dx, top + dy): c for (dx, dy), c in piece.items() if 1 <= cx + dx < width - 1 and 1 <= top + dy < height}
+
+
+def frame_image(width, height, frame, frames, tongues):
+    base = height - 1
+    img = Image.new("RGBA", (width, height))
+    px = img.load()
+    outer = set()
+    for k, (sx, sh, sw) in enumerate(tongues):
+        outer |= tongue(width, height, base, k, sx, sh, sw, frame, frames, 1.0, 1.0)
+    # How deep each pixel lies inside the flame (the bottom row runs on
+    # into the fuel, so it is not an edge): the colours nest inward from a
+    # deep red rim to a pale core, following the flame's own outline.
+    depth, ring, d = {}, {p for p in outer if any((p[0] + dx, p[1] + dy) not in outer for dx, dy in ((1, 0), (-1, 0), (0, -1)))}, 1
+    while ring:
+        for p in ring:
+            depth[p] = d
+        d += 1
+        ring = {p for p in outer if p not in depth and any(depth.get((p[0] + dx, p[1] + dy)) == d - 1 for dx, dy in ((1, 0), (-1, 0), (0, -1), (0, 1)))}
+    # The yellow heart and the pale core are smaller tongues inside, so
+    # they sway and reach with the flame.
+    heart, core = set(), set()
+    for k, (sx, sh, sw) in enumerate(tongues):
+        heart |= tongue(width, height, base, k, sx, sh, sw, frame, frames, 0.6, 0.6)
+        if width >= 11:
+            core |= tongue(width, height, base, k, sx, sh, sw, frame, frames, 0.4, 0.32)
+    big = width >= 18
+    for (x, y), d in depth.items():
+        if d == 1:
+            band = DEEP
+        elif big and d == 2:
+            band = RED
+        elif (x, y) in core and d >= 3:
+            band = CORE
+        elif (x, y) in heart and d >= (3 if big else 2):
+            band = YELLOW
+        else:
+            band = ORANGE
+        px[x, y] = band + (255,)
+    # No lone flecks: a pale pixel with fewer than two as hot beside it
+    # cools a step.
+    hotter = {YELLOW: (YELLOW, CORE), CORE: (CORE,)}
+    for _ in range(2):
+        for (x, y) in depth:
+            c = px[x, y][:3]
+            if c in hotter:
+                n = sum(1 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if 0 <= x + dx < width and 0 <= y + dy < height and px[x + dx, y + dy][:3] in hotter[c])
+                if n < 2:
+                    px[x, y] = (ORANGE if c == YELLOW else YELLOW) + (255,)
+    # A lick of flame breaking off the tallest tongues.
+    for k, (sx, sh, sw) in enumerate(tongues):
+        if sh < 0.84 and len(tongues) > 1:
+            continue
+        for (x, y), c in lick(width, height, frame, frames, k, sx, sh).items():
+            if (x, y) not in outer and all((x + dx, y + dy) not in outer for dx, dy in ((0, 1), (1, 0), (-1, 0))):
+                px[x, y] = c + (255,)
+    # Sparks lifting off above the fire.
+    for s in range(max(1, len(tongues) - 1)):
+        life = ((frame / frames) + s * 0.53 + 0.2) % 1.0
+        sx = int(round((width - 1) / 2.0 + math.sin(s * 2.7 + life * 5.0) * width * 0.3))
+        sy = int(round(height * 0.32 - life * height * 0.3))
+        if 1 <= sx < width - 1 and 1 <= sy < height and px[sx, sy][3] == 0:
+            px[sx, sy] = SPARK[min(2, int(life * 3))] + (255,)
     return img
 
 
 def main():
     os.makedirs(ROOT, exist_ok=True)
-    for seed, (name, (w, h, frames, share, tongues)) in enumerate(SIZES.items()):
+    for name, (w, h, frames, tongues) in SIZES.items():
         sheet = Image.new("RGBA", (w * frames, h))
         for f in range(frames):
-            sheet.paste(flame(w, h, f, frames, share, tongues, seed), (f * w, 0))
+            sheet.paste(frame_image(w, h, f, frames, tongues), (f * w, 0))
         sheet.save(os.path.join(ROOT, "fire_%s.png" % name))
         print(name, sheet.size)
 
