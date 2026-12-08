@@ -34,9 +34,32 @@ static func kind_of(layer: String) -> String:
 	return KINDS.get(layer, "head")
 
 
-## The body's frames for this height and build.
+## The body's frames for this race, height and build.
 static func body(appearance: Dictionary) -> SpriteFrames:
-	return frames("people/body_h%d_b%d" % [height_of(appearance), build_of(appearance)])
+	return frames(body_path(appearance))
+
+
+## The body sheet (under assets/sprites): the race's own for this height
+## and build (people/<race>_h<h>_b<b>, drawn by tools/people_races.py), the
+## nearest of its own if a look puts it outside them, and the plain body
+## (people/body_h<h>_b<b>) for humans.
+static func body_path(appearance: Dictionary) -> String:
+	var height := height_of(appearance)
+	var build := build_of(appearance)
+	var race := str(Appearance.resolved(appearance)["race"])
+	if race != "human":
+		var best := ""
+		var best_gap := 99
+		for h in BodyFrames.HEIGHT_ROWS.size():
+			for b in 3:
+				var path := "people/%s_h%d_b%d" % [race, h, b]
+				var gap := absi(h - height) * 2 + absi(b - build)
+				if gap < best_gap and _exists(path):
+					best = path
+					best_gap = gap
+		if best != "":
+			return best
+	return "people/body_h%d_b%d" % [height, build]
 
 
 ## The sheet a layer uses for this figure: a build or height variant when

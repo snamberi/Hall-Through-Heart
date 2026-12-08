@@ -18,7 +18,11 @@ const SOURCE: Array[String] = [
 	"6e4a33", "523625", "38241a",             # hair x3 (unused: hair is a layer)
 	"b9ad92", "968a72", "6e6454", "7d7260",   # tunic x3, fold
 	"4c4a5e", "383648", "272633",             # trousers x3
+	"553f34", "3c372e", "1f1e29",             # outlines of the skin, clothes and trousers
 ]
+## How much darker than its darkest tone each outline is drawn (skin,
+## clothes, trousers: trousers are dark already).
+const OUTLINE_DARKEN: Array[float] = [0.45, 0.45, 0.2]
 const SKIN_TONES: Array[Array] = [
 	["e8c4a0", "c99c7c", "9c7460", "b98a6c"], ["f6dcc6", "dcb89c", "ac8a70", "cca488"], ["d0a078", "a87a56", "7a5236", "9a6a48"],
 	["9a6644", "7a4c30", "54321e", "6a402a"], ["6a4430", "4e3020", "321e14", "422a1c"], ["e2e0e8", "c4c0cc", "96909e", "b2aebc"],
@@ -257,16 +261,14 @@ const FEATURES: Array[Array] = [
 	["mark", "mark", "MARKS", false], ["neck", "neck", "NECKWEAR", false], ["face", "accessory", "ACCESSORIES", false], ["beard", "beard", "BEARDS", false],
 	["hair", "hair_style", "HAIR_STYLES", false], ["horns", "horns", "HORNS", false], ["hat", "hat", "HATS", false],
 ]
-## Layers every race has of its own (not chosen in the creator).
-const RACE_LAYERS: Array[String] = ["race", "race_accent"]
 ## Every look layer in drawing order, back to front: [slot, behind body].
-const LAYER_ORDER: Array[Array] = [["tail", true], ["wings", true], ["cape", true], ["ears", false], ["race", false], ["outfit", false], ["eyes", false], ["mark", false],
-	["race_accent", false], ["neck", false], ["face", false], ["beard", false], ["hair", false], ["horns", false], ["hat", false]]
+const LAYER_ORDER: Array[Array] = [["tail", true], ["wings", true], ["cape", true], ["ears", false], ["outfit", false], ["eyes", false], ["mark", false],
+	["neck", false], ["face", false], ["beard", false], ["hair", false], ["horns", false], ["hat", false]]
 
 const SHADER := """
 shader_type canvas_item;
-uniform vec3 source[14];
-uniform vec3 target[14];
+uniform vec3 source[17];
+uniform vec3 target[17];
 // Below this line (in the sprite's own pixels) the body is under water.
 uniform float water_line = 9999.0;
 varying float local_y;
@@ -284,7 +286,7 @@ void fragment() {
 	}
 	vec4 pixel = texture(TEXTURE, UV);
 	vec3 result = pixel.rgb;
-	for (int i = 0; i < 14; i++) {
+	for (int i = 0; i < 17; i++) {
 		if (distance(pixel.rgb, source[i]) < 0.02) {
 			result = target[i];
 		}
@@ -457,7 +459,6 @@ static func race_mods(appearance: Dictionary) -> Dictionary:
 ## nothing to show is left out.
 static func layers(appearance: Dictionary) -> Dictionary:
 	var worn := resolved(appearance)
-	var skin := Color(SKIN_TONES[worn["skin"]][0])
 	var result := {}
 	for feature in FEATURES:
 		var slot: String = feature[0]
@@ -486,13 +487,8 @@ static func layers(appearance: Dictionary) -> Dictionary:
 	# The wings of flight, won in the Trial of Panic, over any the race has.
 	if appearance.get("flight_wings", false):
 		result["wings"] = {"sheet": "wings_3", "tint": Color.WHITE}
-	# Each race's own details: one layer in the skin's colours, one that
-	# keeps its own (tusks, embers, moss, fin glints...).
-	var race: String = str(worn.get("race", "human"))
-	if ResourceLoader.exists("res://assets/sprites/looks/race_%s.png" % race):
-		result["race"] = {"sheet": "race_" + race, "tint": skin, "ramp": (SKIN_TONES[worn["skin"]] as Array).slice(0, 3)}
-	if ResourceLoader.exists("res://assets/sprites/looks/race_%s_accent.png" % race):
-		result["race_accent"] = {"sheet": "race_%s_accent" % race, "tint": Color.WHITE}
+	# Each race's own shape (tusks, snouts, hooves, gills...) is drawn into
+	# its body sheet (BodyFit.body_path), not laid over it.
 	return result
 
 
@@ -519,20 +515,28 @@ static func make_material(appearance: Dictionary) -> ShaderMaterial:
 	return material
 
 
-static func update_material(material: ShaderMaterial, appearance: Dictionary) -> void:
+## What each of the body sheet's SOURCE colours becomes for this look: the
+## skin, hair, clothes and trouser tones, then the outlines, each a darker
+## shade of the tone it edges (so no outline is ever black).
+static func swap_targets(appearance: Dictionary) -> Array[Color]:
 	var worn := resolved(appearance)
+	var out: Array[Color] = []
+	for list: Array in [SKIN_TONES[worn["skin"]], HAIR[worn["hair"]], CLOTHES[worn["clothes"]], TROUSERS[worn["trousers"]]]:
+		for hex: String in list:
+			out.append(Color(hex))
+	var darkest: Array[String] = [SKIN_TONES[worn["skin"]][2], CLOTHES[worn["clothes"]][2], TROUSERS[worn["trousers"]][2]]
+	for index in darkest.size():
+		out.append(Color(darkest[index]).darkened(OUTLINE_DARKEN[index]))
+	return out
+
+
+static func update_material(material: ShaderMaterial, appearance: Dictionary) -> void:
 	var sources := PackedVector3Array()
 	for hex in SOURCE:
 		sources.append(_color(hex))
 	var targets := PackedVector3Array()
-	for hex: String in SKIN_TONES[worn["skin"]]:
-		targets.append(_color(hex))
-	for hex: String in HAIR[worn["hair"]]:
-		targets.append(_color(hex))
-	for hex: String in CLOTHES[worn["clothes"]]:
-		targets.append(_color(hex))
-	for hex: String in TROUSERS[worn["trousers"]]:
-		targets.append(_color(hex))
+	for colour in swap_targets(appearance):
+		targets.append(Vector3(colour.r, colour.g, colour.b))
 	material.set_shader_parameter("source", sources)
 	material.set_shader_parameter("target", targets)
 
