@@ -377,3 +377,62 @@ def lumps(icon, centres, r, cols, base=None, squash=1.0, tilt=0.03, cx0=16):
                 pix[(x, y)] = cols[0] if v > 0.6 else cols[1] if v > -0.1 else cols[2] if v > -0.6 else cols[3]
     part(icon, set(pix), base or cols[2], pix)
     return pix
+
+
+# ------------------------------------------------------------------ leaves
+
+LEAFG = ("c0ec80", "7cc04a", "4a9030", "2c5c22")
+DEEPG = ("a0d868", "5ea838", "3a7a28", "22501c")
+
+
+def leaf(icon, a, b, w, cols=LEAFG, bend=0.0, vein=True, root=None, tip=None,
+          peak=0.42, blunt=False):
+    """A pointed leaf or petal from a (stem end) to b (tip), w its half
+    width at the widest, bent sideways by `bend` pixels. The half facing
+    the light is cols[1] with a cols[0] rim, the other half cols[2] with a
+    cols[3] rim; a pale midrib down the middle. `root` and `tip` recolour
+    the first and last stretch (petal throats, frosted or flaming tips)."""
+    (x0, y0), (x1, y1) = a, b
+    mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+    L = math.hypot(x1 - x0, y1 - y0) or 1
+    nx, ny = -(y1 - y0) / L, (x1 - x0) / L
+    pts = bezier(a, (mx + nx * bend, my + ny * bend), b, 48)
+    pix = {}
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    for y in range(max(0, int(min(ys) - w - 2)), min(32, int(max(ys) + w + 3))):
+        for x in range(max(0, int(min(xs) - w - 2)), min(32, int(max(xs) + w + 3))):
+            px, py = x + 0.5, y + 0.5
+            i = min(range(len(pts)), key=lambda k: (px - pts[k][0]) ** 2 + (py - pts[k][1]) ** 2)
+            t = i / (len(pts) - 1)
+            j = min(i + 1, len(pts) - 1)
+            k0 = max(i - 1, 0)
+            tx, ty = pts[j][0] - pts[k0][0], pts[j][1] - pts[k0][1]
+            tl = math.hypot(tx, ty) or 1
+            tx, ty = tx / tl, ty / tl
+            d = (px - pts[i][0]) * -ty + (py - pts[i][1]) * tx
+            along = (px - pts[i][0]) * tx + (py - pts[i][1]) * ty
+            if (i == len(pts) - 1 and along > 0.2) or (i == 0 and along < -0.2):
+                continue
+            if blunt:
+                prof = (t / peak) ** 0.6 if t < peak else 1.0
+            else:
+                prof = (t / peak) ** 0.6 if t < peak else ((1 - t) / (1 - peak)) ** 0.75
+            wt = w * prof
+            if abs(d) > wt + 0.3:
+                continue
+            facing = -ty * -0.62 + tx * -0.78  # normal (positive d side) toward the light
+            lit_side = (d * facing) > 0 or (abs(facing) < 0.15 and d < 0)
+            rim = abs(d) > wt - 0.9 and wt >= 2.0
+            if vein and abs(d) < 0.55 and 0.06 < t < 0.88:
+                c = cols[0] if lit_side or facing == 0 else cols[1]
+            elif lit_side:
+                c = cols[0] if rim and wt >= 2.2 else cols[1]
+            else:
+                c = cols[3] if rim else cols[2]
+            if root and t < 0.22:
+                c = root if lit_side or not rim else c
+            if tip and t > 0.76:
+                c = tip[0] if lit_side else tip[1]
+            pix[(x, y)] = c
+    return part(icon, set(pix), cols[2], pix)
