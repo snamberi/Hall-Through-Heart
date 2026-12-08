@@ -10,6 +10,9 @@ with these routines.
     status        16 x 16, 8 frames of one particle's life + a badge, rows
                   burn, poison, bleed, chill
     status ground 48 x 20, 8 frames, rows chill crust, poison pool
+    portal        32 x 40, 8 frames, the swirl in a portal stone
+    gate          64 x 120, 8 frames, rows E, D, C, B, A, S, red, chapel
+    aura          64 x 72, 8 frames, rows dark (round the body), dread
 
 Preview:  python3 tools/fx_own.py OUT.png [zoom]
 """
@@ -102,6 +105,12 @@ def shade_drop(c, pix, cx, cy, r, pal, outline=True):
     fill(c, pix, tone)
     if outline:
         ring_outline(c, pix, pal[4] if len(pal) > 4 else pal[3])
+
+
+def fade(col, a):
+    """A fading pixel is either solid or clearly see-through, never a
+    near-solid blend that makes a new colour where it overlaps."""
+    return alpha(col, 255) if a >= 200 else alpha(col, min(a, 170))
 
 
 def recolour(img, table):
@@ -523,6 +532,211 @@ def poison_pool(k):
     return c.img
 
 
+# ----------------------------------------------------- portals and gates
+
+def mix(a, b, t):
+    return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(3))
+
+
+def ramp(hexcode):
+    """Five tones from one colour: two lighter, the colour, two darker
+    leaning violet (shadows cool, never black)."""
+    base = C(hexcode)[:3]
+    return [mix(base, (255, 255, 255), 0.72), mix(base, (255, 255, 255), 0.38), base,
+            mix(base, (40, 16, 60), 0.5), mix(base, (16, 6, 26), 0.78)]
+
+
+def swirl(nx, ny, k, arms=3, twist=2.4):
+    """Where a point falls in a turning spiral, 0..1 across one arm; the
+    arms wind one step inward each loop of the animation."""
+    r = math.hypot(nx, ny)
+    a = math.atan2(ny, nx)
+    return (a / math.tau * arms + r * twist - k / FRAMES) % 1.0, r
+
+
+PORTAL = [C("ffffff"), C("e8c8ff"), C("c08af0"), C("8a50d0"), C("4a2a88"), C("2a1458")]
+
+
+def portal(k):
+    """The swirl in a portal stone: three arms of light winding in to a
+    bright eye inside an upright oval, its rim lit, motes drawn in."""
+    c = Canvas(32, 40)
+    cx, cy, rx, ry = 16, 20, 11, 16
+    shape = oval(cx, cy, rx, ry)
+    for (x, y) in shape:
+        nx, ny = (x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry
+        v, r = swirl(nx, ny, k)
+        if r < 0.14:
+            col = PORTAL[0]
+        elif r < 0.24:
+            col = PORTAL[1]
+        elif r > 0.86:
+            col = PORTAL[2] if nx + ny < -0.2 else PORTAL[3]
+        elif v < 0.12:
+            col = PORTAL[1]
+        elif v < 0.4:
+            col = PORTAL[2]
+        elif v < 0.62:
+            col = PORTAL[3]
+        else:
+            col = PORTAL[4]
+        c.put(x, y, col)
+    ring_outline(c, shape, PORTAL[5])
+    for i in range(4):
+        f = ((k / FRAMES) + i / 4) % 1.0
+        a = i * 1.6 - f * 2.4
+        r = 0.8 * (1 - f) + 0.2
+        c.put(round(cx + math.cos(a) * r * rx), round(cy + math.sin(a) * r * ry), alpha(PORTAL[0], int(140 + 115 * f)))
+    return c.img
+
+
+GATE_RIMS = [
+    ("a8a8b0", "a8a8b0"), ("7ad07a", "7ad07a"), ("6aa8f0", "6aa8f0"), ("b07af0", "b07af0"),
+    ("f0a050", "f0a050"), ("f05a4a", "f05a4a"), ("a8a8b0", "e0303a"), ("e8bc4a", "c83a48"),
+]
+
+
+def gate(k, inner_hex, rim_hex, snow=False):
+    """A gate: a tall torn rift in the air on a scorched patch. Its ragged
+    rim, lit on the left, ripples; arms of the rank's colour turn in its
+    dark heart round a pale eye; sparks (in a red gate, snow) drift up."""
+    c = Canvas(64, 120)
+    inner, rim = ramp(inner_hex), ramp(rim_hex)
+    cx, top, height, wide = 32, 8, 100, 21
+    t = k / FRAMES * math.tau
+    # Scorched ground at its foot, lit in the rank's colour near the rift.
+    for (x, y) in oval(cx, 111, 29, 6):
+        d = ((x + 0.5 - cx) / 29) ** 2 + ((y + 0.5 - 111) / 6) ** 2
+        c.put(x, y, (14, 8, 18, int(130 * (1.15 - d))))
+    for (x, y) in edge_of(oval(cx, 110, 20, 4)):
+        if y >= 109:
+            c.put(x, y, alpha(rim[1], 110))
+    rnd = random.Random(3)
+    jag = [rnd.choice((0, 0, 1, 1, 2, -1)) for _ in range(height)]
+    body = {}
+    for row in range(height):
+        y = top + row
+        sh = row / (height - 1)
+        half = wide * math.sin(math.pi * sh) ** 0.8 + (jag[row] if 4 < row < height - 4 else 0)
+        wob = round(math.sin(t + row * 0.3) * 1.2)
+        if half < 1.0:
+            continue
+        for x in range(round(cx - half + wob), round(cx + half + wob)):
+            body[(x, y)] = (x + 0.5 - cx - wob) / wide, (sh - 0.5) * 2
+    shape = set(body)
+    outer = edge_of(shape)
+    second = edge_of(shape - outer)
+    for (x, y), (nx, ny) in body.items():
+        if (x, y) in outer:
+            col = rim[3]
+        elif (x, y) in second:
+            col = rim[0] if nx < -0.2 and (y + k) % 7 else rim[1] if nx < 0.2 else rim[2]
+        else:
+            v, r = swirl(nx, ny * 1.15, k, arms=3, twist=2.0)
+            night = mix(inner[4], (8, 5, 14), 0.6)
+            if r < 0.07:
+                col = (246, 242, 255)
+            elif r < 0.13:
+                col = inner[0]
+            elif r > 0.84:
+                col = inner[3] if v < 0.5 else inner[4]
+            elif v < 0.06:
+                col = inner[1]
+            elif v < 0.2:
+                col = inner[2]
+            elif v < 0.3:
+                col = inner[3]
+            elif v < 0.42:
+                col = inner[4]
+            else:
+                col = night
+        c.put(x, y, col + (255,))
+    # The rim thickens where a ripple runs down it.
+    for (x, y) in outer:
+        row = y - top
+        if math.sin(t * 2 - row * 0.25) > 0.6:
+            for dx in (-1, 1):
+                if (x + dx, y) not in shape:
+                    c.put(x + dx, y, rim[2] + (255,))
+    ring_outline(c, {p for p in ((x, y) for y in range(120) for x in range(64)) if c.get(*p)[3] == 255 and p[1] < 104}, rim[4] + (255,))
+    for i in range(12):
+        phase = (k / FRAMES * 0.5 + i / 12) % 1.0
+        x = round(cx + math.sin(i * 3.1) * 26)
+        y = round(top + height - phase * (height + 6))
+        if y < 2:
+            continue
+        a = int(240 * (1 - phase))
+        if c.get(x, y)[3] > 0:
+            continue
+        if snow:
+            c.put(x, y, fade((246, 242, 255), a))
+            if i % 3 == 0:
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    if c.get(x + dx, y + dy)[3] == 0:
+                        c.put(x + dx, y + dy, fade(inner[0], a * 2 // 3))
+        elif i % 3 == 0:
+            sparkle(c, x, y, fade(rim[0], a), fade(rim[1], a), big=False)
+        else:
+            c.put(x, y, fade(rim[0], a))
+    return c.img
+
+
+# ------------------------------------------------------------ body auras
+
+def aura_dark(k):
+    """Dark magic wrapped round the body: the violet shadow flame of the
+    dark hand, big, licking up behind it; a stain on the ground; licks of
+    shadow torn off the top and rising."""
+    c = Canvas(64, 72)
+    stain = oval(32, 65.5, 18, 3.6)
+    fill(c, stain, lambda x, y: alpha(DARK[4], 170) if ((x + 0.5 - 32) / 18) ** 2 + ((y + 0.5 - 65.5) / 3.6) ** 2 < 0.6 else alpha(DARK[3], 130))
+    fr = gfire.frame_image(36, 44, k, FRAMES, [(-0.33, 0.62, 0.3), (-0.17, 0.9, 0.34), (0.0, 0.72, 0.3), (0.17, 0.94, 0.34), (0.33, 0.66, 0.3)])
+    c.img.alpha_composite(recolour(fr, DARK_FIRE), (14, 66 - 44))
+    for i in range(3):
+        life = ((k / FRAMES) + i / 3) % 1.0
+        x = round(32 + (i - 1) * 10 + math.sin(life * 6) * 2)
+        y = round(26 - life * 20)
+        piece = gfire.BIG_LICK if life < 0.5 else gfire.SMALL_LICK
+        a = int(255 * (1 - life * 0.7))
+        for (dx, dy), col in piece.items():
+            c.put(x + dx, y + dy, fade(DARK_FIRE[col], a))
+    return c.img
+
+
+DREAD = [C("f0a0c8"), C("c04080"), C("7a1c52"), C("3a0a2a"), C("180410")]
+
+
+def aura_dread(k):
+    """The released dread: a stain of red-black pressure on the ground round
+    the feet with a ripple running out through it, and clots of shadow torn
+    up off it, lit on top."""
+    c = Canvas(64, 72)
+    cx, cy, rx, ry = 32, 65, 27, 5.5
+    stain = oval(cx, cy, rx, ry)
+    for (x, y) in stain:
+        d = math.hypot((x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry)
+        c.put(x, y, alpha(DREAD[3], 160) if d < 0.65 else alpha(DREAD[4], 120))
+    fill(c, edge_of(stain), alpha(DREAD[2], 190))
+    grow = k / FRAMES
+    if grow > 0.12:
+        fill(c, edge_of(oval(cx, cy, rx * grow, ry * grow)), alpha(DREAD[1], int(220 * (1.1 - grow))))
+    for i in range(12):
+        life = ((k / FRAMES) + i / 12) % 1.0
+        side = -1 if i % 2 else 1
+        x = round(cx + side * (6 + (i * 5) % 13) + math.sin(life * 5 + i) * 1.5)
+        y = round(62 - life * 52)
+        size = 3 if life < 0.4 and i % 3 else 2 if life < 0.75 else 1
+        a = int(255 * (1 - life) ** 0.6)
+        clot = {(x + dx, y + dy) for dx in range(size) for dy in range(size)}
+        if size == 3:
+            clot -= {(x, y), (x + 2, y + 2)}
+        fill(c, clot, lambda px, py: fade(DREAD[0] if py == y and size > 2 else DREAD[1] if px < x + size - 1 else DREAD[2], a))
+        if size > 1:
+            for (ox, oy) in {(px + dx, py + dy) for (px, py) in clot for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))} - clot:
+                c.put(ox, oy, fade(DREAD[2], a))
+    return c.img
+
+
 if __name__ == "__main__":
     from PIL import Image
     out = sys.argv[1] if len(sys.argv) > 1 else "fx_preview.png"
@@ -530,6 +744,9 @@ if __name__ == "__main__":
     rows = [[f(k) for k in range(FRAMES)] for f in HANDS]
     rows += [[f(k) for k in range(FRAMES)] + [badge(n)] for f, n in ((burn_life, "burn"), (poison_life, "poison"), (bleed_life, "bleed"), (chill_life, "chill"))]
     rows += [[chill_crust(k) for k in range(FRAMES)], [poison_pool(k) for k in range(FRAMES)]]
+    if "--group3" in sys.argv:
+        rows = [[portal(k) for k in range(FRAMES)]] + [[gate(k, a, b, snow=(i == 6)) for k in range(FRAMES)] for i, (a, b) in enumerate(GATE_RIMS[:2] + GATE_RIMS[6:])] + \
+            [[aura_dark(k) for k in range(FRAMES)], [aura_dread(k) for k in range(FRAMES)]]
     W = max(sum(i.width + 2 for i in r) for r in rows)
     H = sum(max(i.height for i in r) + 2 for r in rows)
     img = Image.new("RGBA", (W, H), (58, 70, 58, 255))

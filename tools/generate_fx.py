@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Effects as frame animations with shapes, each drawn anew in every frame
-by its own routine (no circles laid over the world). The hand glows and
-status marks are drawn by hand in tools/fx_own.py; this file keeps the
-canvas, the palettes, the portal, gates, auras and ego marks, and writes
-every sheet.
+by its own routine (no circles laid over the world). The hand glows,
+status marks, portal, gates and auras are drawn by hand in
+tools/fx_own.py; this file keeps the canvas, the palettes and the ego
+marks, and writes every sheet.
 
 Writes, in assets/effects:
     hands.png        24 x 24, 8 frames; rows fire, frost, lightning, light,
@@ -124,173 +124,6 @@ VENOM = [C("e8ffb0"), C("a8f070"), C("68c840"), C("3a8a28"), C("1e4a18")]
 BLOOD = [C("ff8a8a"), C("e03a3a"), C("a81e26"), C("6a0e18"), C("3a0610")]
 
 
-# --------------------------------------------------------------- portals
-def portal(k):
-    """The swirl in a portal stone: three arms of light winding in to a
-    bright eye, motes drawn into it, all in an upright oval."""
-    c = Canvas(32, 40)
-    cx, cy = 16, 20
-    pal = [C("ffffff"), C("e8c8ff"), C("c08af0"), C("8a50d0"), C("4a2a88")]
-    for y in range(40):
-        for x in range(32):
-            d = ((x - cx) / 11) ** 2 + ((y - cy) / 16) ** 2
-            if d <= 1.0:
-                c.put(x, y, alpha(pal[4], int(110 + 80 * (1 - d))))
-    turn = k / FRAMES * math.tau / 3
-    for arm in range(3):
-        for s in range(40):
-            f = s / 40
-            a = turn + arm * math.tau / 3 + f * 4.2
-            r = 1.5 + f * 9.5
-            x = cx + math.cos(a) * r
-            y = cy + math.sin(a) * r * 1.45
-            col = pal[1] if f < 0.3 else pal[2] if f < 0.7 else pal[3]
-            c.put(x, y, col)
-    c.blob(cx, cy, 2, 2.5, pal[0])
-    for i in range(6):
-        f = ((k / FRAMES) + i / 6) % 1.0
-        a = i * 1.1 - f * 2
-        r = 13 * (1 - f) + 2
-        c.put(cx + math.cos(a) * r, cy + math.sin(a) * r * 1.4, alpha(pal[0], int(255 * f)))
-    return c.img
-
-
-GATE_RIMS = [
-    ("a8a8b0", "a8a8b0"), ("7ad07a", "7ad07a"), ("6aa8f0", "6aa8f0"), ("b07af0", "b07af0"),
-    ("f0a050", "f0a050"), ("f05a4a", "f05a4a"), ("a8a8b0", "e0303a"), ("e8bc4a", "c83a48"),
-]
-
-
-def gate(k, inner_hex, rim_hex, snow=False):
-    """A gate: a tall tear in the air on a scorched patch, its rim torn and
-    rippling, bands of the rank's colour turning in its dark heart, sparks
-    (or, in a red gate, snow) drifting off it."""
-    c = Canvas(64, 120)
-    inner, rim = C(inner_hex), C(rim_hex)
-    rim_light = tuple(min(255, v + 70) for v in rim[:3]) + (255,)
-    rim_dark = tuple(int(v * 0.55) for v in rim[:3]) + (255,)
-    cx, top, height = 32, 8, 100
-    # Scorched ground at its foot.
-    for y in range(104, 118):
-        for x in range(64):
-            d = ((x - cx) / 30) ** 2 + ((y - 111) / 6) ** 2
-            if d <= 1.0:
-                c.put(x, y, (12, 8, 14, int(110 * (1.2 - d))))
-    t = k / FRAMES * math.tau
-    for row in range(height):
-        y = top + row
-        share = row / height
-        half = 21 * math.sqrt(max(1 - ((share - 0.5) * 2) ** 2, 0))
-        wob = round(math.sin(t + row * 0.35) * 1.5)
-        left, right = round(cx - half + wob), round(cx + half + wob)
-        if right - left < 2:
-            continue
-        for x in range(left, right):
-            # The heart: near black, lit toward the rim, with arms of the
-            # rank's colour winding in to a pale eye.
-            nx = (x - cx - wob) / 21.0
-            ny = (share - 0.5) * 2
-            r = math.sqrt(nx * nx + ny * ny)
-            ang = math.atan2(ny, nx)
-            arm = math.sin(ang * 2 + r * 9 - t)
-            base = (8, 5, 14)
-            glow = max(0.0, r - 0.55) * 0.9
-            col = tuple(int(base[i] + (inner[i] - base[i]) * glow) for i in range(3)) + (250,)
-            c.put(x, y, col)
-            if arm > 0.82 and r > 0.12:
-                c.put(x, y, alpha(inner, int(70 + 110 * r)))
-            elif arm > 0.6 and r > 0.2 and (x + row) % 2:
-                c.put(x, y, alpha(inner, int(40 + 50 * r)))
-            if r < 0.1:
-                c.put(x, y, (240, 236, 255, 200))
-            elif r < 0.18:
-                c.put(x, y, alpha(inner, 160))
-        # The torn rim: thicker in a ripple that runs down it.
-        thick = 2 + (math.sin(t * 2 - row * 0.25) > 0.6)
-        for e in range(thick):
-            c.put(left - 2 + e, y, rim if e else rim_dark)
-            c.put(right + 1 - e, y, rim if e else rim_dark)
-        c.put(left - 1, y, rim_light if row % 5 else rim)
-        if (row + k * 3) % 11 == 0:
-            c.put(left - 3, y, alpha(rim_light, 180))
-            c.put(right + 2, y + 2, alpha(rim_light, 180))
-    rnd = random.Random(5)
-    for i in range(12):
-        phase = (k / FRAMES * 0.5 + i / 12) % 1.0
-        x = cx + math.sin(i * 3.1) * 26
-        y = top + height - phase * (height + 10)
-        col = (240, 244, 255, int(220 * (1 - phase))) if snow else alpha(rim_light, int(230 * (1 - phase)))
-        c.put(x, y, col)
-        if i % 3 == 0:
-            c.put(x + 1, y, col)
-            if snow:
-                c.put(x, y + 1, col)
-    return c.img
-
-
-# ------------------------------------------------------------ body auras
-def aura_dark(k):
-    """Dark magic wrapped round the body: tongues of shadow, thick at the
-    root and lit violet on their edges, rising up its sides, curling and
-    tearing off at the top; a stain on the ground under it."""
-    c = Canvas(64, 72)
-    for y in range(60, 71):
-        for x in range(64):
-            d = ((x - 32) / 18) ** 2 + ((y - 65) / 4) ** 2
-            if d <= 1:
-                c.put(x, y, alpha(DARK[4], 150 if d < 0.6 else 90))
-    for i in range(6):
-        phase = (k / FRAMES + i / 6) % 1.0
-        x0 = 32 + (i - 2.5) * 6
-        tall = 22 + (i % 3) * 7 + round(math.sin(phase * math.tau) * 3)
-        for s in range(tall):
-            f = s / tall
-            y = 66 - s
-            x = x0 + math.sin(f * 4 + phase * math.tau + i) * (1 + f * 3)
-            w = 3 if f < 0.35 else 2 if f < 0.75 else 1
-            for e in range(w):
-                col = DARK[3] if e < w - 1 else DARK[2]
-                c.put(x + e - w // 2, y, alpha(col, 235 if f < 0.7 else 170))
-            if f > 0.4 and s % 3 == 0:
-                c.put(x + w - w // 2, y, DARK[1])
-    # Torn-off wisps above.
-    for i in range(3):
-        phase = (k / FRAMES + i / 3) % 1.0
-        x = 32 + (i - 1) * 10 + math.sin(phase * 6) * 2
-        y = 36 - phase * 26
-        a = int(240 * (1 - phase))
-        c.put(x, y, alpha(DARK[1], a)); c.put(x + 1, y, alpha(DARK[2], a))
-        c.put(x, y + 1, alpha(DARK[2], a)); c.put(x + 1, y + 1, alpha(DARK[3], a))
-    return c.img
-
-
-def aura_dread(k):
-    """The released dread: a stain of red-black pressure on the ground round
-    the feet with a ripple running out through it, and clots of shadow
-    torn up off you."""
-    c = Canvas(64, 72)
-    pal = [C("f0a0c8"), C("c04080"), C("7a1c52"), C("3a0a2a"), C("180410")]
-    for y in range(56, 72):
-        for x in range(64):
-            d = math.sqrt(((x - 32) / 28) ** 2 + ((y - 65) / 6.5) ** 2)
-            if d <= 1:
-                ripple = abs(d - k / FRAMES) < 0.08
-                c.put(x, y, alpha(pal[2], 170) if ripple else alpha(pal[3] if d < 0.7 else pal[4], 150 if d < 0.7 else 100))
-    for i in range(12):
-        phase = (k / FRAMES + i / 12) % 1.0
-        x = 32 + math.sin(i * 2.3) * (8 + i % 4 * 3)
-        y = 64 - phase * 56
-        col = pal[1] if phase < 0.45 else pal[2]
-        a = int(250 * (1 - phase) ** 0.7)
-        size = 2 if i % 3 else 3
-        for dy in range(size):
-            for dx in range(2):
-                c.put(x + dx, y + dy, alpha(col if dy == 0 else pal[3], a))
-        if i % 3 == 0:
-            c.put(x, y - 1, alpha(pal[0], a))
-    return c.img
-
-
 # --------------------------------------------------------------- ego
 EGO_TIERS = [
     [C("fff0ff"), C("d0b0ff"), C("9e6aff"), C("5a30a8")],   # Proud
@@ -360,8 +193,10 @@ def ego_ring(tier, k):
 
 
 def main():
-    # The hands and status marks are drawn by hand in tools/fx_own.py.
-    from fx_own import HANDS, burn_life, poison_life, bleed_life, chill_life, badge, chill_crust, poison_pool
+    # The hands, status marks, portal, gates and auras are drawn by hand in
+    # tools/fx_own.py.
+    from fx_own import (HANDS, burn_life, poison_life, bleed_life, chill_life, badge, chill_crust, poison_pool,
+                        portal, gate, GATE_RIMS, aura_dark, aura_dread)
     os.makedirs(ROOT, exist_ok=True)
     rows = [[fn(k) for k in range(FRAMES)] for fn in HANDS]
     sheet(rows, 24, 24).save(os.path.join(ROOT, "hands.png"))
