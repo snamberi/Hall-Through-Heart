@@ -2,8 +2,8 @@
 """Effects as frame animations with shapes, each drawn anew in every frame
 by its own routine (no circles laid over the world). The hand glows,
 status marks, portal, gates and auras are drawn by hand in
-tools/fx_own.py; this file keeps the canvas, the palettes and the ego
-marks, and writes every sheet.
+tools/fx_own.py, and so is the ego aura; this file keeps the canvas and
+the palettes, and writes every sheet.
 
 Writes, in assets/effects:
     hands.png        24 x 24, 8 frames; rows fire, frost, lightning, light,
@@ -15,9 +15,8 @@ Writes, in assets/effects:
     gate.png         64 x 120, 8 frames; rows E, D, C, B, A, S, red, chapel
     aura.png         64 x 72, 8 frames; rows dark (dark magic round the
                      body), dread (the released dread aura)
-    ego_crown.png    32 x 32, 8 frames; rows Proud, Vain, Arrogant,
-                     Insufferable
-    ego_ring.png     96 x 40, 8 frames; the same four rows
+    ego_aura.png     80 x 96, 8 frames; rows Proud, Vain, Arrogant,
+                     Insufferable (the flame of pride behind the body)
 
 Run from the repository root:  python3 tools/generate_fx.py
 """
@@ -124,79 +123,11 @@ VENOM = [C("e8ffb0"), C("a8f070"), C("68c840"), C("3a8a28"), C("1e4a18")]
 BLOOD = [C("ff8a8a"), C("e03a3a"), C("a81e26"), C("6a0e18"), C("3a0610")]
 
 
-# --------------------------------------------------------------- ego
-EGO_TIERS = [
-    [C("fff0ff"), C("d0b0ff"), C("9e6aff"), C("5a30a8")],   # Proud
-    [C("fff0ff"), C("f0b0f0"), C("d060d8"), C("7a2a88")],   # Vain
-    [C("fff0f0"), C("ffb0c0"), C("f05a88"), C("8a2048")],   # Arrogant
-    [C("fff4e0"), C("ffb0a0"), C("ff4a48"), C("8a1418")],   # Insufferable
-]
-
-
-def ego_crown(tier, k):
-    """A crown of flame over the head: a gold band with three gems, tongues
-    of pride rising off it, more and taller by tier."""
-    c = Canvas(32, 32)
-    pal = EGO_TIERS[tier]
-    tongues = [3, 5, 5, 7][tier]
-    tall = [6, 8, 10, 13][tier]
-    t = k / FRAMES * math.tau
-    band_y = 26
-    spread = 3
-    for i in range(tongues):
-        x = 16 + round((i - (tongues - 1) / 2) * spread)
-        middle = 1 - abs(i - (tongues - 1) / 2) / max((tongues - 1) / 2, 1)
-        h = round(tall * (0.55 + 0.45 * middle) * (0.85 + 0.25 * math.sin(t + i * 1.7)))
-        lean = round(math.sin(t + i) * (1 + tier * 0.3))
-        for y in range(h):
-            s = y / max(h, 1)
-            half = (1 - s) * 1.1
-            xc = x + lean * s
-            for xx in range(int(xc - half), int(xc + half) + 1):
-                c.put(xx, band_y - 1 - y, pal[1] if abs(xx - xc) < half * 0.5 and s < 0.6 else pal[2])
-    half = (tongues * spread) // 2 + 1
-    for x in range(16 - half, 16 + half + 1):
-        c.put(x, band_y, C("f8e088"))
-        c.put(x, band_y + 1, C("c89a40"))
-    for gx in (16 - half // 2 - 1, 16, 16 + half // 2 + 1):
-        c.put(gx, band_y + 1, pal[2] if (k + gx) % 4 else pal[0])
-    c.outline(pal[3][:3])
-    return c.img
-
-
-def ego_ring(tier, k):
-    """The ring of pride on the ground: runes set round an oval that beats
-    like a heart, a thin bright line joining them on the beat."""
-    c = Canvas(96, 40)
-    pal = EGO_TIERS[tier]
-    beat = [1.0, 0.55, 0.2, 0.05, 0.6, 0.15, 0.0, 0.0][k]
-    rx = 22 + tier * 6 + round(beat * 2)
-    ry = rx * 0.42
-    if beat > 0.1:
-        steps = int(rx * 6)
-        for s_ in range(steps):
-            a = math.tau * s_ / steps
-            c.put(48 + math.cos(a) * rx, 20 + math.sin(a) * ry, alpha(pal[2], int(150 * beat)))
-    count = 12 + tier * 4
-    for i in range(count):
-        a = math.tau * i / count + k / FRAMES * 0.6
-        x, y = round(48 + math.cos(a) * rx), round(20 + math.sin(a) * ry)
-        lit = 0.6 + 0.4 * beat
-        if i % 3 == 0:
-            # A rune: an upright stroke with a bar and a foot.
-            for dx, dy in ((0, -2), (0, -1), (0, 0), (0, 1), (-1, -1), (1, -1), (1, 1)):
-                c.put(x + dx, y + dy, alpha(pal[1] if dy < 0 else pal[2], int(255 * lit)))
-        else:
-            c.put(x, y, alpha(pal[1], int(230 * lit)))
-            c.put(x + 1, y, alpha(pal[3], int(230 * lit)))
-    return c.img
-
-
 def main():
     # The hands, status marks, portal, gates and auras are drawn by hand in
     # tools/fx_own.py.
     from fx_own import (HANDS, burn_life, poison_life, bleed_life, chill_life, badge, chill_crust, poison_pool,
-                        portal, gate, GATE_RIMS, aura_dark, aura_dread)
+                        portal, gate, GATE_RIMS, aura_dark, aura_dread, ego_aura, EGO_W, EGO_H)
     os.makedirs(ROOT, exist_ok=True)
     rows = [[fn(k) for k in range(FRAMES)] for fn in HANDS]
     sheet(rows, 24, 24).save(os.path.join(ROOT, "hands.png"))
@@ -209,9 +140,8 @@ def main():
     rows = [[gate(k, a, b, snow=(i == 6)) for k in range(FRAMES)] for i, (a, b) in enumerate(GATE_RIMS)]
     sheet(rows, 64, 120).save(os.path.join(ROOT, "gate.png"))
     sheet([[aura_dark(k) for k in range(FRAMES)], [aura_dread(k) for k in range(FRAMES)]], 64, 72).save(os.path.join(ROOT, "aura.png"))
-    sheet([[ego_crown(t, k) for k in range(FRAMES)] for t in range(4)], 32, 32).save(os.path.join(ROOT, "ego_crown.png"))
-    sheet([[ego_ring(t, k) for k in range(FRAMES)] for t in range(4)], 96, 40).save(os.path.join(ROOT, "ego_ring.png"))
-    print("effects: hands, status, status_ground, portal, gate, aura, ego_crown, ego_ring")
+    sheet([[ego_aura(t, k) for k in range(FRAMES)] for t in range(4)], EGO_W, EGO_H).save(os.path.join(ROOT, "ego_aura.png"))
+    print("effects: hands, status, status_ground, portal, gate, aura, ego_aura")
 
 
 if __name__ == "__main__":

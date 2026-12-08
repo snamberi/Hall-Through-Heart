@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ceykbaajkiitx"
-path="res://.godot/imported/ego_crown.png-6bfcf626a58a2a8cfda2d9c2b4ef2fef.ctex"
+uid="uid://dsfass7s0ma9s"
+path="res://.godot/imported/ego_aura.png-20ead464896d248f50eed6a745ed5fed.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/effects/ego_crown.png"
-dest_files=["res://.godot/imported/ego_crown.png-6bfcf626a58a2a8cfda2d9c2b4ef2fef.ctex"]
+source_file="res://assets/effects/ego_aura.png"
+dest_files=["res://.godot/imported/ego_aura.png-20ead464896d248f50eed6a745ed5fed.ctex"]
 
 [params]
 

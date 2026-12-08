@@ -1,22 +1,20 @@
 class_name EgoAura
 extends Node2D
 ## Pride made visible, and impossible to miss. From Proud upward:
-##   - a crown of flame over the head that grows with each tier, from a
-##     small circlet of five tongues to a tall blazing spire of nine;
-##   - a ring of pride burned on the ground round the feet, its runes
-##     pulsing like a heartbeat, wider as ego swells;
+##   - a flame of pride burning up behind the body to a point over the
+##     head: torn night-blue spikes outside, red spikes stacked inside them,
+##     a red glow splashed on the ground at the feet with a ripple running
+##     out, embers thrown up; taller, wider and redder with each tier;
 ##   - sparks of it rising off the body, more and faster when Vain;
 ##   - at Insufferable, the air round the player wavers with heat lines.
-## The colour runs from cold violet (Proud) to angry red (Insufferable).
-## The crown and the ring are frame animations drawn by hand, one row per
-## tier (tools/generate_fx.py: ego_crown.png, ego_ring.png); the sparks and
-## heat lines are whole pixels drawn some 20 times a second. The ground
-## ring is set under the player; the crown and sparks over them.
+## The flame is a frame animation drawn by hand, one row per tier
+## (tools/fx_own.py ego_aura, assets/effects/ego_aura.png); the sparks and
+## heat lines are whole pixels drawn some 20 times a second. The flame is
+## set behind the player; the sparks over them.
 
 var _player: Player
 var _time := 0.0
-var _ring: FxSheet
-var _crown: FxSheet
+var _flame: FxSheet
 var _redraw_left := 0.0
 ## Sparks: [x, height, speed, life]
 var _sparks: Array = []
@@ -26,15 +24,12 @@ func setup(player: Player) -> void:
 	_player = player
 	z_index = 5
 	position = Vector2(0, -36)
-	_ring = FxSheet.make(FxSheet.EGO_RING, 4, 0, 8.0)
-	_ring.z_index = -1
-	_ring.z_as_relative = false
-	_ring.position = Vector2(0, 36)
-	add_child(_ring)
-	# The crown's band sits 10 pixels under the frame's middle.
-	_crown = FxSheet.make(FxSheet.EGO_CROWN, 4, 0, 10.0)
-	_crown.position = Vector2(0, -10)
-	add_child(_crown)
+	# Behind the body (5 - 6: one step under the player), the frame's
+	# ground row (88 of 96) at the player's feet, 36 pixels under here.
+	_flame = FxSheet.make(FxSheet.EGO_AURA, 4, 0, 10.0)
+	_flame.z_index = -6
+	_flame.position = Vector2(0, -4)
+	add_child(_flame)
 
 
 ## 0 below Proud, then 1 (Proud) to 4 (Insufferable).
@@ -53,7 +48,7 @@ func _heat() -> float:
 
 
 func _colour() -> Color:
-	return Color(0.62, 0.42, 1.0).lerp(Color(1.0, 0.28, 0.3), _heat())
+	return Color(0.84, 0.07, 0.17).lerp(Color(1.0, 0.19, 0.24), _heat())
 
 
 func _process(delta: float) -> void:
@@ -64,8 +59,7 @@ func _process(delta: float) -> void:
 	if not showing:
 		_sparks.clear()
 		return
-	_crown.set_row(tier - 1)
-	_ring.set_row(tier - 1)
+	_flame.set_row(tier - 1)
 	# Sparks rise off the body, more of them the prouder.
 	var rates: Array[float] = [0.0, 3.0, 7.0, 14.0, 24.0]
 	var rate: float = rates[tier] * GameSettings.particles
