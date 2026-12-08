@@ -28,6 +28,8 @@ var _clock := 0.0
 ## Movement the director holds the hero to: a direction, or ZERO.
 var walk := Vector2.ZERO
 var walk_speed := 0.55
+## While set, every monster that wanders in is sent away (quiet shots).
+var calm := false
 
 
 func _ready() -> void:
@@ -119,6 +121,8 @@ func _process(delta: float) -> void:
 	var menus: Node = main.get_node_or_null("Menus")
 	if menus and menus.has_method("is_open") and menus.is_open() and menus.has_method("close"):
 		menus.close()
+	if calm:
+		clear_enemies()
 	if walk != Vector2.ZERO:
 		var w := walk.normalized() * walk_speed
 		_press("move_right", maxf(w.x, 0.0))
@@ -454,7 +458,9 @@ func shot_bloodmoon() -> void:
 	cmd("time 23.5")
 	cmd("weather clear")
 	blood_moon(true)
-	goto("graveyard", Vector2(0, 70))
+	calm = true
+	# The amethyst graveyard scouted for seed 424242.
+	tp_cell(Vector2i(117, -326))
 	face(Vector2(0, -1))
 	cam_zoom = 2.0
 	await wait(WARMUP + 1.0)
