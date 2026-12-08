@@ -113,3 +113,21 @@ func test_armour_and_villagers_dress_by_kind(t: TestContext) -> void:
 		if dwarf["job"] != "child" and int(dwarf["look"].get("beard", 0)) > 0:
 			bearded += 1
 	t.check(bearded >= 20, "most dwarves are bearded (%d of 40)" % bearded)
+
+
+func test_each_race_grows_its_own_looks(t: TestContext) -> void:
+	for race: String in Appearance.RACES:
+		for key: String in ["hair_style", "beard", "mark"]:
+			var allowed := Appearance.styles(race, key)
+			t.check(not allowed.is_empty(), "%s has a %s" % [race, key])
+			var look := Appearance.for_race(race)
+			t.check(int(Appearance.resolved(look)[key]) in allowed, "%s is born with its own %s" % [race, key])
+	# A slime cannot wear a human's ponytail, nor a human a slime's goo.
+	var slime := Appearance.for_race("slime")
+	slime["hair_style"] = 3
+	t.check(int(Appearance.resolved(slime)["hair_style"]) in Appearance.styles("slime", "hair_style"), "a slime grows no ponytail")
+	var human := Appearance.for_race("human")
+	human["hair_style"] = 22
+	t.check(int(Appearance.resolved(human)["hair_style"]) != 22, "a human grows no goo crest")
+	t.check(Appearance.styles("elf", "beard") == [0], "elves grow no beards")
+	t.check(not Appearance.has_hair_colour("slime"), "a slime's goo is its own colour")

@@ -29,6 +29,7 @@ from PIL import Image, ImageDraw
 
 import generate_art as GA
 import people_races as RACES
+import people_looks as RACE_LOOKS
 
 ROOT = GA.ROOT
 FRAME = GA.FRAME
@@ -1626,6 +1627,11 @@ LOOK["mark_12"] = face([".U.", "UeU", ".U."], 14, 20)                           
 
 # What each race has of its own is drawn into its body (people_races.py).
 LOOK.update(HAIR)
+# What only some races wear (people_looks.py): crests, frills, moss and
+# crystals instead of hair, their own beards and face marks.
+for _drawn in (RACE_LOOKS.HAIR, RACE_LOOKS.BEARD, RACE_LOOKS.MARK):
+    for _name, _maps in _drawn.items():
+        LOOK[_name] = {"head": merged(*(layer_grid(rows, x0, y0) for rows, x0, y0 in _maps))}
 
 
 # --- worn on the body: anchored to the torso (x 16..27 at average build)
@@ -2383,7 +2389,48 @@ def layer_frame(spec, frame, height, build):
             lift, dx = frame["leg_" + side]
             pixels = leg(side, rows, lift, dx, trouser=spec.get("trouser"), boot=spec.get("boot"), parts=parts, view=view)
             layers.append({p: LAYER_LEGEND[ch] for p, ch in pixels.items()})
+    if spec.get("look"):
+        layers = look_outline(layers)
     return turned(to_image(layers, {}), frame)
+
+
+# A look's outline in the game: grey art round grey art takes this grey,
+# which the layer shader turns into the chosen colour's darkest tone
+# (PlayerAnimator.LAYER_SHADER); lines inside it take the dark grey.
+LOOK_LINE = "363b40"
+GREY_TONES = {GREY[k] for k in "MmdDx"}
+
+
+def _darker(hex6, by):
+    return "".join("%02x" % int(int(hex6[i:i + 2], 16) * by) for i in (0, 2, 4))
+
+
+def look_outline(layers):
+    """Every outline pixel of a look in a darker tone of what it edges,
+    never black: grey (tinted) art gets LOOK_LINE, coloured art its own
+    colour darkened. Lines with art on all four sides are softer."""
+    flat = {}
+    for layer in layers:
+        flat.update(layer)
+    out = {}
+    for (x, y), colour in flat.items():
+        if colour != OUTLINE:
+            out[(x, y)] = colour
+            continue
+        votes = {}
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                near = flat.get((x + dx, y + dy))
+                if (dx or dy) and near is not None and near != OUTLINE:
+                    votes[near] = votes.get(near, 0) + (1 if dx and dy else 2)
+        inner = all((x + dx, y + dy) in flat for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+        grey = sum(n for c, n in votes.items() if c in GREY_TONES)
+        if not votes or grey * 2 >= sum(votes.values()):
+            out[(x, y)] = GREY["D"] if inner else LOOK_LINE
+        else:
+            own = max((c for c in votes if c not in GREY_TONES), key=lambda c: votes[c])
+            out[(x, y)] = _darker(own, 0.72 if inner else 0.5)
+    return [out]
 
 
 def _trailed(pixels, trail, below):
@@ -2437,6 +2484,11 @@ def write_race_bodies():
             continue
         for height, build in combos:
             save(sheet(lambda frame: body_frame(frame, height, build, race)), "people", "%s_h%d_b%d.png" % (race, height, build))
+
+
+def write_looks():
+    for name, spec in LOOK.items():
+        write_layer(dict(spec, look=True), "looks", name)
 
 
 def write_layer(spec, folder, name):
@@ -2546,8 +2598,7 @@ def write_npcs():
 
 def main():
     write_body()
-    for name, spec in LOOK.items():
-        write_layer(spec, "looks", name)
+    write_looks()
     for name, spec in ARMOUR.items():
         write_layer(spec, "layers", name)
     for name, look in LEG_LOOKS.items():

@@ -207,7 +207,9 @@ void fragment() {
 	float spread = max(max(pixel.r, pixel.g), pixel.b) - min(min(pixel.r, pixel.g), pixel.b);
 	if (use_ramp > 0.5 && spread < 0.08 && outline < 0.5) {
 		float level = pixel.g;
-		vec3 tone = level > 0.88 ? tint.rgb : (level > 0.68 ? tint_mid.rgb : (level > 0.5 ? tint_dark.rgb : tint_dark.rgb * 0.78));
+		// Below 0.3 is a look's outline (generate_people.LOOK_LINE): the
+		// darkest tone darkened again, so it is never black.
+		vec3 tone = level > 0.88 ? tint.rgb : (level > 0.68 ? tint_mid.rgb : (level > 0.5 ? tint_dark.rgb : (level > 0.3 ? tint_dark.rgb * 0.78 : tint_dark.rgb * 0.5)));
 		body = tone * modulate.rgb + rarity_color.rgb * glow * 0.3;
 	}
 	vec3 edge = rarity_color.rgb;

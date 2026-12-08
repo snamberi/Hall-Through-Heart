@@ -72,11 +72,23 @@ const HAIR_STYLES: Array[Dictionary] = [
 	{"name": "Curtains", "sheet": "hair_12"}, {"name": "Bald", "sheet": ""},
 	{"name": "Buzz cut", "sheet": "hair_13"}, {"name": "Twin tails", "sheet": "hair_14"}, {"name": "Long braid", "sheet": "hair_15"}, {"name": "Cloud", "sheet": "hair_16"},
 	{"name": "Undercut", "sheet": "hair_17"}, {"name": "Messy bun", "sheet": "hair_18"}, {"name": "Slicked back", "sheet": "hair_19"}, {"name": "Shaggy", "sheet": "hair_20"},
+	# What only some races grow (see RACE_STYLES): a slime's goo in its own
+	# skin colour, the rest in the chosen hair colour.
+	{"name": "Goo crest", "sheet": "hair_22", "tint": "skin"}, {"name": "Bubbles", "sheet": "hair_23", "tint": "skin"},
+	{"name": "Drip locks", "sheet": "hair_24", "tint": "skin"}, {"name": "Grave wisps", "sheet": "hair_25"}, {"name": "Ghost flame", "sheet": "hair_26"},
+	{"name": "Frill", "sheet": "hair_27"}, {"name": "Spine crest", "sheet": "hair_28"}, {"name": "Moss cap", "sheet": "hair_29"},
+	{"name": "Crystals", "sheet": "hair_30"}, {"name": "Ruff mane", "sheet": "hair_31"}, {"name": "Seaweed locks", "sheet": "hair_32"},
+	{"name": "Fin crest", "sheet": "hair_33"}, {"name": "Flame hair", "sheet": "hair_34"}, {"name": "Petal locks", "sheet": "hair_35"},
+	{"name": "Widow's peak", "sheet": "hair_36"}, {"name": "War braids", "sheet": "hair_37"}, {"name": "Scalp lock", "sheet": "hair_38"},
+	{"name": "Crown spikes", "sheet": "hair_39"}, {"name": "Grass tuft", "sheet": "hair_40"},
 ]
 const BEARDS: Array[Dictionary] = [
 	{"name": "Clean shaven", "sheet": ""}, {"name": "Moustache", "sheet": "beard_1"}, {"name": "Goatee", "sheet": "beard_2"}, {"name": "Short beard", "sheet": "beard_3"},
 	{"name": "Long beard", "sheet": "beard_4"}, {"name": "Forked beard", "sheet": "beard_5"},
 	{"name": "Chin strap", "sheet": "beard_6"}, {"name": "Mutton chops", "sheet": "beard_7"}, {"name": "Braided beard", "sheet": "beard_8"},
+	{"name": "Great beard", "sheet": "beard_9"}, {"name": "Twin braids", "sheet": "beard_10"}, {"name": "Chin tuft", "sheet": "beard_11"},
+	{"name": "Cheek ruffs", "sheet": "beard_12"}, {"name": "Whiskers", "sheet": "beard_13"}, {"name": "Barbels", "sheet": "beard_14", "tint": "skin"},
+	{"name": "Rot beard", "sheet": "beard_15"}, {"name": "Curled moustache", "sheet": "beard_16"},
 ]
 const EARS: Array[Dictionary] = [
 	{"name": "Round", "sheet": ""}, {"name": "Pointed", "sheet": "ears_1"}, {"name": "Long", "sheet": "ears_2"}, {"name": "Beast", "sheet": "ears_3", "tint": "hair"},
@@ -98,6 +110,10 @@ const MARKS: Array[Dictionary] = [
 	{"name": "Fangs", "sheet": "mark_8"},
 	{"name": "Woad", "sheet": "mark_9", "color": Color.WHITE}, {"name": "Star", "sheet": "mark_10", "color": Color.WHITE},
 	{"name": "Gold paint", "sheet": "mark_11", "color": Color.WHITE}, {"name": "Third eye", "sheet": "mark_12", "color": Color.WHITE},
+	{"name": "Warts", "sheet": "mark_13", "tint": "skin"}, {"name": "Stitches", "sheet": "mark_14"}, {"name": "Glowing cracks", "sheet": "mark_15"},
+	{"name": "Runes", "sheet": "mark_16"}, {"name": "Stripes", "sheet": "mark_17", "tint": "skin"}, {"name": "Scales", "sheet": "mark_18", "tint": "skin"},
+	{"name": "Pollen", "sheet": "mark_19"}, {"name": "Blood drop", "sheet": "mark_20"}, {"name": "Ember lines", "sheet": "mark_21"},
+	{"name": "Glowing core", "sheet": "mark_22"}, {"name": "Tribal scars", "sheet": "mark_23", "tint": "skin"},
 ]
 ## Garments over the body, in the clothes colour (the plain tunic is the body's own).
 const OUTFITS: Array[Dictionary] = [
@@ -105,6 +121,28 @@ const OUTFITS: Array[Dictionary] = [
 	{"name": "Long coat", "sheet": "outfit_3"}, {"name": "Jerkin", "sheet": "outfit_4"}, {"name": "Dress", "sheet": "outfit_5"},
 	{"name": "Rags", "sheet": "outfit_6"},
 ]
+## What each race may wear on its head and face, as indices into
+## HAIR_STYLES, BEARDS and MARKS (the first is what it falls back to). A
+## slime grows goo, a skull wisps, a lizard frills and spines, a stone head
+## moss and crystals; elves, fairies, slimes and stoneborn grow no beard.
+## "hair_colour": false hides the hair colour (a slime's goo is its skin).
+const RACE_STYLES := {
+	"human": {"hair_style": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21], "beard": [0, 1, 2, 3, 4, 5, 6, 7, 8],
+		"mark": [0, 1, 2, 3, 4, 5, 6, 9, 10, 11]},
+	"elf": {"hair_style": [2, 16, 3, 10, 5, 7, 12, 15, 17, 19, 20, 1], "beard": [0], "mark": [0, 1, 3, 5, 9, 10, 11, 12]},
+	"dwarf": {"hair_style": [8, 14, 1, 13, 4, 5, 18, 21, 0], "beard": [4, 9, 10, 3, 5, 8, 1, 7, 0], "mark": [0, 1, 2, 6, 9, 11]},
+	"orc": {"hair_style": [4, 37, 38, 13, 18, 5, 14, 9], "beard": [0, 11, 2], "mark": [0, 23, 1, 2, 6, 9]},
+	"goblin": {"hair_style": [13, 38, 4, 6, 14, 21], "beard": [0, 11], "mark": [0, 13, 1, 2, 6]},
+	"slime": {"hair_style": [13, 22, 23, 24], "beard": [0], "mark": [0, 22, 4], "hair_colour": false},
+	"undead": {"hair_style": [13, 25, 26, 2, 12, 21], "beard": [0, 15], "mark": [0, 14, 1, 12, 2]},
+	"demonkin": {"hair_style": [1, 34, 6, 18, 2, 20, 4, 13], "beard": [0, 2, 1], "mark": [0, 21, 1, 2, 6, 12]},
+	"beastkin": {"hair_style": [9, 31, 21, 0, 15, 3, 6, 11], "beard": [0, 12, 13], "mark": [0, 17, 1, 2, 9]},
+	"lizardfolk": {"hair_style": [27, 28, 39, 13], "beard": [0, 14], "mark": [0, 18, 1, 2, 11]},
+	"fairy": {"hair_style": [35, 5, 15, 17, 7, 19, 11, 2], "beard": [0], "mark": [0, 19, 3, 4, 10, 5]},
+	"stoneborn": {"hair_style": [29, 30, 40, 13], "beard": [0], "mark": [0, 15, 16, 11]},
+	"vampire": {"hair_style": [12, 36, 20, 2, 10, 16, 3], "beard": [0, 16, 2], "mark": [0, 20, 5, 12, 1]},
+	"merfolk": {"hair_style": [32, 2, 33, 16, 9, 21, 12], "beard": [0, 14], "mark": [0, 18, 3, 10, 11]},
+}
 ## Given by the race and not chosen: its ears, horns, tail, wings, height and build.
 const RACE_FIXED: Array[String] = ["ears", "horns", "tail", "wings", "height", "build"]
 ## Things worn: "dyed" ones take the chosen dye colour, the rest keep their own.
@@ -147,7 +185,7 @@ const RACES := {
 	"dwarf": {"name": "Dwarf", "text": "Short, broad and hard as the rock they mine.",
 		"look": {"skin": 2, "height": 0, "build": 2, "beard": 4, "hair_style": 8, "hair": 3}, "mods": {"armor": {"percent": 0.25}, "max_health": {"percent": 0.2}, "mining_efficiency": {"percent": 0.25}, "move_speed": {"percent": -0.12}, "magic_power": {"percent": -0.1}}},
 	"orc": {"name": "Orc", "text": "Big, loud and happiest in a fight.",
-		"look": {"skin": 7, "height": 4, "build": 2, "mark": 7, "hair_style": 4, "hair": 1, "ears": 1}, "mods": {"physical_damage": {"percent": 0.2}, "max_health": {"percent": 0.25}, "attack_speed": {"percent": -0.1}, "magic_power": {"percent": -0.2}}},
+		"look": {"skin": 7, "height": 4, "build": 2, "hair_style": 4, "hair": 1, "ears": 1}, "mods": {"physical_damage": {"percent": 0.2}, "max_health": {"percent": 0.25}, "attack_speed": {"percent": -0.1}, "magic_power": {"percent": -0.2}}},
 	"goblin": {"name": "Goblin", "text": "Small, quick and never without a coin that used to be someone else's.",
 		"look": {"skin": 6, "height": 0, "build": 0, "ears": 2, "hair_style": 13, "eyes": 7}, "mods": {"move_speed": {"percent": 0.14}, "gold_find": {"flat": 0.35}, "dodge_efficiency": {"flat": 0.18}, "max_health": {"percent": -0.15}, "physical_damage": {"percent": -0.1}}},
 	"slime": {"name": "Slime", "text": "A person-shaped puddle that learned to walk. Poison is a drink to it, and it mends itself.",
@@ -166,7 +204,7 @@ const RACES := {
 	"stoneborn": {"name": "Stoneborn", "text": "Carved from the mountain and woken by accident. Slow, and very hard to break.",
 		"look": {"skin": 14, "horns": 5, "hair_style": 13, "height": 3, "build": 2, "eyes": 8}, "mods": {"armor": {"percent": 0.3}, "damage_taken": {"percent": -0.12}, "max_health": {"percent": 0.2}, "move_speed": {"percent": -0.2}, "dodge_efficiency": {"flat": -0.2}}},
 	"vampire": {"name": "Vampire", "text": "Pale, polite and always a little hungry.",
-		"look": {"skin": 16, "mark": 8, "hair": 1, "hair_style": 12, "eyes": 4, "ears": 1}, "mods": {"life_steal": {"flat": 0.08}, "shadow_damage": {"flat": 5.0}, "critical_damage": {"flat": 0.15}, "holy_resist": {"flat": -0.3}}},
+		"look": {"skin": 16, "hair": 1, "hair_style": 36, "eyes": 4, "ears": 1}, "mods": {"life_steal": {"flat": 0.08}, "shadow_damage": {"flat": 5.0}, "critical_damage": {"flat": 0.15}, "holy_resist": {"flat": -0.3}}},
 	"merfolk": {"name": "Merfolk", "text": "Born of the deep water, walking the land out of curiosity.",
 		"look": {"skin": 13, "ears": 4, "hair": 9, "hair_style": 2, "eyes": 8}, "mods": {"frost_resist": {"flat": 0.35}, "max_mana": {"percent": 0.15}, "health_regen": {"flat": 1.5}, "move_speed": {"percent": -0.08}}},
 }
@@ -181,17 +219,17 @@ const DESIGN_POOLS := {
 	"human": {"skin": [0, 1, 2, 3, 4, 18, 19, 20], "eyes": [0, 1, 2, 6, 10], "height": [2, 1, 3], "build": [1, 0, 2], "hair": [0, 1, 2, 3, 13, 11], "hair_style": [0, 1, 2, 3, 7, 11]},
 	"elf": {"skin": [1, 0, 16, 19, 5], "eyes": [2, 1, 6, 9], "ears": [1, 2], "height": [3, 2], "build": [0, 1], "hair": [6, 2, 14, 1, 4], "hair_style": [2, 16, 3, 10]},
 	"dwarf": {"skin": [2, 0, 3, 18, 19], "eyes": [0, 1, 3, 10], "height": [0], "build": [2, 1], "hair": [3, 11, 0, 1, 13], "hair_style": [8, 14, 1, 13]},
-	"orc": {"skin": [7, 6, 3, 14], "eyes": [3, 4, 0, 7], "ears": [1, 2], "height": [4, 3], "build": [2], "hair": [1, 0, 13, 18], "hair_style": [4, 13, 18, 3]},
-	"goblin": {"skin": [6, 7, 12, 3], "eyes": [7, 3, 4, 11], "ears": [2, 1], "height": [0], "build": [0], "hair": [1, 0, 13], "hair_style": [13, 4, 6, 14]},
-	"slime": {"skin": [8, 12, 13, 15, 10], "eyes": [8, 9, 4, 5], "height": [1, 2], "build": [1, 0], "hair_style": [13, 17]},
-	"undead": {"skin": [9, 5, 14, 16], "eyes": [8, 4, 9, 6], "height": [2, 3], "build": [0, 1], "hair": [4, 13, 1, 14], "hair_style": [13, 2, 21, 12]},
-	"demonkin": {"skin": [10, 11, 15, 4], "eyes": [3, 4, 7, 9], "horns": [3, 2, 4], "tail": [1], "height": [2, 3], "build": [1, 2], "hair": [1, 15, 12, 4], "hair_style": [1, 6, 18, 2]},
-	"beastkin": {"skin": [17, 2, 3, 0, 18], "eyes": [3, 7, 2, 10], "ears": [3], "tail": [2], "height": [2, 1, 3], "build": [0, 1], "hair": [11, 3, 0, 4, 2], "hair_style": [9, 21, 0, 15]},
-	"lizardfolk": {"skin": [12, 6, 7, 13, 17], "eyes": [7, 3, 11, 4], "horns": [1, 0], "tail": [3], "height": [2, 3], "build": [1, 2], "hair_style": [13]},
-	"fairy": {"skin": [1, 0, 19, 16, 15], "eyes": [5, 1, 9, 11], "ears": [1], "wings": [1], "height": [0], "build": [0], "hair": [7, 2, 9, 19, 6], "hair_style": [5, 15, 17, 7]},
-	"stoneborn": {"skin": [14, 5, 9, 17], "eyes": [8, 3, 7, 9], "horns": [5, 4, 1], "height": [3, 4], "build": [2], "hair_style": [13]},
-	"vampire": {"skin": [16, 5, 1, 0], "eyes": [4, 5, 7, 6], "ears": [1], "height": [2, 3], "build": [0, 1], "hair": [1, 4, 12, 15, 18], "hair_style": [12, 20, 2, 10]},
-	"merfolk": {"skin": [13, 12, 8, 15], "eyes": [8, 1, 9, 2], "ears": [4], "height": [2, 3], "build": [0, 1], "hair": [9, 5, 16, 14, 7], "hair_style": [2, 16, 9, 21]},
+	"orc": {"skin": [7, 6, 3, 14], "eyes": [3, 4, 0, 7], "ears": [1, 2], "height": [4, 3], "build": [2], "hair": [1, 0, 13, 18], "hair_style": [4, 37, 38, 18]},
+	"goblin": {"skin": [6, 7, 12, 3], "eyes": [7, 3, 4, 11], "ears": [2, 1], "height": [0], "build": [0], "hair": [1, 0, 13], "hair_style": [38, 13, 4, 6]},
+	"slime": {"skin": [8, 12, 13, 15, 10], "eyes": [8, 9, 4, 5], "height": [1, 2], "build": [1, 0], "hair_style": [22, 23, 24, 13]},
+	"undead": {"skin": [9, 5, 14, 16], "eyes": [8, 4, 9, 6], "height": [2, 3], "build": [0, 1], "hair": [4, 13, 9, 14], "hair_style": [25, 26, 13, 2]},
+	"demonkin": {"skin": [10, 11, 15, 4], "eyes": [3, 4, 7, 9], "horns": [3, 2, 4], "tail": [1], "height": [2, 3], "build": [1, 2], "hair": [1, 15, 12, 4], "hair_style": [34, 1, 6, 18]},
+	"beastkin": {"skin": [17, 2, 3, 0, 18], "eyes": [3, 7, 2, 10], "ears": [3], "tail": [2], "height": [2, 1, 3], "build": [0, 1], "hair": [11, 3, 0, 4, 2], "hair_style": [9, 31, 21, 0]},
+	"lizardfolk": {"skin": [12, 6, 7, 13, 17], "eyes": [7, 3, 11, 4], "horns": [1, 0], "tail": [3], "height": [2, 3], "build": [1, 2], "hair": [15, 11, 2, 9, 10], "hair_style": [27, 28, 39, 13]},
+	"fairy": {"skin": [1, 0, 19, 16, 15], "eyes": [5, 1, 9, 11], "ears": [1], "wings": [1], "height": [0], "build": [0], "hair": [7, 2, 9, 19, 6], "hair_style": [35, 5, 15, 17]},
+	"stoneborn": {"skin": [14, 5, 9, 17], "eyes": [8, 3, 7, 9], "horns": [5, 4, 1], "height": [3, 4], "build": [2], "hair": [8, 9, 5, 10, 14], "hair_style": [29, 30, 40, 13]},
+	"vampire": {"skin": [16, 5, 1, 0], "eyes": [4, 5, 7, 6], "ears": [1], "height": [2, 3], "build": [0, 1], "hair": [1, 4, 12, 15, 18], "hair_style": [36, 12, 20, 2]},
+	"merfolk": {"skin": [13, 12, 8, 15], "eyes": [8, 1, 9, 2], "ears": [4], "height": [2, 3], "build": [0, 1], "hair": [9, 5, 16, 14, 7], "hair_style": [32, 2, 33, 16]},
 }
 const DESIGNS_PER_RACE := 10
 ## What a design fixes (a choice no longer once it is picked).
@@ -348,7 +386,10 @@ static func option_name(list_name: String, index: int) -> String:
 ## worn, and a human's real skin tones).
 static func option_count() -> int:
 	var total := RACES.size() * (1 + DESIGNS_PER_RACE) + REAL_SKIN.size()
-	for key: String in ["hair_style", "hair", "beard", "mark", "outfit", "clothes", "trousers"]:
+	for race: String in RACE_STYLES:
+		for key: String in ["hair_style", "beard", "mark"]:
+			total += styles(race, key).size()
+	for key: String in ["hair", "outfit", "clothes", "trousers"]:
 		for row in OPTIONS:
 			if row[0] == key:
 				total += list(row[2]).size()
@@ -389,7 +430,22 @@ static func resolved(appearance: Dictionary) -> Dictionary:
 				result[key] = evolved[key]
 	for row in OPTIONS:
 		result[row[0]] = clampi(int(result[row[0]]), 0, list(row[2]).size() - 1)
+	# Only what the race can grow: anything else falls back to its first.
+	for key: String in ["hair_style", "beard", "mark"]:
+		var allowed := styles(result["race"], key)
+		if not int(result[key]) in allowed:
+			result[key] = allowed[0]
 	return result
+
+
+## The choices a race has for "hair_style", "beard" or "mark".
+static func styles(race: String, key: String) -> Array:
+	return RACE_STYLES.get(race, RACE_STYLES["human"]).get(key, [0])
+
+
+## Whether the race's hair colour is a choice (a slime's goo is not).
+static func has_hair_colour(race: String) -> bool:
+	return bool(RACE_STYLES.get(race, RACE_STYLES["human"]).get("hair_colour", true))
 
 
 ## A fresh character of a race: the race's own look over the defaults.
@@ -415,12 +471,13 @@ static func random() -> Dictionary:
 		for row in OPTIONS:
 			if row[0] == key:
 				result[key] = randi() % list(row[2]).size()
-	if randf() < 0.7 and HAIR_STYLES[int(result["hair_style"])]["sheet"] != "":
-		result["hair_style"] = hair_styles_with_hair().pick_random()
+	var race: String = result["race"]
+	if randf() < 0.7:
+		result["hair_style"] = styles(race, "hair_style").pick_random()
 	if randf() < 0.25:
-		result["beard"] = randi() % BEARDS.size()
+		result["beard"] = styles(race, "beard").pick_random()
 	if randf() < 0.3:
-		result["mark"] = randi() % MARKS.size()
+		result["mark"] = styles(race, "mark").pick_random()
 	result["height"] = clampi(int(result["height"]) + randi_range(-1, 1), 0, HEIGHTS.size() - 1)
 	# Now and then something worn: a hat, a scarf, a cloak, spectacles.
 	for entry: Array in [["hat", HATS, 0.3], ["neck", NECKWEAR, 0.25], ["cape", CAPES, 0.2], ["accessory", ACCESSORIES, 0.12]]:
@@ -475,9 +532,11 @@ static func layers(appearance: Dictionary) -> Dictionary:
 			ramp = DYES[worn["dye"]]
 		elif slot == "outfit":
 			ramp = CLOTHES[worn["clothes"]]
+		elif choice.get("tint", "") == "skin":
+			ramp = SKIN_TONES[worn["skin"]]
 		elif slot in ["hair", "beard"] or choice.get("tint", "") == "hair":
 			ramp = HAIR[worn["hair"]]
-		elif slot == "ears" or choice.get("tint", "") == "skin":
+		elif slot == "ears":
 			ramp = SKIN_TONES[worn["skin"]]
 		elif choice.has("color"):
 			tint = choice["color"]

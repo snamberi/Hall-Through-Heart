@@ -170,7 +170,7 @@ static func make(village: Vector2i, index: int, world_seed: int, people: String 
 	if race in ["human", "elf", "dwarf"]:
 		look["skin"] = PLAIN_SKINS[random.randi() % PLAIN_SKINS.size()]
 	if random.randf() < 0.85:
-		var styles := Appearance.hair_styles_with_hair()
+		var styles := Appearance.styles(race, "hair_style")
 		look["hair_style"] = styles[random.randi() % styles.size()]
 	# Dressed as their people dress.
 	var dress: Dictionary = PEOPLE_DRESS.get(people, PEOPLE_DRESS["human"])
