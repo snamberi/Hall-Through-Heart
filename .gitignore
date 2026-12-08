@@ -12,3 +12,6 @@ build/
 # Temporary files while tools/trailer/render.sh records a shot
 /_trailer/
 /override.cfg
+
+# Rendered trailer videos (large; shared outside git)
+/trailer/*.mp4

@@ -27,7 +27,7 @@ SHOTS = [
     (18.60, 21.00, "wolves", 4.6, {"grade": "night", "zoom": 1.04}),
     (21.00, 22.80, "goblins", 4.2, {"grade": "fire"}),
     (22.80, 24.00, "blizzard", 5.8, {"grade": "cold"}),
-    (24.00, 27.60, "bloodmoon", 4.4, {"grade": "blood"}),
+    (24.00, 27.60, "bloodmoon", 4.4, {"grade": "bloodnight"}),
     (27.60, 30.60, "black", 0, {}),
     (30.60, 32.70, "keeper", 3.2, {"grade": "blood", "flash_in": 0.25}),
     (32.70, 34.20, "ego", 3.55, {"grade": "blood"}),
@@ -35,7 +35,7 @@ SHOTS = [
     (34.80, 35.40, "montage", 0, {"grade": "fire", "montage": 1}),
     (35.40, 36.00, "montage", 0, {"grade": "night", "montage": 2}),
     (36.00, 36.60, "montage", 0, {"grade": "gold", "montage": 3}),
-    (36.60, 38.10, "keeper", 6.1, {"grade": "blood", "flash_out": 0.3}),
+    (36.60, 38.10, "keeper", 6.3, {"grade": "blood", "flash_out": 0.3}),
     (38.10, 38.60, "black", 0, {}),
     (38.60, LENGTH, "title", 0, {}),
 ]

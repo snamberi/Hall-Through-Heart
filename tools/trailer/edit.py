@@ -38,6 +38,7 @@ GRADES = {
     "storm": ((0.01, 0.03, 0.05), (0.86, 0.95, 1.04), 0.62, 1.16, 1.06),
     "fire": ((0.04, 0.01, 0.0), (1.14, 0.92, 0.78), 1.12, 1.12, 1.0),
     "cold": ((0.02, 0.04, 0.07), (0.90, 0.98, 1.10), 0.75, 1.08, 1.0),
+    "bloodnight": ((0.04, 0.005, 0.01), (1.45, 0.78, 0.80), 0.95, 1.12, 0.86),
     "blood": ((0.03, 0.0, 0.005), (1.08, 0.62, 0.64), 1.0, 1.28, 1.32),
 }
 
@@ -405,7 +406,7 @@ def render(frame_no):
             text(canvas, words, t - a, b - a, 60, H // 2, FONT_TITLE, (244, 232, 210), spacing=5)
     if canvas is not None:
         x = np.asarray(canvas.convert("RGB"), dtype=np.float32) / 255.0
-    x = x + grain(frame_no) * 0.07
+    x = x + grain(frame_no) * 0.045
     x = np.clip(x, 0, 1)
     out = (x * 255).astype(np.uint8)
     out[:BAR] = 0
@@ -437,7 +438,7 @@ def main():
         return
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
            "-r", str(T.FPS), "-i", "-", "-ss", str(first), "-i", score, "-map", "0:v", "-map", "1:a",
-           "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+           "-c:v", "libx264", "-preset", "slow", "-crf", "19", "-tune", "film", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
            "-c:a", "aac", "-b:a", "320k", "-shortest", out]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     with Pool(4, initializer=_init, initargs=(SHOTS_DIR, MONTAGE_IN)) as pool:
