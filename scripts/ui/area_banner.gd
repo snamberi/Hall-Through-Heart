@@ -37,8 +37,8 @@ func setup(player: Player) -> void:
 	offset_bottom = 88.0
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.add_theme_constant_override("separation", -4)
-	box.offset_top = 10.0
+	box.add_theme_constant_override("separation", -7)
+	box.offset_top = 9.0
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
 	_title = UITheme.heading("", 26)
@@ -46,7 +46,7 @@ func setup(player: Player) -> void:
 	_title.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.04, 0.9))
 	_title.add_theme_constant_override("outline_size", 6)
 	box.add_child(_title)
-	_detail = UITheme.label("", 15, UITheme.HEADING)
+	_detail = UITheme.label("", 14, UITheme.HEADING)
 	_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_detail.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.04, 0.9))
 	_detail.add_theme_constant_override("outline_size", 4)
@@ -107,8 +107,7 @@ func show_area(land: String, level: int) -> void:
 
 
 ## Behind the name: a plate like a window's title plaque, made taller for
-## the name and its level, under the gold crest; a small diamond either
-## side of the level line.
+## the name and its level, under the gold crest.
 func _draw() -> void:
 	if _title == null or _title.text == "":
 		return
@@ -126,12 +125,3 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	var crest := UITheme.art("crest")
 	draw_texture(crest, Vector2(middle - crest.get_width() / 2.0, top - crest.get_height() + 6.0).round())
-	var gold := Color("e0a640")
-	var deep := Color("2a1606")
-	var line_y := roundf(top + cap.get_height() - 15.0)
-	var detail_wide := UITheme.body().get_string_size(_detail.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.px(15)).x
-	for side: float in [-1.0, 1.0]:
-		var at := Vector2(middle + side * (detail_wide / 2.0 + 14.0), line_y)
-		var diamond := PackedVector2Array([at + Vector2(0, -4), at + Vector2(4, 0), at + Vector2(0, 4), at + Vector2(-4, 0)])
-		draw_colored_polygon(diamond, gold)
-		draw_polyline(diamond + PackedVector2Array([diamond[0]]), deep, 1.0)

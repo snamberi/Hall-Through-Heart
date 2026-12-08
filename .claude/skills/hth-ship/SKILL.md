@@ -14,8 +14,15 @@ requests unless asked.
    if missing). A parse check catches syntax only, not types or missing names.
 2. **Tests.** The real check is Godot 4.7's test suite:
    `godot --headless --path . res://tests/run_tests.tscn` (`TESTS_ONLY=world`
-   runs one file). Running a downloaded Godot needs the user's permission in
-   this environment. Ask once; if refused, say plainly that tests did not run.
+   runs one file). The user allows downloading Godot here: fetch
+   `https://github.com/godotengine/godot/releases/download/4.7-stable/Godot_v4.7-stable_linux.x86_64.zip`
+   into the scratchpad, unzip, link it as `godot`, then run
+   `godot --headless --path . --import` once before the tests. Put back any
+   `.import` file whose only change is a rewritten uid (`git checkout`).
+   **Screenshots** of the interface:
+   `SHOTS_OUT=<dir> xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 --resolution 1280x720 res://tools/screens/screens.tscn`
+   (HUD, pause, death title, inventory). Software rendering is slow, so time
+   anything that fades by the clock, not by frames.
 3. **Art.** For each changed sheet, `python3 tools/style/check_style.py` and a
    `preview.py compare` look (see `hth-style`). Only intended sheets changed:
    `git status`.
