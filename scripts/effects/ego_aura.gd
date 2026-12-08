@@ -1,6 +1,7 @@
 class_name EgoAura
 extends Node2D
-## Pride made visible, and impossible to miss. From Proud upward:
+## Pride made visible, and impossible to miss: the higher the Ego, the
+## stronger the aura. From Proud upward:
 ##   - a flame of pride burning up behind the body to a point over the
 ##     head: torn night-blue spikes outside, red spikes stacked inside them,
 ##     a red glow splashed on the ground at the feet, thin embers rising;
@@ -9,8 +10,8 @@ extends Node2D
 ##     side taller and wilder; a broken ring of energy runs round the feet
 ##     and threads of it wind up round the body, passing in front;
 ##   - the edges of the armour and helmet catch its red light;
-##   - sparks of it rising off the body, more and faster when Vain;
-##   - at Insufferable, the air round the player wavers with heat lines.
+##   - sparks of it rising off the body, more and faster when Vainglorious;
+##   - at Unbound (a full bar), the air round the player wavers with heat lines.
 ## The flame is a frame animation drawn by hand, one row per tier
 ## (tools/fx_own.py ego_aura, assets/effects/ego_aura.png), and what of it
 ## passes before the body is a second sheet in step with it
@@ -45,19 +46,19 @@ func setup(player: Player) -> void:
 	add_child(_front)
 
 
-## 0 below Proud, then 1 (Proud) to 4 (Insufferable).
+## The flame's strength: 0 when Humble, 1 (Proud) to 4 (Vainglorious and
+## Unbound share the tallest flame).
+const FLAME_OF_TIER: Array[int] = [0, 1, 2, 3, 4, 4]
+
+
 func _tier() -> int:
 	if _player.ego == null:
 		return 0
-	var value := _player.ego.value
-	for index in Ego.TIERS.size():
-		if value < float(Ego.TIERS[index][0]):
-			return index
-	return Ego.TIERS.size() - 1
+	return FLAME_OF_TIER[_player.ego.tier_index()]
 
 
 func _heat() -> float:
-	return clampf((_player.ego.value - Ego.FREE) / (Ego.MAX - Ego.FREE), 0.0, 1.0)
+	return _player.ego.heat() if _player.ego else 0.0
 
 
 func _colour() -> Color:
@@ -112,7 +113,7 @@ func _draw() -> void:
 		var at := Vector2(roundf(float(spark[0]) + sin(float(spark[3]) * 6.0 + float(spark[0])) * 2.0), roundf(float(spark[1]) - 20.0))
 		draw_rect(Rect2(at, Vector2(1, 2)), Color(light, 0.85 * fade))
 	# At the very top, the air wavers: heat lines either side of the head.
-	if tier >= 4:
+	if _player.ego.tier_index() >= 5:
 		for side: float in [-1.0, 1.0]:
 			for k in 4:
 				var y := -roundf(fmod(_time * 30.0 + k * 9.0, 36.0))

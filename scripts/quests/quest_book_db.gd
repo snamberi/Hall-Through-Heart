@@ -251,7 +251,7 @@ static func _lessons() -> void:
 		["mounts", "Hooves on the Road", "Call a mount with its whistle and ride.", "Whistles are sold by merchants now and then. Use one, then press H.", [_stat("mounts", 1, "Ride a mount")], 9.5, ""],
 		["boats", "Black Water", "Launch a boat and set foot on an island.", "Rowboats are crafted or bought. Use one by deep water.", [_stat("boats", 1, "Launch a boat"), _stat("islands", 1, "Reach an island")], 10.0, ""],
 		["animal_farming", "The Herd", "Pen animals by your farmhouse and raise a young one.", "Lure animals with their food; build a farmhouse and pens.", [_stat("animals_bred", 1, "Breed animals")], 10.0, ""],
-		["ego", "Pride", "Win fights above your station until your ego swells.", "Ego grows from beating stronger foes and fades with humble work.", [_o("ego", {"value": 25})], 11.0, ""],
+		["ego", "Pride", "Fight well until your ego swells to Proud.", "Ego grows from kills (stronger foes count more), kill streaks and perfect dodges; heavy blows, dying and long rests lower it.", [_o("ego", {"value": 25})], 11.0, ""],
 		["festivals", "Lanterns and Games", "Join a festival and win a token.", "Festivals come with the seasons and the blood moon.", [_stat("festival_tokens", 1, "Win a festival token")], 11.0, "village"],
 		["second_class", "A Second Path", "Take up a second class.", "Open Class in the menu; the second path is for life.", [_o("second_class")], 12.0, ""],
 		["relics", "Old Powers", "Wear a relic and use its power.", "Relics drop from bosses; the relic bag holds them.", [_stat("relic_powers", 1, "Use a relic's power")], 12.0, ""],

@@ -49,7 +49,7 @@ const FEATURES := [
 	{"id": "animal_farming", "level": 325, "name": "Animal farming", "icon": ["item", "egg"],
 		"text": "Lures, pens and a farmhouse; breed animals and raise their young."},
 	{"id": "ego", "level": 375, "name": "Ego", "icon": ["item", "ember_crown"],
-		"text": "The ego gauge fills as you fight: the crown, the aura and the dread it casts."},
+		"text": "The ego gauge fills as you fight well: more damage, speed and crits at every fifth of the bar, and a cost for each."},
 	{"id": "festivals", "level": 375, "name": "Festivals", "icon": ["item", "festival_token"],
 		"text": "Festival games and the blood-moon bazaar."},
 	{"id": "second_class", "level": 425, "name": "Second class", "icon": ["menu", "class"],

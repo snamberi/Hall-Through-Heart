@@ -175,7 +175,7 @@ const BLOCK_SPEED := 0.45
 @onready var equipment: Equipment = $Equipment
 @onready var abilities: AbilityUser = $Abilities
 @onready var buffs: Buffs = $Buffs
-## Pride from beating stronger foes; it saps damage and speed (see Ego).
+## Pride from fighting well: power that comes with costs (see Ego).
 var ego: Ego
 ## The relic bag and the relics worn (see Relics).
 var relics: Relics
@@ -1376,7 +1376,7 @@ func ride(id: String) -> String:
 	mount_id = id
 	_mount.ride(id)
 	stable.apply_riding(true)
-	_visual.position.y = -Mount.seat(id)
+	_visual.position.y = -Mount.seat(id, BodyFit.height_of(appearance))
 	RingBurst.spawn(get_parent(), global_position, Color(0.9, 0.85, 0.7), 40.0)
 	Events.codex_event.emit("mounts", 1)
 	return ""
@@ -1631,7 +1631,7 @@ func land() -> void:
 		return
 	flying = false
 	_update_ground_mask()
-	_visual.position.y = -Mount.seat(mount_id) if mount_id != "" else 0.0
+	_visual.position.y = -Mount.seat(mount_id, BodyFit.height_of(appearance)) if mount_id != "" else 0.0
 	Audio.play("flutter", -8.0)
 	apply_look()
 
@@ -1682,7 +1682,7 @@ func set_hero_name(new_name: String) -> void:
 
 ## How high the name floats: over the ego crown when there is one.
 func _name_height() -> float:
-	if ego != null and ego.value >= float(Ego.TIERS[0][0]):
+	if ego != null and ego.tier_index() >= 1:
 		return 64.0 + ego.value * 0.18
 	return 60.0
 
@@ -2072,7 +2072,7 @@ func _try_dodge() -> void:
 	)
 	state = State.DODGE
 	_state_time_left = dodge_duration
-	_dodge_cooldown_left = dodge_cooldown / stats.get_stat("dodge_efficiency")
+	_dodge_cooldown_left = dodge_cooldown * stats.get_stat("dodge_cooldown") / stats.get_stat("dodge_efficiency")
 	# Quickstep Spurs' Phase Step: untouchable twice as long.
 	_invulnerable_left = maxf(_invulnerable_left, dodge_duration * (2.0 if trinkets and trinkets.has_power("phase_step") else 1.0))
 	Events.codex_event.emit("dashes", 1)
@@ -2132,6 +2132,7 @@ func _apply_stats() -> void:
 	health.set_max_health(stats.get_stat("max_health"))
 	stamina.set_max(stats.get_stat("max_stamina"))
 	stamina.regen_per_second = stats.get_stat("stamina_regen")
+	health.heal_multiplier = stats.get_stat("healing_received")
 	mana.set_max(stats.get_stat("max_mana"))
 	mana.regen_per_second = stats.get_stat("mana_regen")
 

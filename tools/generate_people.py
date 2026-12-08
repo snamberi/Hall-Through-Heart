@@ -25,11 +25,13 @@ Run from the repository root:  python3 tools/generate_people.py
 import json
 import os
 
+import numpy as np
 from PIL import Image, ImageDraw
 
 import generate_art as GA
 import people_races as RACES
 import people_looks as RACE_LOOKS
+import weapons_own as WEAPONS_OWN
 
 ROOT = GA.ROOT
 FRAME = GA.FRAME
@@ -476,7 +478,7 @@ ANIMATIONS = [
     ]),
     ("dodge", [
         F(crouch=2, body=(0, 2), arm_r=("fwd_down", 0, 0), weapon=90),
-        F(crouch=3, body=(0, 3), arm_r=("fwd_down", 0, 0), weapon=90, turn=1),
+        F(crouch=3, body=(0, 3), arm_r=("fwd_down", 0, 0), weapon=50, turn=1),
         F(crouch=3, body=(0, 3), arm_r=("fwd_down", 0, 0), weapon=90, turn=2),
         F(crouch=3, body=(0, 3), arm_r=("fwd_down", 0, 0), weapon=90, turn=3),
         F(crouch=3, body=(0, 3), arm_r=("fwd_down", 0, 0), weapon=90),
@@ -508,14 +510,17 @@ ANIMATIONS = [
         F(arm_l=("up", 0, 0), arm_r=("up", 0, 0), weapon=0, body=(0, -1)),
         F(),
     ]),
-    ("ride", [F(body=(0, 2 + b), crouch=2, legs="ride", arm_r=("fwd_down", 0, 0), weapon=90) for b in (0, 1, 1, 0)]),
+    # In the saddle (see ride_leg), the near hand forward on the reins,
+    # rocking with the beast's stride.
+    ("ride", [F(body=(0, b), legs="ride", arm_l=("down", 0, 0), arm_r=("fwd_down", 0, 0), weapon=90,
+                shadow=0) for b in (0, 1, 1, 0)]),
     # Each weapon family's own attack (the plain swing is "attack" above).
     # A thrust: drawn back, then a lunge with the point straight ahead.
     ("thrust", [
         F(body=(-1, 0), arm_r=("fwd", -2, 0), weapon=90, leg_l=(0, -1)),
         F(body=(-1, 0), arm_r=("fwd", -2, 0), weapon=90, leg_l=(0, -1), arm_l=("fwd_down", -1, 0)),
         F(body=(2, 0), arm_r=("fwd", 2, 0), weapon=90, leg_r=(0, 1)),
-        F(body=(3, 0), arm_r=("fwd", 3, 0), weapon=90, leg_r=(0, 2), arm_l=("out", 0, 0)),
+        F(body=(3, 0), arm_r=("fwd", 1, 0), weapon=90, leg_r=(0, 2), arm_l=("out", 0, 0)),
         F(body=(1, 0), arm_r=("fwd", 1, 0), weapon=90, leg_r=(0, 1)),
         F(arm_r=("down", 0, 0), weapon=60),
     ]),
@@ -750,7 +755,7 @@ def body_pixels(frame, height, build, race="human"):
             kneel[(x, y)] = ch
         layers.append(kneel)
     elif frame["legs"] == "ride":
-        layers.append(_ride_legs(bx, by))
+        layers.append(_ride_legs(bx, by, race, build))
     else:
         if race == "slime":
             layers.append(RACES.puddle(bx))
@@ -839,18 +844,123 @@ def _lum(hex_colour):
     return 0.299 * r + 0.587 * g + 0.114 * b
 
 
-def _ride_legs(bx, by):
-    """Sitting astride: both legs short, boots turned out to the sides."""
+# Sitting in the saddle: the near leg only (the far one is behind the
+# beast), at the standing leg's own size. It leaves the hip at the back of
+# the torso and runs down and forward in one long line to the knee,
+# then the shin drops straight to the foot in the stirrup: no hard corner.
+# x from the torso's left edge, y from its bottom row. T/t thigh (lit
+# upper edge, shaded under), S/s shin; the foot (side_foot) goes under
+# the shin at RIDE_SHIN_X.
+RIDE_LEG = [
+    ".ooooooo........",
+    ".oTTTTTToo......",
+    ".otTTTTTTTo.....",
+    "..oottttTTTo....",
+    "....oooottTTo...",
+    "........oSSso...",
+    "........oSSso...",
+    "........oSsso...",
+]
+RIDE_SHIN_X = 8
+
+
+def ride_leg(thigh, shin, foot):
+    """The seated leg as {(col, row): letter}: `thigh` and `shin` are
+    (light, dark) letters, `foot` the foot's rows (see side_foot), or None
+    for the leg alone; with thigh None, the foot alone."""
     out = {}
-    for side, x, boot_x in (("l", 17, 15), ("r", 23, 24)):
-        y = TORSO_Y + by + 8
-        for col, ch in enumerate("oPpo"):
-            out[(x + col + bx, y)] = ch
-            out[(x + col + bx, y + 1)] = "o" if col in (0, 3) else "p"
-        for row, line in enumerate(["occco", "oBBbo", "ooooo"]):
+    if thigh:
+        letters = {"T": thigh[0], "t": thigh[1], "S": shin[0], "s": shin[1]}
+        for row, line in enumerate(RIDE_LEG):
             for col, ch in enumerate(line):
-                out[(boot_x + col + bx, y + 2 + row)] = ch
+                if ch != ".":
+                    out[(col, row)] = letters.get(ch, ch)
+    if foot:
+        for row, line in enumerate(foot):
+            for col, ch in enumerate(line):
+                if ch != ".":
+                    out[(RIDE_SHIN_X + col, len(RIDE_LEG) + row)] = ch
     return out
+
+
+# The seated foot seen from the side: heel back under the shin, toes
+# ahead, the sole flat on the stirrup. A: cuff, F/f: light/dark, n: toe.
+SIDE_BOOT = [
+    "oAAAo.",
+    "oFFfo.",
+    "oFFffo",
+    "oooooo",
+]
+SIDE_BARE = [
+    "oFfo..",
+    "oFFfo.",
+    "oFFfno",
+    ".oooo.",
+]
+SIDE_HOOF = [
+    "oFfo.",
+    "oFFfo",
+    "oFFfo",
+    "ooooo",
+]
+
+
+def side_foot(feet, legend=None):
+    """The seated foot for a standing foot's rows (5 wide, front view): its
+    own letters laid on the side view of a boot, a bare foot or a hoof."""
+    letters = [c for row in feet[1:3] for c in row if c not in "o."]
+    accent = [c for row in feet for c in row if c == "i"]
+    letters = [c for c in letters if c != "i"] or ["B"]
+    def lum(c):
+        colour = (legend or BODY).get(c) or "808080"
+        return _lum(colour) if len(colour) == 6 else 128
+    # The boot's own colour is its second row (trim and toes come after).
+    main = [c for c in feet[1] if c not in "o.i"] or letters
+    light = max(set(main), key=lum)
+    dark = min(set(letters), key=lum)
+    top = [c for c in feet[0] if c not in "o."]
+    cuff = top[len(top) // 2] if top else light
+    bare = feet[0].startswith(".") or "S" in letters
+    hoof = "H" in letters
+    shape = SIDE_HOOF if hoof else SIDE_BARE if bare else SIDE_BOOT
+    toe = accent[0] if accent else ("o" if hoof else dark)
+    return ["".join({"A": cuff, "F": light, "f": dark, "n": toe}.get(ch, ch) for ch in line) for line in shape]
+
+
+def _race_ride_leg(race):
+    def pair(row, fallback):
+        chars = [c for c in (row or "") if c not in "o."]
+        return (chars[0], chars[-1]) if chars else fallback
+    thigh = pair(RACES.trouser_row(race, 0, 4, "r"), ("P", "p"))
+    shin = pair(RACES.trouser_row(race, 3, 4, "r"), ("P", "p"))
+    return ride_leg(thigh, shin, side_foot(RACES.FEET.get(race) or DEFAULT_BOOT))
+
+
+def _ride_armour(spec, body, build):
+    """Leg armour or boots on the seated leg (ride_leg), in the piece's own
+    leg rows and boot rows. The torso's bottom edge stays over the thigh,
+    as it does on the body."""
+    bx, by = body
+    x0 = TORSO_X[build] + bx
+    y0 = TORSO_Y + len(TORSOS[build]) - 1 + by
+    width = len(TORSOS[build][0])
+    if "trouser" in spec:
+        top, low = spec["trouser"](0, 4), spec["trouser"](3, 4)
+        pixels = ride_leg((top[1], top[2]), (low[1], low[2]), None)
+    else:
+        pixels = ride_leg(None, None, side_foot(spec["boot"], LAYER_LEGEND))
+    out = {}
+    for (col, row), ch in pixels.items():
+        if row == 0 and col < width:
+            continue
+        out[(x0 + col, y0 + row)] = LAYER_LEGEND.get(ch, ch)
+    return out
+
+
+def _ride_legs(bx, by, race="human", build=1):
+    x0 = TORSO_X[build] + bx
+    y0 = TORSO_Y + len(TORSOS[build]) - 1 + by
+    return {(x0 + col, y0 + row): ch for (col, row), ch in _race_ride_leg(race).items()}
 
 
 def to_image(pixel_layers, legend):
@@ -888,9 +998,7 @@ def weapon_image(parts, frame, height, build):
     degrees about its grip, the grip on the right hand."""
     where = place(frame, height, build)
     hand = where["arms"]["r"][3]
-    rig = {"sword": dict(parent=None, pivot=GRIP, parts=parts)}
-    pose = {"sword": (hand[0] - GRIP[0], hand[1] - GRIP[1], frame["weapon"])}
-    return GA.draw_frame(rig, ["sword"], pose, shadow=False)
+    return WEAPONS_OWN.draw_weapon(parts, GRIP, (hand[0] - GRIP[0], hand[1] - GRIP[1]), frame["weapon"])
 
 
 def shadow_under(img, frame):
@@ -898,6 +1006,9 @@ def shadow_under(img, frame):
         width = 7
     else:
         width = frame["shadow"]
+    if width <= 0:
+        # In the saddle: the mount casts the shadow.
+        return img
     shade = Image.new("RGBA", img.size, (0, 0, 0, 0))
     gy = GROUND + OY
     ImageDraw.Draw(shade).ellipse((22 + OX - width, gy - 1, 22 + OX + width, gy + 2), fill=(0, 0, 0, 90))
@@ -2367,6 +2478,20 @@ def layer_frame(spec, frame, height, build):
     name = spec.get("name", "")
     layers = []
     trail = frame.get("trail", 0)
+    if "sleeve" in spec and view != "side":
+        # Armour on the arms too, on exactly the pixels the arms have in
+        # this frame, so a chest piece is worn, not a vest over a shirt.
+        for side in ("l", "r"):
+            pose, ox, oy, _hand = where["arms"][side]
+            arm = grid(ARMS[pose][0], ox, oy, {c: c for c in "oTtuSs"})
+            sleeve = {}
+            for (x, y), ch in arm.items():
+                tone = OUTLINE if ch == "o" else spec["sleeve"].get(ch)
+                if spec.get("mail") and ch in "Tt" and (x + y) % 2:
+                    tone = spec["sleeve"]["t"]
+                if tone:
+                    sleeve[(x, y)] = tone
+            layers.append(sleeve)
     if "torso" in spec:
         pixels = fit_build(spec["torso"], build) if spec.get("fit") else spec["torso"]
         pixels = view_torso(name, pixels, view, build, spec.get("behind", False))
@@ -2389,9 +2514,31 @@ def layer_frame(spec, frame, height, build):
             lift, dx = frame["leg_" + side]
             pixels = leg(side, rows, lift, dx, trouser=spec.get("trouser"), boot=spec.get("boot"), parts=parts, view=view)
             layers.append({p: LAYER_LEGEND[ch] for p, ch in pixels.items()})
-    if spec.get("look"):
+    elif ("trouser" in spec or "boot" in spec) and frame["legs"] == "ride":
+        layers.append(_ride_armour(spec, where["body"], build))
+    if spec.get("look") or spec.get("armour"):
         layers = look_outline(layers)
-    return turned(to_image(layers, {}), frame)
+    img = to_image(layers, {})
+    if spec.get("armour") and view == "front":
+        _contact_shadow(img, layers, frame, height, build)
+    return turned(img, frame)
+
+
+def _contact_shadow(img, layers, frame, height, build):
+    """Worn, not pasted on: under each lower edge of a piece the body it
+    rests on is shaded a pixel deep, as the piece would shade it."""
+    body = set()
+    for layer in body_pixels(frame, height, build):
+        body.update(layer)
+    worn = set()
+    for layer in layers:
+        worn.update(layer)
+    for (x, y) in worn:
+        below = (x, y + 1)
+        if below not in worn and below in body:
+            fx, fy = x + OX, y + 1 + OY
+            if 0 <= fx < FRAME and 0 <= fy < FRAME:
+                img.putpixel((fx, fy), (0, 0, 0, 72))
 
 
 # A look's outline in the game: grey art round grey art takes this grey,
@@ -2402,7 +2549,12 @@ GREY_TONES = {GREY[k] for k in "MmdDx"}
 
 
 def _darker(hex6, by):
-    return "".join("%02x" % int(int(hex6[i:i + 2], 16) * by) for i in (0, 2, 4))
+    """A darker tone of a colour, but never so dark it reads as black."""
+    rgb = [int(hex6[i:i + 2], 16) for i in (0, 2, 4)]
+    lum = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]
+    if lum * by < 30 and lum > 0:
+        by = min(1.0, 30 / lum) * 0.97
+    return "".join("%02x" % int(c * by) for c in rgb)
 
 
 def look_outline(layers):
@@ -2486,6 +2638,79 @@ def write_race_bodies():
             save(sheet(lambda frame: body_frame(frame, height, build, race)), "people", "%s_h%d_b%d.png" % (race, height, build))
 
 
+# Chest armour's sleeves, by the arm's letters (sleeve light and dark,
+# cuff, hand light and dark): plate with gauntlets, mail with leather
+# gloves, the heartsworn plate in its own red and gold.
+_PLATE_SLEEVE = {"T": GREY["M"], "t": GREY["m"], "u": GREY["D"], "S": GREY["m"], "s": GREY["d"]}
+SLEEVES = {
+    "chest": (_PLATE_SLEEVE, False), "chest_plate_1": (_PLATE_SLEEVE, False),
+    "chest_plate_2": (_PLATE_SLEEVE, False), "chest_plate_3": (_PLATE_SLEEVE, False),
+    "chest_chain": ({"T": GREY["m"], "t": GREY["d"], "u": "553824", "S": "7a5438", "s": "553824"}, True),
+    "chest_heart": ({"T": "d06a78", "t": "963848", "u": "f0c878", "S": "963848", "s": "5a1c2c"}, False),
+}
+
+
+def write_armour():
+    """Worn armour: coloured outlines, a contact shadow under each piece,
+    sleeves on the arms, and helmets refitted to every race whose head is
+    not a human's."""
+    for name, spec in ARMOUR.items():
+        if name in SLEEVES:
+            spec = dict(spec, sleeve=SLEEVES[name][0], mail=SLEEVES[name][1])
+        write_layer(dict(spec, armour=True), "layers", name)
+        if "head" in spec:
+            for race in RACES.SKULLS:
+                if race != "human" and _spans_of(race) != _spans_of("human"):
+                    write_layer(dict(spec, armour=True, head=fit_to_skull(spec["head"], race)), "layers", "%s_%s" % (name, race))
+    for name, look in LEG_LOOKS.items():
+        write_layer({"trouser": look["leg"], "armour": True}, "layers", name)
+    for name, look in BOOT_LOOKS.items():
+        write_layer({"boot": look["boot"], "armour": True}, "layers", name)
+
+
+def _spans_of(race):
+    """Each skull row's leftmost and rightmost pixel, by box row."""
+    out = {}
+    for r, row in enumerate(RACES.SKULLS[race]):
+        cols = [c for c, ch in enumerate(row) if ch != "."]
+        if cols:
+            out[RACES.SKULL_Y + r] = (RACES.SKULL_X + min(cols), RACES.SKULL_X + max(cols))
+    return out
+
+
+def fit_to_skull(pixels, race):
+    """A head piece drawn for the human skull, refitted to another race's:
+    each row stretched or narrowed by how much wider or narrower that
+    race's head is there; above the skull it only moves to its middle."""
+    human, own = _spans_of("human"), _spans_of(race)
+    top, last_h, last_r = min(human), max(human), max(own)
+    out = {}
+    for y in sorted({y for _x, y in pixels}):
+        row = {x: c for (x, yy), c in pixels.items() if yy == y}
+        al, ar = min(row), max(row)
+        if y < top:
+            hl, hr = human[top]
+            rl, rr = own.get(top, (hl, hr))
+            shift = ((rl + rr) - (hl + hr)) // 2
+            for x, c in row.items():
+                out[(x + shift, y)] = c
+            continue
+        hl, hr = human.get(y, human[last_h])
+        rl, rr = own.get(y, own[min(y, last_r)] if y <= last_r else own[last_r])
+        tl, tr = al + (rl - hl), ar + (rr - hr)
+        for x in range(tl, tr + 1):
+            src = al + round((x - tl) * (ar - al) / max(tr - tl, 1))
+            if src in row:
+                out[(x, y)] = row[src]
+        # The row's own ends (its outline) stay its ends.
+        out[(tl, y)], out[(tr, y)] = row[al], row[ar]
+    # A row widened past the one above is left open on top: close it.
+    for (x, y), c in list(out.items()):
+        if c != OUTLINE and any((x + dx, y + dy) not in out for dx, dy in ((0, -1), (-1, 0), (1, 0))):
+            out[(x, y)] = OUTLINE
+    return out
+
+
 def write_looks():
     for name, spec in LOOK.items():
         write_layer(dict(spec, look=True), "looks", name)
@@ -2499,7 +2724,9 @@ def write_layer(spec, folder, name):
     if spec.get("fit"):
         for build in (0, 2):
             save(sheet(lambda frame: layer_frame(spec, frame, AVERAGE_HEIGHT, build)), folder, "%s_b%d.png" % (name, build))
-    if "trouser" in spec:
+    if "trouser" in spec or "boot" in spec:
+        # Leg armour, and boots for the seated leg (it hangs from the torso,
+        # which sits higher on taller legs).
         for height in range(len(HEIGHT_ROWS)):
             if height != AVERAGE_HEIGHT:
                 save(sheet(lambda frame: layer_frame(spec, frame, height, AVERAGE_BUILD)), folder, "%s_h%d.png" % (name, height))
@@ -2562,49 +2789,114 @@ def _tinted(pixels, tint):
 
 # Villagers with a sheet of their own: body colours swapped, hair and a hat
 # or helm worn, one idle row.
+# The two stock figures (scripts/world/npc.gd) built the way the game
+# builds a person: the body sheet in their own colours (Appearance.SOURCE
+# swapped, outlines a dark tone of each colour), then their looks in a
+# colour's three tones (the layer shader's ramp) and gear multiplied by
+# its tint. So they wear the same coloured outlines as everyone else.
+# "body": skin, clothes and trousers as Appearance's [light, mid, dark,
+# shade] lists; "layers": (sheet, tones or a tint, behind the body?).
 NPCS = {
-    "merchant": {"T": "5f9a6a", "t": "447a50", "u": "2f5a3a", "f": "2f5a3a", "P": "6a5a48", "p": "4e4236", "q": "362e26",
-                 "layers": [("hair_20", (200, 196, 184)), ("hat_9", (190, 150, 60)), ("neck_5", None)]},
-    "warden": {"T": "8fa0b8", "t": "6a7a94", "u": "4a586e", "f": "4a586e", "P": "3a3a4a", "p": "2a2a38", "q": "1e1e28",
-               "layers": [("cape_2", (150, 40, 50)), ("hair_1", (58, 48, 56)), ("helmet", (190, 200, 215))]},
+    "merchant": {"skin": ["d0a078", "a87a56", "7a5236", "9a6a48"], "clothes": ["4e8a4a", "386a36", "264a24", "2e5a2c"],
+                 "trousers": ["6a5040", "4e3a2e", "34261e"],
+                 "layers": [("looks/outfit_3", ["4e8a4a", "386a36", "264a24"], False),
+                            ("looks/hair_20", ["c8b8a8", "9c8c7c", "706252"], False),
+                            ("looks/beard_1", ["c8b8a8", "9c8c7c", "706252"], False),
+                            ("looks/hat_9", ["d0a030", "a87c20", "785814"], False),
+                            ("looks/neck_5", None, False)]},
+    "warden": {"skin": ["e8c4a0", "c99c7c", "9c7460", "b98a6c"], "clothes": ["5a8ac8", "4068a0", "2c4874", "345484"],
+               "trousers": ["2a2a30", "1c1c22", "121216"],
+               "layers": [("looks/cape_2", ["d45a56", "b04442", "8e3634"], True),
+                          ("layers/chest_chain", "aab2bc", False),
+                          ("layers/legs_chain", "aab2bc", False),
+                          ("layers/boots_plate", "aab2bc", False),
+                          ("layers/helmet", "c4ccd8", False)]},
 }
 
 
+def _sheet_cell(path, row, col):
+    img = Image.open(os.path.join(ROOT, "sprites", path + ".png")).convert("RGBA")
+    return np.array(img.crop((col * FRAME, row * FRAME, (col + 1) * FRAME, (row + 1) * FRAME))).astype(np.float32)
+
+
+def _hex(h):
+    return np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], np.float32)
+
+
+def _swap_body(a, spec):
+    """Appearance.make_material: each SOURCE colour to the wearer's, the
+    outlines a dark tone of the colour they edge."""
+    source = ["e8c4a0", "c99c7c", "9c7460", "b98a6c", "6e4a33", "523625", "38241a",
+              "b9ad92", "968a72", "6e6454", "7d7260", "4c4a5e", "383648", "272633", "553f34", "3c372e", "1f1e29"]
+    skin, clothes, trousers = spec["skin"], spec["clothes"], spec["trousers"]
+    targets = [_hex(c) for c in skin] + [_hex(c) for c in ("6e4a33", "523625", "38241a")] + [_hex(c) for c in clothes]
+    targets += [_hex(c) for c in trousers]
+    targets += [_hex(skin[2]) * 0.55, _hex(clothes[2]) * 0.55, _hex(trousers[2]) * 0.8]
+    out = a.copy()
+    for s_, t in zip(source, targets):
+        m = (np.abs(a[..., :3] - _hex(s_)).sum(-1) < 1) & (a[..., 3] > 0)
+        out[m, :3] = t
+    return out
+
+
+def _ramped(a, tones):
+    """The layer shader's ramp: grey art takes a colour's three tones."""
+    out = a.copy()
+    rgb = a[..., :3] / 255.0
+    spread = rgb.max(-1) - rgb.min(-1)
+    grey = (a[..., 3] > 0) & (spread < 0.08) & (rgb.sum(-1) >= 0.125 * 3)
+    g = rgb[..., 1]
+    light, mid, dark = (_hex(c) for c in tones)
+    for m, t in ((g > 0.88, light), ((g <= 0.88) & (g > 0.68), mid), ((g <= 0.68) & (g > 0.5), dark),
+                 ((g <= 0.5) & (g > 0.3), dark * 0.78), (g <= 0.3, dark * 0.5)):
+        out[grey & m, :3] = t
+    return out
+
+
+def _over(base, top):
+    a = top[..., 3:4] / 255.0
+    out = base.copy()
+    out[..., :3] = top[..., :3] * a + base[..., :3] * (1 - a)
+    out[..., 3:4] = np.maximum(base[..., 3:4], top[..., 3:4])
+    return out
+
+
 def write_npcs():
+    """Run after the body, looks and armour are written: built from them."""
     for name, spec in NPCS.items():
-        legend = dict(BODY)
-        legend.update({k: v for k, v in spec.items() if len(k) == 1})
         # Villagers' sheets keep four idle frames (every other breath).
-        frames = dict(ANIMATIONS)["idle"][::2]
-        out = Image.new("RGBA", (len(frames) * FRAME, FRAME), (0, 0, 0, 0))
-        for col, frame in enumerate(frames):
-            where = place(frame, AVERAGE_HEIGHT, AVERAGE_BUILD)
-            bx, by = where["body"]
-            hx, hy = where["head"]
-            behind, front = [], []
-            for look, tint in spec["layers"]:
-                source = LOOK.get(look) or ARMOUR.get(look)
-                if "torso" in source:
-                    pixels = {(x + bx, y + by): c for (x, y), c in source["torso"].items()}
-                else:
-                    pixels = {(x + hx, y + hy): c for (x, y), c in source["head"].items()}
-                (behind if source.get("behind") else front).append(_tinted(pixels, tint) if tint else pixels)
-            img = to_image(behind, {})
-            img.alpha_composite(to_image(body_pixels(frame, AVERAGE_HEIGHT, AVERAGE_BUILD), legend))
-            img.alpha_composite(to_image(front, {}))
-            out.paste(shadow_under(img, frame), (col * FRAME, 0))
+        cols = list(range(0, len(dict(ANIMATIONS)["idle"]), 2))
+        out = Image.new("RGBA", (len(cols) * FRAME, FRAME), (0, 0, 0, 0))
+        frames = []
+        for col in cols:
+            img = np.zeros((FRAME, FRAME, 4), np.float32)
+            body = _swap_body(_sheet_cell("player_sheet", 0, col), spec)
+            behind = [(p, t) for p, t, b in spec["layers"] if b]
+            front = [(p, t) for p, t, b in spec["layers"] if not b]
+            for group in (behind, None, front):
+                if group is None:
+                    img = _over(img, body)
+                    continue
+                for path, tone in group:
+                    layer = _sheet_cell(path, 0, col)
+                    if isinstance(tone, list):
+                        layer = _ramped(layer, tone)
+                    elif isinstance(tone, str):
+                        layer[..., :3] *= _hex(tone) / 255.0
+                    img = _over(img, layer)
+            frames.append(Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), "RGBA"))
+        # Gear over clothes can run past the colour budget: the rarest
+        # colours fold into their nearest, the same in every frame.
+        import animals_own
+        for i, img in enumerate(animals_own.reduce_sheet(frames, limit=23)):
+            out.paste(img, (i * FRAME, 0))
         save(out, "npc_%s.png" % name)
 
 
 def main():
     write_body()
     write_looks()
-    for name, spec in ARMOUR.items():
-        write_layer(spec, "layers", name)
-    for name, look in LEG_LOOKS.items():
-        write_layer({"trouser": look["leg"]}, "layers", name)
-    for name, look in BOOT_LOOKS.items():
-        write_layer({"boot": look["boot"]}, "layers", name)
+    write_armour()
     write_weapons()
     write_npcs()
     write_frames_table()
@@ -2671,6 +2963,23 @@ def graded(parts, grade):
     return out
 
 
+# How far a weapon may reach past the hand (its art above GRIP) and still
+# stay inside the frame at full stretch. Longer ones are held further up:
+# poles slide through the hand (more shaft behind it), blades are shortened.
+REACH = 29.0
+
+
+def fit_reach(name, parts):
+    pts = [p for _, poly in parts for p in poly]
+    over = GRIP[1] - min(p[1] for p in pts) - REACH
+    if over <= 0:
+        return parts
+    if name in GRIPS["upright"][1]:
+        return [(m, [(x, y + over) for x, y in poly]) for m, poly in parts]
+    scale = REACH / (REACH + over)
+    return [(m, [(x, y if y >= GRIP[1] else GRIP[1] - (GRIP[1] - y) * scale) for x, y in poly]) for m, poly in parts]
+
+
 def write_weapons(only=None):
     row_of = {id(frame): row for row, frames in ANIMATIONS for frame in frames}
     for name, parts in GA.WEAPONS.items():
@@ -2684,7 +2993,7 @@ def write_weapons(only=None):
                 return dict(frame, weapon=angle)
             return frame
         for grade in range(0 if name in TOOLS else 0, 1 if name in TOOLS else GRADES + 1):
-            art = graded(parts, grade)
+            art = fit_reach(name, graded(parts, grade))
             suffix = "" if grade == 0 else "_g%d" % grade
             save(sheet(lambda frame, art=art, carried=carried: weapon_frame(art, carried(frame), AVERAGE_HEIGHT, AVERAGE_BUILD)), "weapons", name + suffix + ".png")
 

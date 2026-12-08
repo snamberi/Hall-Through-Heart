@@ -464,7 +464,7 @@ func _draw_ability(rect: Rect2, index: int, hovered: bool) -> void:
 		"cooldown":
 			draw_texture_rect(icon, rect.grow(-7.0), false, Color(0.55, 0.55, 0.6))
 			var left: float = _player.abilities.cooldowns[id]
-			var share := clampf(left / float(ability["cooldown"]), 0.0, 1.0)
+			var share := clampf(left / _player.abilities.cooldown_of(id), 0.0, 1.0)
 			# A clock hand sweeping the shadow away.
 			var center := rect.get_center()
 			var wedge := PackedVector2Array([center])

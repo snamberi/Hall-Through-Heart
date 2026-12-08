@@ -224,7 +224,12 @@ func rank(id: String) -> int:
 
 
 func stamina_cost(id: String) -> float:
-	return AbilityDB.ABILITIES[id].get("stamina", 0.0) * _player.stats.get_stat("stamina_cost_multiplier")
+	return AbilityDB.ABILITIES[id].get("stamina", 0.0) * _player.stats.get_stat("stamina_cost_multiplier") * _player.stats.get_stat("ability_stamina_cost")
+
+
+## How long an ability rests after use, after cooldown bonuses (Ego).
+func cooldown_of(id: String) -> float:
+	return float(AbilityDB.ABILITIES[id]["cooldown"]) * _player.stats.get_stat("cooldown_multiplier")
 
 
 func mana_cost(id: String) -> float:
@@ -347,7 +352,7 @@ func use(id: String, slot: int = -1) -> bool:
 	_practice_cast = _player.is_practicing()
 	_player.stamina.spend(stamina_cost(id))
 	_player.mana.spend(mana_price)
-	cooldowns[id] = ability["cooldown"]
+	cooldowns[id] = cooldown_of(id)
 	changed.emit()
 	if _windup_spell == "":
 		_record_use(ability)

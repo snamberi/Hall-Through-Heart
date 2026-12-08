@@ -70,24 +70,27 @@ func test_relic_powers_all_work(t: TestContext) -> void:
 	player.state = Player.State.MOVE
 
 
-func test_ego_grows_on_stronger_foes_and_shrinks_with_honest_work(t: TestContext) -> void:
+func test_ego_grows_from_kills_and_falls_on_heavy_blows(t: TestContext) -> void:
 	var main: Node = await t.game()
 	var player: Player = main.get_node("Player")
-	player.ego.value = 0.0
-	player.ego.add(0.0)
-	Events.enemy_killed.emit(_kill("normal", 1))
-	t.equal(player.ego.value, 0.0, "a foe at your level gives no ego")
+	player.ego.load_data({"value": 0.0})
+	var level := player.leveling.level
+	if level > Ego.TOO_WEAK:
+		t.equal(player.ego.kill_ego(_kill("normal", level - Ego.TOO_WEAK)), 0.0, "a far weaker foe gives ego")
+	t.check(player.ego.kill_ego(_kill("normal", level + 5)) > player.ego.kill_ego(_kill("normal", level)), "a stronger foe gives more ego")
+	t.check(player.ego.kill_ego(_kill("boss", level)) > player.ego.kill_ego(_kill("elite", level)), "a boss gives more than an elite")
 	var damage := player.stats.get_stat("physical_damage")
 	for i in 6:
-		Events.enemy_killed.emit(_kill("elite", player.leveling.level + 8))
-	t.check(player.ego.value > 50.0, "ego after six elites 8 levels up: %.1f" % player.ego.value)
-	t.check(player.stats.get_stat("physical_damage") < damage, "high ego cuts damage")
+		Events.enemy_killed.emit(_kill("elite", level + 8))
+	t.check(player.ego.value > 20.0, "ego after six elites 8 levels up: %.1f" % player.ego.value)
+	t.check(player.ego.streak >= 6, "six quick kills did not make a streak")
+	t.check(player.stats.get_stat("physical_damage") > damage, "ego did not raise damage")
 	var high := player.ego.value
-	Events.item_crafted.emit("bread")
-	Events.codex_event.emit("sales", 3)
-	t.check(player.ego.value < high, "crafting and trading bring ego down")
-	player.ego.value = 0.0
-	player.ego.add(0.0)
+	player.health.heal_full()
+	player.ego._on_hurt(player.health.max_health * 0.3)
+	t.check(player.ego.value < high, "a heavy blow did not lower ego")
+	player.health.heal_full()
+	player.ego.load_data({"value": 0.0})
 
 
 func test_every_talent_can_be_reached(t: TestContext) -> void:

@@ -160,22 +160,29 @@ func test_tents_and_houses_can_be_entered(t: TestContext) -> void:
 		t.check(not instances.is_inside(), "could not leave the %s" % kind)
 
 
-func test_ego_rises_and_falls(t: TestContext) -> void:
+func test_ego_tiers_give_and_cost(t: TestContext) -> void:
 	var main: Node = await t.game()
 	var player: Player = main.get_node("Player")
-	player.ego.value = 0.0
-	player.ego.add(0.0)
-	var damage := player.stats.get_stat("physical_damage")
-	player.ego.add(80.0)
-	t.check(player.stats.get_stat("physical_damage") < damage, "a swollen ego did not cut damage")
-	t.check(player.ego.speed_loss() > 0.0, "a swollen ego did not slow attacks")
-	var before := player.ego.value
-	player.ego.humble("cook")
-	player.ego.humble("trade", 2)
-	t.check(player.ego.value < before, "humble work did not lower ego")
-	player.ego.value = 0.0
-	player.ego.add(0.0)
-	t.equal(player.stats.get_stat("physical_damage"), damage, "damage with no ego")
+	var stats := player.stats
+	player.ego.load_data({"value": 0.0})
+	var damage := stats.get_stat("physical_damage")
+	var crit := stats.get_stat("critical_chance")
+	var regen := stats.get_stat("stamina_regen")
+	player.ego.load_data({"value": 20.0})
+	t.equal(player.ego.tier(), "Proud", "20% ego is Proud")
+	t.check(stats.get_stat("physical_damage") > damage, "Proud did not raise damage")
+	t.check(stats.get_stat("stamina_regen") < regen, "Proud did not cost stamina regeneration")
+	t.equal(stats.get_stat("healing_received"), 1.0, "Proud already cut healing")
+	player.ego.load_data({"value": 100.0})
+	t.equal(player.ego.tier(), "Unbound", "a full bar is Unbound")
+	t.check(absf(stats.get_stat("critical_chance") - crit - 0.10) < 0.001, "Unbound gives +10% crit")
+	t.check(stats.get_stat("cooldown_multiplier") < 1.0, "Unbound did not shorten cooldowns")
+	t.check(stats.get_stat("healing_received") < 1.0, "Unbound did not cut healing")
+	t.check(stats.get_stat("dodge_cooldown") > 1.0, "Unbound did not lengthen the dodge cooldown")
+	t.check(stats.get_stat("damage_taken") > 1.0, "Unbound did not raise damage taken")
+	t.check(stats.get_stat("ability_stamina_cost") > 1.0, "Unbound did not raise ability stamina cost")
+	player.ego.lose(player.ego.value)
+	t.equal(stats.get_stat("physical_damage"), damage, "damage with no ego")
 
 
 func test_root_tech_farms_and_walls_are_whole(t: TestContext) -> void:

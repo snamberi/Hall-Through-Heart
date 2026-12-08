@@ -1,131 +1,217 @@
 class_name Ego
 extends Node
-## Ego: pride swelling from beating things stronger than you. Each kill of
-## a monster above your level adds to it (more for Elites, Ancients and
-## bosses, more the bigger the gap), and past a little pride it saps your
-## damage, spell power and attack speed. Humbler work brings it down:
-## building, crafting, cooking, fishing, trading, finishing quests and
-## helping villagers.
+## Ego: power born from pride. It climbs as you fight well and makes you
+## stronger at every fifth of the bar, but each step also costs something,
+## and the costs pile up while the gains grow.
+##
+## Gained by: killing foes (more for stronger ones, much more for elites,
+## champions and bosses), chaining kills into a streak, and perfect dodges
+## (slipping a blow in the middle of a dodge).
+## Lost by: taking a heavy blow, dying (all of it), and staying out of
+## combat for a long time (it slowly cools).
+##
+## Its bonuses go in as the "ego" modifier source, so they stack with
+## class, race and everything else like any other bonus.
 
 signal changed
 
 const MAX := 100.0
-## Below this, ego costs nothing.
-const FREE := 10.0
-## At a full bar: damage and spell power lost, and attack speed lost.
-const DAMAGE_LOSS := 0.4
-const SPEED_LOSS := 0.3
-const RANK_WEIGHT := {"normal": 1.0, "elite": 2.5, "champion": 4.0, "miniboss": 8.0, "boss": 15.0}
-## [up to this much ego, name] from humble to insufferable.
-const TIERS: Array[Array] = [[20.0, "Humble"], [45.0, "Proud"], [70.0, "Arrogant"], [90.0, "Vain"], [101.0, "Insufferable"]]
-## How much each kind of humble work lowers it.
-const HUMBLING := {"craft": 1.5, "cook": 3.0, "build": 2.0, "tile": 0.5, "fish": 3.0, "trade": 1.0, "quest": 6.0, "help": 5.0, "harvest": 1.0}
+## [from this much ego, name], humble to unbound. A tier's bonuses and
+## costs apply from its threshold up.
+const TIERS: Array[Array] = [[0.0, "Humble"], [20.0, "Proud"], [40.0, "Bold"], [60.0, "Arrogant"], [80.0, "Vainglorious"], [100.0, "Unbound"]]
+## Bonuses by tier (index into TIERS): more damage (physical and magic),
+## faster movement, shorter ability cooldowns, more critical hits.
+const DAMAGE: Array[float] = [0.0, 0.05, 0.10, 0.20, 0.30, 0.50]
+const SPEED: Array[float] = [0.0, 0.02, 0.04, 0.06, 0.08, 0.10]
+const COOLDOWN: Array[float] = [0.0, 0.02, 0.04, 0.06, 0.10, 0.15]
+const CRIT: Array[float] = [0.0, 0.01, 0.02, 0.04, 0.06, 0.10]
+## Costs, each from its tier up: [tier, stat, percent change, label].
+const PENALTIES: Array[Array] = [
+	[1, "stamina_regen", -0.10, "stamina regeneration"],
+	[2, "healing_received", -0.25, "healing received"],
+	[3, "dodge_cooldown", 0.30, "dodge cooldown"],
+	[4, "damage_taken", 0.15, "damage taken"],
+	[5, "ability_stamina_cost", 0.20, "ability stamina cost"],
+]
+
+## Ego for a kill of a normal foe at your own level.
+const KILL := 0.5
+## Kills count more by rank.
+const RANK_WEIGHT := {"normal": 1.0, "elite": 4.0, "champion": 6.0, "miniboss": 12.0, "boss": 30.0}
+## Each level the foe is above you adds this share (and below you takes it
+## away); foes this many levels under you give nothing.
+const PER_LEVEL := 0.1
+const TOO_WEAK := 10
+const MOST_PER_KILL := 30.0
+## Kills this close together make a streak; each kill past the first adds
+## STREAK_BONUS for every kill already in it, up to STREAK_MOST.
+const STREAK_WINDOW := 5.0
+const STREAK_BONUS := 0.25
+const STREAK_MOST := 2.0
+## A perfect dodge, at most once every PERFECT_DODGE_GAP seconds.
+const PERFECT_DODGE := 1.0
+const PERFECT_DODGE_GAP := 1.5
+## A single blow worth at least HEAVY of your health costs its share of
+## your health times HEAVY_LOSS.
+const HEAVY := 0.12
+const HEAVY_LOSS := 25.0
+## After this many seconds without fighting it cools by COOL_RATE a second.
+const IDLE_AFTER := 90.0
+const COOL_RATE := 0.25
 
 var value := 0.0
 var _player: Player
+var _tier := -1
+var _shown := -1
+## Seconds since last dealing or taking damage, or killing.
+var since_fight := 0.0
+var streak := 0
+var _streak_left := 0.0
+var _dodge_wait := 0.0
 
 
 func _ready() -> void:
 	_player = get_parent()
 	SaveGame.register("ego", self)
 	Events.enemy_killed.connect(_on_kill)
-	Events.item_crafted.connect(_on_crafted)
-	Events.resource_gathered.connect(_on_gathered)
-	Events.quest_completed.connect(func(_title: String, _rewards: String) -> void: humble("quest"))
-	Events.codex_event.connect(_on_deed)
+	Events.damage_dealt.connect(func(_weapon: String, _amount: float) -> void: since_fight = 0.0)
+	if _player:
+		_player.dodged_attack.connect(_on_dodged)
+		_player.died.connect(func(_xp: int) -> void: lose(value))
+		_player.health.damaged.connect(_on_hurt)
 	_apply()
 
 
-func _on_crafted(recipe_id: String) -> void:
-	humble("cook" if RecipeDB.find(recipe_id).get("profession", "") == "cooking" else "craft")
+func _process(delta: float) -> void:
+	since_fight += delta
+	_dodge_wait = maxf(_dodge_wait - delta, 0.0)
+	if _streak_left > 0.0:
+		_streak_left -= delta
+		if _streak_left <= 0.0:
+			streak = 0
+	if since_fight > IDLE_AFTER and value > 0.0:
+		_change(value - COOL_RATE * delta, false)
 
 
-func _on_gathered(info: Dictionary) -> void:
-	if GatherDB.RESOURCES.get(info["resource"], {}).get("kind", "") == "fish":
-		humble("fish")
+static func index_of(amount: float) -> int:
+	for index in range(TIERS.size() - 1, -1, -1):
+		if amount >= float(TIERS[index][0]):
+			return index
+	return 0
 
 
-func _on_deed(stat: String, amount: int) -> void:
-	match stat:
-		"sales", "purchases":
-			humble("trade", amount)
-		"quests":
-			humble("quest", amount)
-		"settlers":
-			humble("help", amount)
-		"built_tiles":
-			humble("tile", amount)
-		"built":
-			humble("build", amount)
-		"harvests":
-			humble("harvest", amount)
-
-
-func _on_kill(info: Dictionary) -> void:
-	var gap := int(info.get("level", 1)) - _player.leveling.level
-	if gap <= 0 or info.get("fragment", false):
-		return
-	var rank_weight: float = RANK_WEIGHT.get(str(info.get("rank", "normal")), 1.0)
-	add(minf((1.0 + gap * 0.6) * rank_weight, 25.0))
-
-
-## Adds pride (from a fight won above your station).
-func add(amount: float) -> void:
-	# Ego wakes at its level (Unlocks).
-	if _player and not Unlocks.is_open(_player, "ego"):
-		return
-	var before := tier()
-	value = clampf(value + amount, 0.0, MAX)
-	_apply()
-	if tier() != before:
-		Events.announcement.emit("EGO: %s" % tier().to_upper(), describe())
-
-
-## Lowers ego for a piece of humble work, `times` over.
-func humble(kind: String, times: int = 1) -> void:
-	if value <= 0.0:
-		return
-	var before := tier()
-	value = maxf(value - float(HUMBLING.get(kind, 1.0)) * times, 0.0)
-	_apply()
-	if tier() != before:
-		Events.announcement.emit("EGO: %s" % tier().to_upper(), describe())
-
-
-## How much of the penalty applies, 0 to 1.
-func weight() -> float:
-	return clampf((value - FREE) / (MAX - FREE), 0.0, 1.0)
-
-
-func damage_loss() -> float:
-	return DAMAGE_LOSS * weight()
-
-
-func speed_loss() -> float:
-	return SPEED_LOSS * weight()
+## 0 (Humble) to 5 (Unbound).
+func tier_index() -> int:
+	return index_of(value)
 
 
 func tier() -> String:
-	for entry: Array in TIERS:
-		if value < entry[0]:
-			return entry[1]
-	return TIERS[-1][1]
+	return TIERS[tier_index()][1]
 
 
+## How full the bar is, 0 to 1 (for colours and effects).
+func heat() -> float:
+	return clampf(value / MAX, 0.0, 1.0)
+
+
+func kill_ego(info: Dictionary) -> float:
+	var gap := int(info.get("level", 1)) - (_player.leveling.level if _player else 1)
+	if gap <= -TOO_WEAK or info.get("fragment", false):
+		return 0.0
+	var rank_weight: float = RANK_WEIGHT.get(str(info.get("rank", "normal")), 1.0)
+	var levels := clampf(1.0 + gap * PER_LEVEL, 0.0, 3.0)
+	return minf(KILL * rank_weight * levels, MOST_PER_KILL)
+
+
+func _on_kill(info: Dictionary) -> void:
+	since_fight = 0.0
+	streak = streak + 1 if _streak_left > 0.0 else 1
+	_streak_left = STREAK_WINDOW
+	add(kill_ego(info) + minf(STREAK_BONUS * (streak - 1), STREAK_MOST))
+
+
+func _on_dodged() -> void:
+	since_fight = 0.0
+	if _dodge_wait > 0.0 or _player.state != Player.State.DODGE:
+		return
+	_dodge_wait = PERFECT_DODGE_GAP
+	add(PERFECT_DODGE)
+
+
+func _on_hurt(amount: float) -> void:
+	since_fight = 0.0
+	var share := amount / maxf(_player.health.max_health, 1.0)
+	if share >= HEAVY:
+		lose(share * HEAVY_LOSS)
+
+
+## Adds pride. Nothing until ego has woken (Unlocks).
+func add(amount: float) -> void:
+	if amount <= 0.0 or (_player and not Unlocks.is_open(_player, "ego")):
+		return
+	_change(value + amount)
+
+
+func lose(amount: float) -> void:
+	if amount > 0.0 and value > 0.0:
+		_change(value - amount)
+
+
+func _change(amount: float, announce: bool = true) -> void:
+	var before := _tier
+	value = clampf(amount, 0.0, MAX)
+	_apply()
+	if announce and _tier != before and before >= 0:
+		Events.announcement.emit("EGO: %s" % tier().to_upper(), describe())
+
+
+## The bonuses and costs at a tier, as stat modifiers.
+static func modifiers_at(index: int) -> Dictionary:
+	if index <= 0:
+		return {}
+	var mods := {
+		"physical_damage": {"percent": DAMAGE[index]},
+		"magic_power": {"percent": DAMAGE[index]},
+		"move_speed": {"percent": SPEED[index]},
+		"cooldown_multiplier": {"percent": -COOLDOWN[index]},
+		"critical_chance": {"flat": CRIT[index]},
+	}
+	for penalty: Array in PENALTIES:
+		if index >= int(penalty[0]):
+			mods[penalty[1]] = {"percent": float(penalty[2])}
+	return mods
+
+
+## What the current tier gives and costs, in a line or two.
 func describe() -> String:
-	if weight() <= 0.0:
-		return "No penalty. Win against the odds and it swells; humble work brings it down."
-	return "-%d%% damage and spell power, -%d%% attack speed. Build, craft, cook, fish, trade, help villagers or finish quests to lower it." % [roundi(damage_loss() * 100.0), roundi(speed_loss() * 100.0)]
+	var index := tier_index()
+	if index == 0:
+		return "No bonus yet. Kill foes (stronger ones count more), chain kills and dodge perfectly to raise it; heavy blows, dying and long rests lower it."
+	return "%s\n%s" % [gains_text(index), costs_text(index)]
+
+
+static func gains_text(index: int) -> String:
+	return "+%d%% damage, +%d%% speed, -%d%% cooldowns, +%d%% crit" % [
+		roundi(DAMAGE[index] * 100.0), roundi(SPEED[index] * 100.0), roundi(COOLDOWN[index] * 100.0), roundi(CRIT[index] * 100.0)]
+
+
+static func costs_text(index: int) -> String:
+	var parts: Array[String] = []
+	for penalty: Array in PENALTIES:
+		if index >= int(penalty[0]):
+			parts.append("%+d%% %s" % [roundi(float(penalty[2]) * 100.0), penalty[3]])
+	return ", ".join(parts)
 
 
 func _apply() -> void:
-	if _player == null or _player.stats == null:
-		return
-	var mods := {}
-	if weight() > 0.0:
-		mods = {"physical_damage": {"percent": -damage_loss()}, "magic_power": {"percent": -damage_loss()}, "attack_speed": {"percent": -speed_loss()}}
-	_player.stats.set_modifiers("ego", mods)
-	changed.emit()
+	var index := tier_index()
+	if _player != null and _player.stats != null and index != _tier:
+		_player.stats.set_modifiers("ego", modifiers_at(index))
+	_tier = index
+	var whole := roundi(value)
+	if whole != _shown:
+		_shown = whole
+		changed.emit()
 
 
 func save_data() -> Dictionary:
@@ -134,4 +220,6 @@ func save_data() -> Dictionary:
 
 func load_data(data: Dictionary) -> void:
 	value = clampf(float(data.get("value", 0.0)), 0.0, MAX)
+	_tier = -1
+	_shown = -1
 	_apply()

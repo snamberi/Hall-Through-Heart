@@ -515,6 +515,11 @@ def tail_draw(cv, spec, p, coat, belly, mane, x0, top, H):
         for k, (dx, dy, r_) in enumerate(((-3, -1, 2.6), (-6, -3, 2.2), (-8, -6, 1.6))):
             m = ell(cv, tx + dx + tdx, ty + dy + tdy, r_, r_ * 1.2)
             shape(cv, m, fl[0], tx + dx, ty + dy - 1, r_, r_, bias=0.3, lo=2)
+    elif tail == "horse":
+        # A horse's tail: set high, falling close behind the haunch.
+        mm = mane or coat
+        for k in range(2):
+            limb(cv, [(tx + 1, ty + k), (tx - 3 + tdx, ty + 4 + k + tdy), (tx - 3 + tdx + k, ty + 12 + tdy)], 2.6, 1.8, mm, sep=(k == 0))
     elif tail == "flowing":
         mm = mane or coat
         for k in range(3):
@@ -530,12 +535,13 @@ def head_draw(cv, spec, p, hx, hy, coat, belly, horn, rnd):
     flick = p["ear"]
     ears = spec["ears"]
     # Ears and horns behind the head.
-    if ears in ("pointy", "big_pointy", "tufted"):
-        tall = 6 if ears == "pointy" else 8
+    if ears in ("pointy", "big_pointy", "tufted", "neat"):
+        # "neat": a horse's small upright ears.
+        tall = {"pointy": 6, "neat": 4}.get(ears, 8)
         em = polym(cv, [(x0 + 0.5, y0 + 2.5), (x0 + 2 - flick, y0 - tall), (x0 + 3, y0 - tall + 1), (x0 + 5.5, y0 + 1.5)])
         et = shape(cv, em, coat, x0 + 2, y0 - tall / 2, 3, tall / 2 + 1)
         inner = polym(cv, [(x0 + 2, y0 + 1), (x0 + 2.5 - flick, y0 - tall + 2.5), (x0 + 4, y0 + 1)]) & em
-        recolour(cv, inner, np.clip(et, 1, 3), EAR_IN if ears != "tufted" else shifted(coat))
+        recolour(cv, inner, np.clip(et, 1, 3), EAR_IN if ears not in ("tufted", "neat") else shifted(coat))
         if ears == "tufted":
             cv.put(x0 + 2 - flick, y0 - tall - 1, coat.r[0], coat.out)
             cv.put(x0 + 2 - flick, y0 - tall - 2, coat.r[0], coat.out)

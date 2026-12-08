@@ -172,7 +172,6 @@ func feed(player: Player) -> String:
 		player.inventory.take(food, 1)
 		following = player
 		_follow_left = FOLLOW_SECONDS
-		player.ego.humble("harvest")
 		return "The %s follows you. Lead it to your farmhouse." % display_name().to_lower()
 	if is_baby():
 		player.inventory.take(food, 1)
@@ -182,7 +181,6 @@ func feed(player: Player) -> String:
 		return "The %s needs a rest before another young one." % display_name().to_lower()
 	player.inventory.take(food, 1)
 	_love_left = LOVE_SECONDS
-	player.ego.humble("harvest")
 	return "The %s is in love. Feed another %s nearby." % [display_name().to_lower(), info()["name"].to_lower()]
 
 
