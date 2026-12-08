@@ -749,41 +749,49 @@ EGO_TIERS = [(44, 17, 11, 1, 5), (52, 20, 13, 2, 9), (62, 23, 15, 3, 14), (72, 2
 
 
 def _ego_shape(tier, k, sw=1.0, sh=1.0, salt=0):
-    """A flame round the body: many narrow tongues with sharp tips, the
-    outer ones rising from wide of the feet and bending in toward the tall
-    middle, so the whole burns up to a point over the head with its sides
-    torn into spikes; each tongue flickers on its own beat."""
+    """A flame round the body: many narrow tongues with sharp tips. The
+    outer ones flare out from the feet first, then turn and shoot straight
+    up, so the whole opens like a torn crown of spikes over a tall middle;
+    the left side burns taller and wilder than the right. Each tongue
+    flickers on its own beat."""
     tall, half, n, _, _ = EGO_TIERS[tier]
     cx = EGO_W / 2
     rnd = random.Random(tier * 31 + salt * 977 + 5)
-    # The two sides match in height, so the flame stands straight.
     sizes = [rnd.uniform(0.92, 1.04) if j % 2 == (n // 2) % 2 else rnd.uniform(0.74, 0.86) for j in range(n // 2 + 1)]
     shape = set()
     # A broad body of flame in the middle that the tongues rise out of.
     beat = math.sin(k / FRAMES * math.tau * 2 + salt)
-    body_h = tall * sh * (0.62 + 0.05 * beat)
+    body_h = tall * sh * (0.6 + 0.05 * beat)
     for r in range(int(body_h)):
         t = r / body_h
-        w = half * sw * 0.62 * (1 - t) ** 0.9
+        w = half * sw * 0.58 * (1 - t) ** 0.9
         y = EGO_FOOT - 1 - r
         for x in range(int(cx - w - 1), int(cx + w + 2)):
             if abs(x + 0.5 - cx) <= w + 0.35:
                 shape.add((x, y))
     for i in range(n):
         f = (i / (n - 1) - 0.5) * 2
+        side = -1 if f < 0 else 1
         seed = rnd.uniform(0, math.tau)
         beat = math.sin(k / FRAMES * math.tau * (1 + i % 2) + seed)
-        h = tall * sh * (1.0 - 0.52 * abs(f) ** 2.0) * (0.86 + 0.14 * beat) * sizes[min(i, n - 1 - i)]
+        # The left (proud) side reaches higher and flares wider.
+        lean = 1 + 0.34 * abs(f) ** 0.7 if f < 0 else 1 - 0.16 * abs(f)
+        h = tall * sh * (1.0 - 0.5 * abs(f) ** 2.0) * (0.86 + 0.14 * beat) * sizes[min(i, n - 1 - i)] * lean
         if abs(f) < 0.2:
             h = max(h, tall * sh * (0.92 + 0.08 * beat))
-        bx = cx + f * half * sw * 0.85
-        tx = bx + (cx - bx) * (1 - abs(f)) * 0.7 + f * half * sw * 0.08 + math.sin(k / FRAMES * math.tau + seed) * 1.2
-        hw = half * sw * rnd.uniform(0.2, 0.28)
+        bx = cx + f * half * sw * 0.68
+        out = abs(f) * half * sw * (0.4 if f < 0 else 0.3)
+        sway = math.sin(k / FRAMES * math.tau + seed) * 1.2
+        hw = half * sw * rnd.uniform(0.18, 0.25) * (1.1 if f < 0 else 1.0)
         rows = int(h)
         for r in range(rows):
             t = r / rows
-            c = bx + (tx - bx) * t ** 0.7
-            w = hw * (1 - t) ** 0.75
+            if abs(f) < 0.2:
+                c = bx + (cx - bx) * t + (sway - half * sw * 0.12) * t * t
+            else:
+                # Out from the body, then up.
+                c = bx + side * out * (1 - (1 - min(t / 0.55, 1.0)) ** 2) + sway * t * t
+            w = hw * (1 - t) ** 1.05
             y = EGO_FOOT - 1 - r
             for x in range(int(c - w - 1), int(c + w + 2)):
                 if abs(x + 0.5 - c) <= w + 0.35 and 0 < x < EGO_W - 1 and y > 0:
@@ -791,23 +799,71 @@ def _ego_shape(tier, k, sw=1.0, sh=1.0, salt=0):
     return shape
 
 
-def ego_aura(tier, k):
-    """Pride made visible: a tall torn flame burning up round the body to a
-    point over the head. Night blue outside, a red flame within it, a dark
-    heart within that, each edged with a bright line so their spikes show;
-    a glow splashed on the ground at the feet with a ripple running out;
-    red embers thrown up off it. Taller, wider and redder by tier."""
+# A lighter crimson caught along the lit edges of the red spikes.
+EGO_CRIMSON = (255, 96, 112)
+
+
+def _ego_spiral(tier, k, back, front):
+    """Thin threads of energy winding up round the body: where a thread
+    passes in front it is drawn on the front sheet (over the player), where
+    it goes round the back on the flame behind, so the aura has depth."""
+    tall, half, _, _, _ = EGO_TIERS[tier]
+    cx = EGO_W / 2
+    rnd = random.Random(tier * 53 + 11)
+    span = 0.07 + 0.01 * tier
+    for s in range(1 + tier // 2):
+        start = rnd.random()
+        turn0 = rnd.uniform(0, math.tau)
+        head = (k / FRAMES + start) % 1.0
+        drawn = set()
+        for j in range(200):
+            back_by = j * 0.0015
+            life = head - back_by
+            if life < 0.04 or back_by > span:
+                break
+            # Wider round the middle of the body than at the feet or head.
+            radius = half * (0.42 + 0.22 * math.sin(math.pi * min(life * 1.2, 1.0)))
+            theta = turn0 + life * math.tau * 2.2
+            x = int(cx + radius * math.sin(theta))
+            y = int(EGO_FOOT - 4 - life * tall * 0.9)
+            if (x, y) in drawn or not (0 < x < EGO_W - 1 and 0 < y < EGO_H - 1):
+                continue
+            drawn.add((x, y))
+            fresh = back_by / span
+            col = EGO_RED[0] if fresh < 0.12 else EGO_RED[1] if fresh < 0.7 else EGO_RED[2]
+            a = 255 if fresh < 0.7 and life < 0.88 else 150
+            if math.cos(theta) > 0:
+                _ego_put(front, x, y, col, a)
+            elif back.get(x, y)[3] > 0:
+                _ego_put(back, x, y, col, a)
+
+
+_EGO_CACHE = {}
+
+
+def _ego_put(c, x, y, col, a):
+    """A fading pixel of the aura: see-through only over nothing; over the
+    flame it is solid or left out, so no blend makes a new colour."""
+    if c.get(x, y)[3] > 0:
+        if a >= 120:
+            c.put(x, y, col + (255,))
+        return
+    c.put(x, y, fade(col, a))
+
+
+def _ego_frames(tier, k):
+    """The ego aura for one tier and frame: (behind the body, in front)."""
+    if (tier, k) in _EGO_CACHE:
+        return _EGO_CACHE[(tier, k)]
     c = Canvas(EGO_W, EGO_H)
+    front = Canvas(EGO_W, EGO_H)
     tall, half, n, red, embers = EGO_TIERS[tier]
     cx = EGO_W // 2
-    # The ground splash: night blue round a red glow, a ripple going out.
+    # The ground splash: night blue round a red glow.
     gx = half + 8
     for (x, y) in oval(cx, EGO_FOOT, gx, 4.5):
         d = math.hypot((x + 0.5 - cx) / gx, (y + 0.5 - EGO_FOOT) / 4.5)
         c.put(x, y, alpha(EGO_NAVY[3], 150) if d > 0.7 else alpha(EGO_RED[4], 200))
-    grow = k / FRAMES
-    ring = edge_of(oval(cx, EGO_FOOT, gx * (0.35 + 0.65 * grow), 4.5 * (0.35 + 0.65 * grow)))
-    fill(c, {(x, y) for (x, y) in ring if (x + y + k) % 3}, fade(EGO_RED[1], int(255 * (1.15 - grow))))
 
     def edge(shape):
         return {p for p in shape if any((p[0] + dx, p[1] + dy) not in shape for dx, dy in ((1, 0), (-1, 0), (0, -1)))}
@@ -817,7 +873,8 @@ def ego_aura(tier, k):
         col = (EGO_NAVY[1] if x < cx else EGO_NAVY[2]) if (x, y) in e0 else EGO_NAVY[3]
         c.put(x, y, col + (255,))
     # Red flames nested inside, each a bright jagged edge over a darker
-    # fill, so their spikes stack up inside one another.
+    # fill, so their spikes stack up inside one another; a lighter crimson
+    # runs in from the lit (left) side of some of their edges.
     mid = outer
     layers = [(0.8, 0.86, EGO_RED[4]), (0.6, 0.7, EGO_RED[4]), (0.4, 0.52, EGO_RED[4])][:red]
     for n_, (sw, sh, inside) in enumerate(layers):
@@ -826,10 +883,12 @@ def ego_aura(tier, k):
         for (x, y) in layer:
             col = (EGO_RED[1] if x <= cx else EGO_RED[2]) if (x, y) in el else inside
             c.put(x, y, col + (255,))
+        for (x, y) in layer - el:
+            if n_ == 0 and (x - 1, y) in el and (x - 2, y) not in layer and ((y + k // 2) // 3) % 3 == 0:
+                c.put(x, y, EGO_CRIMSON + (255,))
         if n_ == 0:
             mid = layer
-    heart = set()
-    # Bright streaks running up through the red, new ones every frame.
+    # Bright streaks running up through the dark red, new ones every frame.
     rnd = random.Random(tier * 101 + k)
     for i in range(2 + tier):
         x = cx + rnd.randint(-half // 2, half // 2)
@@ -840,22 +899,56 @@ def ego_aura(tier, k):
                 x += rnd.choice((-1, 1))
             if (x, y) in mid and c.get(x, y)[:3] in (EGO_RED[4], EGO_RED[3]):
                 c.put(x, y, EGO_RED[1] + (255,))
-    # Embers thrown up and outward.
+    # A thin broken ring of energy round the feet, its dashes running round;
+    # its near half is on the front sheet, before the feet.
+    rx, ry = half * 0.62 + 5, 3.5
+    for (x, y) in edge_of(oval(cx, EGO_FOOT - 0.5, rx, ry)):
+        ang = math.atan2((y + 0.5 - EGO_FOOT + 0.5) / ry, (x + 0.5 - cx) / rx)
+        if (ang / math.tau * 9 + k / FRAMES) % 1.0 < 0.58:
+            col = EGO_RED[0] if (ang / math.tau * 9 + k / FRAMES) % 1.0 < 0.12 else EGO_RED[1]
+            (front if y + 0.5 >= EGO_FOOT - 0.5 else c).put(x, y, col + (255,))
+    _ego_spiral(tier, k, c, front)
+    # Embers rising off it: thin streaks, a bright head and a fading tail,
+    # drifting outward as they climb. One in four passes before the body.
     rnd = random.Random(tier * 17 + 3)
     for i in range(embers):
         life = ((k / FRAMES) + rnd.random()) % 1.0
         side = rnd.choice((-1, 1))
-        x0 = cx + side * rnd.uniform(half * 0.4, half + 6)
-        x = round(x0 + side * life * rnd.uniform(3, 9))
+        x0 = cx + side * rnd.uniform(half * 0.3, half + 6)
+        x = round(x0 + side * life * rnd.uniform(2, 7))
         y = round(EGO_FOOT - 6 - life * tall * rnd.uniform(0.6, 1.0))
-        if y < 1 or not 0 < x < EGO_W - 2 or c.get(x, y)[3] > 0:
-            continue
+        length = 2 + (i + tier) % 3
+        target = front if i % 4 == 0 and abs(x - cx) < half * 0.5 else c
         a = int(255 * (1 - life) ** 0.5)
-        col = EGO_RED[1] if i % 3 else EGO_RED[0]
-        c.put(x, y, fade(col, a))
-        if i % 2 == 0 and life < 0.6:
-            c.put(x, y + 1, fade(EGO_RED[2], a))
-    return c.img
+        for j in range(length + 1):
+            yy = y + j
+            if not (1 <= yy < EGO_FOOT - 2 and 0 < x < EGO_W - 1):
+                continue
+            if target is c and c.get(x, yy)[3] > 0 and c.get(x, yy)[:3] not in (EGO_NAVY[3], EGO_RED[4]):
+                continue
+            col = (EGO_RED[0] if i % 3 == 0 else EGO_RED[1]) if j == 0 else EGO_RED[1] if j < length else EGO_RED[2]
+            _ego_put(target, x, yy, col, a if j < length else min(a, 150))
+    _EGO_CACHE[(tier, k)] = (c.img, front.img)
+    return c.img, front.img
+
+
+def ego_aura(tier, k):
+    """Pride made visible, behind the body: a tall torn flame flaring out
+    from the feet and up to a point over the head, taller and wilder on the
+    left. Night blue outside, red flames nested within, a dark heart within
+    those, each edged with a bright line (a lighter crimson along the lit
+    edges) so their spikes show; a red glow on the ground with a broken ring
+    of energy running round it; threads of energy winding up round the
+    body; thin embers rising. Taller, wider and redder by tier."""
+    return _ego_frames(tier, k)[0]
+
+
+def ego_aura_front(tier, k):
+    """What of the ego aura passes before the body: the near half of the
+    ring at the feet, the threads where they wind round the front, and a
+    few rising embers. Drawn over the player."""
+    return _ego_frames(tier, k)[1]
+
 
 if __name__ == "__main__":
     from PIL import Image
@@ -865,7 +958,11 @@ if __name__ == "__main__":
     rows += [[f(k) for k in range(FRAMES)] + [badge(n)] for f, n in ((burn_life, "burn"), (poison_life, "poison"), (bleed_life, "bleed"), (chill_life, "chill"))]
     rows += [[chill_crust(k) for k in range(FRAMES)], [poison_pool(k) for k in range(FRAMES)]]
     if "--ego" in sys.argv:
-        rows = [[ego_aura(t, k) for k in range(FRAMES)] for t in range(4)]
+        def both(t, k):
+            img = ego_aura(t, k).copy()
+            img.alpha_composite(ego_aura_front(t, k))
+            return img
+        rows = [[both(t, k) for k in range(FRAMES)] for t in range(4)]
     if "--group3" in sys.argv:
         rows = [[portal(k) for k in range(FRAMES)]] + [[gate(k, a, b, snow=(i == 6)) for k in range(FRAMES)] for i, (a, b) in enumerate(GATE_RIMS[:2] + GATE_RIMS[6:])] + \
             [[aura_dark(k) for k in range(FRAMES)], [aura_dread(k) for k in range(FRAMES)]]

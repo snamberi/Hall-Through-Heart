@@ -3,18 +3,27 @@ extends Node2D
 ## Pride made visible, and impossible to miss. From Proud upward:
 ##   - a flame of pride burning up behind the body to a point over the
 ##     head: torn night-blue spikes outside, red spikes stacked inside them,
-##     a red glow splashed on the ground at the feet with a ripple running
-##     out, embers thrown up; taller, wider and redder with each tier;
+##     a red glow splashed on the ground at the feet, thin embers rising;
+##     taller, wider and redder with each tier;
+##     its spikes flare out from the feet before shooting up, the left
+##     side taller and wilder; a broken ring of energy runs round the feet
+##     and threads of it wind up round the body, passing in front;
+##   - the edges of the armour and helmet catch its red light;
 ##   - sparks of it rising off the body, more and faster when Vain;
 ##   - at Insufferable, the air round the player wavers with heat lines.
 ## The flame is a frame animation drawn by hand, one row per tier
-## (tools/fx_own.py ego_aura, assets/effects/ego_aura.png); the sparks and
-## heat lines are whole pixels drawn some 20 times a second. The flame is
-## set behind the player; the sparks over them.
+## (tools/fx_own.py ego_aura, assets/effects/ego_aura.png), and what of it
+## passes before the body is a second sheet in step with it
+## (ego_aura_front.png); the sparks and heat lines are whole pixels drawn
+## some 20 times a second. The flame is set behind the player; the front
+## sheet and the sparks over them.
 
 var _player: Player
 var _time := 0.0
 var _flame: FxSheet
+var _front: FxSheet
+var _animator: PlayerAnimator
+var _lit := false
 var _redraw_left := 0.0
 ## Sparks: [x, height, speed, life]
 var _sparks: Array = []
@@ -30,6 +39,10 @@ func setup(player: Player) -> void:
 	_flame.z_index = -6
 	_flame.position = Vector2(0, -4)
 	add_child(_flame)
+	_front = FxSheet.make(FxSheet.EGO_AURA_FRONT, 4, 0, 10.0)
+	_front._time = _flame._time
+	_front.position = _flame.position
+	add_child(_front)
 
 
 ## 0 below Proud, then 1 (Proud) to 4 (Insufferable).
@@ -58,8 +71,11 @@ func _process(delta: float) -> void:
 	visible = showing
 	if not showing:
 		_sparks.clear()
+		if _lit:
+			_light_gear(Color(0, 0, 0, 0))
 		return
 	_flame.set_row(tier - 1)
+	_front.set_row(tier - 1)
 	# Sparks rise off the body, more of them the prouder.
 	var rates: Array[float] = [0.0, 3.0, 7.0, 14.0, 24.0]
 	var rate: float = rates[tier] * GameSettings.particles
@@ -73,6 +89,17 @@ func _process(delta: float) -> void:
 	if _redraw_left <= 0.0:
 		_redraw_left = 1.0 / 20.0
 		queue_redraw()
+		# The armour's edges flicker with the flame behind them.
+		var strength := (0.2 + 0.1 * tier) * (0.85 + 0.15 * sin(_time * 9.0))
+		_light_gear(Color(1.0, 0.22, 0.28, strength))
+
+
+func _light_gear(light: Color) -> void:
+	if _animator == null:
+		_animator = _player.get_node_or_null("Visual/Sprite") as PlayerAnimator
+	if _animator:
+		_animator.set_rim_light(light)
+		_lit = light.a > 0.0
 
 
 func _draw() -> void:

@@ -7,6 +7,7 @@ extends Sprite2D
 ##     portal.png    8 x 1
 ##     gate.png      8 x 8   (E, D, C, B, A, S, red, chapel)
 ##     ego_aura.png  8 x 4   (Proud, Vain, Arrogant, Insufferable)
+##     ego_aura_front.png  8 x 4   (what of it passes before the body)
 ## status.png and status_ground.png are drawn by StatusFX itself.
 
 const FRAMES := 8
@@ -15,6 +16,7 @@ const AURA: Texture2D = preload("res://assets/effects/aura.png")
 const PORTAL: Texture2D = preload("res://assets/effects/portal.png")
 const GATE: Texture2D = preload("res://assets/effects/gate.png")
 const EGO_AURA: Texture2D = preload("res://assets/effects/ego_aura.png")
+const EGO_AURA_FRONT: Texture2D = preload("res://assets/effects/ego_aura_front.png")
 ## The rows of hands.png by kind.
 const HAND_ROWS := {"fire": 0, "frost": 1, "water_frost": 1, "lightning": 2, "light": 3, "dark": 4, "water": 5, "stone": 6, "wind": 7}
 
