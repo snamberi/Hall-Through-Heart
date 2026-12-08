@@ -526,8 +526,12 @@ def torso(race, rows):
 # Sleeves to skin where the arms are bare; what the wrist wears.
 ARM_SUB = {
     "orc": {"T": "S", "t": "s", "u": "L"},
-    "goblin": {"u": "S"},
-    "undead": {"u": "S"},
+    "goblin": {"T": "S", "t": "s", "u": "S"},          # bare arms
+    "undead": {"T": "S", "t": "k", "u": "k"},          # bare bone, shadowed
+    "slime": {"T": "S", "t": "s", "u": "s"},           # arms of goo
+    "merfolk": {"T": "S", "t": "h", "u": "k"},         # bare scaled arms
+    "fairy": {"T": "S", "t": "s", "u": "S"},           # a sleeveless petal dress
+    "demonkin": {"u": "v"},                            # red cuffs
     "lizardfolk": {"T": "S", "t": "s", "u": "k"},
     "stoneborn": {"T": "S", "t": "s", "u": "k"},
     "dwarf": {"u": "L"},
