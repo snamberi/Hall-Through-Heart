@@ -2366,6 +2366,20 @@ def layer_frame(spec, frame, height, build):
     name = spec.get("name", "")
     layers = []
     trail = frame.get("trail", 0)
+    if "sleeve" in spec and frame["legs"] != "ride" and view != "side":
+        # Armour on the arms too, on exactly the pixels the arms have in
+        # this frame, so a chest piece is worn, not a vest over a shirt.
+        for side in ("l", "r"):
+            pose, ox, oy, _hand = where["arms"][side]
+            arm = grid(ARMS[pose][0], ox, oy, {c: c for c in "oTtuSs"})
+            sleeve = {}
+            for (x, y), ch in arm.items():
+                tone = OUTLINE if ch == "o" else spec["sleeve"].get(ch)
+                if spec.get("mail") and ch in "Tt" and (x + y) % 2:
+                    tone = spec["sleeve"]["t"]
+                if tone:
+                    sleeve[(x, y)] = tone
+            layers.append(sleeve)
     if "torso" in spec:
         pixels = fit_build(spec["torso"], build) if spec.get("fit") else spec["torso"]
         pixels = view_torso(name, pixels, view, build, spec.get("behind", False))
@@ -2388,9 +2402,29 @@ def layer_frame(spec, frame, height, build):
             lift, dx = frame["leg_" + side]
             pixels = leg(side, rows, lift, dx, trouser=spec.get("trouser"), boot=spec.get("boot"), parts=parts, view=view)
             layers.append({p: LAYER_LEGEND[ch] for p, ch in pixels.items()})
-    if spec.get("look"):
+    if spec.get("look") or spec.get("armour"):
         layers = look_outline(layers)
-    return turned(to_image(layers, {}), frame)
+    img = to_image(layers, {})
+    if spec.get("armour") and view == "front":
+        _contact_shadow(img, layers, frame, height, build)
+    return turned(img, frame)
+
+
+def _contact_shadow(img, layers, frame, height, build):
+    """Worn, not pasted on: under each lower edge of a piece the body it
+    rests on is shaded a pixel deep, as the piece would shade it."""
+    body = set()
+    for layer in body_pixels(frame, height, build):
+        body.update(layer)
+    worn = set()
+    for layer in layers:
+        worn.update(layer)
+    for (x, y) in worn:
+        below = (x, y + 1)
+        if below not in worn and below in body:
+            fx, fy = x + OX, y + 1 + OY
+            if 0 <= fx < FRAME and 0 <= fy < FRAME:
+                img.putpixel((fx, fy), (0, 0, 0, 72))
 
 
 # A look's outline in the game: grey art round grey art takes this grey,
@@ -2401,7 +2435,12 @@ GREY_TONES = {GREY[k] for k in "MmdDx"}
 
 
 def _darker(hex6, by):
-    return "".join("%02x" % int(int(hex6[i:i + 2], 16) * by) for i in (0, 2, 4))
+    """A darker tone of a colour, but never so dark it reads as black."""
+    rgb = [int(hex6[i:i + 2], 16) for i in (0, 2, 4)]
+    lum = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]
+    if lum * by < 30 and lum > 0:
+        by = min(1.0, 30 / lum) * 0.97
+    return "".join("%02x" % int(c * by) for c in rgb)
 
 
 def look_outline(layers):
@@ -2483,6 +2522,79 @@ def write_race_bodies():
             continue
         for height, build in combos:
             save(sheet(lambda frame: body_frame(frame, height, build, race)), "people", "%s_h%d_b%d.png" % (race, height, build))
+
+
+# Chest armour's sleeves, by the arm's letters (sleeve light and dark,
+# cuff, hand light and dark): plate with gauntlets, mail with leather
+# gloves, the heartsworn plate in its own red and gold.
+_PLATE_SLEEVE = {"T": GREY["M"], "t": GREY["m"], "u": GREY["D"], "S": GREY["m"], "s": GREY["d"]}
+SLEEVES = {
+    "chest": (_PLATE_SLEEVE, False), "chest_plate_1": (_PLATE_SLEEVE, False),
+    "chest_plate_2": (_PLATE_SLEEVE, False), "chest_plate_3": (_PLATE_SLEEVE, False),
+    "chest_chain": ({"T": GREY["m"], "t": GREY["d"], "u": "553824", "S": "7a5438", "s": "553824"}, True),
+    "chest_heart": ({"T": "d06a78", "t": "963848", "u": "f0c878", "S": "963848", "s": "5a1c2c"}, False),
+}
+
+
+def write_armour():
+    """Worn armour: coloured outlines, a contact shadow under each piece,
+    sleeves on the arms, and helmets refitted to every race whose head is
+    not a human's."""
+    for name, spec in ARMOUR.items():
+        if name in SLEEVES:
+            spec = dict(spec, sleeve=SLEEVES[name][0], mail=SLEEVES[name][1])
+        write_layer(dict(spec, armour=True), "layers", name)
+        if "head" in spec:
+            for race in RACES.SKULLS:
+                if race != "human" and _spans_of(race) != _spans_of("human"):
+                    write_layer(dict(spec, armour=True, head=fit_to_skull(spec["head"], race)), "layers", "%s_%s" % (name, race))
+    for name, look in LEG_LOOKS.items():
+        write_layer({"trouser": look["leg"], "armour": True}, "layers", name)
+    for name, look in BOOT_LOOKS.items():
+        write_layer({"boot": look["boot"], "armour": True}, "layers", name)
+
+
+def _spans_of(race):
+    """Each skull row's leftmost and rightmost pixel, by box row."""
+    out = {}
+    for r, row in enumerate(RACES.SKULLS[race]):
+        cols = [c for c, ch in enumerate(row) if ch != "."]
+        if cols:
+            out[RACES.SKULL_Y + r] = (RACES.SKULL_X + min(cols), RACES.SKULL_X + max(cols))
+    return out
+
+
+def fit_to_skull(pixels, race):
+    """A head piece drawn for the human skull, refitted to another race's:
+    each row stretched or narrowed by how much wider or narrower that
+    race's head is there; above the skull it only moves to its middle."""
+    human, own = _spans_of("human"), _spans_of(race)
+    top, last_h, last_r = min(human), max(human), max(own)
+    out = {}
+    for y in sorted({y for _x, y in pixels}):
+        row = {x: c for (x, yy), c in pixels.items() if yy == y}
+        al, ar = min(row), max(row)
+        if y < top:
+            hl, hr = human[top]
+            rl, rr = own.get(top, (hl, hr))
+            shift = ((rl + rr) - (hl + hr)) // 2
+            for x, c in row.items():
+                out[(x + shift, y)] = c
+            continue
+        hl, hr = human.get(y, human[last_h])
+        rl, rr = own.get(y, own[min(y, last_r)] if y <= last_r else own[last_r])
+        tl, tr = al + (rl - hl), ar + (rr - hr)
+        for x in range(tl, tr + 1):
+            src = al + round((x - tl) * (ar - al) / max(tr - tl, 1))
+            if src in row:
+                out[(x, y)] = row[src]
+        # The row's own ends (its outline) stay its ends.
+        out[(tl, y)], out[(tr, y)] = row[al], row[ar]
+    # A row widened past the one above is left open on top: close it.
+    for (x, y), c in list(out.items()):
+        if c != OUTLINE and any((x + dx, y + dy) not in out for dx, dy in ((0, -1), (-1, 0), (1, 0))):
+            out[(x, y)] = OUTLINE
+    return out
 
 
 def write_looks():
@@ -2598,12 +2710,7 @@ def write_npcs():
 def main():
     write_body()
     write_looks()
-    for name, spec in ARMOUR.items():
-        write_layer(spec, "layers", name)
-    for name, look in LEG_LOOKS.items():
-        write_layer({"trouser": look["leg"]}, "layers", name)
-    for name, look in BOOT_LOOKS.items():
-        write_layer({"boot": look["boot"]}, "layers", name)
+    write_armour()
     write_weapons()
     write_npcs()
     write_frames_table()
