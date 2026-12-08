@@ -101,11 +101,9 @@ const LAYERS: Array[Dictionary] = [
 	{"name": "look_cape", "behind": true},
 	{"name": "cape", "behind": true},
 	{"name": "look_ears", "behind": false},
-	{"name": "look_race", "behind": false},
 	{"name": "look_outfit", "behind": false},
 	{"name": "look_eyes", "behind": false},
 	{"name": "look_mark", "behind": false},
-	{"name": "look_race_accent", "behind": false},
 	{"name": "look_neck", "behind": false},
 	{"name": "look_face", "behind": false},
 	{"name": "look_beard", "behind": false},
@@ -559,7 +557,6 @@ func _show_features() -> void:
 	var slots: Array[String] = []
 	for feature in Appearance.FEATURES:
 		slots.append(feature[0])
-	slots.append_array(Appearance.RACE_LAYERS)
 	for slot: String in slots:
 		var sprite := _layers["look_" + slot]
 		if not _features.has(slot) or (helmeted and slot in UNDER_HELMET):
