@@ -25,7 +25,7 @@ SHOTS = [
     (14.40, 16.80, "golden", 3.6, {"grade": "gold"}),
     (16.80, 18.60, "storm", 5.0, {"grade": "storm", "flash_in": 0.35}),
     (18.60, 21.00, "wolves", 4.6, {"grade": "night", "zoom": 1.04}),
-    (21.00, 22.80, "goblins", 4.9, {"grade": "fire"}),
+    (21.00, 22.80, "goblins", 4.2, {"grade": "fire"}),
     (22.80, 24.00, "blizzard", 5.8, {"grade": "cold"}),
     (24.00, 27.60, "bloodmoon", 4.4, {"grade": "blood"}),
     (27.60, 30.60, "black", 0, {}),
