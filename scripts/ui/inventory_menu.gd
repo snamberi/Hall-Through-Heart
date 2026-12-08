@@ -15,8 +15,8 @@ const SLOT_SIZE := 46.0
 const DOLL_SLOT := 50.0
 ## From the top of one equipment slot to the top of the next (its name
 ## sits in the gap).
-const DOLL_PITCH := 62.0
-const DOLL_SIZE := Vector2(336.0, 318.0)
+const DOLL_PITCH := 60.0
+const DOLL_SIZE := Vector2(336.0, 300.0)
 ## Equipment slots down each side of the character.
 ## The doll's left column is empty now: necklace, rings, artifact, backpack
 ## and belt live in the Trinkets view with the four charms.
@@ -32,7 +32,7 @@ const SLOT_ICONS := {"necklace": 10, "ring_1": 11, "ring_2": 11, "artifact": 12,
 	"trinket_head": 6, "trinket_body": 7, "trinket_feet": 9, "trinket_hands": 5}
 const BELT_SLOT := 42.0
 ## Rows of the bag shown at once; the rest scroll.
-const VISIBLE_ROWS := 7
+const VISIBLE_ROWS := 8
 const FILTERS: Array[Array] = [["all", "All"], ["gear", "Gear"], ["materials", "Materials"], ["supplies", "Supplies"], ["satchel", "Satchel"]]
 const INSPECTOR := 340.0
 
@@ -202,11 +202,11 @@ func _build() -> void:
 	var doll_panel := UITheme.section_panel()
 	columns.add_child(doll_panel)
 	var middle := VBoxContainer.new()
-	middle.add_theme_constant_override("separation", 6)
+	middle.add_theme_constant_override("separation", 10)
 	doll_panel.add_child(middle)
 	var doll := CharacterPreview.new()
 	doll.custom_minimum_size = DOLL_SIZE
-	doll.offset_x = DOLL_SLOT / 2.0 + 8.0
+	doll.offset_x = 46.0
 	doll.setup(player)
 	middle.add_child(doll)
 	_doll = doll
@@ -230,11 +230,10 @@ func _build() -> void:
 			button.position = Vector2(side[1], row * DOLL_PITCH)
 			button.size = Vector2(DOLL_SLOT, DOLL_SLOT)
 			_wire(button, func() -> Item: return player.equipment.get_item(slot), Equipment.BELT_NAMES.get(slot, ItemDB.SLOT_NAMES.get(slot, slot)))
-			# The slot's name, always shown, in the gap beneath it.
+			# The slot's name, always shown, beside it.
 			var name_label := UITheme.label(Equipment.BELT_NAMES.get(slot, ItemDB.SLOT_NAMES.get(slot, slot)), 14, UITheme.DIM)
-			name_label.position = Vector2(side[1] - 16.0, row * DOLL_PITCH + DOLL_SLOT - 5.0)
-			name_label.size = Vector2(DOLL_SLOT + 32.0, 16.0)
-			name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			name_label.position = Vector2(side[1] + DOLL_SLOT + 8.0, row * DOLL_PITCH + (DOLL_SLOT - 18.0) / 2.0)
+			name_label.size = Vector2(70.0, 18.0)
 			name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			doll.add_child(name_label)
 			doll.add_child(button)

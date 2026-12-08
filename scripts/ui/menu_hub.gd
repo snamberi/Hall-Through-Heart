@@ -19,9 +19,9 @@ const TITLES := {"inventory": "Inventory", "crafting": "Crafting", "abilities": 
 	"magic": "Magic", "professions": "Professions", "build": "Build", "journal": "Quests", "map": "Map", "settings": "Settings", "exit": "Close"}
 ## The other screens, grouped: [heading, screen ids].
 const GROUPS: Array[Array] = [
-	["Growth", ["progression", "talents", "mastery", "evolution", "runes", "echoes", "pact"]],
+	["Growth", ["progression", "talents", "mastery", "evolution", "runes", "echoes"]],
 	["Collection", ["codex", "pets", "town", "relics", "wardrobe", "titles"]],
-	["Fellows & more", ["clans", "party", "log", "settings"]],
+	["Fellows & more", ["pact", "clans", "party", "log", "settings"]],
 ]
 const TILE := Vector2(150.0, 84.0)
 const SMALL := Vector2(124.0, 34.0)
@@ -58,7 +58,7 @@ func setup(player: Player) -> void:
 	_window.theme = UITheme.get_theme()
 	add_child(_window)
 	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 12)
+	content.add_theme_constant_override("separation", 16)
 	_window.add_child(content)
 	_build_hero(content)
 	_build_tiles(content)
@@ -187,8 +187,8 @@ func _draw_xp() -> void:
 func _build_tiles(parent: VBoxContainer) -> void:
 	var grid := GridContainer.new()
 	grid.columns = 5
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
 	parent.add_child(grid)
 	for index in MAIN.size():
 		var id := MAIN[index]
@@ -201,6 +201,7 @@ func _build_tiles(parent: VBoxContainer) -> void:
 func _tile(id: String, key: String) -> Button:
 	var tile := Button.new()
 	tile.custom_minimum_size = TILE
+	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tile.focus_mode = Control.FOCUS_ALL
 	tile.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	tile.add_theme_stylebox_override("normal", UITheme.card("card", 6))
@@ -217,15 +218,20 @@ func _tile(id: String, key: String) -> Button:
 	icon.texture = MenuIcons.icon(id)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	icon.size = Vector2(48.0, 48.0)
-	icon.position = Vector2((TILE.x - 48.0) / 2.0, 6.0)
+	icon.anchor_left = 0.5
+	icon.anchor_right = 0.5
+	icon.offset_left = -24.0
+	icon.offset_right = 24.0
+	icon.offset_top = 6.0
+	icon.offset_bottom = 54.0
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tile.add_child(icon)
 	var words := UITheme.strong(_title_of(id), 16, UITheme.HEADING)
 	words.name = "Words"
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	words.position = Vector2(0.0, TILE.y - 28.0)
-	words.size = Vector2(TILE.x, 22.0)
+	words.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	words.offset_top = -28.0
+	words.offset_bottom = -6.0
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tile.add_child(words)
 	var number := UITheme.label(key, 14, UITheme.DIM)
@@ -250,12 +256,13 @@ func _build_groups(parent: VBoxContainer) -> void:
 		box.add_child(UITheme.ribbon_header(group[0]))
 		var grid := GridContainer.new()
 		grid.columns = 2
-		grid.add_theme_constant_override("h_separation", 6)
-		grid.add_theme_constant_override("v_separation", 6)
+		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("v_separation", 8)
 		box.add_child(grid)
 		for id: String in group[1]:
 			var button := UITheme.button(_title_of(id), func() -> void: _press(id), SMALL.x)
 			button.custom_minimum_size.y = SMALL.y
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			button.icon = MenuIcons.icon(id)
 			button.expand_icon = false
 			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -278,15 +285,22 @@ func _add_marks(button: Control, room: Vector2) -> void:
 	plate.content_margin_left = 4
 	plate.content_margin_right = 4
 	badge.add_theme_stylebox_override("normal", plate)
-	badge.position = Vector2(room.x - 20.0, -6.0)
+	badge.anchor_left = 1.0
+	badge.anchor_right = 1.0
+	badge.offset_left = -20.0
+	badge.offset_top = -6.0
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(badge)
 	# On a tile the opening level is written; on a small button a lock
 	# stands at its right end (the level is in its tooltip).
 	var lock := UITheme.strong("", 13, UITheme.DIM)
 	lock.name = "Lock"
-	lock.position = Vector2(room.x - 54.0, 3.0)
-	lock.size = Vector2(48.0, 16.0)
+	lock.anchor_left = 1.0
+	lock.anchor_right = 1.0
+	lock.offset_left = -54.0
+	lock.offset_right = -6.0
+	lock.offset_top = 3.0
+	lock.offset_bottom = 19.0
 	lock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(lock)
@@ -296,8 +310,12 @@ func _add_marks(button: Control, room: Vector2) -> void:
 		padlock.texture = UITheme.lock_texture()
 		padlock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		padlock.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		padlock.size = Vector2(16.0, 16.0)
-		padlock.position = Vector2(room.x - 22.0, (room.y - 16.0) / 2.0)
+		padlock.anchor_left = 1.0
+		padlock.anchor_right = 1.0
+		padlock.offset_left = -24.0
+		padlock.offset_right = -8.0
+		padlock.offset_top = (room.y - 16.0) / 2.0
+		padlock.offset_bottom = padlock.offset_top + 16.0
 		padlock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		button.add_child(padlock)
 

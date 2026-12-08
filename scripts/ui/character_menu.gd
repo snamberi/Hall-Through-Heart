@@ -44,8 +44,9 @@ func _build() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 18)
 	content.add_child(head)
-	_title = UITheme.heading("", 26)
-	head.add_child(_title)
+	# The class and level are the window's title, on its plaque.
+	title = "Character"
+	_title = UITheme.heading("", 22)
 	# Your name, shown over your head (worlds made before names had none).
 	_name_edit = LineEdit.new()
 	_name_edit.placeholder_text = "Your name"
@@ -78,7 +79,7 @@ func _build() -> void:
 	var left_panel := UITheme.inset_panel()
 	columns.add_child(left_panel)
 	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 6)
+	left.add_theme_constant_override("separation", 4)
 	left.custom_minimum_size.x = 450.0
 	left_panel.add_child(left)
 	var top := HBoxContainer.new()
@@ -121,21 +122,24 @@ func _build() -> void:
 	var right_panel := UITheme.inset_panel()
 	columns.add_child(right_panel)
 	var right := HBoxContainer.new()
-	right.add_theme_constant_override("separation", 22)
+	right.add_theme_constant_override("separation", 32)
 	right_panel.add_child(right)
 	var first := VBoxContainer.new()
-	first.add_theme_constant_override("separation", 3)
+	first.add_theme_constant_override("separation", 7)
+	first.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_child(first)
 	var second := VBoxContainer.new()
-	second.add_theme_constant_override("separation", 3)
+	second.add_theme_constant_override("separation", 7)
+	second.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_child(second)
 	for index in GROUPS.size():
 		var column: VBoxContainer = first if index == 0 else second
 		if index == 2:
 			var gap := Control.new()
-			gap.custom_minimum_size.y = 10.0
+			gap.custom_minimum_size.y = 12.0
 			column.add_child(gap)
-		column.add_child(UITheme.heading(GROUPS[index][0], 17))
+		column.add_child(UITheme.heading(GROUPS[index][0], 18))
+		column.add_child(UITheme.rule())
 		for id: String in GROUPS[index][1]:
 			var entry := _entry(id)
 			if entry.is_empty():
@@ -145,6 +149,7 @@ func _build() -> void:
 			column.add_child(row)
 			var name_label := UITheme.label(entry["name"], 15, Color(0.74, 0.72, 0.66))
 			name_label.custom_minimum_size.x = 152.0
+			name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(name_label)
 			var value := UITheme.strong("", 15)
 			value.custom_minimum_size.x = 64.0
@@ -191,7 +196,7 @@ func _entry(id: String) -> Dictionary:
 func _attribute_row(id: String) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", UITheme.card("card", 8))
-	panel.custom_minimum_size.y = 62.0
+	panel.custom_minimum_size.y = 54.0
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	panel.add_child(row)
@@ -264,6 +269,8 @@ func refresh() -> void:
 	if _planned_total() > attributes.unspent:
 		_plan.clear()
 	_title.text = "%s  ·  Level %d" % [HeroClasses.CLASSES[player.class_id]["name"], leveling.level]
+	if title != _title.text:
+		set_title(_title.text)
 	var spent := 0
 	for id: String in attributes.points:
 		spent += attributes.points[id]

@@ -7,7 +7,7 @@ extends GameMenu
 ## of its own, then its own four moves, its kind's passive, the combo and
 ## the title in order, with what is not in the game yet tagged as such.
 
-const ROW := Vector2(440.0, 54.0)
+const ROW := Vector2(356.0, 54.0)
 const DETAIL_WIDTH := 640.0
 
 var _selected := ""
@@ -29,9 +29,7 @@ var _source: Label
 
 
 func _build() -> void:
-	var title := UITheme.heading("WEAPON MASTERY", 30)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	content.add_child(title)
+	title = "Weapon Mastery"
 	var note := UITheme.label("Each weapon has its own mastery, grown by fighting with it, apart from your character level.", 15, UITheme.DIM)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(note)

@@ -581,7 +581,7 @@ static func _build() -> Theme:
 
 	theme.set_stylebox("panel", "PanelContainer", _frame("panel", 24, 28))
 	theme.set_type_variation("InsetPanel", "PanelContainer")
-	theme.set_stylebox("panel", "InsetPanel", _frame("inset", 6, 12))
+	theme.set_stylebox("panel", "InsetPanel", _frame("section", 12, 12))
 	theme.set_stylebox("panel", "TooltipPanel", tooltip_box())
 	theme.set_type_variation("SectionPanel", "PanelContainer")
 	theme.set_stylebox("panel", "SectionPanel", _frame("section", 12, 12))

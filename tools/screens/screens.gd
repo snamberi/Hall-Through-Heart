@@ -56,10 +56,19 @@ func _run() -> void:
 	await _wait(5)
 	await _shot("death")
 	main.get_node("HUD").hide_death()
+	# SHOTS_ONLY=id,id picks the screens (default: inventory, crafting and
+	# the hub); SHOTS_OPEN=1 opens every feature first.
 	var shots := OS.get_environment("SHOTS_ONLY")
-	for id: String in ["inventory", "crafting", "wheel"]:
-		if shots != "" and not shots.split(",").has(id):
-			continue
+	if OS.get_environment("SHOTS_OPEN") != "":
+		Unlocks.everything_open = true
+	var ids: PackedStringArray = shots.split(",") if shots != "" else PackedStringArray(["inventory", "crafting", "wheel"])
+	for id: String in ids:
+		if id == "class_tree":
+			# The class screen once a class is chosen.
+			var hero: Node = main.get_node("Player")
+			hero.leveling.level = maxi(hero.leveling.level, 10)
+			hero.choose_class("mage")
+			id = "class"
 		if id == "wheel":
 			main.get_node("Menus").open_wheel()
 		elif main.get_node("Menus")._menus.has(id):
@@ -67,8 +76,25 @@ func _run() -> void:
 		else:
 			continue
 		await _wait(30)
+		if id != "wheel":
+			var shown: Control = main.get_node("Menus")._menus[main.get_node("Menus").open_id()]
+			print("size ", id, " ", shown.get_combined_minimum_size(), " scale ", main.get_node("Menus")._holder.scale.x)
+			if OS.get_environment("SHOTS_DEBUG") != "":
+				_dump(shown, 0)
 		await _shot("menu_" + id)
 		main.get_node("Menus").close()
 		await _wait(3)
 	save.delete_save()
 	get_tree().quit()
+
+
+## Prints each control's minimum size, a few levels down, to find what
+## makes a window too big.
+func _dump(node: Node, depth: int) -> void:
+	if depth > int(OS.get_environment("SHOTS_DEBUG")) or not node is Control:
+		return
+	var control := node as Control
+	if control.visible:
+		print("  ".repeat(depth), control.get_class(), " ", control.name, " ", control.get_combined_minimum_size())
+		for child in control.get_children():
+			_dump(child, depth + 1)

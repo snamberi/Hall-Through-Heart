@@ -28,7 +28,7 @@ func _build() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 20)
 	content.add_child(top)
-	top.add_child(UITheme.heading("TALENTS", 28))
+	title = "Talents"
 	_points = UITheme.strong("", 17, UITheme.GOLD)
 	_points.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_points.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -54,7 +54,7 @@ func _build() -> void:
 	var frame := UITheme.inset_panel()
 	columns.add_child(frame)
 	_canvas = Control.new()
-	_canvas.custom_minimum_size = Vector2(820, 520)
+	_canvas.custom_minimum_size = Vector2(820, 490)
 	_canvas.clip_contents = true
 	_canvas.mouse_filter = Control.MOUSE_FILTER_STOP
 	_canvas.draw.connect(_draw_tree)
@@ -68,7 +68,7 @@ func _build() -> void:
 	_details = RichTextLabel.new()
 	_details.bbcode_enabled = true
 	_details.scroll_active = true
-	_details.custom_minimum_size = Vector2(300, 400)
+	_details.custom_minimum_size = Vector2(300, 370)
 	_details.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	UITheme.font_size(_details, 15, "normal_font_size")
 	_details.mouse_filter = Control.MOUSE_FILTER_IGNORE

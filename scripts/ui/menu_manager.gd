@@ -141,17 +141,13 @@ func setup(player: Player) -> void:
 
 	_back = UITheme.button("<  Menu", _go_back, 118.0)
 	_back.position = Vector2(18.0, 16.0)
-	_back.custom_minimum_size.y = 38.0
+	_back.custom_minimum_size.y = 34.0
 	UITheme.font_size(_back, 17)
 	_root.add_child(_back)
 	# Every screen, and the wheel, can be closed with one press: top right,
 	# big enough for a thumb.
 	_close = UITheme.button("Close  X", close, 118.0)
-	_close.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_close.offset_left = -136.0
-	_close.offset_right = -18.0
-	_close.offset_top = 16.0
-	_close.offset_bottom = 54.0
+	_close.custom_minimum_size.y = 34.0
 	_close.tooltip_text = "Close (Esc)"
 	UITheme.font_size(_close, 17)
 	_root.add_child(_close)
@@ -367,6 +363,20 @@ func _process(_delta: float) -> void:
 	# Screens can change size as they fill in; keep them inside the window.
 	if is_open() and _open_id != "wheel":
 		_fit()
+		_place_buttons()
+
+
+## The Back and Close buttons sit on the open window's top edge, just
+## inside its corner vines, so they never cover the frame.
+func _place_buttons() -> void:
+	var menu: GameMenu = _menus[_open_id]
+	var rect := menu.get_global_rect()
+	if rect.size.x < 400.0:
+		return
+	var inset := 92.0 * _holder.scale.x
+	var y := roundf(rect.position.y - _back.size.y / 2.0 - 2.0)
+	_back.position = Vector2(roundf(rect.position.x + inset), y)
+	_close.position = Vector2(roundf(rect.end.x - inset - _close.size.x), y)
 
 
 ## Where the Back button leads from the open screen.
@@ -389,7 +399,9 @@ func _fit() -> void:
 		_fit_wheel()
 		return
 	var menu: GameMenu = _menus[_open_id]
-	var room := _root.size - Vector2(24.0, 70.0)
+	# Clear of the Menu and Close buttons above (the plaque rises over the
+	# window's top edge) and of the ribbon below.
+	var room := _root.size - Vector2(32.0, 84.0)
 	var need := menu.get_combined_minimum_size().max(menu.size)
 	var scale_by := minf(1.0, minf(room.x / maxf(need.x, 1.0), room.y / maxf(need.y, 1.0)))
 	if scale_by >= 0.999:
@@ -400,7 +412,7 @@ func _fit() -> void:
 		# pivot that lands the shrunk menu's middle on the screen's middle
 		# (a little below it, clear of the top bar).
 		var middle := _holder.size / 2.0
-		var want := _root.size / 2.0 + Vector2(0.0, 12.0) - _holder.position
+		var want := _root.size / 2.0 + Vector2(0.0, 28.0) - _holder.position
 		_holder.pivot_offset = (want - middle * scale_by) / (1.0 - scale_by)
 	_holder.scale = Vector2(scale_by, scale_by)
 

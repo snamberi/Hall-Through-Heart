@@ -9,7 +9,7 @@ extends GameMenu
 ##
 ## Choose an ability, choose a slot in its set, press Assign.
 
-const SLOT := 58.0
+const SLOT := 46.0
 const KEYS: Array[String] = ["ability_1", "ability_2", "ability_3", "ability_4"]
 const FILTERS: Array[Array] = [["all", "All"], ["known", "Known"], ["locked", "Locked"]]
 
@@ -47,20 +47,7 @@ var _slot := 0
 
 func _build() -> void:
 	content.add_theme_constant_override("separation", 10)
-	var title_row := HBoxContainer.new()
-	content.add_child(title_row)
-	var held := HBoxContainer.new()
-	held.custom_minimum_size.x = 320.0
-	title_row.add_child(held)
-	var title := UITheme.heading("ABILITIES", 28)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_row.add_child(title)
-	var hint := HBoxContainer.new()
-	hint.custom_minimum_size.x = 320.0
-	hint.alignment = BoxContainer.ALIGNMENT_END
-	title_row.add_child(hint)
-	hint.add_child(UITheme.key_hint(_key("ability_swap"), "switches set in play"))
+	title = "Abilities"
 
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 12)
@@ -75,7 +62,7 @@ func _build() -> void:
 	style_box.add_child(UITheme.heading("Combat styles", 18))
 	style_box.add_child(UITheme.label("Hotbar slot 1 fights with the style in use.", 14, UITheme.DIM))
 	var style_scroll := ScrollContainer.new()
-	style_scroll.custom_minimum_size = Vector2(312, 440)
+	style_scroll.custom_minimum_size = Vector2(312, 400)
 	style_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	style_box.add_child(style_scroll)
 	_styles = VBoxContainer.new()
@@ -87,7 +74,7 @@ func _build() -> void:
 	var middle_panel := UITheme.inset_panel()
 	columns.add_child(middle_panel)
 	var middle := VBoxContainer.new()
-	middle.add_theme_constant_override("separation", 6)
+	middle.add_theme_constant_override("separation", 5)
 	middle_panel.add_child(middle)
 	var hand_head := HBoxContainer.new()
 	hand_head.add_theme_constant_override("separation", 8)
@@ -95,13 +82,19 @@ func _build() -> void:
 	_hand_title = UITheme.heading("In hand", 17)
 	hand_head.add_child(_hand_title)
 	_hand_badge = HBoxContainer.new()
+	_hand_badge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hand_head.add_child(_hand_badge)
+	# Which set the ability keys use is switched in play.
+	hand_head.add_child(UITheme.key_hint(_key("ability_swap"), "switches set in play"))
 	middle.add_child(_slot_row(_hand_slots, _hand_names, "hand"))
 	middle.add_child(UITheme.rule())
 	var universal_head := HBoxContainer.new()
 	universal_head.add_theme_constant_override("separation", 8)
 	middle.add_child(universal_head)
-	universal_head.add_child(UITheme.heading("Universal set", 17))
+	var universal_title := UITheme.heading("Universal set", 17)
+	universal_title.tooltip_text = "Universal and class sets work with anything in hand. Click a slot to choose where Assign puts an ability; right-click empties it."
+	universal_title.mouse_filter = Control.MOUSE_FILTER_PASS
+	universal_head.add_child(universal_title)
 	_universal_badge = HBoxContainer.new()
 	universal_head.add_child(_universal_badge)
 	middle.add_child(_slot_row(_slots, _slot_names, "universal"))
@@ -114,7 +107,6 @@ func _build() -> void:
 	_class_badge = HBoxContainer.new()
 	class_head.add_child(_class_badge)
 	middle.add_child(_slot_row(_class_slots, _class_names, "class"))
-	middle.add_child(UITheme.label("Universal and class sets work with anything in hand. Click a slot to choose where Assign puts an ability.", 14, UITheme.DIM))
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", 4)
 	middle.add_child(tools)
@@ -131,7 +123,7 @@ func _build() -> void:
 		tools.add_child(button)
 		_filter_buttons[id] = button
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(4 * (SLOT + 40.0) + 3 * 6.0, 170)
+	scroll.custom_minimum_size = Vector2(4 * (SLOT + 40.0) + 3 * 6.0, 112)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	middle.add_child(scroll)

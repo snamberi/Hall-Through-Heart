@@ -9,7 +9,7 @@ extends GameMenu
 
 const COLUMNS := 7
 const SLOT := 52.0
-const ROWS := 7
+const ROWS := 6
 const SIDE := 380.0
 ## [tab id, tab title]: "hand" lists the recipes needing no table.
 const TABS: Array[Array] = [["hand", "By hand"], ["building", "Building"], ["blacksmithing", "Smithing"], ["cooking", "Cooking"], ["alchemy", "Alchemy"], ["enchanting", "Enchanting"]]
@@ -85,7 +85,7 @@ func _build() -> void:
 	_empty = UITheme.paragraph("Pick a recipe to see what it makes and what it takes.", SIDE, 15, UITheme.DIM)
 	right.add_child(_empty)
 	_detail = VBoxContainer.new()
-	_detail.add_theme_constant_override("separation", 8)
+	_detail.add_theme_constant_override("separation", 12)
 	_detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(_detail)
 	var top := HBoxContainer.new()
