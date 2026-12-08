@@ -30,6 +30,7 @@ from PIL import Image, ImageDraw
 import generate_art as GA
 import people_races as RACES
 import people_looks as RACE_LOOKS
+import weapons_own as WEAPONS_OWN
 
 ROOT = GA.ROOT
 FRAME = GA.FRAME
@@ -888,9 +889,7 @@ def weapon_image(parts, frame, height, build):
     degrees about its grip, the grip on the right hand."""
     where = place(frame, height, build)
     hand = where["arms"]["r"][3]
-    rig = {"sword": dict(parent=None, pivot=GRIP, parts=parts)}
-    pose = {"sword": (hand[0] - GRIP[0], hand[1] - GRIP[1], frame["weapon"])}
-    return GA.draw_frame(rig, ["sword"], pose, shadow=False)
+    return WEAPONS_OWN.draw_weapon(parts, GRIP, (hand[0] - GRIP[0], hand[1] - GRIP[1]), frame["weapon"])
 
 
 def shadow_under(img, frame):
