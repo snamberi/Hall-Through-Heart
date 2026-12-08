@@ -333,3 +333,47 @@ def crystal(icon, cols, x0, w, ytip, ybase, lean=0):
                 pix[(x, y)] = cols[2] if f < 0.25 else cols[1] if f < 0.5 else cols[3] if f < 0.8 else cols[5]
     part(icon, set(pix), cols[3], pix)
     return pix
+
+
+def tube(icon, pts, r0, r1, cols, base=None, tip=None, tip_from=0.85, ring=None):
+    """A round tapering tube along a path (bone, horn, tusk, tongue): each
+    pixel lit by which way it faces from the nearest point of the path.
+    cols = (shine, lit, shade, dark); `tip` colours the last stretch;
+    ring(i, n) may return a colour to band the tube (ridges)."""
+    n = len(pts)
+    pix = {}
+    for y in range(N):
+        for x in range(N):
+            best = None
+            for i, (cx, cy) in enumerate(pts):
+                r = r0 + (r1 - r0) * i / max(n - 1, 1)
+                d = math.hypot(x + 0.5 - cx, y + 0.5 - cy)
+                if d <= r and (best is None or d / r < best[0]):
+                    best = (d / r, i, cx, cy, r)
+            if best is None:
+                continue
+            _, i, cx, cy, r = best
+            v = lit(x + 0.5, y + 0.5, cx, cy, r, r)
+            c = cols[0] if v > 0.55 else cols[1] if v > -0.05 else cols[2] if v > -0.6 else cols[3]
+            if tip and i >= n * tip_from:
+                c = tip if v > -0.4 else cols[3]
+            if ring:
+                c = ring(i, n, c) or c
+            pix[(x, y)] = c
+    part(icon, set(pix), base or cols[2], pix)
+    return pix
+
+
+def lumps(icon, centres, r, cols, base=None, squash=1.0, tilt=0.03, cx0=16):
+    """Soft round lumps (fleece, fur, moss, foam): each pixel belongs to
+    its nearest lump and is lit by how it faces within that lump; lumps to
+    the right fall a little darker. cols = (shine, lit, shade, dark)."""
+    pix = {}
+    for y in range(N):
+        for x in range(N):
+            c = min(centres, key=lambda q: (x - q[0]) ** 2 + ((y - q[1]) / squash) ** 2)
+            if (x - c[0]) ** 2 + ((y - c[1]) / squash) ** 2 <= r * r + 0.3:
+                v = lit(x, y, c[0], c[1], r, r * squash) - (x - cx0) * tilt
+                pix[(x, y)] = cols[0] if v > 0.6 else cols[1] if v > -0.1 else cols[2] if v > -0.6 else cols[3]
+    part(icon, set(pix), base or cols[2], pix)
+    return pix
