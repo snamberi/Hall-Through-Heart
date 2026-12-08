@@ -6,6 +6,7 @@ import math
 
 from icon_kit import Icon
 from item_icons import item
+from hand import flame as _flame, FIRE
 from hand import (H, part, paint, poly, line, ell, lit, dome, cyl, bezier, blob, tube, lumps, leaf,
                   LEAFG, DEEPG, GOLDC)
 
@@ -25,7 +26,6 @@ CLAYF = ("f8b080", "e0844a", "c0662e", "944a20", "602c12")
 SOILF = ("8a6444", "6a4a30", "54382a", "3e2a1e", "2a1c14")
 ROOTF = ("e8c898", "c89a68", "a07448", "7a5434", "52361e")
 
-FIRE = ("fff8d0", "ffd860", "ff9a30", "e85a28", "a82a18")
 
 
 def _hash(x, y, n):
@@ -89,28 +89,6 @@ def _rail(icon, x0, x1, y0, y1, cols, base=None):
     """A lying member: its upper row lit, its lower row dark."""
     pix = {(x, y) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1)}
     return part(icon, pix, base or cols[2], lambda x, y: cols[1] if y == y0 else cols[3] if y == y1 else cols[2])
-
-
-def _flame(icon, x, yb, h, w=3.0):
-    """A tongue of fire standing on row yb: a white-gold core in orange in
-    red, its tip leaning a little to the right, a spark above."""
-    pts = bezier((x, yb), (x - 0.5, yb - h * 0.6), (x + 0.8, yb - h), 20)
-    pix = {}
-    for y in range(max(0, yb - h - 1), yb + 1):
-        for px in range(int(x - w - 1), int(x + w + 2)):
-            t = (yb - y) / h
-            if t > 1.0:
-                continue
-            cx = pts[min(int(t * 20), 20)][0]
-            half = w * (1 - t) ** 0.8 * min(1.0, 0.45 + t * 2.2)
-            d = abs(px + 0.5 - cx - 0.5)
-            if d <= half + 0.2:
-                r = d / max(half, 0.6)
-                c = FIRE[0] if r < 0.35 and t < 0.55 else FIRE[1] if r < 0.6 and t < 0.75 else FIRE[2] if r < 0.85 else FIRE[3]
-                pix[(px, y)] = c
-    part(icon, set(pix), FIRE[2], pix)
-    _halo(icon, [(round(x + 1), yb - h - 2), (round(x - 1), yb - h - 4)], "ffc070")
-    return pix
 
 
 def _glow(icon, cx, cy, r, colour):

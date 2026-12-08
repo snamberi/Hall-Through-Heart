@@ -7,6 +7,7 @@ import math
 from icon_kit import Icon
 from item_icons import item
 from hand import H, part, paint, poly, line, ell, lit, dome, cyl, bezier, blob, tube, lumps, crystal
+from hand import feather as _feather
 
 # shine, lit, shade, dark
 BONE4 = ("fffaf0", "eee4cc", "c8b896", "8e7c60")
@@ -219,30 +220,6 @@ def troll_hide():
 
 
 # ============================================================== feathers
-
-def _feather(icon, y0, y1, maxw, cols, shaft="f4f0e8", quill=4, band=None, notch=4):
-    """A feather on the diagonal from its tip at row y0 to its quill at row
-    y1: two vanes either side of the shaft, the upper-left vane lit, the
-    lower-right in shade, a split between barbs every `notch` rows.
-    band(y) may return a cols set for barred feathers."""
-    vane_end = y1 - quill
-    pix = {}
-    for y in range(y0, y1 + 1):
-        c = 31 - y
-        pix[(c, y)] = shaft if y <= vane_end else "e8dcc0"
-        if y > vane_end:
-            continue
-        t = (y - y0) / max(vane_end - y0, 1)
-        w = max(1, round(maxw * math.sin(math.pi * min(1.0, 0.15 + t ** 0.75 * 0.85))))
-        cs = band(y) if band else cols
-        for k in range(1, w + 1):
-            if k == w and y % notch == 0:
-                continue
-            pix[(c - k, y)] = cs[0] if k == w else cs[1]
-            pix[(c + k, y)] = cs[3] if k == w else cs[2]
-    part(icon, set(pix), cols[2], pix)
-    return pix
-
 
 @item("feather")
 def feather():

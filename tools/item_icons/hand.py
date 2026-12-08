@@ -436,3 +436,62 @@ def leaf(icon, a, b, w, cols=LEAFG, bend=0.0, vein=True, root=None, tip=None,
                 c = tip[0] if lit_side else tip[1]
             pix[(x, y)] = c
     return part(icon, set(pix), cols[2], pix)
+
+
+# ------------------------------------------------------------- glow, fire
+
+def halo(icon, pts, colour):
+    """Loose light pixels with no outline (glows, sparks, motes)."""
+    for (x, y) in pts:
+        if 0 <= x < N and 0 <= y < N and (x, y) not in icon.colour:
+            icon.put(x, y, H(colour), part=False)
+            icon.no_outline.add((x, y))
+
+
+FIRE = ("fff8d0", "ffd860", "ff9a30", "e85a28", "a82a18")
+
+
+def flame(icon, x, yb, h, w=3.0):
+    """A tongue of fire standing on row yb: a white-gold core in orange in
+    red, its tip leaning a little to the right, a spark above."""
+    pts = bezier((x, yb), (x - 0.5, yb - h * 0.6), (x + 0.8, yb - h), 20)
+    pix = {}
+    for y in range(max(0, yb - h - 1), yb + 1):
+        for px in range(int(x - w - 1), int(x + w + 2)):
+            t = (yb - y) / h
+            if t > 1.0:
+                continue
+            cx = pts[min(int(t * 20), 20)][0]
+            half = w * (1 - t) ** 0.8 * min(1.0, 0.45 + t * 2.2)
+            d = abs(px + 0.5 - cx - 0.5)
+            if d <= half + 0.2:
+                r = d / max(half, 0.6)
+                c = FIRE[0] if r < 0.35 and t < 0.55 else FIRE[1] if r < 0.6 and t < 0.75 else FIRE[2] if r < 0.85 else FIRE[3]
+                pix[(px, y)] = c
+    part(icon, set(pix), FIRE[2], pix)
+    halo(icon, [(round(x + 1), yb - h - 2), (round(x - 1), yb - h - 4)], "ffc070")
+    return pix
+
+
+def feather(icon, y0, y1, maxw, cols, shaft="f4f0e8", quill=4, band=None, notch=4):
+    """A feather on the diagonal from its tip at row y0 to its quill at row
+    y1: two vanes either side of the shaft, the upper-left vane lit, the
+    lower-right in shade, a split between barbs every `notch` rows.
+    band(y) may return a cols set for barred feathers."""
+    vane_end = y1 - quill
+    pix = {}
+    for y in range(y0, y1 + 1):
+        c = 31 - y
+        pix[(c, y)] = shaft if y <= vane_end else "e8dcc0"
+        if y > vane_end:
+            continue
+        t = (y - y0) / max(vane_end - y0, 1)
+        w = max(1, round(maxw * math.sin(math.pi * min(1.0, 0.15 + t ** 0.75 * 0.85))))
+        cs = band(y) if band else cols
+        for k in range(1, w + 1):
+            if k == w and y % notch == 0:
+                continue
+            pix[(c - k, y)] = cs[0] if k == w else cs[1]
+            pix[(c + k, y)] = cs[3] if k == w else cs[2]
+    part(icon, set(pix), cols[2], pix)
+    return pix
