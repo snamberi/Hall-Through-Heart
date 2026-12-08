@@ -39,7 +39,6 @@ var _xp_gain: Label
 var _last: Dictionary = {}
 var _list: VBoxContainer
 ## The middle and right: a crafting table's top while a craft is chosen.
-var _bench: Array[PanelContainer] = []
 # Right.
 var _picture: TextureRect
 var _title: Label
@@ -98,9 +97,8 @@ func state_of(recipe: Dictionary) -> String:
 
 
 func _build() -> void:
-	var title := UITheme.heading("PROFESSIONS", 30)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	content.add_child(title)
+	title = "Professions"
+	content.add_theme_constant_override("separation", 8)
 	_tip = ItemTooltip.new()
 	add_child(_tip)
 	# --- the character's own professions: main and side, levels and work
@@ -109,60 +107,59 @@ func _build() -> void:
 	_trade_strip.add_theme_constant_override("separation", 10)
 	content.add_child(_trade_strip)
 	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 12)
+	columns.add_theme_constant_override("separation", 10)
 	content.add_child(columns)
 	_columns = columns
 	# The professions' own page: perks by level and today's work orders.
 	_trade_page = PanelContainer.new()
-	_trade_page.theme_type_variation = "InsetPanel"
-	_trade_page.custom_minimum_size = Vector2(1100.0, 470.0)
+	_trade_page.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	_trade_page.custom_minimum_size = Vector2(1100.0, 500.0)
 	_trade_page.visible = false
 	content.add_child(_trade_page)
 
 	# --- left: every profession
-	var left_panel := UITheme.inset_panel()
+	var left_panel := UITheme.section_panel()
 	columns.add_child(left_panel)
 	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 4)
+	left.add_theme_constant_override("separation", 3)
 	left_panel.add_child(left)
 	for group: Array in [["Gathering", Professions.GATHERING], ["Crafting", Professions.CRAFTING]]:
-		left.add_child(UITheme.heading(group[0], 17))
+		left.add_child(UITheme.ribbon_header(group[0], 214.0))
 		for id: String in group[1]:
 			var button := Button.new()
 			button.toggle_mode = true
-			button.custom_minimum_size = Vector2(250.0, 42.0)
+			button.custom_minimum_size = Vector2(220.0, 38.0)
 			button.pressed.connect(_select.bind(id))
 			UITheme.sounds(button)
 			left.add_child(button)
 			var picture := TextureRect.new()
 			picture.texture = ItemDB.icon(Professions.ICONS[id])
-			picture.position = Vector2(8, 6)
-			picture.size = Vector2(30, 30)
+			picture.position = Vector2(8, 5)
+			picture.size = Vector2(28, 28)
 			picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			button.add_child(picture)
 			var name_label := UITheme.label(Professions.NAMES[id], 16)
-			name_label.position = Vector2(46, 10)
+			name_label.position = Vector2(42, 8)
 			name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			button.add_child(name_label)
 			var level_label := UITheme.label("", 14, UITheme.GOLD)
 			level_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 			level_label.offset_left = -86.0
 			level_label.offset_right = -10.0
-			level_label.offset_top = 11.0
+			level_label.offset_top = 9.0
 			level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			level_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			button.add_child(level_label)
 			_rows[id] = {"button": button, "level": level_label}
 
 	# --- middle: the chosen profession
-	var middle_panel := UITheme.inset_panel()
+	var middle_panel := UITheme.section_panel()
 	columns.add_child(middle_panel)
-	_bench.append(middle_panel)
 	var middle := VBoxContainer.new()
 	middle.add_theme_constant_override("separation", 8)
-	middle.custom_minimum_size.x = 390.0
+	middle.custom_minimum_size.x = 350.0
 	middle_panel.add_child(middle)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 10)
@@ -175,7 +172,7 @@ func _build() -> void:
 	_level = UITheme.label("", 15, UITheme.TEXT)
 	head.add_child(_level)
 	_xp_bar = Control.new()
-	_xp_bar.custom_minimum_size = Vector2(390.0, 20.0)
+	_xp_bar.custom_minimum_size = Vector2(350.0, 20.0)
 	_xp_bar.draw.connect(_draw_xp)
 	middle.add_child(_xp_bar)
 	var tabs := HBoxContainer.new()
@@ -185,12 +182,12 @@ func _build() -> void:
 		var button := UITheme.tab(tab[1], func() -> void:
 			_tab = tab[0]
 			refresh()
-		, 126.0)
+		, 112.0)
 		button.custom_minimum_size.y = 32.0
-		UITheme.font_size(button, 16)
+		UITheme.font_size(button, 15)
 		tabs.add_child(button)
 		_tabs[tab[0]] = button
-	_search_field = UITheme.search_box("Search recipes...", 390.0, func() -> void:
+	_search_field = UITheme.search_box("Search recipes...", 350.0, func() -> void:
 		_search = _search_field.text.strip_edges().to_lower()
 		refresh()
 	)
@@ -202,13 +199,15 @@ func _build() -> void:
 		var button := UITheme.button(FILTERS[index], func() -> void:
 			_filter = index
 			refresh()
-		, 94.0)
+		, 0.0)
 		button.toggle_mode = true
 		button.custom_minimum_size.y = 30.0
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UITheme.font_size(button, 14)
 		_filter_row.add_child(button)
 		_filter_buttons.append(button)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(390.0, 300.0)
+	scroll.custom_minimum_size = Vector2(350.0, 262.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	middle.add_child(scroll)
 	_list = VBoxContainer.new()
@@ -217,15 +216,14 @@ func _build() -> void:
 	scroll.add_child(_list)
 
 	# --- right: the chosen recipe
-	var right_panel := UITheme.inset_panel()
+	var right_panel := UITheme.section_panel()
 	columns.add_child(right_panel)
-	_bench.append(right_panel)
 	var right := VBoxContainer.new()
-	right.custom_minimum_size = Vector2(372.0, 0.0)
+	right.custom_minimum_size = Vector2(330.0, 0.0)
 	right_panel.add_child(right)
 	_empty = UITheme.label("", 15, UITheme.DIM)
 	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_empty.custom_minimum_size = Vector2(372.0, 0.0)
+	_empty.custom_minimum_size = Vector2(330.0, 0.0)
 	right.add_child(_empty)
 	_detail = VBoxContainer.new()
 	_detail.add_theme_constant_override("separation", 6)
@@ -234,17 +232,17 @@ func _build() -> void:
 	top.add_theme_constant_override("separation", 12)
 	_detail.add_child(top)
 	var plate := Control.new()
-	plate.custom_minimum_size = Vector2(108.0, 100.0)
+	plate.custom_minimum_size = Vector2(88.0, 78.0)
 	plate.draw.connect(func() -> void:
-		plate.draw_set_transform(Vector2(54, 84), 0.0, Vector2(1.0, 0.32))
+		plate.draw_set_transform(Vector2(44, 66), 0.0, Vector2(1.0, 0.32))
 		plate.draw_circle(Vector2.ZERO, 46.0, Color(UITheme.SHADE))
 		plate.draw_circle(Vector2.ZERO, 38.0, Color(UITheme.SHADE))
 		plate.draw_set_transform(Vector2.ZERO)
 	)
 	top.add_child(plate)
 	_picture = TextureRect.new()
-	_picture.position = Vector2(14, 0)
-	_picture.size = Vector2(80, 80)
+	_picture.position = Vector2(12, 0)
+	_picture.size = Vector2(64, 64)
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -254,20 +252,20 @@ func _build() -> void:
 	top.add_child(words)
 	_title = UITheme.heading("", 22)
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_title.custom_minimum_size.x = 250.0
+	_title.custom_minimum_size.x = 220.0
 	words.add_child(_title)
 	_kind = UITheme.label("", 14, UITheme.DIM)
 	words.add_child(_kind)
 	_text = UITheme.label("", 14, Color("c8bfae"))
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_text.custom_minimum_size.x = 250.0
+	_text.custom_minimum_size.x = 220.0
 	words.add_child(_text)
 	_effects = VBoxContainer.new()
 	_effects.add_theme_constant_override("separation", 2)
 	_detail.add_child(_effects)
 	var needs_head := HBoxContainer.new()
 	_detail.add_child(needs_head)
-	var needs_title := UITheme.heading("Ingredients", 16)
+	var needs_title := UITheme.ribbon_header("Ingredients")
 	needs_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	needs_head.add_child(needs_title)
 	needs_head.add_child(UITheme.label("Owned / Needed", 14, UITheme.DIM))
@@ -286,7 +284,7 @@ func _build() -> void:
 	_detail.add_child(UITheme.rule())
 	var produce_head := HBoxContainer.new()
 	_detail.add_child(produce_head)
-	var produce_title := UITheme.heading("Result", 16)
+	var produce_title := UITheme.ribbon_header("Result")
 	produce_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	produce_head.add_child(produce_title)
 	_xp_gain = UITheme.label("", 14, Color(0.8, 0.68, 1.0))
@@ -309,18 +307,18 @@ func _build() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(spacer)
-	_message = UITheme.reason("", 372.0)
+	_message = UITheme.reason("", 330.0)
 	_message.custom_minimum_size.y = 20.0
 	right.add_child(_message)
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 8)
 	right.add_child(buttons)
-	_craft = UITheme.primary_button("Craft", func() -> void: _make(_quantity), 210.0)
-	_craft.custom_minimum_size.y = 42.0
+	_craft = UITheme.ribbon_button("Craft", func() -> void: _make(_quantity), 120.0)
+	_craft.custom_minimum_size.y = 36.0
 	_craft.expand_icon = false
 	buttons.add_child(_craft)
-	_craft_all = UITheme.button("Craft all", func() -> void: _make(_most()), 154.0)
-	_craft_all.custom_minimum_size.y = 42.0
+	_craft_all = UITheme.button("Craft all", func() -> void: _make(_most()), 92.0)
+	_craft_all.custom_minimum_size.y = 36.0
 	buttons.add_child(_craft_all)
 	# Pin the recipe to the HUD with what it still needs.
 	_pin = UITheme.button("Pin", func() -> void:
@@ -329,12 +327,12 @@ func _build() -> void:
 		player.pinned_recipe = "" if player.pinned_recipe == _recipe["id"] else _recipe["id"]
 		SaveGame.request_save()
 		refresh()
-	, 70.0)
-	_pin.custom_minimum_size.y = 42.0
+	, 58.0)
+	_pin.custom_minimum_size.y = 36.0
 	_pin.tooltip_text = "Keep this recipe at the top of the list and track its materials on the game screen."
 	buttons.add_child(_pin)
 	_favorite = UITheme.button("☆", _toggle_favorite, 44.0)
-	_favorite.custom_minimum_size.y = 42.0
+	_favorite.custom_minimum_size.y = 36.0
 	buttons.add_child(_favorite)
 
 	visibility_changed.connect(func() -> void:
@@ -353,11 +351,29 @@ var _showing_trades := false
 
 
 func _refresh_trades() -> void:
+	if _building_strip:
+		return
+	_building_strip = true
+	_fill_strip()
+	_building_strip = false
+
+
+var _building_strip := false
+
+
+func _fill_strip() -> void:
 	for child in _trade_strip.get_children():
+		_trade_strip.remove_child(child)
 		child.queue_free()
 	var trades: Node = player.trades
 	if trades == null:
 		return
+	# Today's orders first: a new day's batch announces itself, and that
+	# must not rebuild this strip halfway through.
+	if trades.has_chosen():
+		var day_night: Node = player.get_parent().get_node_or_null("DayNight")
+		if day_night:
+			trades.new_orders(int(day_night.day))
 	if not trades.changed.is_connected(refresh_if_open):
 		trades.changed.connect(refresh_if_open)
 	if not trades.has_chosen():
@@ -384,43 +400,52 @@ func _refresh_trades() -> void:
 	for id: String in trades.chosen():
 		var card := PanelContainer.new()
 		card.add_theme_stylebox_override("panel", UITheme.card("card_selected" if id == trades.main else "card", 6))
-		card.custom_minimum_size = Vector2(250.0, 0.0)
+		card.custom_minimum_size = Vector2(270.0, 0.0)
 		_trade_strip.add_child(card)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		card.add_child(row)
 		var icon := TextureRect.new()
 		icon.texture = TRADES.icon(id)
-		icon.custom_minimum_size = Vector2(32.0, 32.0)
+		icon.custom_minimum_size = Vector2(36.0, 36.0)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(icon)
 		var words := VBoxContainer.new()
-		words.add_theme_constant_override("separation", 0)
+		words.add_theme_constant_override("separation", 4)
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(words)
 		var level: int = trades.level(id)
 		var top: int = trades.max_level(id)
-		words.add_child(UITheme.strong("%s  %d / %d" % [TRADES.LIST[id]["name"], level, top], 15, UITheme.GOLD if id == trades.main else UITheme.TEXT))
+		var line := HBoxContainer.new()
+		words.add_child(line)
+		var name_label := UITheme.strong(TRADES.LIST[id]["name"], 16, UITheme.GOLD if id == trades.main else UITheme.TEXT)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(name_label)
+		line.add_child(UITheme.strong("%d / %d" % [level, top], 15))
 		var share := 1.0 if level >= top else float(trades.xp.get(id, 0.0)) / TRADES.xp_required(level)
-		var bar := ProgressBar.new()
-		bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(190.0, 8.0)
-		bar.value = share * 100.0
+		# A gold bar in a dark well, like the profession's own.
+		var bar := Control.new()
+		bar.custom_minimum_size = Vector2(0.0, 10.0)
+		bar.draw.connect(func() -> void:
+			var rect := Rect2(Vector2.ZERO, bar.size)
+			bar.draw_rect(rect, Color(UITheme.WELL))
+			bar.draw_rect(Rect2(Vector2(1, 1), Vector2((rect.size.x - 2.0) * clampf(share, 0.0, 1.0), rect.size.y - 2.0)), Color("d9a441"))
+			bar.draw_rect(Rect2(Vector2(1, 1), Vector2((rect.size.x - 2.0) * clampf(share, 0.0, 1.0), 3.0)), Color("f0d28a"))
+			bar.draw_rect(rect, Color("8a683a"), false, 1.0))
 		words.add_child(bar)
-		words.add_child(UITheme.label(("Main" if id == trades.main else "Side") + ("  ·  mastered" if level >= top else ""), 13, UITheme.DIM))
-		card.tooltip_text = "%s\n%s" % [TRADES.LIST[id]["name"], TRADES.LIST[id]["text"]]
-	var day_night: Node = player.get_parent().get_node_or_null("DayNight")
-	if day_night:
-		trades.new_orders(int(day_night.day))
+		card.tooltip_text = "%s  ·  %s profession%s\n%s" % [TRADES.LIST[id]["name"], "main" if id == trades.main else "side", ",  mastered" if level >= top else "", TRADES.LIST[id]["text"]]
 	var waiting := 0
 	for index in trades.orders.size():
 		if trades.can_fill(index):
 			waiting += 1
-	var toggle := UITheme.primary_button(("Back to skills" if _showing_trades else "Perks & work orders") + ("  (%d ready)" % waiting if waiting > 0 and not _showing_trades else ""), func() -> void:
+	var toggle := UITheme.primary_button(("Back to recipes" if _showing_trades else "Perks & work orders") + ("  (%d ready)" % waiting if waiting > 0 and not _showing_trades else ""), func() -> void:
 		_showing_trades = not _showing_trades
-		_refresh_trades(), 200.0)
+		_refresh_trades(), 230.0)
+	toggle.custom_minimum_size.y = 44.0
 	toggle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_trade_strip.add_child(toggle)
 	_columns.visible = not _showing_trades
@@ -433,38 +458,54 @@ func _refresh_trades() -> void:
 ## today's work orders with what they pay.
 func _fill_trade_page(trades: Node) -> void:
 	for child in _trade_page.get_children():
+		_trade_page.remove_child(child)
 		child.queue_free()
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 18)
+	row.add_theme_constant_override("separation", 12)
 	_trade_page.add_child(row)
+	var perks_panel := UITheme.section_panel()
+	perks_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(perks_panel)
 	var perks := VBoxContainer.new()
 	perks.add_theme_constant_override("separation", 6)
-	perks.custom_minimum_size.x = 640.0
-	row.add_child(perks)
-	perks.add_child(UITheme.heading("Perks", 20))
-	perks.add_child(UITheme.label("Each profession learns a perk at levels 10, 20 and 30 (side professions stop at 20).", 13, UITheme.DIM))
+	perks.custom_minimum_size.x = 600.0
+	perks_panel.add_child(perks)
+	perks.add_child(_page_head(41, "Perks", "Each profession learns a perk at levels 10, 20 and 30 (side professions stop at 20)."))
 	for id: String in trades.chosen():
 		var top: int = trades.max_level(id)
-		perks.add_child(UITheme.strong("%s  ·  level %d / %d" % [TRADES.LIST[id]["name"], trades.level(id), top], 16, UITheme.GOLD if id == trades.main else UITheme.HEADING))
+		perks.add_child(UITheme.rule())
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 8)
+		perks.add_child(head)
+		var picture := TextureRect.new()
+		picture.texture = TRADES.icon(id)
+		picture.custom_minimum_size = Vector2(26.0, 26.0)
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		head.add_child(picture)
+		head.add_child(UITheme.strong("%s  —  Level %d / %d" % [TRADES.LIST[id]["name"], trades.level(id), top], 17, UITheme.GOLD if id == trades.main else UITheme.HEADING))
 		for perk: Dictionary in TRADES.PERKS.get(id, []):
 			var have: bool = trades.level(id) >= int(perk["level"])
 			var reachable: bool = int(perk["level"]) <= top
 			var line := HBoxContainer.new()
 			line.add_theme_constant_override("separation", 8)
 			perks.add_child(line)
-			var mark := UITheme.label("✔" if have else "Lv %d" % perk["level"], 13, UITheme.GOOD if have else UITheme.DIM)
-			mark.custom_minimum_size.x = 48.0
+			var mark := UITheme.label(("◆  " if have else "◇  ") + "Lv %d" % perk["level"], 14, UITheme.GOOD if have else UITheme.GOLD)
+			mark.custom_minimum_size.x = 76.0
 			line.add_child(mark)
 			var words := UITheme.label("%s: %s%s" % [perk["name"], perk["text"], "" if reachable else "  (main profession only)"], 14, UITheme.TEXT if have else UITheme.DIM)
 			words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			words.custom_minimum_size.x = 570.0
+			words.custom_minimum_size.x = 510.0
 			line.add_child(words)
+	var work_panel := UITheme.section_panel()
+	work_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(work_panel)
 	var work := VBoxContainer.new()
 	work.add_theme_constant_override("separation", 8)
-	work.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(work)
-	work.add_child(UITheme.heading("Work orders", 20))
-	work.add_child(UITheme.paragraph("Each day, every profession you follow asks for a load of its work. Bring it in for profession experience and gold. New orders come at dawn.", 400.0, 13, UITheme.DIM))
+	work.custom_minimum_size.x = 440.0
+	work_panel.add_child(work)
+	work.add_child(_page_head(47, "Work Orders", "Each day every profession you follow asks for a load of its work. Bring it in for experience and gold; new orders come at dawn."))
+	work.add_child(UITheme.rule())
 	if trades.orders.is_empty():
 		work.add_child(UITheme.label("No orders today.", 15, UITheme.DIM))
 	for index in trades.orders.size():
@@ -499,6 +540,22 @@ func _fill_trade_page(trades: Node) -> void:
 			line.add_child(hand)
 
 
+## A page's heading: a picture, its name, and a line on what it is for.
+func _page_head(icon: int, words: String, line: String) -> HBoxContainer:
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	head.add_child(UITheme.icon(icon, 36.0))
+	var lines := VBoxContainer.new()
+	lines.add_theme_constant_override("separation", 0)
+	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(lines)
+	lines.add_child(UITheme.heading(words, 22))
+	var text := UITheme.label(line, 14, UITheme.DIM)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lines.add_child(text)
+	return head
+
+
 func refresh() -> void:
 	_refresh_trades()
 	var professions := player.professions
@@ -512,12 +569,6 @@ func refresh() -> void:
 	_xp_bar.queue_redraw()
 	var gathering := _selected in Professions.GATHERING
 	_tabs["recipes"].text = "Gathers" if gathering else "Recipes"
-	# Crafts are worked on the table: its planked top under the recipes.
-	for panel in _bench:
-		if gathering:
-			panel.remove_theme_stylebox_override("panel")
-		else:
-			panel.add_theme_stylebox_override("panel", UITheme.skin_panel("table"))
 	for id in _tabs:
 		_tabs[id].set_pressed_no_signal(id == _tab)
 	_filter_row.visible = _tab == "recipes" and not gathering
@@ -666,7 +717,7 @@ func _recipe_row(recipe: Dictionary) -> Button:
 	var state := state_of(recipe)
 	var chosen: bool = not _recipe.is_empty() and recipe["id"] == _recipe["id"]
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(370.0, ROW)
+	button.custom_minimum_size = Vector2(330.0, ROW)
 	var style := UITheme.card("card_selected" if chosen else "card_dim" if state == "locked" else "card", 4)
 	var hover := UITheme.card("card_selected" if chosen else "card_hover", 4)
 	var pressed := UITheme.card("card_selected", 4)
@@ -685,22 +736,22 @@ func _recipe_row(recipe: Dictionary) -> Button:
 	var color := UITheme.TEXT if state == "ready" else Color("c8a8a0") if state == "missing" else UITheme.DIM
 	var name_label := UITheme.label(RecipeDB.display_name(recipe), 16, color)
 	name_label.position = Vector2(48, 11)
-	name_label.size = Vector2(230, 22)
+	name_label.size = Vector2(190, 22)
 	name_label.clip_text = true
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(name_label)
-	name_label.size = Vector2(200, 22)
+	name_label.size = Vector2(160, 22)
 	# Its state in words beside a mark: what can be made, what lacks
 	# something, and what needs more skill (and how much).
 	var words: String = {"ready": "Can make", "missing": "Missing"}.get(state, "Lv %d" % recipe["level"])
 	var state_label := UITheme.label(words, 14, UITheme.GOOD if state == "ready" else Color("e8a070") if state == "missing" else UITheme.DIM)
-	state_label.position = Vector2(252, 12)
+	state_label.position = Vector2(212, 12)
 	state_label.size = Vector2(86, 20)
 	state_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	state_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(state_label)
 	var mark := StateMark.make(state, 18.0)
-	mark.position = Vector2(344, 13)
+	mark.position = Vector2(304, 13)
 	button.add_child(mark)
 	button.pressed.connect(func() -> void:
 		_recipe = recipe
@@ -736,7 +787,7 @@ func _list_resources() -> void:
 		var known: bool = level >= entry[0]
 		var given := Item.create(entry[2])
 		var row := Panel.new()
-		row.custom_minimum_size = Vector2(370.0, ROW)
+		row.custom_minimum_size = Vector2(330.0, ROW)
 		row.add_theme_stylebox_override("panel", UITheme.card("card" if known else "card_dim", 4))
 		var picture := TextureRect.new()
 		picture.texture = given.icon()
@@ -753,10 +804,10 @@ func _list_resources() -> void:
 		detail.position = Vector2(48, 22)
 		row.add_child(detail)
 		var level_label := UITheme.label("Lv %d" % entry[0], 14, UITheme.DIM if known else UITheme.BAD)
-		level_label.position = Vector2(286, 12)
+		level_label.position = Vector2(246, 12)
 		row.add_child(level_label)
 		var mark := StateMark.make("ready" if known else "locked", 18.0)
-		mark.position = Vector2(340, 13)
+		mark.position = Vector2(300, 13)
 		row.add_child(mark)
 		row.mouse_entered.connect(func() -> void: _tip.show_item(given, player))
 		row.mouse_exited.connect(func() -> void: _tip.hide_tip())
@@ -798,7 +849,7 @@ func _list_knowledge() -> void:
 	text.bbcode_enabled = true
 	text.fit_content = true
 	text.scroll_active = false
-	text.custom_minimum_size = Vector2(366.0, 0.0)
+	text.custom_minimum_size = Vector2(326.0, 0.0)
 	UITheme.font_size(text, 15, "normal_font_size")
 	text.text = "\n".join(lines)
 	_list.add_child(text)
@@ -861,7 +912,7 @@ func _show_recipe() -> void:
 		row.add_child(_small_icon(effect[0]))
 		var words := UITheme.label(effect[1], 14, effect[2])
 		words.autowrap_mode = TextServer.AUTOWRAP_WORD
-		words.custom_minimum_size.x = 330.0
+		words.custom_minimum_size.x = 290.0
 		row.add_child(words)
 		_effects.add_child(row)
 	# Every ingredient, with how many are held.
@@ -878,7 +929,7 @@ func _show_recipe() -> void:
 		var part := Item.create(item_id)
 		var row := Panel.new()
 		var known: Array = player.recipe_sources.get(item_id, []) if missing > 0 else []
-		row.custom_minimum_size = Vector2(372.0, 66.0 if not known.is_empty() else 49.0)
+		row.custom_minimum_size = Vector2(330.0, 66.0 if not known.is_empty() else 49.0)
 		var style := UITheme.card("card", 4)
 		if have < need:
 			style.modulate_color = Color(1.0, 0.72, 0.7)

@@ -21,9 +21,7 @@ var _message: Label
 
 func _build() -> void:
 	content.add_theme_constant_override("separation", 10)
-	var title := UITheme.heading("RUNE BINDING", 30)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	content.add_child(title)
+	title = "Rune Binding"
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 12)
 	content.add_child(columns)
@@ -87,7 +85,7 @@ func refresh() -> void:
 	var gear := _gear()
 	if _piece == null or not _piece in gear:
 		_piece = gear[0] if not gear.is_empty() else null
-	_list.add_child(UITheme.heading("Your gear", 18))
+	_list.add_child(UITheme.ribbon_header("Your gear"))
 	for item in gear:
 		_list.add_child(_gear_row(item))
 	if gear.is_empty():
@@ -237,7 +235,7 @@ func _pick_rune(index: int) -> void:
 
 
 func _fill_book() -> void:
-	_book.add_child(UITheme.heading("Runewords", 18))
+	_book.add_child(UITheme.ribbon_header("Runewords"))
 	var level := _piece.level if _piece else player.leveling.level
 	for word: String in Runes.WORDS:
 		var data: Dictionary = Runes.WORDS[word]

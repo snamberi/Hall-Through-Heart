@@ -31,7 +31,7 @@ func _build() -> void:
 	head.add_theme_constant_override("separation", 14)
 	head.alignment = BoxContainer.ALIGNMENT_CENTER
 	content.add_child(head)
-	head.add_child(UITheme.heading("PETS & MOUNTS", 30))
+	title = "Pets & Mounts"
 	var ride := UITheme.key_hint("H", "Ride or dismount")
 	ride.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(ride)
@@ -55,7 +55,7 @@ func _build() -> void:
 func _column(parent: Control, width: float) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", UITheme.card("card", 10))
-	panel.custom_minimum_size = Vector2(width, 500)
+	panel.custom_minimum_size = Vector2(width, 490)
 	parent.add_child(panel)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -89,7 +89,7 @@ func refresh() -> void:
 		child.queue_free()
 	if _selected < 0 or _selected >= pets.pets.size():
 		_selected = pets.active if pets.active >= 0 else (0 if not pets.pets.is_empty() else -1)
-	_list.add_child(UITheme.heading("Pets  %d / %d" % [pets.pets.size(), Pets.MAX_PETS], 18))
+	_list.add_child(UITheme.ribbon_header("Pets  %d / %d" % [pets.pets.size(), Pets.MAX_PETS]))
 	for index in pets.pets.size():
 		_list.add_child(_pet_row(index))
 	if pets.pets.is_empty():
@@ -454,13 +454,15 @@ func _fill_mounts() -> void:
 	var stable := player.stable
 	var heading_row := HBoxContainer.new()
 	_mounts.add_child(heading_row)
-	var heading := UITheme.heading("Mounts", 18)
-	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading_row.add_child(heading)
+	heading_row.add_theme_constant_override("separation", 8)
+	heading_row.add_child(UITheme.ribbon_header("Mounts", 120.0))
 	var races := UITheme.label("Races: %d gold · %d silver · %d bronze" % [
 		stable.medal_count(3), stable.medal_count(2) - stable.medal_count(3), stable.medal_count(1) - stable.medal_count(2)], 13, UITheme.DIM)
 	races.tooltip_text = "Every village has a race post. Ride its course against the clock for medals and gold."
 	races.mouse_filter = Control.MOUSE_FILTER_PASS
+	races.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	races.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	races.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	heading_row.add_child(races)
 	# Tack, shared by every mount, and race medals.
 	var tack := HBoxContainer.new()

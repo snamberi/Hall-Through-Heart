@@ -20,7 +20,7 @@ func _build() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 16)
 	content.add_child(head)
-	head.add_child(UITheme.heading("TITLES", 26))
+	title = "Titles"
 	_count = UITheme.label("", 15, UITheme.DIM)
 	_count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(_count)
@@ -55,7 +55,7 @@ func _build() -> void:
 	off.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(off)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(COLUMNS * (CARD.x + 12.0) + 10.0, 400.0)
+	scroll.custom_minimum_size = Vector2(COLUMNS * (CARD.x + 12.0) + 10.0, 362.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content.add_child(scroll)

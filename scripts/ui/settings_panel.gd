@@ -36,14 +36,17 @@ var _current := "Audio"
 ## (a lambda connected straight to GameSettings outlived the title screen
 ## and crashed the game on the next change).
 var _listeners: Array[Callable] = []
+## Off inside a game window, whose plaque already says Settings.
+var show_heading := true
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_theme_constant_override("separation", 12)
-	var title := UITheme.heading("SETTINGS", 30)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(title)
+	if show_heading:
+		var title := UITheme.heading("SETTINGS", 30)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		add_child(title)
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("separation", 8)

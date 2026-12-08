@@ -10,6 +10,7 @@ var _body: VBoxContainer
 
 
 func _build() -> void:
+	title = "Party"
 	custom_minimum_size = Vector2(900.0, 560.0)
 	_body = VBoxContainer.new()
 	_body.add_theme_constant_override("separation", 12)
@@ -22,7 +23,6 @@ func refresh() -> void:
 		clans.changed.connect(_on_changed)
 	for child in _body.get_children():
 		child.queue_free()
-	_body.add_child(UITheme.heading("PARTY", 26))
 	if clans == null or not Net.online():
 		_body.add_child(UITheme.paragraph("Parties are for shared games. Host a world or join one from Multiplayer, then invite the others here.\n\nIn a party, each member fighting near you adds 10% to the experience you earn (up to 40% more), you share in each other's kills, and you cannot hurt one another, even where fighting between players is allowed.", 820.0, 16))
 		return

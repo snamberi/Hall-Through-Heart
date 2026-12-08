@@ -48,11 +48,12 @@ var _undo_build: Button
 
 
 func _build() -> void:
+	title = "Build"
+	content.add_theme_constant_override("separation", 8)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 14)
 	head.alignment = BoxContainer.ALIGNMENT_CENTER
 	content.add_child(head)
-	head.add_child(UITheme.heading("BUILD", 30))
 	_undo_build = UITheme.button("Undo placement", func() -> void:
 		var buildings: Buildings = player.get_parent().get_node("Buildings")
 		var problem := buildings.undo_placement()
@@ -69,33 +70,43 @@ func _build() -> void:
 	head.add_child(_table)
 
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
+	row.add_theme_constant_override("separation", 10)
 	content.add_child(row)
+	var tabs_panel := UITheme.section_panel()
+	row.add_child(tabs_panel)
 	_tabs = VBoxContainer.new()
-	_tabs.custom_minimum_size.x = 190.0
+	_tabs.custom_minimum_size.x = 210.0
 	_tabs.add_theme_constant_override("separation", 6)
-	row.add_child(_tabs)
+	tabs_panel.add_child(_tabs)
 	for category: Array in CATEGORIES:
 		var tab := UITheme.button(category[1], func() -> void:
 			_category = category[0]
 			_selected = ""
 			refresh()
-		, 190.0)
+		, 210.0)
 		tab.name = category[0]
 		tab.toggle_mode = true
 		tab.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		tab.custom_minimum_size.y = 42.0
+		# Each kind shows its first piece as its picture.
+		var first := _items_in(category[0])
+		if not first.is_empty():
+			tab.icon = Item.create(first[0]).icon()
+			tab.expand_icon = false
+			tab.add_theme_constant_override("icon_max_width", 28)
 		_tabs.add_child(tab)
 
+	var list_panel := UITheme.section_panel()
+	row.add_child(list_panel)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(ROW.x + 14.0, 500.0)
+	scroll.custom_minimum_size = Vector2(ROW.x + 14.0, 470.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	row.add_child(scroll)
+	list_panel.add_child(scroll)
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 6)
 	scroll.add_child(_list)
 
-	var right := PanelContainer.new()
-	right.add_theme_stylebox_override("panel", UITheme.card("card", 14))
+	var right := UITheme.section_panel()
 	right.custom_minimum_size = Vector2(DETAIL_WIDTH, 0.0)
 	row.add_child(right)
 	var box := VBoxContainer.new()
@@ -142,7 +153,8 @@ func _build() -> void:
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 10)
 	box.add_child(buttons)
-	_primary = UITheme.primary_button("", _on_primary, 250.0)
+	_primary = UITheme.ribbon_button("", _on_primary, 250.0)
+	_primary.custom_minimum_size.y = 38.0
 	buttons.add_child(_primary)
 	_secondary = UITheme.button("", _on_secondary, 170.0)
 	buttons.add_child(_secondary)

@@ -1,7 +1,7 @@
 class_name CharacterMenu
 extends GameMenu
 ## The character sheet. Points are planned before they are spent: choose an
-## amount, press + or - beside an attribute, watch the statistics on the
+## amount (1, 5, 10 or any typed in), press + or - beside an attribute, watch the statistics on the
 ## right show what would change, then Apply (or Reset the plan). The
 ## statistics are grouped into combat, defence and utility.
 
@@ -24,6 +24,8 @@ var _respec: Button
 const SANCTUARY_REACH := 14 * 44
 var _amount := 1
 var _amount_buttons: Array[Button] = []
+## Any other amount, typed in.
+var _custom: LineEdit
 var _values: Dictionary[String, Label] = {}
 var _planned: Dictionary[String, Label] = {}
 var _minus: Dictionary[String, Button] = {}
@@ -98,6 +100,26 @@ func _build() -> void:
 		button.custom_minimum_size.y = 30.0
 		top.add_child(button)
 		_amount_buttons.append(button)
+	_custom = LineEdit.new()
+	_custom.placeholder_text = "Custom"
+	_custom.tooltip_text = "Type any amount to add or take away with + and −."
+	_custom.max_length = 4
+	_custom.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_custom.custom_minimum_size = Vector2(74.0, 30.0)
+	_custom.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_custom.text_changed.connect(func(text: String) -> void:
+		var digits := ""
+		for character in text:
+			if character >= "0" and character <= "9":
+				digits += character
+		if digits != text:
+			_custom.text = digits
+			_custom.caret_column = digits.length()
+		if digits != "" and int(digits) > 0:
+			_amount = int(digits)
+			refresh())
+	_custom.text_submitted.connect(func(_text: String) -> void: _custom.release_focus())
+	top.add_child(_custom)
 	for id in Attributes.IDS:
 		left.add_child(_attribute_row(id))
 	var spacer := Control.new()
@@ -289,6 +311,9 @@ func refresh() -> void:
 	_points.add_theme_color_override("font_color", UITheme.GOLD if attributes.unspent > 0 else UITheme.DIM)
 	for index in AMOUNTS.size():
 		_amount_buttons[index].set_pressed_no_signal(AMOUNTS[index] == _amount)
+	# A preset picked: the custom box empties, unless it holds that number.
+	if _amount in AMOUNTS and not _custom.has_focus() and _custom.text != str(_amount):
+		_custom.text = ""
 	for id in Attributes.IDS:
 		var planned := int(_plan.get(id, 0))
 		_values[id].text = str(attributes.points[id])

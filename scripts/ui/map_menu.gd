@@ -154,7 +154,8 @@ func _build() -> void:
 	head.add_theme_constant_override("separation", 12)
 	content.add_child(head)
 	_head = head
-	head.add_child(UITheme.heading("MAP", 30))
+	title = "Map"
+	head.add_child(UITheme.icon(12, 26.0))
 	_region = UITheme.label("", 16, UITheme.TEXT)
 	_region.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_region.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -213,8 +214,7 @@ func _build() -> void:
 	_hover.clip_text = true
 	left.add_child(_hover)
 
-	var side := PanelContainer.new()
-	side.add_theme_stylebox_override("panel", UITheme.card("card", 12))
+	var side := UITheme.section_panel()
 	side.custom_minimum_size.x = SIDE
 	row.add_child(side)
 	# The legend and the rest scroll when the window is short, so the map
@@ -227,7 +227,7 @@ func _build() -> void:
 	box.add_theme_constant_override("separation", 5)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(box)
-	box.add_child(UITheme.label("Legend", 16, UITheme.HEADING))
+	box.add_child(UITheme.ribbon_header("Legend"))
 	for group: Array in GROUPS:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 4)
@@ -263,8 +263,7 @@ func _build() -> void:
 	swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	fog.add_child(swatch)
 	fog.add_child(UITheme.label("Unexplored: walk there to reveal it", 14, UITheme.DIM))
-	box.add_child(UITheme.rule())
-	box.add_child(UITheme.label("Selected", 16, UITheme.HEADING))
+	box.add_child(UITheme.ribbon_header("Selected"))
 	_pick_name = UITheme.strong("", 17, UITheme.GOLD)
 	_pick_name.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_pick_name.custom_minimum_size.x = SIDE - 24.0
@@ -361,12 +360,12 @@ func _fill_window() -> void:
 	# of it, and its view takes all the map but the heading and legend.
 	var holder := get_parent() as Control
 	var window := holder.size if holder != null and holder.size.x > 0.0 else get_viewport().get_visible_rect().size
-	var whole := (window - Vector2(24.0, 70.0)).floor()
+	var whole := (window - Vector2(32.0, 84.0)).floor()
 	var frame := get_theme_stylebox("panel")
 	var pad := Vector2(frame.get_margin(SIDE_LEFT) + frame.get_margin(SIDE_RIGHT), frame.get_margin(SIDE_TOP) + frame.get_margin(SIDE_BOTTOM)) if frame else Vector2(40, 40)
 	var head_h := maxf(_head.get_combined_minimum_size().y, 36.0) if _head else 44.0
 	var hover_h := maxf(_hover.get_combined_minimum_size().y, 20.0)
-	var room := whole - pad - Vector2(SIDE + 12.0, head_h + 14.0 + hover_h + 4.0)
+	var room := whole - pad - Vector2(SIDE + 18.0, head_h + 14.0 + hover_h + 4.0)
 	var map_size := Vector2(maxf(room.x, VIEW.x), maxf(room.y, VIEW.y)).floor()
 	custom_minimum_size = whole
 	if _view.custom_minimum_size != map_size:

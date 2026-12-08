@@ -69,6 +69,14 @@ func _run() -> void:
 			hero.leveling.level = maxi(hero.leveling.level, 10)
 			hero.choose_class("mage")
 			id = "class"
+		var shot_name := id
+		if id == "trades" or id == "trades_page":
+			# Professions once three are chosen; trades_page shows perks and orders.
+			var worker: Node = main.get_node("Player")
+			if not worker.trades.has_chosen():
+				worker.trades.choose("guard", ["miner", "cook"] as Array[String])
+			main.get_node("Menus")._menus["professions"]._showing_trades = id == "trades_page"
+			id = "professions"
 		var fit := id == "talents_fit"
 		if fit:
 			# The talent tree pulled back to show all of it.
@@ -88,7 +96,7 @@ func _run() -> void:
 			print("size ", id, " ", shown.get_combined_minimum_size(), " scale ", main.get_node("Menus")._holder.scale.x)
 			if OS.get_environment("SHOTS_DEBUG") != "":
 				_dump(shown, 0)
-		await _shot("menu_" + id + ("_fit" if fit else ""))
+		await _shot("menu_" + shot_name)
 		main.get_node("Menus").close()
 		await _wait(3)
 	save.delete_save()

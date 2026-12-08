@@ -17,9 +17,7 @@ var _opening: Dictionary = {}
 
 
 func _build() -> void:
-	var title := UITheme.heading("WARDROBE", 30)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	content.add_child(title)
+	title = "Wardrobe"
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 12)
 	content.add_child(columns)
@@ -108,7 +106,7 @@ func refresh() -> void:
 	_revert.disabled = player.appearance == _opening
 	for child in _looks.get_children():
 		child.queue_free()
-	_looks.add_child(UITheme.heading("Looks", 18))
+	_looks.add_child(UITheme.ribbon_header("Looks"))
 	for id: String in Appearance.LOOKS:
 		_looks.add_child(_look_card(id, id == current, id == "wanderer" or id in unlocked))
 
