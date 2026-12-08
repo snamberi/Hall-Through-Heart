@@ -18,6 +18,8 @@ Writes, in assets/effects:
     ego_aura.png     80 x 96, 8 frames; rows Proud, Vain, Arrogant,
                      Insufferable (the flame of pride behind the body)
     ego_aura_front.png  the same frames: what of it passes before the body
+    projectiles.png  24 x 24; 16 directions x 4 frames across; rows arrow,
+                     arcane orb, fireball, frost shard
 
 Run from the repository root:  python3 tools/generate_fx.py
 """
@@ -128,7 +130,8 @@ def main():
     # The hands, status marks, portal, gates and auras are drawn by hand in
     # tools/fx_own.py.
     from fx_own import (HANDS, burn_life, poison_life, bleed_life, chill_life, badge, chill_crust, poison_pool,
-                        portal, gate, GATE_RIMS, aura_dark, aura_dread, ego_aura, ego_aura_front, EGO_W, EGO_H)
+                        portal, gate, GATE_RIMS, aura_dark, aura_dread, ego_aura, ego_aura_front, EGO_W, EGO_H,
+                        projectile_rows, SHOT, SHOT_DIRS, SHOT_FRAMES)
     os.makedirs(ROOT, exist_ok=True)
     rows = [[fn(k) for k in range(FRAMES)] for fn in HANDS]
     sheet(rows, 24, 24).save(os.path.join(ROOT, "hands.png"))
@@ -143,7 +146,8 @@ def main():
     sheet([[aura_dark(k) for k in range(FRAMES)], [aura_dread(k) for k in range(FRAMES)]], 64, 72).save(os.path.join(ROOT, "aura.png"))
     sheet([[ego_aura(t, k) for k in range(FRAMES)] for t in range(4)], EGO_W, EGO_H).save(os.path.join(ROOT, "ego_aura.png"))
     sheet([[ego_aura_front(t, k) for k in range(FRAMES)] for t in range(4)], EGO_W, EGO_H).save(os.path.join(ROOT, "ego_aura_front.png"))
-    print("effects: hands, status, status_ground, portal, gate, aura, ego_aura, ego_aura_front")
+    sheet(projectile_rows(), SHOT, SHOT, SHOT_DIRS * SHOT_FRAMES).save(os.path.join(ROOT, "projectiles.png"))
+    print("effects: hands, status, status_ground, portal, gate, aura, ego_aura, ego_aura_front, projectiles")
 
 
 if __name__ == "__main__":

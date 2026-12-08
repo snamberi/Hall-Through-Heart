@@ -950,6 +950,254 @@ def ego_aura_front(tier, k):
     return _ego_frames(tier, k)[1]
 
 
+# ------------------------------------------------------------ projectiles
+
+# A shot in flight, 24 x 24, its middle where the shot is. Drawn in 16
+# directions (0 = flying right, then clockwise a sixteenth of a turn at a
+# time; y runs down the screen) and 4 frames each, so it is never a turned
+# picture. Rows: arrow, arcane orb, fireball, frost shard.
+SHOT = 24
+SHOT_DIRS = 16
+SHOT_FRAMES = 4
+ARCANE = [C("f4e8ff"), C("c8a4ff"), C("9a6af0"), C("6a40c8"), C("2e1a66")]
+WOOD = [C("c89a62"), C("8a6038"), C("4e3220")]
+STEEL = [C("ffffff"), C("dfe6ee"), C("9aa6b4"), C("3c4658")]
+FLETCH = [C("e06058"), C("a83a3a"), C("5a1a20")]
+ICE = [C("ffffff"), C("c8f0ff"), C("7ac8f0"), C("3a8ad0"), C("1a4a7a")]
+
+
+def _shot_frame():
+    return Canvas(SHOT, SHOT)
+
+
+def _axes(d):
+    a = d / SHOT_DIRS * math.tau
+    return math.cos(a), math.sin(a)
+
+
+def _local(d):
+    """Pixel -> (u along the flight, v across it), for every pixel."""
+    ca, sa = _axes(d)
+    m = SHOT / 2
+    for y in range(SHOT):
+        for x in range(SHOT):
+            px, py = x + 0.5 - m, y + 0.5 - m
+            yield x, y, px * ca + py * sa, -px * sa + py * ca
+
+
+def _at(d, u, v):
+    ca, sa = _axes(d)
+    m = SHOT / 2
+    return m + u * ca - v * sa, m + u * sa + v * ca
+
+
+def _pix(d, u, v):
+    """The whole pixel a point of the shot falls in."""
+    x, y = _at(d, u, v)
+    return int(math.floor(x)), int(math.floor(y))
+
+
+def _lit(d, v):
+    """Is this side of the shot (v across it) toward the light, up and left?"""
+    ca, sa = _axes(d)
+    return v * (sa - ca) > 0.05 or (abs(sa - ca) <= 0.05 and v < 0)
+
+
+def _line(x0, y0, x1, y1):
+    """Whole pixels along a line, one per step of its longer axis."""
+    n = int(max(abs(x1 - x0), abs(y1 - y0))) + 1
+    out = []
+    for i in range(n + 1):
+        t = i / max(n, 1)
+        p = (int(math.floor(x0 + (x1 - x0) * t)), int(math.floor(y0 + (y1 - y0) * t)))
+        if not out or out[-1] != p:
+            out.append(p)
+    return out
+
+
+def _outline(c, pix, colour):
+    for (x, y) in {(x + dx, y + dy) for (x, y) in pix for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))} - pix:
+        if 0 < x < SHOT - 1 and 0 < y < SHOT - 1 and c.get(x, y)[3] == 0:
+            c.put(x, y, colour + (255,))
+
+
+def shot_arrow(d, k):
+    """An arrow: a steel head with barbs, a wooden shaft lit on one side,
+    red fletching at the back, and dashes of air streaming off it."""
+    c = _shot_frame()
+    # The air it parts, dashes running back.
+    for i in range(3):
+        u = -11 - ((i * 3 + k) % 4) - i * 2.5
+        x, y = _pix(d, u, (i - 1) * 1.5)
+        if 0 < x < SHOT - 1 and 0 < y < SHOT - 1:
+            c.put(x, y, alpha(C("ffffff"), 110))
+    # The shaft: a light line and a darker one on its shaded side.
+    sx0, sy0 = _at(d, -8, 0)
+    sx1, sy1 = _at(d, 4, 0)
+    shaft = _line(sx0, sy0, sx1, sy1)
+    ca, sa = _axes(d)
+    # One pixel to the shaded side, along whichever screen axis is across it.
+    off = (0, 1) if abs(ca) >= abs(sa) else (1 if sa > 0 else -1, 0)
+    if abs(ca) >= abs(sa) and _lit(d, 1):
+        off = (0, -1)
+    dark = set()
+    for (x, y) in shaft:
+        dark.add((x + off[0], y + off[1]))
+    for (x, y) in dark - set(shaft):
+        c.put(x, y, WOOD[2] + (255,))
+    for (x, y) in shaft:
+        c.put(x, y, WOOD[0] + (255,))
+    # The head.
+    head = set()
+    for x, y, u, v in _local(d):
+        if 3.2 <= u <= 9.2 and abs(v) <= (9.2 - u) * 0.42 + 0.2:
+            head.add((x, y))
+    for (x, y) in head:
+        u = (x + 0.5 - SHOT / 2) * ca + (y + 0.5 - SHOT / 2) * sa
+        v = -(x + 0.5 - SHOT / 2) * sa + (y + 0.5 - SHOT / 2) * ca
+        col = STEEL[0] if u > 7.4 else STEEL[1] if _lit(d, v) or abs(v) < 0.5 else STEEL[2]
+        c.put(x, y, col + (255,))
+    _outline(c, head, STEEL[3])
+    # Fletching: two vanes swept back.
+    for side in (-1, 1):
+        for start in (-5.0, -6.5):
+            fx0, fy0 = _at(d, start, side * 0.6)
+            fx1, fy1 = _at(d, start - 3.0, side * 2.6)
+            for (x, y) in _line(fx0, fy0, fx1, fy1):
+                if c.get(x, y)[:3] != WOOD[0]:
+                    c.put(x, y, (FLETCH[0] if _lit(d, side) else FLETCH[1]) + (255,))
+    vanes = {(x, y) for y in range(SHOT) for x in range(SHOT) if c.get(x, y)[:3] in (FLETCH[0], FLETCH[1])}
+    _outline(c, vanes, FLETCH[2])
+    return c.img
+
+
+def shot_arcane(d, k):
+    """An orb of raw magic: a dark violet rim, a body lit on its upper left,
+    a white heart that throbs; two threads of it twist away behind, and two
+    motes circle it."""
+    c = _shot_frame()
+    beat = (0, 1, 0, -1)[k]
+    # The twisting threads behind.
+    for strand in (0, 1):
+        pts = []
+        for i in range(20):
+            u = -2.5 - i * 0.4
+            v = 1.7 * math.sin(u * 0.85 + k * math.pi / 2 + strand * math.pi) * (1 + u / 14)
+            x, y = _at(d, u, v)
+            pts.append((int(math.floor(x)), int(math.floor(y))))
+        for i, (x, y) in enumerate(pts):
+            if 0 < x < SHOT - 1 and 0 < y < SHOT - 1 and c.get(x, y)[3] == 0:
+                col = ARCANE[1 + strand] if i < 13 else ARCANE[3]
+                c.put(x, y, fade(col, 255 if i < 15 else 150))
+    body = set()
+    r = 3.4 + 0.3 * beat
+    for x, y, u, v in _local(d):
+        if math.hypot(u - 1, v) <= r:
+            body.add((x, y))
+    for (x, y) in body:
+        u = (x + 0.5 - SHOT / 2)
+        w = (y + 0.5 - SHOT / 2)
+        hx, hy = _at(d, 1, 0)
+        ox, oy = x + 0.5 - hx, y + 0.5 - hy
+        col = ARCANE[2]
+        if ox + oy < -1.2:
+            col = ARCANE[1]
+        if ox + oy > 2.6:
+            col = ARCANE[3]
+        c.put(x, y, col + (255,))
+    hx, hy = _at(d, 1, 0)
+    heart = [(int(hx - 0.5), int(hy - 0.5))]
+    if k % 2 == 0:
+        heart += [(int(hx + 0.5), int(hy - 0.5)), (int(hx - 0.5), int(hy + 0.5))]
+    for (x, y) in heart:
+        c.put(x, y, ARCANE[0] + (255,))
+    _outline(c, body, ARCANE[4])
+    # Two motes circling.
+    for m in (0, 1):
+        a = k / SHOT_FRAMES * math.tau + m * math.pi
+        x, y = int(math.floor(hx + 5.6 * math.cos(a))), int(math.floor(hy + 5.6 * math.sin(a) * 0.8))
+        if c.get(x, y)[3] == 0:
+            c.put(x, y, ARCANE[0] + (255,))
+    return c.img
+
+
+def shot_fire(d, k):
+    """A fireball: a round head whose colours deepen from a pale core to a
+    red rim, flames streaming back off it and licking, sparks flying off."""
+    c = _shot_frame()
+    ph = k * math.pi / 2
+    shape = set()
+    for x, y, u, v in _local(d):
+        if math.hypot(u - 1.2, v) <= 3.6 + 0.25 * math.sin(ph):
+            shape.add((x, y))
+        elif -9.6 <= u <= 1.2:
+            t = (1.2 - u) / 10.8
+            w = 3.4 * (1 - t) ** 0.65 + 0.4 * math.sin(u * 1.1 + ph) * (1 - t)
+            mid = 0.6 * math.sin(u * 0.5 + ph) * t
+            if abs(v - mid) <= w:
+                shape.add((x, y))
+    # Depth inward from the edge.
+    depth = {}
+    frontier = [p for p in shape if any((p[0] + dx, p[1] + dy) not in shape for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+    for p in frontier:
+        depth[p] = 0
+    i = 0
+    while i < len(frontier):
+        p = frontier[i]; i += 1
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            q = (p[0] + dx, p[1] + dy)
+            if q in shape and q not in depth:
+                depth[q] = depth[p] + 1
+                frontier.append(q)
+    ca, sa = _axes(d)
+    tones = [gfire.RED, gfire.ORANGE, gfire.YELLOW, gfire.CORE]
+    for (x, y), dep in depth.items():
+        u = (x + 0.5 - SHOT / 2) * ca + (y + 0.5 - SHOT / 2) * sa
+        cap = 3 if u > -1.5 else 2 if u > -4.5 else 1 if u > -7.5 else 0
+        c.put(x, y, tones[min(dep, cap)] + (255,))
+    _outline(c, shape, gfire.DEEP)
+    # Sparks thrown off behind.
+    rnd = random.Random(d * 7 + k)
+    for i in range(2):
+        x, y = _pix(d, rnd.uniform(-12, -7), rnd.uniform(-4, 4))
+        if 0 < x < SHOT - 1 and 0 < y < SHOT - 1 and c.get(x, y)[3] == 0:
+            c.put(x, y, gfire.SPARK[i] + (255,))
+    return c.img
+
+
+def shot_frost(d, k):
+    """A shard of ice: a long crystal with a sharp point, its lit facet pale
+    and its shaded one blue, a white ridge down its spine and a glint that
+    runs along it; frost motes left glittering behind."""
+    c = _shot_frame()
+    pts = [(8.8, 0), (1.6, 2.6), (-5.0, 1.7), (-6.0, 0.7), (-6.0, -0.7), (-5.0, -1.7), (1.6, -2.6)]
+    poly = [_at(d, u, v) for u, v in pts]
+    shape = polygon(poly)
+    ca, sa = _axes(d)
+    glint = 6 - k * 3.2
+    for (x, y) in shape:
+        u = (x + 0.5 - SHOT / 2) * ca + (y + 0.5 - SHOT / 2) * sa
+        v = -(x + 0.5 - SHOT / 2) * sa + (y + 0.5 - SHOT / 2) * ca
+        col = ICE[1] if _lit(d, v) else ICE[3]
+        if abs(v) < 0.55:
+            col = ICE[0] if abs(u - glint) < 1.2 or u > 6 else ICE[2]
+        c.put(x, y, col + (255,))
+    _outline(c, shape, ICE[4])
+    rnd = random.Random(d * 5 + k * 13)
+    for i in range(3):
+        x, y = _pix(d, -9 - i * 2.2 - rnd.random() * 1.5, rnd.uniform(-2.5, 2.5))
+        if 0 < x < SHOT - 1 and 0 < y < SHOT - 1 and c.get(x, y)[3] == 0:
+            c.put(x, y, fade(ICE[1] if i == 0 else ICE[2], 255 if i == 0 else 150))
+    return c.img
+
+
+SHOTS = [shot_arrow, shot_arcane, shot_fire, shot_frost]
+
+
+def projectile_rows():
+    return [[f(d, k) for d in range(SHOT_DIRS) for k in range(SHOT_FRAMES)] for f in SHOTS]
+
+
 if __name__ == "__main__":
     from PIL import Image
     out = sys.argv[1] if len(sys.argv) > 1 else "fx_preview.png"
@@ -957,6 +1205,8 @@ if __name__ == "__main__":
     rows = [[f(k) for k in range(FRAMES)] for f in HANDS]
     rows += [[f(k) for k in range(FRAMES)] + [badge(n)] for f, n in ((burn_life, "burn"), (poison_life, "poison"), (bleed_life, "bleed"), (chill_life, "chill"))]
     rows += [[chill_crust(k) for k in range(FRAMES)], [poison_pool(k) for k in range(FRAMES)]]
+    if "--shots" in sys.argv:
+        rows = [[f(d, 0) for d in range(SHOT_DIRS)] for f in SHOTS] + [[f(2, k) for k in range(SHOT_FRAMES)] for f in SHOTS]
     if "--ego" in sys.argv:
         def both(t, k):
             img = ego_aura(t, k).copy()
