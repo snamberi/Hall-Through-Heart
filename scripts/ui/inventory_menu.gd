@@ -16,7 +16,7 @@ const DOLL_SLOT := 50.0
 ## From the top of one equipment slot to the top of the next (its name
 ## sits in the gap).
 const DOLL_PITCH := 62.0
-const DOLL_SIZE := Vector2(336.0, 368.0)
+const DOLL_SIZE := Vector2(336.0, 318.0)
 ## Equipment slots down each side of the character.
 ## The doll's left column is empty now: necklace, rings, artifact, backpack
 ## and belt live in the Trinkets view with the four charms.
@@ -32,9 +32,7 @@ const SLOT_ICONS := {"necklace": 10, "ring_1": 11, "ring_2": 11, "artifact": 12,
 	"trinket_head": 6, "trinket_body": 7, "trinket_feet": 9, "trinket_hands": 5}
 const BELT_SLOT := 42.0
 ## Rows of the bag shown at once; the rest scroll.
-const VISIBLE_ROWS := 8
-## The same, while the hand-crafting strip is open beneath.
-const ROWS_WITH_CRAFTING := 6
+const VISIBLE_ROWS := 7
 const FILTERS: Array[Array] = [["all", "All"], ["gear", "Gear"], ["materials", "Materials"], ["supplies", "Supplies"], ["satchel", "Satchel"]]
 const INSPECTOR := 340.0
 
@@ -83,8 +81,6 @@ var _common: Button
 var _grid_width := 0.0
 var _filter_buttons: Dictionary = {}
 var _scroll: ScrollContainer
-var _craft_toggle: Button
-var _craft_box: VBoxContainer
 ## What the bag grid shows now: the whole bag, or what the search and
 ## filter leave.
 var _shown: Array = []
@@ -96,8 +92,6 @@ var _bag_junk: Array[Control] = []
 var _confirming := false
 var _bag_marks: Array[MarkOverlay] = []
 var _message: Label
-var _hand_row: HBoxContainer
-var _hand_buttons: Dictionary[String, Button] = {}
 var _grid: GridContainer
 var _tip: ItemTooltip
 var _belt_marks: Dictionary[String, ColorRect] = {}
@@ -107,48 +101,35 @@ var _hovered: Item
 
 
 func _build() -> void:
+	title = "Inventory"
 	content.add_theme_constant_override("separation", 10)
-	# The title, with what the bag holds beside it.
-	var title_row := HBoxContainer.new()
-	content.add_child(title_row)
-	var purse := HBoxContainer.new()
-	purse.add_theme_constant_override("separation", 8)
-	purse.custom_minimum_size.x = 330.0
-	title_row.add_child(purse)
-	purse.add_child(UITheme.icon(13, 26.0))
-	_count = UITheme.strong("", 18)
-	_count.custom_minimum_size.x = 84.0
-	purse.add_child(_count)
-	purse.add_child(UITheme.icon(ItemDB.GOLD_ICON, 26.0))
-	_gold = UITheme.strong("", 18, UITheme.GOLD)
-	purse.add_child(_gold)
-	var title := UITheme.heading("INVENTORY", 28)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_row.add_child(title)
-	var rewards_slot := HBoxContainer.new()
-	rewards_slot.alignment = BoxContainer.ALIGNMENT_END
-	rewards_slot.custom_minimum_size.x = purse.custom_minimum_size.x
-	title_row.add_child(rewards_slot)
-	_boss_rewards = UITheme.button("Boss rewards", _open_boss_rewards, 160.0)
-	rewards_slot.add_child(_boss_rewards)
-
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 14)
 	content.add_child(columns)
 
 	# --- left: the bag
-	# Opening the bag looks into it: stitched leather and sewn pockets.
-	var bag_panel := UITheme.inset_panel()
-	bag_panel.add_theme_stylebox_override("panel", UITheme.skin_panel("pack"))
+	var bag_panel := UITheme.section_panel()
 	columns.add_child(bag_panel)
 	var left := VBoxContainer.new()
 	left.add_theme_constant_override("separation", 8)
 	bag_panel.add_child(left)
 	var grid_width := COLUMNS * (SLOT_SIZE + 3.0) + 12.0
 	_grid_width = grid_width
-	_search = UITheme.search_box("Search items...", grid_width, refresh)
-	left.add_child(_search)
+	# What the bag holds and the purse, beside the search.
+	var purse := HBoxContainer.new()
+	purse.add_theme_constant_override("separation", 6)
+	left.add_child(purse)
+	purse.add_child(UITheme.icon(13, 22.0))
+	_count = UITheme.strong("", 16)
+	_count.custom_minimum_size.x = 70.0
+	purse.add_child(_count)
+	purse.add_child(UITheme.icon(ItemDB.GOLD_ICON, 22.0))
+	_gold = UITheme.strong("", 16, UITheme.GOLD)
+	_gold.custom_minimum_size.x = 84.0
+	purse.add_child(_gold)
+	_search = UITheme.search_box("Search items...", 0.0, refresh)
+	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	purse.add_child(_search)
 	var filters := HBoxContainer.new()
 	filters.add_theme_constant_override("separation", 4)
 	left.add_child(filters)
@@ -159,6 +140,7 @@ func _build() -> void:
 			refresh()
 		, (grid_width - 12.0) / FILTERS.size())
 		button.toggle_mode = true
+		button.theme_type_variation = "TabButton"
 		button.custom_minimum_size.y = 30.0
 		filters.add_child(button)
 		_filter_buttons[id] = button
@@ -175,74 +157,56 @@ func _build() -> void:
 	var bag_actions := HBoxContainer.new()
 	bag_actions.add_theme_constant_override("separation", 4)
 	left.add_child(bag_actions)
-	bag_actions.add_child(UITheme.button("Sort", func() -> void: player.inventory.sort(), 62.0))
+	var sort := UITheme.button("Sort", func() -> void: player.inventory.sort(), 70.0)
+	sort.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bag_actions.add_child(sort)
 	var stack := UITheme.button("To chests", func() -> void:
 		var moved := Stash.quick_stack(player)
 		_message.add_theme_color_override("font_color", UITheme.GOOD if moved > 0 else UITheme.DIM)
 		_message.text = "Put %d stack%s into your chests nearby." % [moved, "" if moved == 1 else "s"] if moved > 0 else ("Nothing in the bag matches what your chests nearby hold." if not Stash.chests_near(player).is_empty() else "None of your storage chests is near.")
-	, 92.0)
+	, 96.0)
 	stack.tooltip_text = "Quick stack: each thing in the bag that a storage chest nearby already holds goes into it. Locked items stay."
+	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bag_actions.add_child(stack)
-	_pick_toggle = UITheme.button("Select many", _toggle_picking, 112.0)
+	_pick_toggle = UITheme.button("Select", _toggle_picking, 96.0)
 	_pick_toggle.tooltip_text = "Mark several items to throw away together. Locked items are left alone."
+	_pick_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bag_actions.add_child(_pick_toggle)
+	# Only while selecting: every common piece at once.
 	var common := UITheme.button("Mark common", _mark_common, 112.0)
 	common.tooltip_text = "Marks every common piece of gear that is not locked."
+	common.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bag_actions.add_child(common)
 	_common = common
 	_store_all = UITheme.button("Store all", func() -> void:
 		var moved := player.inventory.store_all_materials()
 		_message.add_theme_color_override("font_color", UITheme.GOOD)
 		_message.text = "Stored %d stack%s of materials." % [moved, "" if moved == 1 else "s"] if moved > 0 else "No loose materials in the bag."
-	, 112.0)
+	, 96.0)
 	_store_all.tooltip_text = "Puts every material in the bag into the satchel (locked ones stay)."
+	_store_all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bag_actions.add_child(_store_all)
 	_auto_store = UITheme.button("", func() -> void:
 		player.inventory.satchel_auto = not player.inventory.satchel_auto
 		SaveGame.request_save()
 		refresh()
-	, 112.0)
+	, 96.0)
 	_auto_store.tooltip_text = "Whether materials you pick up go straight into the satchel."
+	_auto_store.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bag_actions.add_child(_auto_store)
-	_craft_toggle = UITheme.button("Crafting", _toggle_crafting, 106.0)
-	_craft_toggle.toggle_mode = true
-	_craft_toggle.tooltip_text = "Simple things made by hand, with no workbench."
-	bag_actions.add_child(_craft_toggle)
-
-	# Simple things that need no workbench: tucked away until asked for.
-	_craft_box = VBoxContainer.new()
-	_craft_box.add_theme_constant_override("separation", 4)
-	_craft_box.visible = false
-	left.add_child(_craft_box)
-	_hand_row = HBoxContainer.new()
-	_hand_row.add_theme_constant_override("separation", 4)
-	_craft_box.add_child(_hand_row)
-	for recipe_id in RecipeDB.NO_TABLE:
-		var recipe := RecipeDB.find(recipe_id)
-		var button := Button.new()
-		# A picture each; pointing at one says what it is and what it takes.
-		button.custom_minimum_size = Vector2((grid_width - 20.0) / maxf(RecipeDB.NO_TABLE.size(), 1.0), 52.0)
-		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		button.expand_icon = false
-		button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		var made := Item.create(recipe["item"]) if recipe.has("item") else LootGenerator.make_equipment(1, 0, recipe.get("equipment", "club"))
-		button.icon = made.icon()
-		_tint_icon(button, made.icon_tint())
-		button.pressed.connect(func() -> void: _report(Crafting.craft(player, recipe)))
-		button.mouse_entered.connect(func() -> void: _tip.show_recipe(recipe, player))
-		button.mouse_exited.connect(func() -> void: _tip.hide_tip())
-		UITheme.sounds(button)
-		_hand_row.add_child(button)
-		_hand_buttons[recipe_id] = button
+	_boss_rewards = UITheme.primary_button("Boss rewards", _open_boss_rewards, 140.0)
+	_boss_rewards.custom_minimum_size.y = 0.0
+	bag_actions.add_child(_boss_rewards)
 
 	# --- middle: the character and what they wear
-	var doll_panel := UITheme.inset_panel()
+	var doll_panel := UITheme.section_panel()
 	columns.add_child(doll_panel)
 	var middle := VBoxContainer.new()
 	middle.add_theme_constant_override("separation", 6)
 	doll_panel.add_child(middle)
 	var doll := CharacterPreview.new()
 	doll.custom_minimum_size = DOLL_SIZE
+	doll.offset_x = DOLL_SLOT / 2.0 + 8.0
 	doll.setup(player)
 	middle.add_child(doll)
 	_doll = doll
@@ -252,13 +216,13 @@ func _build() -> void:
 	if _trinkets_last:
 		_show_trinkets.call_deferred(true)
 	middle.add_child(_trinket_view)
-	var switch := UITheme.button("Trinkets", func() -> void: _show_trinkets(not _trinket_view.visible), DOLL_SIZE.x)
+	var switch := UITheme.ribbon_button("Trinkets", func() -> void: _show_trinkets(not _trinket_view.visible), DOLL_SIZE.x)
 	switch.tooltip_text = "Charms that grow as you use them, and your necklace, rings, artifact, backpack and belt."
 	middle.add_child(switch)
 	_trinket_switch = switch
 	# Every slot down each side gets a whole place of its own: the area is
 	# as tall as the longer column needs.
-	for side: Array in [[LEFT_SLOTS, 0.0], [RIGHT_SLOTS, DOLL_SIZE.x - DOLL_SLOT]]:
+	for side: Array in [[RIGHT_SLOTS, 16.0], [LEFT_SLOTS, DOLL_SIZE.x - DOLL_SLOT]]:
 		var slots: Array = side[0]
 		for row in slots.size():
 			var slot: String = slots[row]
@@ -267,7 +231,7 @@ func _build() -> void:
 			button.size = Vector2(DOLL_SLOT, DOLL_SLOT)
 			_wire(button, func() -> Item: return player.equipment.get_item(slot), Equipment.BELT_NAMES.get(slot, ItemDB.SLOT_NAMES.get(slot, slot)))
 			# The slot's name, always shown, in the gap beneath it.
-			var name_label := UITheme.label(Equipment.BELT_NAMES.get(slot, ItemDB.SLOT_NAMES.get(slot, slot)), 14, Color("a89a80"))
+			var name_label := UITheme.label(Equipment.BELT_NAMES.get(slot, ItemDB.SLOT_NAMES.get(slot, slot)), 14, UITheme.DIM)
 			name_label.position = Vector2(side[1] - 16.0, row * DOLL_PITCH + DOLL_SLOT - 5.0)
 			name_label.size = Vector2(DOLL_SLOT + 32.0, 16.0)
 			name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -301,11 +265,11 @@ func _build() -> void:
 		_set_buttons.append(set_button)
 	_rename_set = UITheme.button("Rename", _rename_loadout, 76.0)
 	set_row.add_child(_rename_set)
-	middle.add_child(UITheme.rule())
-	# The weapons and tools the hotbar's first keys draw: not the belt that
-	# is worn (that is an equipment slot above).
-	var quick_title := UITheme.heading("Weapons & tools", 15)
-	quick_title.tooltip_text = "What hotbar keys 1 to 7 draw. Hover an item in the bag and press a key to put it there."
+	# The hotbar's slots: the weapons and tools keys 1 to 7 draw (not the
+	# belt that is worn: that is an equipment slot), then the supplies and
+	# the quick item.
+	var quick_title := UITheme.ribbon_header("Hotbar Slots", DOLL_SIZE.x)
+	quick_title.tooltip_text = "Keys 1 to 7 draw weapons and tools; 8, 9 and 0 hold supplies; %s uses the quick item.\nHover an item in the bag and press a key to put it there.\n%s marks junk, %s locks  ·  Shift-click equips  ·  Ctrl-click splits" % [GameSettings.describe("quick_use").split(" / ")[0], GameSettings.describe("mark_junk").split(" / ")[0], GameSettings.describe("lock_item").split(" / ")[0]]
 	quick_title.mouse_filter = Control.MOUSE_FILTER_PASS
 	middle.add_child(quick_title)
 	var belt := HBoxContainer.new()
@@ -340,11 +304,6 @@ func _build() -> void:
 			var pocket_spacer := Control.new()
 			pocket_spacer.custom_minimum_size.x = 6.0
 			belt.add_child(pocket_spacer)
-	# The supplies and food on the hotbar, and the quick item, beside them.
-	var supply_title := UITheme.heading("Supplies & quick", 15)
-	supply_title.tooltip_text = "What hotbar keys 8, 9 and 0 hold, and the quick item (%s)." % GameSettings.describe("quick_use").split(" / ")[0]
-	supply_title.mouse_filter = Control.MOUSE_FILTER_PASS
-	middle.add_child(supply_title)
 	var supplies := HBoxContainer.new()
 	supplies.add_theme_constant_override("separation", 4)
 	supplies.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -365,14 +324,9 @@ func _build() -> void:
 			supplies.add_child(pocket_spacer)
 		supplies.add_child(button)
 		_supply_buttons.append([button, index])
-	var hint := UITheme.label("Hover: 1-9 hotbar, %s quick use, %s junk, %s lock  ·  Shift-click equips  ·  Ctrl-click splits" % [GameSettings.describe("quick_use").split(" / ")[0], GameSettings.describe("mark_junk").split(" / ")[0], GameSettings.describe("lock_item").split(" / ")[0]], 14, UITheme.DIM)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.custom_minimum_size = Vector2(DOLL_SIZE.x, 0)
-	middle.add_child(hint)
 
 	# --- right: the inspector, then what can be done
-	var detail_panel := UITheme.inset_panel()
+	var detail_panel := UITheme.section_panel()
 	columns.add_child(detail_panel)
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", 8)
@@ -424,7 +378,7 @@ func _build() -> void:
 	right.add_child(_message)
 	# The action that matters most for this item, then the routine ones,
 	# then the ones that destroy, set apart.
-	_primary = UITheme.primary_button("Equip", _use_selected, INSPECTOR)
+	_primary = UITheme.ribbon_button("Equip", _use_selected, INSPECTOR)
 	right.add_child(_primary)
 	_secondary = UITheme.button("", _secondary_action, INSPECTOR)
 	right.add_child(_secondary)
@@ -579,7 +533,7 @@ func refresh() -> void:
 	for id: String in _filter_buttons:
 		(_filter_buttons[id] as Button).custom_minimum_size.x = (_grid_width - 4.0 * tabs) / tabs
 	_pick_toggle.visible = not satchel_view
-	_common.visible = not satchel_view
+	_common.visible = not satchel_view and _picking
 	_store_all.visible = satchel_view
 	_auto_store.visible = satchel_view
 	_auto_store.text = "Auto: on" if inventory.satchel_auto else "Auto: off"
@@ -593,9 +547,6 @@ func refresh() -> void:
 			held += int(inventory.materials[key])
 		_count.text = "Satchel: %s" % _thousands(held)
 		_count.add_theme_color_override("font_color", Color("c9a0f0"))
-	for recipe_id in _hand_buttons:
-		var blocked := Crafting.blocked_reason(player, RecipeDB.find(recipe_id))
-		_hand_buttons[recipe_id].disabled = blocked != ""
 	_gold.text = "%s gold" % _thousands(inventory.gold)
 	_marked = _marked.filter(func(item: Item) -> bool: return item in inventory.items)
 	for index in _bag_buttons.size():
@@ -643,7 +594,7 @@ func refresh() -> void:
 		notes.append(attuned["name"])
 	_set_label.text = "   ·   ".join(notes)
 	_set_label.visible = not notes.is_empty()
-	_pick_toggle.text = "Done" if _picking else "Select many"
+	_pick_toggle.text = "Done" if _picking else "Select"
 	_refresh_details()
 
 
@@ -672,12 +623,6 @@ static func _thousands(number: int) -> String:
 		out = "," + text.right(3) + out
 		text = text.left(text.length() - 3)
 	return ("-" if number < 0 else "") + text + out
-
-
-func _toggle_crafting() -> void:
-	_craft_box.visible = not _craft_box.visible
-	_craft_toggle.set_pressed_no_signal(_craft_box.visible)
-	_scroll.custom_minimum_size.y = (ROWS_WITH_CRAFTING if _craft_box.visible else VISIBLE_ROWS) * (SLOT_SIZE + 3.0)
 
 
 func _toggle_lock() -> void:

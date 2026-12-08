@@ -14,7 +14,7 @@ extends CanvasLayer
 ## Main screens go on the wheel (exactly eight, clockwise from the top);
 ## the rest ("side") are listed in the panel to its left.
 const SCREENS: Array[Dictionary] = [
-	{"id": "inventory", "title": "Inventory", "icon": 17, "text": "Bags, gear,\nand crafting by hand"},
+	{"id": "inventory", "title": "Inventory", "icon": 17, "text": "Bags and gear"},
 	{"id": "abilities", "title": "Abilities", "icon": 27, "text": "Choose and rank up\nyour active skills"},
 	{"id": "class", "title": "Class", "icon": 6, "text": "Your calling\nand its path"},
 	{"id": "magic", "title": "Magic", "icon": 33, "text": "Schools of magic\nand their spells"},
@@ -22,6 +22,7 @@ const SCREENS: Array[Dictionary] = [
 	{"id": "professions", "title": "Professions", "icon": 49, "text": "Mining, smithing,\ncooking and the rest"},
 	{"id": "journal", "title": "Quests", "icon": 41, "text": "The quest book:\nevery chapter and goal"},
 	{"id": "map", "title": "Map", "icon": 12, "text": "The land as far\nas you have walked"},
+	{"id": "crafting", "title": "Crafting", "icon": 54, "text": "Make things by hand\nor at a table", "side": true, "group": "Character"},
 	{"id": "progression", "title": "Progression", "icon": 101, "text": "What opens at which level", "side": true, "group": "Character"},
 	{"id": "attributes", "title": "Character", "icon": 38, "text": "Attribute points", "side": true, "group": "Character"},
 	{"id": "talents", "title": "Talents", "icon": 28, "text": "Passive gifts", "side": true, "group": "Character"},
@@ -48,7 +49,7 @@ const SCREEN_FEATURES := {"magic": "magic", "build": "building", "talents": "tal
 	"bounty_board": "bounties", "recruit": "settlers", "projects": "village_projects", "festival": "festivals", "rift": "heart_rift",
 	"teacher": "combat_styles"}
 ## Screens with a key of their own (rebindable): action -> screen id.
-const SHORTCUTS := {"open_inventory": "inventory", "open_quests": "journal", "open_map": "map", "open_system": "pact"}
+const SHORTCUTS := {"open_inventory": "inventory", "open_crafting": "crafting", "open_quests": "journal", "open_map": "map", "open_system": "pact"}
 ## Where a screen's Back button leads, when not to the wheel. "" closes.
 const BACK := {"dialogue": "", "cipher": "", "teacher": "", "villager": "", "furnace": "", "shop": "", "quest_board": "", "bounty_board": "", "waystones": "", "recruit": "", "storage": "", "trophies": "", "projects": "", "rift": "", "festival": "", "trade_board": "shop"}
 
@@ -162,6 +163,7 @@ func setup(player: Player) -> void:
 	_root.add_child(_hint)
 
 	_add("inventory", InventoryMenu.new())
+	_add("crafting", CraftingMenu.new())
 	_add("progression", ProgressionMenu.new())
 	_add("attributes", CharacterMenu.new())
 	_add("mastery", MasteryMenu.new())
@@ -622,8 +624,7 @@ func _wheel_key(event: InputEvent) -> bool:
 		return false
 	var key := event as InputEventKey
 	if key and key.keycode >= KEY_0 and key.keycode <= KEY_9:
-		var order: Array[String] = MenuHub.LEFT + MenuHub.RIGHT
-		_hub._press(order[(key.keycode - KEY_1 + 10) % 10])
+		_hub._press(MenuHub.MAIN[(key.keycode - KEY_1 + 10) % 10])
 		return true
 	return false
 

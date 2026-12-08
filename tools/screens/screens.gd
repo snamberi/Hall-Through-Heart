@@ -56,8 +56,19 @@ func _run() -> void:
 	await _wait(5)
 	await _shot("death")
 	main.get_node("HUD").hide_death()
-	main.get_node("Menus").open("inventory")
-	await _wait(30)
-	await _shot("inventory_now")
+	var shots := OS.get_environment("SHOTS_ONLY")
+	for id: String in ["inventory", "crafting", "wheel"]:
+		if shots != "" and not shots.split(",").has(id):
+			continue
+		if id == "wheel":
+			main.get_node("Menus").open_wheel()
+		elif main.get_node("Menus")._menus.has(id):
+			main.get_node("Menus").open(id)
+		else:
+			continue
+		await _wait(30)
+		await _shot("menu_" + id)
+		main.get_node("Menus").close()
+		await _wait(3)
 	save.delete_save()
 	get_tree().quit()

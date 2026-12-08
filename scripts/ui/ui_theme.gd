@@ -369,6 +369,50 @@ static func inset_panel() -> PanelContainer:
 	return result
 
 
+## A part of a window (the bag, the character, the inspector): a darker
+## well in a thin gold line with a diamond at each corner.
+static func section_panel() -> PanelContainer:
+	var result := PanelContainer.new()
+	result.theme_type_variation = "SectionPanel"
+	return result
+
+
+## A pointed gold bar naming a part of a window ("Trinkets").
+static func ribbon_header(text: String, width: float = 0.0) -> PanelContainer:
+	var result := PanelContainer.new()
+	result.add_theme_stylebox_override("panel", _ribbon("ribbon_bar"))
+	result.custom_minimum_size = Vector2(width, 30.0)
+	var words := strong(text, 16, HEADING)
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	result.add_child(words)
+	return result
+
+
+## The wide main action of a window (Equip), in the pointed bar.
+static func ribbon_button(text: String, action: Callable, minimum_width: float = 120.0) -> Button:
+	var result := button(text, action, minimum_width)
+	result.theme_type_variation = "RibbonButton"
+	result.custom_minimum_size.y = 32.0
+	return result
+
+
+static func _ribbon(file: String) -> StyleBoxTexture:
+	var box := StyleBoxTexture.new()
+	box.texture = art(file)
+	box.texture_margin_left = 16.0
+	box.texture_margin_right = 16.0
+	box.texture_margin_top = 14.0
+	box.texture_margin_bottom = 14.0
+	box.content_margin_left = 18.0
+	box.content_margin_right = 18.0
+	box.content_margin_top = 2.0
+	box.content_margin_bottom = 2.0
+	box.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	box.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	return box
+
+
 static func _frame(file: String, margin: int, content: int) -> StyleBoxTexture:
 	var box := StyleBoxTexture.new()
 	box.texture = art(file)
@@ -539,6 +583,14 @@ static func _build() -> Theme:
 	theme.set_type_variation("InsetPanel", "PanelContainer")
 	theme.set_stylebox("panel", "InsetPanel", _frame("inset", 6, 12))
 	theme.set_stylebox("panel", "TooltipPanel", tooltip_box())
+	theme.set_type_variation("SectionPanel", "PanelContainer")
+	theme.set_stylebox("panel", "SectionPanel", _frame("section", 12, 12))
+	theme.set_type_variation("RibbonButton", "Button")
+	for state: Array in [["normal", "ribbon_bar"], ["hover", "ribbon_bar_hover"], ["pressed", "ribbon_bar_pressed"], ["hover_pressed", "ribbon_bar_pressed"], ["disabled", "ribbon_bar_disabled"]]:
+		theme.set_stylebox(state[0], "RibbonButton", _ribbon(state[1]))
+	theme.set_color("font_color", "RibbonButton", HEADING)
+	theme.set_color("font_hover_color", "RibbonButton", Color("fff4d8"))
+	theme.set_font("font", "RibbonButton", body_bold())
 
 	for state: Array in [["normal", "button"], ["hover", "button_hover"], ["pressed", "button_pressed"], ["disabled", "button_disabled"]]:
 		var box := _frame(state[1], 8, 6)

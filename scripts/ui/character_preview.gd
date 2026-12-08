@@ -11,6 +11,8 @@ var _player: Player
 var _sprites: Array[Sprite2D] = []
 ## 1 faces right, -1 left; turn() flips it.
 var facing := 1.0
+## Moves the figure off the middle (the inventory's slot column sits left).
+var offset_x := 0.0
 
 
 func turn() -> void:
@@ -26,19 +28,16 @@ func setup(player: Player) -> void:
 ## Where the figure's feet stand: placed so the figure, about 160 pixels
 ## tall, sits in the middle of the area with even room above and below.
 func _feet() -> Vector2:
-	return Vector2(size.x / 2.0, roundf(size.y / 2.0 + 84.0))
+	return Vector2(roundf(size.x / 2.0 + offset_x), roundf(size.y / 2.0 + 84.0))
 
 
 func _draw() -> void:
-	# A stone niche and a plinth for the figure to stand on.
+	# A pool of shadow for the figure to stand in.
 	var feet := _feet()
-	var top := feet.y - 118.0
-	draw_rect(Rect2(feet.x - 78.0, top, 156.0, feet.y - top), Color(UITheme.WELL))
-	draw_circle(Vector2(feet.x, top), 78.0, Color(UITheme.WELL))
-	draw_arc(Vector2(feet.x, top), 78.0, PI, TAU, 32, Color(UITheme.EDGE), 3.0)
-	draw_set_transform(feet + Vector2(0, 6), 0.0, Vector2(1.0, 0.32))
-	draw_circle(Vector2.ZERO, 92.0, Color(UITheme.SHADE))
-	draw_circle(Vector2.ZERO, 76.0, Color(UITheme.SHADE))
+	draw_set_transform(feet + Vector2(0, 4), 0.0, Vector2(1.0, 0.3))
+	draw_circle(Vector2.ZERO, 104.0, Color(UITheme.SHADE, 0.55))
+	draw_circle(Vector2.ZERO, 88.0, Color(UITheme.SHADE))
+	draw_circle(Vector2.ZERO, 70.0, Color(UITheme.WELL, 0.6))
 	draw_set_transform(Vector2.ZERO)
 
 

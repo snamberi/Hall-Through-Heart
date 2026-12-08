@@ -786,6 +786,68 @@ def ribbon():
     save(img, "ribbon")
 
 
+def section():
+    """A part of a window (the bag, the character, the inspector): a darker
+    well inside a thin gold line, with a small gold diamond at each corner.
+    24x24, margin 6."""
+    w = h = 24
+    img = new(w, h)
+    grain(img, 0, 0, w, h, 7, base=C("1a110a"), light=C("1f150d"), dark=C("150d08"))
+    for x in range(w):
+        put(img, x, 0, G_OUT)
+        put(img, x, h - 1, G_OUT)
+        put(img, x, 1, G_LIGHT)
+        put(img, x, h - 2, G_DARK)
+        put(img, x, 2, G_OUT)
+        put(img, x, h - 3, G_OUT)
+    for y in range(h):
+        put(img, 0, y, G_OUT)
+        put(img, w - 1, y, G_OUT)
+        if 1 <= y <= h - 2:
+            put(img, 1, y, G_MID)
+            put(img, w - 2, y, G_DARK)
+        if 2 <= y <= h - 3:
+            put(img, 2, y, G_OUT)
+            put(img, w - 3, y, G_OUT)
+    # A shadow under the top line, so the well reads as sunk.
+    for x in range(3, w - 3):
+        put(img, x, 3, C("0e0805"))
+    # Corner diamonds sitting on the frame.
+    gem = {(2, 0): G_OUT, (1, 1): G_OUT, (2, 1): G_SHINE, (3, 1): G_OUT, (0, 2): G_OUT, (1, 2): G_HI,
+           (2, 2): G_LIGHT, (3, 2): G_MID, (4, 2): G_OUT, (1, 3): G_OUT, (2, 3): G_DARK, (3, 3): G_OUT, (2, 4): G_OUT}
+    for (cx, cy) in ((0, 0), (w - 5, 0), (0, h - 5), (w - 5, h - 5)):
+        for (x, y), c in gem.items():
+            put(img, cx + x, cy + y, c)
+    for (x, y) in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)):
+        put(img, x, y, CLEAR)
+    save(img, "section")
+
+
+def ribbon_bar(name, top, bottom, lit, shade, inner=G_OUT):
+    """A bar with pointed ends: section headers ("Trinkets", "Hotbar
+    Slots") and the wide main-action button. A dark outline, a gold rim
+    lit along its upper edges, a dark line, then the face. 28x15, the
+    points 7 wide."""
+    w, h = 28, 15
+    mid = h // 2
+    img = new(w, h)
+    for y in range(h):
+        point = abs(y - mid)
+        for x in range(point, w - point):
+            depth = min(x - point, w - 1 - point - x, y, h - 1 - y)
+            upper = y < mid or (y == mid and x < w // 2)
+            if depth == 0:
+                c = G_OUT
+            elif depth == 1:
+                c = lit if upper else shade
+            elif depth == 2:
+                c = inner
+            else:
+                c = _mix(top, bottom, (y - 3) / max(1, h - 7))
+            put(img, x, y, c)
+    save(img, name)
+
+
 def draw_kit():
     os.makedirs(ROOT, exist_ok=True)
     panel()
@@ -833,6 +895,11 @@ def draw_kit():
     plaque()
     crest()
     ribbon()
+    section()
+    ribbon_bar("ribbon_bar", C("3a2616"), C("24160c"), G_LIGHT, G_DARK)
+    ribbon_bar("ribbon_bar_hover", C("4c321c"), C("301e10"), G_HI, G_MID)
+    ribbon_bar("ribbon_bar_pressed", C("22150b"), C("2e1d10"), G_MID, G_LIGHT)
+    ribbon_bar("ribbon_bar_disabled", C("2a221c"), C("221a14"), C("4a3c30"), C("3a2e24"), inner=C("1a140f"))
 
 
 if __name__ == "__main__":

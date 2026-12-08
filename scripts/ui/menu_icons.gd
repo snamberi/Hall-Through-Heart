@@ -11,7 +11,7 @@ static var _icons: Dictionary = {}
 
 
 ## Screens drawn with an item icon instead (screen id -> item icon index).
-const FROM_ITEMS := {"runes": 156, "progression": 101}
+const FROM_ITEMS := {"runes": 156, "progression": 101, "crafting": 54}
 
 
 ## Screens drawn by tools/generate_menu_hub.py (24 px, saved at 1x).
