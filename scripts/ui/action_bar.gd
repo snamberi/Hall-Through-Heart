@@ -235,7 +235,11 @@ func _ability_text(id: String) -> String:
 		costs.append("%d stamina" % roundi(_player.abilities.stamina_cost(id)))
 	if _player.abilities.mana_cost(id) > 0.0:
 		costs.append("%d mana" % roundi(_player.abilities.mana_cost(id)))
-	parts.append("Costs %s. Cooldown %ss." % [" and ".join(costs) if not costs.is_empty() else "nothing", str(ability.get("cooldown", 0.0))])
+	parts.append("Costs %s. Cooldown %.1fs." % [" and ".join(costs) if not costs.is_empty() else "nothing", _player.abilities.cooldown_of(id)])
+	var tier := _player.abilities.tier(id)
+	if tier > 0:
+		var level := _player.abilities.mastery_level(id)
+		parts.append("Tier %s  ·  %s %d" % [AbilityTiers.NAMES[tier], AbilityMastery.rank_name(level), level])
 	match _player.abilities.blocked_reason(id):
 		"locked":
 			parts.append("Locked: needs %s." % ("%s mastery %d" % [WeaponMastery.NAMES.get(ability.get("weapon", ""), "weapon"), ability["mastery"]] if ability.has("mastery") else ("class level %d" % HeroClasses.ability_level(_player.class_id, id) if ability.has("class") else "level %d" % ability.get("level", 1))))
@@ -508,7 +512,16 @@ func _draw_ability(rect: Rect2, index: int, hovered: bool) -> void:
 			border = Color(0.3, 0.28, 0.26)
 	if hovered:
 		draw_rect(rect, Color(1, 1, 1, 0.08))
+	var tier := _player.abilities.tier(id)
+	if AbilityMastery.perfected(_player.abilities.mastery_level(id)) and reason != "locked":
+		# Perfected: a gold frame that glints.
+		border = AbilityUser.PERFECTED_GOLD.lerp(Color.WHITE, 0.25 * (0.5 + 0.5 * sin(t * 3.0)))
 	draw_rect(rect, border, false, 2.0)
+	if tier >= 2:
+		# Its tier in a corner, from II up.
+		var mark := AbilityTiers.NAMES[tier]
+		draw_string_outline(_font, Vector2(rect.position.x + 3.0, rect.position.y + 13.0), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, Color.BLACK)
+		draw_string(_font, Vector2(rect.position.x + 3.0, rect.position.y + 13.0), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.95, 0.85, 0.55))
 	var warning := _player.abilities.cost_warning(index, id)
 	if warning.a > 0.0:
 		draw_rect(rect.grow(2.0), warning, false, 3.0)

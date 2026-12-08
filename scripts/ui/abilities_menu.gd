@@ -554,12 +554,25 @@ func _refresh_inspector() -> void:
 	if abilities.mana_cost(id) > 0.0:
 		costs.append("%d mana" % roundi(abilities.mana_cost(id)))
 	_fact("Cost", ", ".join(costs) if not costs.is_empty() else "Nothing")
-	_fact("Cooldown", "%ss" % str(ability.get("cooldown", 0.0)))
+	_fact("Cooldown", "%.1fs" % abilities.cooldown_of(id))
 	if ability.get("damage", 0.0) > 0.0:
-		_fact("Damage", "x%.1f of your hit" % AbilityDB.damage(id, maxi(rank, 1)))
-	_fact("Rank", str(rank) if rank > 0 else "Locked", UITheme.TEXT if rank > 0 else UITheme.BAD)
+		_fact("Damage", "x%.1f of your hit" % float(abilities.shaped(id).get("damage", 0.0)))
+	_fact("Tier", AbilityTiers.NAMES[rank] if rank > 0 else "Locked", UITheme.TEXT if rank > 0 else UITheme.BAD)
 	if rank == 0:
 		_fact("Unlocks at", _unlock_words(id), Color("e8a070"))
+	else:
+		for t in range(2, rank + 1):
+			_fact("Tier %s" % AbilityTiers.NAMES[t], AbilityTiers.text(ability, t), UITheme.GOOD)
+		var next := abilities.next_tier_words(id)
+		if next != "":
+			_fact("Tier %s at" % AbilityTiers.NAMES[rank + 1], "%s: %s" % [next, AbilityTiers.text(ability, rank + 1).to_lower()], UITheme.DIM)
+	var level := abilities.mastery_level(id)
+	var mastery := "%s %d" % [AbilityMastery.rank_name(level), level]
+	if level < AbilityMastery.MAX_LEVEL:
+		mastery += "  (%d / %d xp)" % [floori(abilities.mastery_xp(id)), AbilityMastery.xp_to_next(level)]
+	_fact("Mastery", mastery, UITheme.GOLD if AbilityMastery.perfected(level) else UITheme.TEXT)
+	if level > 1:
+		_fact("Mastery gives", abilities.mastery_text(id))
 	# The one action that fits.
 	var class_ability := AbilityDB.is_class_ability(id)
 	var where := abilities.class_loadout.find(id) if class_ability else abilities.loadout.find(id)

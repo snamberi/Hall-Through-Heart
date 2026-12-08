@@ -16,6 +16,9 @@ extends RefCounted
 const CHOICE_LEVEL := 10
 const WEAPON_BONUS := 0.1
 const MAX_CLASS_LEVEL := 25
+## Class tiers: at these class levels every class ability moves up a tier
+## (I to IV, see AbilityTiers); their mastery is kept.
+const CLASS_TIERS: Array[int] = [1, 8, 16, 25]
 ## At this character level a second class can be taken up: half its
 ## strengths, its weapons as your own, and the first of its abilities.
 const SECOND_CLASS_LEVEL := 425
@@ -147,6 +150,14 @@ const CLASSES := {
 		"kit": [["staff", 1, true], ["mana_potion", 5], ["essence", 2], ["bread", 3]],
 	},
 }
+
+static func class_tier(class_level: int) -> int:
+	var tier := 0
+	for index in CLASS_TIERS.size():
+		if class_level >= CLASS_TIERS[index]:
+			tier = index + 1
+	return tier
+
 
 ## Classes offered at CHOICE_LEVEL, in display order.
 const CHOICES: Array[String] = ["warrior", "guardian", "ranger", "assassin", "mage", "spellblade", "necromancer", "spellcaster"]

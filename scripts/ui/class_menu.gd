@@ -338,7 +338,8 @@ func _pick(id: String, ability: bool, entry: Array) -> void:
 		_detail_icon.texture = AbilityDB.icon(id)
 		head.append("[font_size=20][color=#%s]%s[/color][/font_size]" % [UITheme.HEADING.to_html(false), data["name"]])
 		head.append("[color=#%s]Class ability  -  opens at class level %d[/color]" % [UITheme.DIM.to_html(false), entry[1]])
-		head.append(("[color=#%s]Open  ·  rank %d[/color]" % [UITheme.GOLD.to_html(false), player.abilities.rank(id)]) if rank > 0 else "[color=#%s]Not yet open[/color]" % UITheme.DIM.to_html(false))
+		head.append(("[color=#%s]Open  ·  Tier %s  ·  %s %d[/color]" % [UITheme.GOLD.to_html(false), AbilityTiers.NAMES[player.abilities.rank(id)],
+			AbilityMastery.rank_name(player.abilities.mastery_level(id)), player.abilities.mastery_level(id)]) if rank > 0 else "[color=#%s]Not yet open[/color]" % UITheme.DIM.to_html(false))
 		ranks.append(data["text"])
 		ranks.append("")
 		var costs: PackedStringArray = []
@@ -348,7 +349,7 @@ func _pick(id: String, ability: bool, entry: Array) -> void:
 			costs.append("%d mana" % roundi(data["mana"]))
 		ranks.append("[color=#%s]Cooldown %ss   Costs %s[/color]" % [UITheme.INFO.to_html(false), str(data["cooldown"]), " and ".join(costs) if not costs.is_empty() else "nothing"])
 		ranks.append("")
-		ranks.append("[color=#%s]It goes on the Class set (Tab switches sets): place it on the Abilities screen. It grows a rank every four class levels.[/color]" % UITheme.DIM.to_html(false))
+		ranks.append("[color=#%s]It goes on the Class set (Tab switches sets): place it on the Abilities screen. Its tier rises with your class tier (class levels %s); its mastery grows as you use it well in combat.[/color]" % [UITheme.DIM.to_html(false), ", ".join(PackedStringArray(HeroClasses.CLASS_TIERS.map(func(l: int) -> String: return str(l))))])
 	else:
 		_detail_icon.texture = ItemDB.icon(entry[4])
 		head.append("[font_size=20][color=#%s]%s[/color][/font_size]" % [UITheme.HEADING.to_html(false), entry[1]])

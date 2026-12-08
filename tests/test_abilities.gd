@@ -60,3 +60,71 @@ func test_every_weapon_and_style_has_four_moves(t: TestContext) -> void:
 			t.check(key == "gold" or ItemDB.ITEMS.has(key), "%s costs unknown %s" % [style, key])
 	var universal := AbilityDB.ABILITIES.keys().filter(func(id: String) -> bool: return AbilityDB.ABILITIES[id].get("universal", false))
 	t.check(universal.size() >= 6, "only %d universal abilities" % universal.size())
+
+
+func test_every_ability_works_at_every_tier(t: TestContext) -> void:
+	for id: String in AbilityDB.ABILITIES:
+		var base: Dictionary = AbilityDB.ABILITIES[id].duplicate(true)
+		for tier in range(1, AbilityTiers.MAX_TIER + 1):
+			var shaped := AbilityDB.shaped(id, tier, AbilityMastery.MAX_LEVEL)
+			t.equal(shaped["shape"], base["shape"], "%s keeps its shape at tier %d" % [id, tier])
+			t.equal(shaped["cooldown"], base["cooldown"], "%s's tier %d changed its cooldown" % [id, tier])
+			if shaped.has("mods") and (shaped["mods"] as Dictionary).has("damage_taken"):
+				t.check(float(shaped["mods"]["damage_taken"].get("percent", 0.0)) >= AbilityTiers.MOST_GUARD, "%s makes you untouchable" % id)
+			if tier >= 2:
+				t.check(AbilityTiers.text(base, tier) != "", "%s's tier %d says nothing" % [id, tier])
+		t.equal(AbilityDB.ABILITIES[id], base, "shaping %s changed the original" % id)
+
+
+func test_tiers_come_with_progress(t: TestContext) -> void:
+	t.equal(AbilityTiers.tier_for(0, 10, 600), 0, "locked below its unlock")
+	t.equal(AbilityTiers.tier_for(10, 10, 600), 1, "tier I as it opens")
+	t.equal(AbilityTiers.tier_for(600, 10, 600), 4, "tier IV at the top")
+	for tier in range(1, 5):
+		t.equal(AbilityTiers.tier_for(AbilityTiers.level_for(tier, 25, 600), 25, 600), tier, "tier %d starts where level_for says" % tier)
+	t.equal(HeroClasses.class_tier(1), 1, "class tier I at class level 1")
+	t.equal(HeroClasses.class_tier(HeroClasses.MAX_CLASS_LEVEL), 4, "class tier IV at the top class level")
+
+
+func test_mastery_numbers_follow_the_design(t: TestContext) -> void:
+	t.equal(AbilityMastery.xp_to_next(1), 25, "20 + level x 5")
+	t.equal(AbilityMastery.xp_to_next(50), 270, "20 + level x 5 at 50")
+	t.equal(AbilityMastery.rank_name(1), "Novice", "level 1")
+	t.equal(AbilityMastery.rank_name(10), "Apprentice", "level 10")
+	t.equal(AbilityMastery.rank_name(49), "Adept", "level 49")
+	t.equal(AbilityMastery.rank_name(75), "Master", "level 75")
+	t.equal(AbilityMastery.rank_name(100), "Perfected", "level 100")
+	t.check(absf(AbilityMastery.power(100) - 0.3) < 0.001, "+30% at 100")
+	t.check(absf(AbilityMastery.cooldown_cut(100) - 0.15) < 0.001, "-15% cooldown at 100")
+	t.check(absf(AbilityMastery.cost_cut(100) - 0.2) < 0.001, "-20% cost at 100")
+	t.equal(AbilityMastery.power(1), 0.0, "nothing at level 1")
+	t.equal(AbilityMastery.cast_xp(4.0, 0, 0, 0, 0, false), 0.0, "a cast that hit nothing gives nothing")
+	t.equal(AbilityMastery.cast_xp(4.0, 3, 0, 0, 0, false), 5.0, "a cast that hit gives 5 however many it hit")
+	t.equal(AbilityMastery.cast_xp(4.0, 1, 1, 0, 0, false), 8.0, "a kill adds 3")
+	t.equal(AbilityMastery.cast_xp(4.0, 1, 0, Enemy.Rank.BOSS, 0, false), 15.0, "bosses count three times")
+	t.equal(AbilityMastery.cast_xp(4.0, 1, 0, Enemy.Rank.ELITE, 0, false), 7.5, "elites count one and a half times")
+	t.check(AbilityMastery.cast_xp(24.0, 1, 0, 0, 0, false) > AbilityMastery.cast_xp(4.0, 1, 0, 0, 0, false), "longer cooldowns give more")
+	t.check(AbilityMastery.cast_xp(4.0, 1, 0, 0, 30, false) < 5.0, "far weaker foes give less")
+	t.equal(AbilityMastery.cast_xp(30.0, 0, 0, 0, 0, true), 25.0, "a buff used in a fight counts")
+
+
+func test_mastery_levels_and_is_kept(t: TestContext) -> void:
+	var main: Node = await t.game()
+	var player: Player = main.get_node("Player")
+	var abilities := player.abilities
+	var id := "u_flash_step"
+	var cooldown := abilities.cooldown_of(id)
+	var cost := abilities.stamina_cost(id)
+	abilities.mastery.erase(id)
+	abilities.gain_mastery(id, 25.0)
+	t.equal(abilities.mastery_level(id), 2, "25 xp takes level 1 to 2")
+	abilities.gain_mastery(id, 1000000.0)
+	t.equal(abilities.mastery_level(id), AbilityMastery.MAX_LEVEL, "mastery stops at 100")
+	t.check(abilities.cooldown_of(id) < cooldown, "mastery did not shorten the cooldown")
+	t.check(abilities.stamina_cost(id) < cost, "mastery did not lower the cost")
+	t.check(float(abilities.shaped(id)["damage"]) > float(AbilityDB.ABILITIES[id]["damage"]), "mastery did not raise damage")
+	var saved := abilities.save_data()
+	abilities.mastery.clear()
+	abilities.load_data(saved)
+	t.equal(abilities.mastery_level(id), AbilityMastery.MAX_LEVEL, "mastery survives a save")
+	abilities.mastery.erase(id)
