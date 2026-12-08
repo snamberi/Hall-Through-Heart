@@ -433,13 +433,14 @@ func shot_blizzard() -> void:
 	dress()
 	cmd("time 13")
 	cmd("weather Blizzard")
-	goto("colossus", Vector2(-120, 120))
+	# The snowbound Fallen Colossus scouted for seed 424242.
+	tp_cell(Vector2i(-622, -133))
 	cam_zoom = 2.0
 	cam_smooth = 2.0
+	cam_offset = Vector2(60, -20)
 	await wait(WARMUP + 1.5)
 	var troll := summon("frost_troll", player.global_position + Vector2(130, -40), 700, Enemy.Rank.CHAMPION)
 	face(Vector2(1, -0.3))
-	cam_offset = Vector2(60, -20)
 	await wait(1.2)
 	for i in 3:
 		swing(Vector2(1, -0.3))
