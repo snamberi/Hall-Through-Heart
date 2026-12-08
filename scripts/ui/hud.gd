@@ -30,13 +30,13 @@ func setup(player: Player) -> void:
 	# beside it, the level in a tag at their end, and the ego and
 	# experience line under them.
 	_portrait_frame(player)
-	for entry: Array in [[_health_bar, 14.0, 22.0], [_mana_bar, 42.0, 20.0], [_stamina_bar, 68.0, 20.0]]:
-		(entry[0] as Control).position = Vector2(108.0, entry[1])
-		(entry[0] as Control).size = Vector2(256.0, entry[2])
-	_xp_bar.position = Vector2(74.0, 125.0)
-	_xp_bar.size = Vector2(290.0, 6.0)
-	_level_label.position = Vector2(376.0, 10.0)
-	_level_label.custom_minimum_size = Vector2(0.0, 30.0)
+	for entry: Array in [[_health_bar, 14.0, 24.0], [_mana_bar, 50.0, 18.0], [_stamina_bar, 80.0, 18.0]]:
+		(entry[0] as Control).position = Vector2(124.0, entry[1])
+		(entry[0] as Control).size = Vector2(250.0, entry[2])
+	_xp_bar.position = Vector2(80.0, 138.0)
+	_xp_bar.size = Vector2(294.0, 6.0)
+	_level_label.position = Vector2(388.0, 8.0)
+	_level_label.custom_minimum_size = Vector2(0.0, 36.0)
 	var tag := UITheme._frame("hud_tag", 10, 8)
 	tag.content_margin_left = 14.0
 	tag.content_margin_right = 14.0
@@ -44,7 +44,7 @@ func setup(player: Player) -> void:
 	tag.content_margin_bottom = 2.0
 	_level_label.add_theme_stylebox_override("normal", tag)
 	_level_label.add_theme_font_override("font", UITheme.body_bold())
-	_level_label.add_theme_font_size_override("font_size", UITheme.px(18))
+	_level_label.add_theme_font_size_override("font_size", UITheme.px(20))
 	_level_label.add_theme_color_override("font_color", UITheme.HEADING)
 	_level_label.add_theme_constant_override("outline_size", 0)
 	_level_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -137,16 +137,16 @@ func setup(player: Player) -> void:
 	_buff_label.visible = false
 	var buff_bar := BuffBar.new()
 	buff_bar.setup(player)
-	buff_bar.position = Vector2(14.0, 214.0)
+	buff_bar.position = Vector2(14.0, 236.0)
 	add_child(buff_bar)
 	var menu_button := HudMenuButton.new()
 	menu_button.setup(player)
-	menu_button.position = Vector2(14.0, 144.0)
+	menu_button.position = Vector2(14.0, 160.0)
 	add_child(menu_button)
 	# Ego and experience, on one line under the portrait and the pools.
 	var ego_bar := EgoBar.new()
 	ego_bar.setup(player)
-	ego_bar.position = Vector2(30.0, 98.0)
+	ego_bar.position = Vector2(30.0, 108.0)
 	add_child(ego_bar)
 	# Pride pressing in at the edges of the screen, from Arrogant on.
 	var pulse := EgoPulse.new()
@@ -365,7 +365,6 @@ func _draw_gather() -> void:
 ## The pixel-art frame round each bar: a rounded gold rim, its middle
 ## left open so the fill shows.
 var _bar_frame: StyleBoxTexture = UITheme._frame("hud_bar", 10, 0)
-var _medal: Texture2D = UITheme.art("hud_medal")
 
 
 func _bind(bar: Control, fill: Color, icon: int, fraction: Callable, values: Callable = Callable()) -> void:
@@ -388,18 +387,17 @@ func _bind(bar: Control, fill: Color, icon: int, fraction: Callable, values: Cal
 			var x := roundf(inner.position.x + inner.size.x * share * sweep)
 			bar.draw_rect(Rect2(x, inner.position.y, 4.0, inner.size.y), Color(1, 1, 1, 0.2))
 		if framed:
-			bar.draw_style_box(_bar_frame, Rect2(Vector2(-4, -4), size + Vector2(8, 8)))
+			bar.draw_style_box(_bar_frame, Rect2(Vector2(-6, -6), size + Vector2(12, 12)))
 		else:
 			# A slim bar gets a slim gold line round it.
 			bar.draw_rect(Rect2(Vector2(-1, -1), size + Vector2(2, 2)), Color("2a1606"), false, 1.0)
-			bar.draw_rect(Rect2(Vector2(-2, -2), size + Vector2(4, 4)), UITheme.METAL, false, 1.0)
+			bar.draw_rect(Rect2(Vector2(-2, -2), size + Vector2(4, 4)), Color("e0a640"), false, 1.0)
+			bar.draw_rect(Rect2(Vector2(-3, -3), size + Vector2(6, 6)), Color("2a1606"), false, 1.0)
 		if icon >= 0:
-			# The pool's sign in a gold medal over the bar's left end.
-			var medal := Vector2(4.0, roundf(size.y / 2.0))
-			var half := _medal.get_size() / 2.0
-			bar.draw_texture(_medal, (medal - half).round())
+			# The pool's sign over the bar's left end.
+			var medal := Vector2(-8.0, roundf(size.y / 2.0))
 			# The heart on the health bar beats with the player's own.
-			var beat := 9.0 * (1.0 + 0.25 * Heartbeat.pulse if icon == 35 else 1.0)
+			var beat := 13.0 * (1.0 + 0.2 * Heartbeat.pulse if icon == 35 else 1.0)
 			if icon == 35 and Heartbeat.tension > 0.22:
 				bar.draw_circle(medal, 16.0 + 4.0 * Heartbeat.pulse, Color(0.9, 0.15, 0.15, 0.3 * Heartbeat.pulse))
 			if icon == 35 and Difficulty.hardcore:
@@ -411,10 +409,10 @@ func _bind(bar: Control, fill: Color, icon: int, fraction: Callable, values: Cal
 			# The numbers, light with a dark edge, after the medal.
 			var font := UITheme.body_bold()
 			var text: String = values.call()
-			var font_size := UITheme.px(int(clampf(size.y - 6.0, 13.0, 16.0)))
+			var font_size := UITheme.px(16 if size.y >= 22.0 else 15)
 			var y := roundf(size.y / 2.0 + (font.get_ascent(font_size) - font.get_descent(font_size)) / 2.0)
-			bar.draw_string_outline(font, Vector2(26.0, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 4, Color(0.08, 0.03, 0.02, 0.9))
-			bar.draw_string(font, Vector2(26.0, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(1, 0.97, 0.9))
+			bar.draw_string_outline(font, Vector2(14.0, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 4, Color(0.08, 0.03, 0.02, 0.9))
+			bar.draw_string(font, Vector2(14.0, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(1, 0.97, 0.9))
 	)
 
 
@@ -442,6 +440,7 @@ func _portrait_frame(player: Player) -> void:
 	holder.add_child(disc)
 	var face := MenuHub.HubPortrait.new()
 	face.size = disc.size
+	face.face_at = 0.46
 	disc.add_child(face)
 	face.setup(player)
 	var ring := TextureRect.new()

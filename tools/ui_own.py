@@ -328,24 +328,6 @@ def check(name, on, lit):
     save(img, name)
 
 
-def hud_plate():
-    """The plate HUD pieces sit on: a darker page in a thin gold rim. 30x30,
-    margin 4."""
-    w = h = 30
-    img = new(w, h)
-    grain(img, 0, 0, w, h, 3, base=C("1e140c"), light=C("261a10"), dark=C("170f09"))
-    round_box(img, 0, 0, w, h, G_OUT, None, 2)
-    for x in range(2, w - 2):
-        put(img, x, 1, G_LIGHT)
-        put(img, x, h - 2, G_DARK)
-    for y in range(2, h - 2):
-        put(img, 1, y, G_MID)
-        put(img, w - 2, y, G_DARK)
-    for (x, y) in ((1, 1), (w - 2, 1), (1, h - 2), (w - 2, h - 2)):
-        put(img, x, y, G_OUT)
-    save(img, "hud_plate")
-
-
 # ------------------------------------------------------------------- HUD
 
 def _ring(img, cx, cy, r_out, r_in, seed_light=True):
@@ -396,45 +378,207 @@ def hud_portrait():
     save(img, "hud_portrait")
 
 
-def hud_bar():
-    """The frame round a pool bar: a rounded gold rim with an open middle
-    (the bar's fill shows through). 16x10 (art), margin 5."""
-    w, h = 16, 10
-    img = new(w, h)
-    round_box(img, 0, 0, w, h, G_OUT, None, 3)
-    for x in range(3, w - 3):
+def _rim(img, w, h, cut, face=None):
+    """A rounded two-pixel gold rim: outline, a lit top and left, a shaded
+    bottom and right, and a dark line inside it."""
+    round_box(img, 0, 0, w, h, G_OUT, face, cut)
+    for x in range(cut, w - cut):
         put(img, x, 1, G_HI)
-        put(img, x, 2, G_DARK)
-        put(img, x, h - 2, G_MID)
-        put(img, x, h - 3, G_OUT)
-    for y in range(3, h - 3):
+        put(img, x, 2, G_LIGHT)
+        put(img, x, h - 3, G_MID)
+        put(img, x, h - 2, G_DARK)
+        put(img, x, 3, G_OUT)
+        put(img, x, h - 4, G_OUT)
+    for y in range(cut, h - cut):
         put(img, 1, y, G_LIGHT)
-        put(img, 2, y, G_DARK)
-        put(img, w - 2, y, G_MID)
-        put(img, w - 3, y, G_OUT)
-    for (x, y, c) in ((2, 1, G_LIGHT), (1, 2, G_LIGHT), (w - 3, 1, G_LIGHT), (w - 2, 2, G_MID),
-                      (2, h - 2, G_MID), (1, h - 3, G_MID), (w - 3, h - 2, G_DARK), (w - 2, h - 3, G_DARK)):
-        put(img, x, y, c)
+        put(img, 2, y, G_MID)
+        put(img, w - 3, y, G_MID)
+        put(img, w - 2, y, G_DARK)
+        if 3 <= y <= h - 4:
+            put(img, 3, y, G_OUT)
+            put(img, w - 4, y, G_OUT)
+    # Round off the joins at the corners.
+    for k in range(1, cut + 1):
+        for (x, y, c) in ((k, cut + 1 - k, G_LIGHT), (w - 1 - k, cut + 1 - k, G_MID),
+                          (k, h - 2 - cut + k, G_MID), (w - 1 - k, h - 2 - cut + k, G_DARK)):
+            put(img, x, y, c)
+
+
+def hud_frame():
+    """The frame every HUD block sits in: a heavy gold band with a lit top
+    edge, a dark wooden middle a little see-through, and a riveted gold
+    corner piece with a red stone at each corner. 32x32 (art), margin 8."""
+    w = h = 32
+    img = new(w, h)
+    grain(img, 0, 0, w, h, 11, base=C("1c120b", 236), light=C("24170e", 236), dark=C("150d08", 236))
+    ramp_top = [G_OUT, G_HI, G_LIGHT, G_MID, G_OUT]
+    ramp_bottom = [G_OUT, G_MID, G_DARK, G_DARK, G_OUT]
+    for k, (lit, shade) in enumerate(zip(ramp_top, ramp_bottom)):
+        for x in range(k, w - k):
+            put(img, x, k, lit)
+            put(img, x, h - 1 - k, shade)
+        for y in range(k, h - k):
+            put(img, k, y, lit if k != 1 else G_LIGHT)
+            put(img, w - 1 - k, y, shade)
+    # A thin inner shadow on the wood.
+    for x in range(5, w - 5):
+        put(img, x, 5, C("0e0805", 236))
+    for y in range(5, h - 5):
+        put(img, 5, y, C("120a06", 236))
+    # The corner pieces: a gold square with a stone, and a short scroll
+    # curling along each edge.
+    piece = new(9, 9)
+    for y in range(7):
+        for x in range(7):
+            edge = x in (0, 6) or y in (0, 6)
+            put(piece, x, y, G_OUT if edge else (G_HI if x + y < 5 else G_LIGHT if x + y < 8 else G_MID))
+    for (x, y, c) in ((3, 2, R_HI), (2, 3, R_LIGHT), (3, 3, R_MID), (4, 3, R_DARK), (3, 4, R_DARK)):
+        put(piece, x, y, c)
+    for (x, y) in ((7, 2), (8, 3), (2, 7), (3, 8)):
+        put(piece, x, y, G_LIGHT)
+    for (x, y) in ((7, 3), (3, 7)):
+        put(piece, x, y, G_OUT)
+    for flip_x in (False, True):
+        for flip_y in (False, True):
+            p = piece
+            if flip_x:
+                p = p.transpose(Image.FLIP_LEFT_RIGHT)
+            if flip_y:
+                p = p.transpose(Image.FLIP_TOP_BOTTOM)
+            img.alpha_composite(p, (w - 9 if flip_x else 0, h - 9 if flip_y else 0))
+    save(img, "hud_frame")
+
+
+def hud_slots():
+    """HUD slots: a dark well in a bronze-gold rim; lit gold when pointed
+    at; bright gold with corner brackets when chosen. 16x16 (art), margin 4."""
+    for name, rim, lit, well, brackets in (("hud_slot", G_DARK, G_MID, C("120b07"), False),
+                                           ("hud_slot_hover", G_MID, G_HI, C("1a110a"), False),
+                                           ("hud_slot_active", G_LIGHT, G_SHINE, C("261808"), True)):
+        w = h = 16
+        img = new(w, h)
+        rect(img, 1, 1, w - 1, h - 1, well)
+        round_box(img, 0, 0, w, h, G_OUT, None, 1)
+        for x in range(1, w - 1):
+            put(img, x, 1, lit)
+            put(img, x, h - 2, rim)
+        for y in range(1, h - 1):
+            put(img, 1, y, lit)
+            put(img, w - 2, y, rim)
+        for x in range(2, w - 2):
+            put(img, x, 2, G_OUT)
+        for y in range(3, h - 2):
+            put(img, 2, y, _mix(well, (0, 0, 0, 255), 0.4))
+        if brackets:
+            for (cx, cy, sx, sy) in ((0, 0, 1, 1), (w - 1, 0, -1, 1), (0, h - 1, 1, -1), (w - 1, h - 1, -1, -1)):
+                for k in range(4):
+                    put(img, cx + k * sx, cy, G_SHINE)
+                    put(img, cx, cy + k * sy, G_SHINE)
+        save(img, name)
+
+
+def hud_bar():
+    """The frame round a pool bar: a rounded two-pixel gold rim with an open
+    middle (the bar's fill shows through), and the same rim round a dark
+    face for a tag such as the level. 20x12 (art), margin 5."""
+    w, h = 20, 12
+    img = new(w, h)
+    _rim(img, w, h, 3)
     save(img, "hud_bar")
-    # The same rim round a dark face, for a tag such as the level.
-    for y in range(3, h - 3):
-        for x in range(3, w - 3):
-            put(img, x, y, C("1c130c") if y > 3 else C("261a10"))
-    save(img, "hud_tag")
+    face = new(w, h)
+    for y in range(h):
+        put_row = _mix(C("3a2616"), C("1a110a"), y / (h - 1))
+        for x in range(w):
+            put(face, x, y, put_row)
+    _rim(face, w, h, 3)
+    save(face, "hud_tag")
 
 
-def hud_medal():
-    """A small round gold medal with a dark middle, for an emblem beside a
-    line of the HUD. 14x14 (art)."""
-    n = 14
+def hud_buttons():
+    """A HUD button: dark wood shading down, a two-pixel gold rim; brighter
+    when pointed at. 20x18 (art), margin 5."""
+    for name, top, bottom in (("hud_button", C("3e2a18"), C("1c120a")), ("hud_button_hover", C("5a3e20"), C("2a1a0e"))):
+        w, h = 20, 18
+        img = new(w, h)
+        for y in range(h):
+            c = _mix(top, bottom, y / (h - 1))
+            for x in range(w):
+                put(img, x, y, c)
+        _rim(img, w, h, 3)
+        if name.endswith("hover"):
+            for x in range(4, w - 4):
+                put(img, x, 4, G_DARK)
+        save(img, name)
+
+
+def hud_emblem():
+    """A gold sun of eight points with a dark heart: the mark beside the ego
+    and experience line. 16x16 (art)."""
+    n = 16
     img = new(n, n)
-    c = n / 2
+    c = (n - 1) / 2
     for y in range(n):
         for x in range(n):
-            if math.hypot(x + 0.5 - c, y + 0.5 - c) < 4.4:
-                put(img, x, y, W_DEEP)
-    _ring(img, c, c, 7.0, 4.2)
-    save(img, "hud_medal")
+            dx, dy = x - c, y - c
+            r = math.hypot(dx, dy)
+            a = math.atan2(dy, dx)
+            reach = 4.2 + 3.4 * max(0.0, math.cos(a * 4)) ** 3
+            if r <= reach:
+                light = (-dx - dy) / 8.0
+                col = G_SHINE if light > 0.5 else G_HI if light > 0.1 else G_LIGHT if light > -0.3 else G_MID
+                put(img, x, y, col)
+    for y in range(n):
+        for x in range(n):
+            if math.hypot(x - c, y - c) < 2.6:
+                put(img, x, y, C("3a1c08"))
+    put(img, 7, 7, G_SHINE)
+    _outline(img, G_OUT)
+    save(img, "hud_emblem")
+
+
+def banner():
+    """The plate under an area's name: the title plaque made taller for two
+    lines, its body a little see-through over the world. 14x28 and 4x28."""
+    h = 28
+    cap = new(14, h)
+    mid = h // 2
+    body_colour = C("1c120b", 226)
+    for y in range(h):
+        for x in range(14):
+            reach = abs(y - mid + 0.5)
+            start = int(max(0, 6 - (mid - reach))) if reach > mid - 6 else 0
+            if x < start:
+                continue
+            if x == start or y in (0, h - 1):
+                c = G_OUT
+            elif x == start + 1 or y in (1, h - 2):
+                c = G_HI if y < mid else G_MID
+            elif x == start + 2 or y in (2, h - 3):
+                c = G_DARK
+            elif x == start + 3 or y in (3, h - 4):
+                c = G_MID if 3 <= y <= h - 4 else body_colour
+            else:
+                c = body_colour
+            put(cap, x, y, c)
+    for dx, dy in ((0, -1), (-1, 0), (0, 0), (1, 0), (0, 1)):
+        put(cap, 8 + dx, mid + dy, G_HI if dy < 0 or dx < 0 else G_MID)
+    save(cap, "banner_cap")
+    body = new(4, h)
+    for y in range(h):
+        for x in range(4):
+            c = body_colour
+            if y in (0, h - 1):
+                c = G_OUT
+            elif y == 1:
+                c = G_HI
+            elif y == h - 2:
+                c = G_MID
+            elif y in (2, h - 3):
+                c = G_DARK
+            elif y in (3, h - 4):
+                c = G_MID
+            put(body, x, y, c)
+    save(body, "banner_mid")
 
 
 def key_cap():
@@ -676,13 +820,13 @@ def draw_kit():
     check("check_on", True, False)
     check("check_off_hover", False, True)
     check("check_on_hover", True, True)
-    hud_plate()
-    slot("hud_slot", G_DARK, G_MID, C("170f09"))
-    slot("hud_slot_hover", G_MID, G_HI, C("1e140c"))
-    slot("hud_slot_active", G_LIGHT, G_SHINE, C("2a1c0e"))
+    hud_frame()
+    hud_buttons()
+    hud_emblem()
+    banner()
+    hud_slots()
     hud_portrait()
     hud_bar()
-    hud_medal()
     key_cap()
     stud()
     vine()

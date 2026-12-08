@@ -12,11 +12,11 @@ var _player: Player
 var _font: Font
 var _shown := 0.0
 var _time := 0.0
-var _medal: Texture2D = UITheme.art("hud_medal")
+var _emblem: Texture2D = UITheme.art("hud_emblem")
 
-const MEDAL := Vector2(22, 14)
-const TEXT_X := 44.0
-const RIGHT := 334.0
+const MEDAL := Vector2(24, 16)
+const TEXT_X := 50.0
+const RIGHT := 344.0
 
 
 func setup(player: Player) -> void:
@@ -54,30 +54,19 @@ func _draw() -> void:
 	var fill := Color(0.6, 0.42, 0.95).lerp(Color(0.95, 0.25, 0.3), hot)
 	var tier := Ego.index_of(_shown) if open else 0
 	var beat := pow(maxf(sin(_time * 4.0), 0.0), 6.0) if tier >= 4 else 0.0
-	# The medal, ringed by how full the Ego is.
 	if beat > 0.0:
-		draw_circle(MEDAL, 17.0 + beat * 3.0, Color(fill, 0.25 * beat))
-	draw_texture(_medal, (MEDAL - _medal.get_size() / 2.0).round())
+		draw_circle(MEDAL, 18.0 + beat * 3.0, Color(fill, 0.25 * beat))
+	# The gold sun, ringed by how full the Ego is; from Proud on its heart
+	# burns the Ego's colour.
 	if open and hot > 0.0:
-		draw_arc(MEDAL, 15.0, -PI / 2.0, -PI / 2.0 + TAU * hot, 32, fill, 2.0)
-	# Inside it, the crown, a tongue taller for each tier (or a star for
-	# experience before Ego opens).
-	var lit := fill.lightened(0.35) if tier > 0 else Color("f0c860")
-	if open:
-		var base := MEDAL + Vector2(0, 4)
-		for k in 5:
-			var x := base.x + (k - 2) * 3.0
-			var tall := 2.0 + tier * 0.9 + (1.0 if k == 2 else 0.0) + roundf(sin(_time * 8.0 + k) * (0.4 + tier * 0.2))
-			draw_rect(Rect2(x - 1, base.y - tall, 2, tall), lit)
-		draw_rect(Rect2(base.x - 7, base.y, 15, 2), fill if tier > 0 else Color("c8902e"))
-	else:
-		for k in 4:
-			var spoke := Vector2.from_angle(k * PI / 2.0) * 5.0
-			draw_line(MEDAL - spoke, MEDAL + spoke, lit, 2.0)
-		draw_circle(MEDAL, 2.0, Color("fff2c0"))
+		draw_arc(MEDAL, 17.0, -PI / 2.0, -PI / 2.0 + TAU * hot, 40, Color(0.08, 0.03, 0.02, 0.9), 4.0)
+		draw_arc(MEDAL, 17.0, -PI / 2.0, -PI / 2.0 + TAU * hot, 40, fill, 2.0)
+	draw_texture(_emblem, (MEDAL - _emblem.get_size() / 2.0).round())
+	if open and tier > 0:
+		draw_circle(MEDAL, 4.0 + 0.6 * sin(_time * 6.0), fill.lightened(0.2))
 	# The tier's name, then the experience at the far end.
-	var size_px := UITheme.px(16)
-	var baseline := 20.0
+	var size_px := UITheme.px(17)
+	var baseline := 22.0
 	var label := _player.ego.tier() if open else "Experience"
 	if open and _player.ego.tier_index() > 0:
 		label += "  +%d%%" % roundi(Ego.DAMAGE[_player.ego.tier_index()] * 100.0)

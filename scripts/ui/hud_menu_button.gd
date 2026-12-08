@@ -11,8 +11,8 @@ static var hovered := false
 ## What waits in the menu, in words: shown when the button is pointed at.
 static var waiting_note := ""
 
-const MENU := Rect2(0, 0, 118, 36)
-const QUICK_SIZE := Vector2(42, 36)
+const MENU := Rect2(0, 0, 124, 42)
+const QUICK_SIZE := Vector2(46, 42)
 const QUICK_GAP := 12.0
 const CAP := Vector2(24, 20)
 ## The quick buttons: screen, its key's action, and what it is.
@@ -26,8 +26,8 @@ var _player: Player
 var _over := -2
 var _waiting := 0
 var _check := 0.0
-var _button := UITheme._frame("button", 8, 0)
-var _button_lit := UITheme._frame("button_hover", 8, 0)
+var _button := UITheme._frame("hud_button", 10, 0)
+var _button_lit := UITheme._frame("hud_button_hover", 10, 0)
 var _cap := UITheme._frame("key_cap", 6, 0)
 
 
@@ -107,15 +107,17 @@ func _draw() -> void:
 	# Menu: three bars, the word, and its key below.
 	draw_style_box(_button_lit if _over == -1 else _button, MENU)
 	for k in 3:
-		draw_rect(Rect2(14.0, 11.0 + k * 6.0, 18.0, 3.0), UITheme.HEADING)
-	draw_string(font, Vector2(40.0, 24.0), "Menu", HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.px(18), UITheme.HEADING if _over == -1 else UITheme.TEXT)
+		draw_rect(Rect2(15.0, 13.0 + k * 7.0, 20.0, 3.0), Color("2a1606"))
+		draw_rect(Rect2(14.0, 12.0 + k * 7.0, 20.0, 3.0), UITheme.HEADING)
+	draw_string_outline(font, Vector2(44.0, 28.0), "Menu", HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.px(19), 4, ink)
+	draw_string(font, Vector2(44.0, 28.0), "Menu", HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.px(19), UITheme.HEADING)
 	_draw_cap(MENU, _key("toggle_menu"), font)
 	for index in QUICK.size():
 		var zone := _zone(index)
 		draw_style_box(_button_lit if _over == index else _button, zone)
 		var picture := MenuIcons.icon(str(QUICK[index][0]))
 		if picture:
-			draw_texture_rect(picture, Rect2(zone.get_center() - Vector2(12, 12), Vector2(24, 24)), false)
+			draw_texture_rect(picture, Rect2(zone.get_center() - Vector2(14, 14), Vector2(28, 28)), false)
 		_draw_cap(zone, _key(QUICK[index][1]), font)
 	if _waiting > 0:
 		var at := Vector2(MENU.end.x - 4.0, 2.0)

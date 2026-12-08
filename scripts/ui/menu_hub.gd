@@ -490,6 +490,9 @@ class HubPortrait:
 	extends Control
 	const ZOOM := 3.0
 	const IDLE_FPS := 4.0
+	const FACE_Y := 49.0
+	## Where the face lands, as a share of the portrait's height.
+	var face_at := 0.42
 	var _player: Player
 	var _sprites: Array[Sprite2D] = []
 
@@ -517,8 +520,9 @@ class HubPortrait:
 			add_child(sprite)
 			_sprites.append(sprite)
 		var frame := int(Time.get_ticks_msec() / 1000.0 * IDLE_FPS) % 4
-		# Frames are 96 px; the head sits about 36 px from the top.
-		var anchor := Vector2(roundf(size.x / 2.0), roundf(size.y / 2.0) + (48.0 - 40.0) * ZOOM)
+		# Frames are 96 px, drawn centred; the face sits about 49 px from
+		# the top. It lands `face_at` of the way down the portrait.
+		var anchor := Vector2(roundf(size.x / 2.0), roundf(size.y * face_at + (48.0 - FACE_Y) * ZOOM))
 		for index in _sprites.size():
 			var sprite := _sprites[index]
 			sprite.visible = index < sources.size()

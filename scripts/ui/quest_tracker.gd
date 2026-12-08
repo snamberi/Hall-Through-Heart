@@ -105,21 +105,19 @@ func _draw() -> void:
 	var height := 10.0
 	for entry: Array in entries:
 		height += 22.0 + (0.0 if compact else (entry[1] as Array).size() * LINE + 6.0)
-	var top := 246.0 if GameSettings.show_minimap else 14.0
-	var panel := Rect2(size.x - WIDTH - 6.0, top, WIDTH, height)
-	# A gold-rimmed plate with studs at its corners, as on the minimap.
+	var top := 248.0 if GameSettings.show_minimap else 14.0
+	height += 12.0
+	var panel := Rect2(size.x - WIDTH - 10.0, top, WIDTH, height)
+	# The gold HUD frame, as round the minimap.
 	draw_style_box(_plate, panel)
-	var stud := UITheme.art("stud")
-	for corner: Vector2 in [panel.position, Vector2(panel.end.x, panel.position.y), Vector2(panel.position.x, panel.end.y), panel.end]:
-		draw_texture(stud, (corner - stud.get_size() / 2.0).round())
-	var y := top + 8.0
+	var y := top + 14.0
 	var first := true
 	for entry: Array in entries:
 		if not first:
 			# A thin gold rule between quests.
-			draw_rect(Rect2(panel.position.x + 12.0, y - 4.0, WIDTH - 24.0, 1.0), Color(UITheme.METAL, 0.45))
+			draw_rect(Rect2(panel.position.x + 16.0, y - 4.0, WIDTH - 32.0, 1.0), Color(UITheme.METAL, 0.5))
 		first = false
-		var marker := Vector2(panel.position.x + 14.0, y + 9.0)
+		var marker := Vector2(panel.position.x + 20.0, y + 9.0)
 		var diamond := PackedVector2Array([marker + Vector2(0, -6), marker + Vector2(6, 0), marker + Vector2(0, 6), marker + Vector2(-6, 0)])
 		draw_colored_polygon(diamond, UITheme.GOLD if entry[2] else Color(0.179, 0.136, 0.100))
 		draw_polyline(diamond + PackedVector2Array([diamond[0]]), UITheme.GOLD, 1.5)
@@ -132,10 +130,10 @@ func _draw() -> void:
 			tally = distance if tally.is_empty() else "%s  ·  %s" % [tally, distance]
 		var tally_width := font.get_string_size(tally, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x if tally != "" else 0.0
 		var title_room := WIDTH - 36.0 - tally_width - (6.0 if tally != "" else 0.0)
-		draw_string_outline(bold, Vector2(panel.position.x + 26.0, y + 15.0), entry[0], HORIZONTAL_ALIGNMENT_LEFT, title_room, 15, 3, Color(0, 0, 0, 0.7))
-		draw_string(bold, Vector2(panel.position.x + 26.0, y + 15.0), entry[0], HORIZONTAL_ALIGNMENT_LEFT, title_room, 15, UITheme.HEADING)
+		draw_string_outline(bold, Vector2(panel.position.x + 32.0, y + 15.0), entry[0], HORIZONTAL_ALIGNMENT_LEFT, title_room, 15, 3, Color(0, 0, 0, 0.7))
+		draw_string(bold, Vector2(panel.position.x + 32.0, y + 15.0), entry[0], HORIZONTAL_ALIGNMENT_LEFT, title_room, 15, UITheme.HEADING)
 		if tally != "":
-			draw_string(font, Vector2(panel.end.x - 10.0 - tally_width, y + 15.0), tally, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UITheme.GOLD)
+			draw_string(font, Vector2(panel.end.x - 16.0 - tally_width, y + 15.0), tally, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UITheme.GOLD)
 		if compact:
 			y += 22.0
 			continue
@@ -144,16 +142,17 @@ func _draw() -> void:
 			var done: bool = step[1] >= step[2]
 			if step.size() > 3 and step[3]:
 				draw_rect(Rect2(panel.position.x + 8.0, y, WIDTH - 16.0, LINE - 1.0), Color(UITheme.GOLD, 0.18))
-			var box := Rect2(panel.position.x + 14.0, y + 3.0, 11.0, 11.0)
+			var box := Rect2(panel.position.x + 16.0, y + 2.0, 12.0, 12.0)
+			draw_rect(box.grow(1.0), Color("2a1606"))
 			draw_rect(box, Color(0.083, 0.063, 0.047))
-			draw_rect(box, Color("8a683a") if not done else UITheme.GOOD, false, 1.5)
+			draw_rect(box, Color("e0a640") if not done else UITheme.GOOD, false, 1.0)
 			if done:
 				draw_polyline(PackedVector2Array([box.position + Vector2(2, 6), box.position + Vector2(5, 9), box.position + Vector2(10, 1)]), UITheme.GOOD, 2.0)
 			var color := UITheme.DIM if done else UITheme.TEXT
 			var count := "%d / %d" % [mini(step[1], step[2]), step[2]]
 			var count_width := font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-			draw_string_outline(font, Vector2(panel.position.x + 32.0, y + 13.0), step[0], HORIZONTAL_ALIGNMENT_LEFT, WIDTH - 50.0 - count_width, 14, 3, Color(0, 0, 0, 0.6))
-			draw_string(font, Vector2(panel.position.x + 32.0, y + 13.0), step[0], HORIZONTAL_ALIGNMENT_LEFT, WIDTH - 50.0 - count_width, 14, color)
-			draw_string(font, Vector2(panel.end.x - 10.0 - count_width, y + 13.0), count, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UITheme.GOOD if done else UITheme.GOLD)
+			draw_string_outline(font, Vector2(panel.position.x + 36.0, y + 13.0), step[0], HORIZONTAL_ALIGNMENT_LEFT, WIDTH - 56.0 - count_width, 14, 3, Color(0, 0, 0, 0.6))
+			draw_string(font, Vector2(panel.position.x + 36.0, y + 13.0), step[0], HORIZONTAL_ALIGNMENT_LEFT, WIDTH - 56.0 - count_width, 14, color)
+			draw_string(font, Vector2(panel.end.x - 16.0 - count_width, y + 13.0), count, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UITheme.GOOD if done else UITheme.GOLD)
 			y += LINE
 		y += 6.0

@@ -50,7 +50,6 @@ var _was_ready: Array[bool] = [false, false, false, false]
 var _ready_flash: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _press_flash: Array[float] = []
 ## Pixel-art frames (see tools/generate_ui.py).
-var _plate_style: StyleBox = UITheme._frame("panel", 24, 0)
 var _group_style: StyleBox = UITheme._frame("inset", 6, 0)
 ## The plate the dock and the hotbar sit on, in the style's material.
 var _light_plate: StyleBox = UITheme.hud_plate()
@@ -306,7 +305,7 @@ func _draw() -> void:
 	if show_items:
 		# The hotbar: one light plate, the groups told apart by a quiet
 		# label and a thin divider, so the weapon in hand is what stands out.
-		var plate := Rect2(Vector2(-4, -4), size + Vector2(8, 8))
+		var plate := Rect2(Vector2(-12, -10), size + Vector2(24, 20))
 		draw_style_box(_light_plate, plate)
 		_studs(plate, true)
 		for index in _groups.size():
@@ -317,9 +316,8 @@ func _draw() -> void:
 				draw_line(Vector2(x, rect.position.y + 4.0), Vector2(x, rect.end.y - 2.0), Color(UITheme.METAL, 0.45), 1.0)
 	else:
 		# The classic column sits in the window frame, studs at its corners.
-		var plate := Rect2(Vector2(-8, -8), size + Vector2(16, 16))
-		draw_style_box(_plate_style, plate)
-		_studs(plate, false)
+		var plate := Rect2(Vector2(-12, -12), size + Vector2(24, 24))
+		draw_style_box(_light_plate, plate)
 		for group: Array in _groups:
 			var rect: Rect2 = group[1]
 			draw_style_box(_group_style, rect)
@@ -397,20 +395,17 @@ func _draw() -> void:
 
 
 ## The dock: which set the keys use and how to switch, then the four slots.
-## Gold studs at a plate's corners, and a small crest over its top edge.
+## A small crest over a plate's top edge (the frame's own corners carry
+## the jewels).
 func _studs(plate: Rect2, crest: bool) -> void:
-	var stud := UITheme.art("stud")
-	for corner: Vector2 in [plate.position, Vector2(plate.end.x, plate.position.y), Vector2(plate.position.x, plate.end.y), plate.end]:
-		draw_texture(stud, (corner - stud.get_size() / 2.0).round())
 	if crest:
 		var top := UITheme.art("crest")
 		draw_texture(top, Vector2(plate.get_center().x - top.get_width() / 2.0, plate.position.y - top.get_height() + 6.0).round())
 
 
 func _draw_dock() -> void:
-	var plate := Rect2(Vector2(-4, -4), size + Vector2(8, 8))
+	var plate := Rect2(Vector2(-12, -10), size + Vector2(24, 20))
 	draw_style_box(_light_plate, plate)
-	_studs(plate, false)
 	var abilities := _player.abilities
 	var loadout_name := _set_name(abilities)
 	draw_string(UITheme.body_bold(), Vector2(10, 19), loadout_name, HORIZONTAL_ALIGNMENT_LEFT, size.x - 96.0, 14, UITheme.ON_WORLD_HEADING)

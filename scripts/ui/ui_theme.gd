@@ -392,10 +392,11 @@ static func slot(kind: String = "slot") -> StyleBoxTexture:
 	return _frame(kind, 8, 4)
 
 
-## The plate the HUD's pieces sit on over the world: the style's material
-## and metal, always dark enough for the HUD's light text.
+## The frame the HUD's blocks sit in over the world: a heavy gold band with
+## jewelled corner pieces round dark wood, dark enough for light text.
+## Its band and corners take 16 pixels at each edge.
 static func hud_plate() -> StyleBoxTexture:
-	return _frame("hud_plate", 8, 0)
+	return _frame("hud_frame", 16, 0)
 
 
 ## A HUD slot ("hud_slot", "hud_slot_hover", "hud_slot_active"): the style's

@@ -33,12 +33,12 @@ func setup(player: Player) -> void:
 	anchor_bottom = 0.0
 	offset_left = -300.0
 	offset_right = 300.0
-	offset_top = 16.0
-	offset_bottom = 84.0
+	offset_top = 22.0
+	offset_bottom = 88.0
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.add_theme_constant_override("separation", 2)
-	box.offset_top = 14.0
+	box.add_theme_constant_override("separation", -4)
+	box.offset_top = 10.0
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
 	_title = UITheme.heading("", 26)
@@ -106,28 +106,32 @@ func show_area(land: String, level: int) -> void:
 	_tween.tween_property(self, "modulate:a", 0.0, 0.8)
 
 
-## Behind the name: a soft dark band, the gold crest over a gold rule, and
-## a diamond either side of the level line.
+## Behind the name: a plate like a window's title plaque, made taller for
+## the name and its level, under the gold crest; a small diamond either
+## side of the level line.
 func _draw() -> void:
 	if _title == null or _title.text == "":
 		return
+	var cap := UITheme.art("banner_cap")
+	var mid := UITheme.art("banner_mid")
 	var middle := roundf(size.x / 2.0)
 	var font := UITheme.bold()
-	var wide := clampf(font.get_string_size(_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.px(26)).x + 80.0, 220.0, size.x)
-	for step in 6:
-		var shade := Color(0.06, 0.035, 0.02, 0.1)
-		draw_rect(Rect2(middle - wide / 2.0 + step * 10.0, 14.0, wide - step * 20.0, size.y - 14.0), shade)
+	var wide := roundf(clampf(font.get_string_size(_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.px(26)).x + cap.get_width() * 2.0 + 48.0, 240.0, size.x))
+	var left := middle - roundf(wide / 2.0)
+	var top := 10.0
+	draw_texture_rect(mid, Rect2(left + cap.get_width(), top, wide - cap.get_width() * 2.0, cap.get_height()), true)
+	draw_texture(cap, Vector2(left, top))
+	draw_set_transform(Vector2(left + wide, 0.0), 0.0, Vector2(-1.0, 1.0))
+	draw_texture(cap, Vector2(0.0, top))
+	draw_set_transform(Vector2.ZERO)
+	var crest := UITheme.art("crest")
+	draw_texture(crest, Vector2(middle - crest.get_width() / 2.0, top - crest.get_height() + 6.0).round())
 	var gold := Color("e0a640")
 	var deep := Color("2a1606")
-	draw_rect(Rect2(middle - wide / 2.0, 13.0, wide, 1.0), deep)
-	draw_rect(Rect2(middle - wide / 2.0, 12.0, wide, 1.0), gold)
-	var crest := UITheme.art("crest")
-	draw_texture(crest, Vector2(middle - crest.get_width() / 2.0, 14.0 - crest.get_height()).round())
-	var line_y := roundf(size.y - 11.0)
+	var line_y := roundf(top + cap.get_height() - 15.0)
 	var detail_wide := UITheme.body().get_string_size(_detail.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.px(15)).x
-	for side in [-1.0, 1.0]:
-		var at := Vector2(middle + side * (detail_wide / 2.0 + 16.0), line_y)
-		draw_rect(Rect2(at + Vector2(side * 6.0 - (24.0 if side < 0 else 0.0), 0), Vector2(24.0, 1.0)), gold)
+	for side: float in [-1.0, 1.0]:
+		var at := Vector2(middle + side * (detail_wide / 2.0 + 14.0), line_y)
 		var diamond := PackedVector2Array([at + Vector2(0, -4), at + Vector2(4, 0), at + Vector2(0, 4), at + Vector2(-4, 0)])
 		draw_colored_polygon(diamond, gold)
 		draw_polyline(diamond + PackedVector2Array([diamond[0]]), deep, 1.0)
