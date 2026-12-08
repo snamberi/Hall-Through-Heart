@@ -1,0 +1,274 @@
+"""Hand-placed painting for item icons: every area of light and shadow is
+chosen by the drawing itself, not by the kit's automatic shading.
+
+A drawing is built from parts. `part()` registers a set of pixels as one
+material (its outline and seams come from that material's ramp, see
+icon_kit.py) and colours each pixel from a function or a fixed colour.
+
+Weapons and tools lie on the diagonal from the grip at the lower left to
+the tip at the upper right. `run()` lays a straight piece along it as rows
+of the same short run of pixels, each row shifted one pixel: the clean
+45-degree staircase pixel artists draw by hand. The colour of each pixel
+in a run comes from its place across the piece (`across()`): lit plane,
+bright ridge, shaded plane, dark edge.
+"""
+import math
+
+from PIL import Image, ImageDraw
+
+from icon_kit import ramp, hex_rgb
+
+N = 32
+AXIS = 31  # the diagonal x + y = 31, grip at the lower left, tip upper right
+
+
+def H(c):
+    return hex_rgb(c) if isinstance(c, str) else tuple(c)
+
+
+def part(icon, pixels, base, tone):
+    """Registers `pixels` as one material part painted with `tone`: a hex
+    colour, a dict of pixel -> colour, or a function (x, y) -> colour."""
+    pixels = {p for p in pixels if 0 <= p[0] < icon.size and 0 <= p[1] < icon.size}
+    if not pixels:
+        return pixels
+    icon.shade(pixels, ramp(base), flat=True, rim=False)
+    for p in pixels:
+        c = tone if isinstance(tone, str) or isinstance(tone, tuple) else tone[p] if isinstance(tone, dict) else tone(*p)
+        icon.colour[p] = H(c)
+    return pixels
+
+
+def paint(icon, pixels, tone):
+    """Recolours pixels already drawn (detail on a part), keeping its part."""
+    for p in pixels:
+        if p in icon.colour:
+            c = tone if isinstance(tone, (str, tuple)) else tone[p] if isinstance(tone, dict) else tone(*p)
+            icon.colour[p] = H(c)
+
+
+def rows(icon, base, spec, legend):
+    """Pixels written as rows, spec {y: (x0, "chars")}, '.' empty; legend
+    maps each char to a colour. One part."""
+    pix = {}
+    for y, (x0, s) in spec.items():
+        for i, ch in enumerate(s):
+            if ch != ".":
+                pix[(x0 + i, y)] = legend[ch]
+    return part(icon, set(pix), base, pix)
+
+
+def ell(cx, cy, rx, ry):
+    return {(x, y) for y in range(N) for x in range(N) if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1.0}
+
+
+def poly(points):
+    m = Image.new("L", (N, N), 0)
+    ImageDraw.Draw(m).polygon(points, fill=255, outline=255)
+    return {(x, y) for y in range(N) for x in range(N) if m.getpixel((x, y))}
+
+
+def line(a, b):
+    (x0, y0), (x1, y1) = a, b
+    n = max(abs(x1 - x0), abs(y1 - y0), 1)
+    return [(round(x0 + (x1 - x0) * i / n), round(y0 + (y1 - y0) * i / n)) for i in range(n + 1)]
+
+
+def edge(pixels, side):
+    """The pixels of a shape on one side: 'ul' (facing the light, upper or
+    left neighbour missing), 'lr' (lower or right missing)."""
+    if side == "ul":
+        return {(x, y) for (x, y) in pixels if (x - 1, y) not in pixels or (x, y - 1) not in pixels}
+    return {(x, y) for (x, y) in pixels if (x + 1, y) not in pixels or (x, y + 1) not in pixels}
+
+
+def lit(x, y, cx, cy, rx, ry):
+    """How much a point on a rounded shape faces the upper-left light,
+    about -1 (away) to 1 (toward)."""
+    nx, ny = (x - cx) / max(rx, 0.5), (y - cy) / max(ry, 0.5)
+    return -0.62 * nx - 0.78 * ny
+
+
+# ------------------------------------------------------------ diagonal runs
+
+def run(y0, y1, width, shift=0):
+    """A straight piece along the diagonal from row y0 down to row y1 (y0 <
+    y1, upper right to lower left). `width` is the run length in pixels, a
+    number or a function of y. `shift` moves it across (+ right). Returns
+    {pixel: (offset in run, run width)}."""
+    out = {}
+    for y in range(y0, y1 + 1):
+        w = width(y) if callable(width) else width
+        if w <= 0:
+            continue
+        c = AXIS - y + shift
+        x0 = c - w // 2
+        for o in range(w):
+            out[(x0 + o, y)] = (o, w)
+    return out
+
+
+def across(o, w, cols):
+    """The colour of place `o` in a run of `w`: cols = (lit, ridge, shade,
+    dark) for a two-plane blade, the ridge just left of the middle."""
+    lit_c, ridge, shade, dark = cols
+    if w == 1:
+        return ridge
+    r = max(w // 2 - 1, 0)
+    if o == w - 1:
+        return dark
+    if o == r:
+        return ridge
+    return lit_c if o < r else shade
+
+
+def runpart(icon, base, pieces, cols, tweak=None):
+    """Paints a run made by run() with across() colours; tweak(x, y, o, w,
+    colour) may return another colour."""
+    def tone(x, y):
+        o, w = pieces[(x, y)]
+        c = across(o, w, cols)
+        return tweak(x, y, o, w, c) if tweak else c
+    return part(icon, set(pieces), base, tone)
+
+
+def axis_at(y, shift=0):
+    return (AXIS - y + shift, y)
+
+
+def guard(icon, base, y, half, cols, thick=2, shift=0, curl=1):
+    """A crossguard across the diagonal at row y: a bar along (1, 1),
+    `half` pixels each way, its ends turned `curl` pixels up toward the
+    blade. cols = (lit, base, dark): the upper line lit, the lower line in
+    shade, the lower-right end darkest."""
+    cx, cy = axis_at(y, shift)
+    pix = {}
+    for t in range(-half, half + 1):
+        for j in range(thick):
+            p = (cx + t + j, cy + t)
+            if j == 0:
+                pix[p] = cols[0] if t < 1 else cols[1]
+            else:
+                pix[p] = cols[1] if t < 0 else cols[2]
+    for i in range(1, curl + 1):
+        # the ends bend toward the blade (up and to the right)
+        pix[(cx - half + i, cy - half - i + 1)] = cols[0]
+        pix[(cx + half + thick - 1 + i, cy + half - i)] = cols[2]
+    return part(icon, set(pix), base, pix)
+
+
+def blob(icon, base, cx, cy, r, cols):
+    """A small round knob (pommel, rivet, orb): cols = (shine, lit, base,
+    dark)."""
+    pix = ell(cx, cy, r, r)
+
+    def tone(x, y):
+        v = lit(x, y, cx, cy, r, r)
+        return cols[1] if v > 0.35 else cols[2] if v > -0.35 else cols[3]
+    part(icon, pix, base, tone)
+    hi = min(pix, key=lambda p: (p[0] + p[1], p[0]))
+    if r >= 1.6:
+        icon.colour[(hi[0] + 1, hi[1] + 1) if (hi[0] + 1, hi[1] + 1) in pix else hi] = H(cols[0])
+    return pix
+
+
+# ------------------------------------------------------------------ colours
+# Hand-picked four-tone sets (lit, ridge or shine, shade, dark) per metal,
+# used across the drawings so the same metal looks the same everywhere.
+STEEL = ("c8d2e0", "f4f8ff", "93a0b4", "65708a")
+IRON = ("a8b0bc", "dce2ea", "7a8292", "525a6a")
+DARKSTEEL = ("6e6684", "a89cc8", "4c4462", "2e2840")
+GOLDC = ("f6d870", "fff0b0", "e0a838", "a86a20")
+BRONZEC = ("e0a868", "f8d8a0", "b87a3a", "7e4c22")
+MITHRILC = ("a8ecf2", "f0ffff", "68c0d0", "3a8496")
+ADAMC = ("ec7a70", "ffc0b0", "c04a46", "7e2430")
+WOODC = ("b8864e", "d8a66a", "8e6036", "5e3c20")
+DARKWOODC = ("7a5236", "9a6a46", "5a3a24", "3a2416")
+PALEWOODC = ("e6d6aa", "f6ecd0", "c8b282", "8e7a52")
+LEATHERC = ("b07a4a", "c8925a", "8a5a32", "5e3a20")
+REDC = ("ff8a94", "ffd0d4", "e03048", "9a1830")
+
+
+def grip_tone(cols, wrap=None):
+    """A wrapped grip: rows alternate lit and shaded, or the wrap colour."""
+    def tweak(x, y, o, w, c):
+        if y % 2 == 0:
+            return cols[2] if o == 0 else cols[3]
+        if wrap and o == w - 1:
+            return wrap
+        return c
+    return tweak
+
+
+# ---------------------------------------------------- weapon and tool pieces
+
+def _blade(icon, base, cols, y_tip, y_base, w, tipn=3, shift=0, tweak=None):
+    """A straight blade from its point at row y_tip down to y_base, `w`
+    wide, narrowing to the point over `tipn` rows."""
+    def width(y):
+        k = y - y_tip
+        return w if k >= tipn else max(1, round((k + 1) * w / (tipn + 1)))
+    pieces = run(y_tip, y_base, width, shift)
+    runpart(icon, base, pieces, cols, tweak)
+    return pieces
+
+
+def _grip(icon, y0, y1, cols=LEATHERC, base="8e5e3a", wrap=None, w=2):
+    pieces = run(y0, y1, w)
+    runpart(icon, base, pieces, cols, grip_tone(cols, wrap))
+    return pieces
+
+
+def _haft(icon, y0, y1, cols=WOODC, base="9a6a40", grain=True):
+    """A two-pixel wooden haft: the left pixel lit, the right in shade, a
+    darker knot of grain every few rows."""
+    pieces = run(y0, y1, 2)
+
+    def tone(x, y):
+        o, w = pieces[(x, y)]
+        if grain and y % 7 == 3:
+            return cols[2] if o == 0 else cols[3]
+        return cols[0] if o == 0 else cols[2]
+    part(icon, set(pieces), base, tone)
+    return pieces
+
+
+def _uv(px, py):
+    """Local frame at a point on the haft: u out to the upper left (away
+    from the haft), v along the haft toward the tip."""
+    return (px, py), (-0.7071, -0.7071), (0.7071, -0.7071)
+
+
+def _at(p, u, v, s, t):
+    return (p[0] + u[0] * s + v[0] * t, p[1] + u[1] * s + v[1] * t)
+
+
+def _local(p, u, v, x, y):
+    dx, dy = x - p[0], y - p[1]
+    return dx * u[0] + dy * u[1], dx * v[0] + dy * v[1]
+
+
+def _axe_head(icon, base, cols, y, reach, half_edge, neck, beard=0.0, side=1, edge_c=None):
+    """An axe bit fixed to the haft at row y, reaching `reach` pixels out
+    (side 1 upper left, -1 lower right), its cutting edge `half_edge` each
+    way along the haft, `neck` wide where it meets the haft, the lower
+    corner dropped `beard` toward the grip. Shaded as a wedge: the honed
+    edge bright, the upper cheek lit, the lower cheek in shade."""
+    p, u, v = _uv(*axis_at(y))
+    u = (u[0] * side, u[1] * side)
+    pts = [_at(p, u, v, 0, neck), _at(p, u, v, reach * 0.55, half_edge * 0.75), _at(p, u, v, reach, half_edge),
+           _at(p, u, v, reach + 1.2, 0), _at(p, u, v, reach, -half_edge - beard),
+           _at(p, u, v, reach * 0.5, -neck - beard * 0.6), _at(p, u, v, 0, -neck)]
+    pix = poly(pts)
+
+    def tone(x, y):
+        s, t = _local(p, u, v, x, y)
+        if s >= reach - 1.3:
+            return edge_c or cols[1]
+        if (x + 1, y) not in pix and (x, y + 1) not in pix:
+            return cols[3]
+        if s < 2.0:
+            return cols[3]
+        return cols[0] if t > (0.6 if side > 0 else -0.6) else cols[2]
+    part(icon, pix, base, tone)
+    return pix
