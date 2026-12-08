@@ -113,6 +113,16 @@ func test_every_talent_can_be_reached(t: TestContext) -> void:
 		for other: String in spots:
 			t.check(at.distance_to(spots[other]) > 30.0, "talents %s and %s overlap" % [id, other])
 		spots[id] = at
+	# Every path keeps to its own lane: no two links cross.
+	var links := TalentDB.edges()
+	for i in links.size():
+		for j in range(i + 1, links.size()):
+			var one: Array = links[i]
+			var two: Array = links[j]
+			if one.has(two[0]) or one.has(two[1]):
+				continue
+			var cut: Variant = Geometry2D.segment_intersects_segment(TalentDB.position(one[0]), TalentDB.position(one[1]), TalentDB.position(two[0]), TalentDB.position(two[1]))
+			t.check(cut == null, "talent links %s and %s cross" % [one, two])
 
 
 func test_infusion_materials_are_real(t: TestContext) -> void:

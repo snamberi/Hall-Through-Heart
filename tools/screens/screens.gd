@@ -69,6 +69,10 @@ func _run() -> void:
 			hero.leveling.level = maxi(hero.leveling.level, 10)
 			hero.choose_class("mage")
 			id = "class"
+		var fit := id == "talents_fit"
+		if fit:
+			# The talent tree pulled back to show all of it.
+			id = "talents"
 		if id == "wheel":
 			main.get_node("Menus").open_wheel()
 		elif main.get_node("Menus")._menus.has(id):
@@ -76,12 +80,15 @@ func _run() -> void:
 		else:
 			continue
 		await _wait(30)
+		if fit:
+			main.get_node("Menus")._menus["talents"]._fit_tree()
+			await _wait(5)
 		if id != "wheel":
 			var shown: Control = main.get_node("Menus")._menus[main.get_node("Menus").open_id()]
 			print("size ", id, " ", shown.get_combined_minimum_size(), " scale ", main.get_node("Menus")._holder.scale.x)
 			if OS.get_environment("SHOTS_DEBUG") != "":
 				_dump(shown, 0)
-		await _shot("menu_" + id)
+		await _shot("menu_" + id + ("_fit" if fit else ""))
 		main.get_node("Menus").close()
 		await _wait(3)
 	save.delete_save()
