@@ -275,18 +275,22 @@ func _dump(n: Node, depth: int) -> void:
 
 
 
-## Uses an ability for show, whatever the hero's mastery and cooldowns.
-func ability(id: String, direction: Vector2) -> void:
+## Uses one of the held weapon's four moves for show (0-3), whatever the
+## hero's mastery, stamina and cooldowns.
+func ability(move: int, direction: Vector2) -> void:
 	face(direction)
-	var data: Dictionary = AbilityDB.ABILITIES[id]
-	# Mastered, rested and fresh, so the move goes off when the shot wants it.
-	player.mastery.levels[str(data.get("weapon_item", data.get("weapon", "")))] = 600
 	var held := player.equipment.weapon()
-	if held:
-		player.mastery.levels[held.id] = 600
+	if held == null:
+		return
+	var moves := AbilityDB.moves_for(held.id)
+	if move >= moves.size():
+		return
+	var id: String = moves[move]
+	player.mastery.levels[held.id] = 600
 	var user: AbilityUser = player.abilities
 	user.cooldowns.erase(id)
-	player.stamina.current = player.stamina.max_value if "max_value" in player.stamina else 999.0
+	player.stamina.current = player.stamina.max_value
+	player.mana.current = player.mana.max_value
 	if not user.use(id):
 		print("TRAILER: ability ", id, " blocked: ", user.blocked_reason(id))
 	shake(4.0)
@@ -403,7 +407,7 @@ func shot_wolves() -> void:
 				near = w
 		var dir := (near.global_position - player.global_position) if near else Vector2.from_angle(i)
 		if i == 4:
-			ability("cleaving_storm", dir)
+			ability(1, dir)
 		else:
 			swing(dir)
 		await wait(0.42)
@@ -423,12 +427,12 @@ func shot_goblins() -> void:
 	for i in 4:
 		summon("goblin_raider", at + Vector2(-120 + 80 * i, -110), 60)
 	await wait(1.0)
-	ability("ground_breaker", Vector2(0, -1))
+	ability(1, Vector2(0, -1))
 	await wait(0.6)
 	for i in 4:
 		swing(Vector2(randf_range(-0.6, 0.6), -1))
 		await wait(0.38)
-	ability("earthshatter", Vector2(0, -1))
+	ability(3, Vector2(0, -1))
 	await wait(1.5)
 
 
@@ -483,19 +487,27 @@ func shot_keeper() -> void:
 	keeper.set_physics_process(false)
 	await dolly(at + Vector2(0, -150), at + Vector2(0, -120), 3.0, 2.6667, 2.0)
 	# The clash.
+	# The clash is its own cut: the hero comes in from the side, clear of
+	# the altar.
 	keeper.set_physics_process(true)
+	teleport(keeper.global_position + Vector2(120, 90))
 	cam_follow = player
-	cam_offset = Vector2(0, -60)
-	cam_smooth = 4.0
-	walk = Vector2(0, -1)
-	await wait(0.6)
+	cam_offset = Vector2(-50, -50)
+	cam_zoom = 2.6667
+	cam_smooth = 5.0
+	snap_camera()
+	var toward := (keeper.global_position - player.global_position).normalized()
+	walk = toward
+	walk_speed = 1.0
+	await wait(0.45)
 	walk = Vector2.ZERO
-	ability("ground_breaker", Vector2(0, -1))
-	await wait(0.5)
-	for i in 3:
-		swing(Vector2(0, -1))
+	ability(2, toward)
+	await wait(0.55)
+	for i in 4:
+		swing((keeper.global_position - player.global_position).normalized())
 		shake(6.0)
-		await wait(0.35)
+		await wait(0.32)
+	ability(1, toward)
 	await wait(1.0)
 
 
