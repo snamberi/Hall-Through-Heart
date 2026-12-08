@@ -25,6 +25,7 @@ Run from the repository root:  python3 tools/generate_people.py
 import json
 import os
 
+import numpy as np
 from PIL import Image, ImageDraw
 
 import generate_art as GA
@@ -2673,37 +2674,107 @@ def _tinted(pixels, tint):
 
 # Villagers with a sheet of their own: body colours swapped, hair and a hat
 # or helm worn, one idle row.
+# The two stock figures (scripts/world/npc.gd) built the way the game
+# builds a person: the body sheet in their own colours (Appearance.SOURCE
+# swapped, outlines a dark tone of each colour), then their looks in a
+# colour's three tones (the layer shader's ramp) and gear multiplied by
+# its tint. So they wear the same coloured outlines as everyone else.
+# "body": skin, clothes and trousers as Appearance's [light, mid, dark,
+# shade] lists; "layers": (sheet, tones or a tint, behind the body?).
 NPCS = {
-    "merchant": {"T": "5f9a6a", "t": "447a50", "u": "2f5a3a", "f": "2f5a3a", "P": "6a5a48", "p": "4e4236", "q": "362e26",
-                 "layers": [("hair_20", (200, 196, 184)), ("hat_9", (190, 150, 60)), ("neck_5", None)]},
-    "warden": {"T": "8fa0b8", "t": "6a7a94", "u": "4a586e", "f": "4a586e", "P": "3a3a4a", "p": "2a2a38", "q": "1e1e28",
-               "layers": [("cape_2", (150, 40, 50)), ("hair_1", (58, 48, 56)), ("helmet", (190, 200, 215))]},
+    "merchant": {"skin": ["d0a078", "a87a56", "7a5236", "9a6a48"], "clothes": ["4e8a4a", "386a36", "264a24", "2e5a2c"],
+                 "trousers": ["6a5040", "4e3a2e", "34261e"],
+                 "layers": [("looks/outfit_3", ["4e8a4a", "386a36", "264a24"], False),
+                            ("looks/hair_20", ["c8b8a8", "9c8c7c", "706252"], False),
+                            ("looks/beard_1", ["c8b8a8", "9c8c7c", "706252"], False),
+                            ("looks/hat_9", ["d0a030", "a87c20", "785814"], False),
+                            ("looks/neck_5", None, False)]},
+    "warden": {"skin": ["e8c4a0", "c99c7c", "9c7460", "b98a6c"], "clothes": ["5a8ac8", "4068a0", "2c4874", "345484"],
+               "trousers": ["2a2a30", "1c1c22", "121216"],
+               "layers": [("looks/cape_2", ["d45a56", "b04442", "8e3634"], True),
+                          ("layers/chest_chain", "aab2bc", False),
+                          ("layers/legs_chain", "aab2bc", False),
+                          ("layers/boots_plate", "aab2bc", False),
+                          ("layers/helmet", "c4ccd8", False)]},
 }
 
 
+def _sheet_cell(path, row, col):
+    img = Image.open(os.path.join(ROOT, "sprites", path + ".png")).convert("RGBA")
+    return np.array(img.crop((col * FRAME, row * FRAME, (col + 1) * FRAME, (row + 1) * FRAME))).astype(np.float32)
+
+
+def _hex(h):
+    return np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], np.float32)
+
+
+def _swap_body(a, spec):
+    """Appearance.make_material: each SOURCE colour to the wearer's, the
+    outlines a dark tone of the colour they edge."""
+    source = ["e8c4a0", "c99c7c", "9c7460", "b98a6c", "6e4a33", "523625", "38241a",
+              "b9ad92", "968a72", "6e6454", "7d7260", "4c4a5e", "383648", "272633", "553f34", "3c372e", "1f1e29"]
+    skin, clothes, trousers = spec["skin"], spec["clothes"], spec["trousers"]
+    targets = [_hex(c) for c in skin] + [_hex(c) for c in ("6e4a33", "523625", "38241a")] + [_hex(c) for c in clothes]
+    targets += [_hex(c) for c in trousers]
+    targets += [_hex(skin[2]) * 0.55, _hex(clothes[2]) * 0.55, _hex(trousers[2]) * 0.8]
+    out = a.copy()
+    for s_, t in zip(source, targets):
+        m = (np.abs(a[..., :3] - _hex(s_)).sum(-1) < 1) & (a[..., 3] > 0)
+        out[m, :3] = t
+    return out
+
+
+def _ramped(a, tones):
+    """The layer shader's ramp: grey art takes a colour's three tones."""
+    out = a.copy()
+    rgb = a[..., :3] / 255.0
+    spread = rgb.max(-1) - rgb.min(-1)
+    grey = (a[..., 3] > 0) & (spread < 0.08) & (rgb.sum(-1) >= 0.125 * 3)
+    g = rgb[..., 1]
+    light, mid, dark = (_hex(c) for c in tones)
+    for m, t in ((g > 0.88, light), ((g <= 0.88) & (g > 0.68), mid), ((g <= 0.68) & (g > 0.5), dark),
+                 ((g <= 0.5) & (g > 0.3), dark * 0.78), (g <= 0.3, dark * 0.5)):
+        out[grey & m, :3] = t
+    return out
+
+
+def _over(base, top):
+    a = top[..., 3:4] / 255.0
+    out = base.copy()
+    out[..., :3] = top[..., :3] * a + base[..., :3] * (1 - a)
+    out[..., 3:4] = np.maximum(base[..., 3:4], top[..., 3:4])
+    return out
+
+
 def write_npcs():
+    """Run after the body, looks and armour are written: built from them."""
     for name, spec in NPCS.items():
-        legend = dict(BODY)
-        legend.update({k: v for k, v in spec.items() if len(k) == 1})
         # Villagers' sheets keep four idle frames (every other breath).
-        frames = dict(ANIMATIONS)["idle"][::2]
-        out = Image.new("RGBA", (len(frames) * FRAME, FRAME), (0, 0, 0, 0))
-        for col, frame in enumerate(frames):
-            where = place(frame, AVERAGE_HEIGHT, AVERAGE_BUILD)
-            bx, by = where["body"]
-            hx, hy = where["head"]
-            behind, front = [], []
-            for look, tint in spec["layers"]:
-                source = LOOK.get(look) or ARMOUR.get(look)
-                if "torso" in source:
-                    pixels = {(x + bx, y + by): c for (x, y), c in source["torso"].items()}
-                else:
-                    pixels = {(x + hx, y + hy): c for (x, y), c in source["head"].items()}
-                (behind if source.get("behind") else front).append(_tinted(pixels, tint) if tint else pixels)
-            img = to_image(behind, {})
-            img.alpha_composite(to_image(body_pixels(frame, AVERAGE_HEIGHT, AVERAGE_BUILD), legend))
-            img.alpha_composite(to_image(front, {}))
-            out.paste(shadow_under(img, frame), (col * FRAME, 0))
+        cols = list(range(0, len(dict(ANIMATIONS)["idle"]), 2))
+        out = Image.new("RGBA", (len(cols) * FRAME, FRAME), (0, 0, 0, 0))
+        frames = []
+        for col in cols:
+            img = np.zeros((FRAME, FRAME, 4), np.float32)
+            body = _swap_body(_sheet_cell("player_sheet", 0, col), spec)
+            behind = [(p, t) for p, t, b in spec["layers"] if b]
+            front = [(p, t) for p, t, b in spec["layers"] if not b]
+            for group in (behind, None, front):
+                if group is None:
+                    img = _over(img, body)
+                    continue
+                for path, tone in group:
+                    layer = _sheet_cell(path, 0, col)
+                    if isinstance(tone, list):
+                        layer = _ramped(layer, tone)
+                    elif isinstance(tone, str):
+                        layer[..., :3] *= _hex(tone) / 255.0
+                    img = _over(img, layer)
+            frames.append(Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), "RGBA"))
+        # Gear over clothes can run past the colour budget: the rarest
+        # colours fold into their nearest, the same in every frame.
+        import animals_own
+        for i, img in enumerate(animals_own.reduce_sheet(frames, limit=23)):
+            out.paste(img, (i * FRAME, 0))
         save(out, "npc_%s.png" % name)
 
 

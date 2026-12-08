@@ -151,7 +151,7 @@ it is never noise.
 | Ground | 12 variants per terrain (6 plain, 6 with one feature); quiet midtone; 4-7 colours; features rare. | `tools/generate_ground.py`, `tools/ground_v2.py` |
 | Trees, bushes | Crowns of overlapping leaf clusters lit on their upper left, thin blue-green hollows, the crown's underside in shade, earthy greens, coloured outlines, thick trunks with roots; 4 sway frames moving the whole crown (`hth-dimraeth-reference`). | `tools/trees_own.py` (last step of `generate_flora.write_flora_sheets()` and `generate_trees.main()`) |
 | Houses, structures | Front wall square to the camera, roof slopes seen from above, eave shadow on the wall, door and windows readable over a quiet roof. | `tools/houses_topdown.py`, `tools/generate_structures.py` |
-| Actors | Silhouette first; eyes 1-2 px, hands and held items legible; ground line on the frame's row 72 (row 88 in 128 frames). | `tools/monsters/`, `tools/generate_animals.py`, `tools/generate_people.py`, `tools/generate_mounts.py` |
+| Actors | Silhouette first; eyes 1-2 px, hands and held items legible; ground line on the frame's row 72 (row 88 in 128 frames). | `tools/monsters/`, `tools/generate_animals.py`, `tools/generate_people.py`, `tools/mounts_own.py` |
 | Items | Centred, filling 26-30 of 32 px; the brightest pixels on a blade's working edge; one item, no background. | `tools/generate_item_icons.py`, `tools/item_icons/` |
 | Props, decor | Sized by the scale table, front and top visible, standing on the frame's bottom. | `tools/props_topdown.py`, `tools/generate_props*.py` |
 | Effects | Frame animations, no outline, transparency kept, brightest at the source. | `tools/generate_fx.py`, `tools/generate_fire*.py` |

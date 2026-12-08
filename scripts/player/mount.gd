@@ -3,17 +3,17 @@ extends AnimatedSprite2D
 ## The beast under the player while riding. Mounts are summoned with a
 ## whistle; each is faster than walking and some have gifts of their own.
 ##
-## Each mount is drawn at its own size (tools/generate_mounts.py), never
+## Each mount fits one tile and is painted by tools/mounts_own.py, never
 ## stretched. A second sheet holds its near side (flank, saddle, a boot in
 ## the stirrup), drawn over the rider, so the rider sits in the saddle
 ## rather than standing on the beast's back.
 
 const MOUNTS := {
-	"pony": {"name": "Pony", "sheet": "pony", "speed": 1.4, "seat": 20.0, "text": "Sturdy and willing. 40% faster than walking."},
-	"horse": {"name": "Horse", "sheet": "horse", "speed": 1.65, "seat": 26.0, "text": "A proper steed. 65% faster than walking."},
-	"frost_elk": {"name": "Frost Elk", "sheet": "frost_elk", "speed": 1.6, "seat": 26.0, "snow": true, "text": "60% faster; snow and blizzards do not slow or chill it."},
-	"sand_strider": {"name": "Sand Strider", "sheet": "sand_strider", "speed": 1.6, "seat": 26.0, "sand": true, "text": "60% faster; sand and sandstorms do not slow it."},
-	"nightmare": {"name": "Nightmare", "sheet": "nightmare", "speed": 1.95, "seat": 27.0, "steady": true, "text": "95% faster, and blows do not knock you from the saddle."},
+	"pony": {"name": "Pony", "sheet": "pony", "speed": 1.4, "seat": 10.0, "text": "Sturdy and willing. 40% faster than walking."},
+	"horse": {"name": "Horse", "sheet": "horse", "speed": 1.65, "seat": 16.0, "text": "A proper steed. 65% faster than walking."},
+	"frost_elk": {"name": "Frost Elk", "sheet": "frost_elk", "speed": 1.6, "seat": 15.0, "snow": true, "text": "60% faster; snow and blizzards do not slow or chill it."},
+	"sand_strider": {"name": "Sand Strider", "sheet": "sand_strider", "speed": 1.6, "seat": 17.0, "sand": true, "text": "60% faster; sand and sandstorms do not slow it."},
+	"nightmare": {"name": "Nightmare", "sheet": "nightmare", "speed": 1.95, "seat": 16.0, "steady": true, "text": "95% faster, and blows do not knock you from the saddle."},
 }
 ## The rows of a mount's sheet: a beast's usual ones and a gallop.
 const ROWS: Array[Dictionary] = [
@@ -26,7 +26,7 @@ const ROWS: Array[Dictionary] = [
 	{"name": "gallop", "frames": 6, "fps": 11.0, "loop": true},
 ]
 ## How high the rider sits on the average mount (see seat()).
-const SEAT := 26.0
+const SEAT := 16.0
 ## Above this speed a walk becomes a gallop.
 const GALLOP_SPEED := 190.0
 
