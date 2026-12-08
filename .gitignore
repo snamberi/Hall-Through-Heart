@@ -8,3 +8,7 @@ __pycache__/
 
 # Exported builds
 build/
+
+# Temporary files while tools/trailer/render.sh records a shot
+/_trailer/
+/override.cfg
