@@ -274,11 +274,17 @@ func _dump(n: Node, depth: int) -> void:
 ## Uses an ability for show, whatever the hero's mastery and cooldowns.
 func ability(id: String, direction: Vector2) -> void:
 	face(direction)
+	var data: Dictionary = AbilityDB.ABILITIES[id]
+	# Mastered, rested and fresh, so the move goes off when the shot wants it.
+	player.mastery.levels[str(data.get("weapon_item", data.get("weapon", "")))] = 600
+	var held := player.equipment.weapon()
+	if held:
+		player.mastery.levels[held.id] = 600
 	var user: AbilityUser = player.abilities
 	user.cooldowns.erase(id)
-	if player.state != Player.State.MOVE:
-		return
-	user.call("_run", id, AbilityDB.ABILITIES[id])
+	player.stamina.current = player.stamina.max_value if "max_value" in player.stamina else 999.0
+	if not user.use(id):
+		print("TRAILER: ability ", id, " blocked: ", user.blocked_reason(id))
 	shake(4.0)
 
 
