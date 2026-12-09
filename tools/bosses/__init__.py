@@ -12,7 +12,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from bosses import kit  # noqa: E402
 
-NAMES = ["hollow_king"]
+NAMES = ["hollow_king", "sword_keeper", "sunless_prophet", "pale_matron"]
 
 
 def load(name):

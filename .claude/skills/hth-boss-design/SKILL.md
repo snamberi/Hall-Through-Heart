@@ -12,6 +12,17 @@ to `assets/sprites/bosses/<name>.png`. The Hollow King
 (`tools/bosses/hollow_king.py`) is the template the user approved: read it
 before drawing another.
 
+Walking, weapon-holding bosses share the king's machinery through
+`tools/bosses/humanoid.py`: a `Rig` (leg, chest, arm and weapon lengths,
+`hover` for floaters), `skeleton`, `fallen`, the king's approved animation
+set (`anims()`, a deep copy each boss may adjust), and the shared smear,
+hand fire, dust, motes, spike (`cone`), cape and weapon fit (`reach`) in the
+boss's own colours. Such a boss (`sword_keeper.py`, `sunless_prophet.py`,
+`pale_matron.py`) only brings its materials and parts. In BossDB it uses
+`"rows": HUMANOID_ROWS` and `DRAWN_ROWS` `HUMANOID_SHEET`. Parts laid
+out sideways from the body (extra arms, veils, skirts) are not turned by
+the fall: start the death row further left (`bx`) so they stay in frame.
+
 References the user sends are only references. Draw our own design in our own
 code; the one exception is a picture of **our own** design that the user
 asks for ("make this"): then match it closely.
