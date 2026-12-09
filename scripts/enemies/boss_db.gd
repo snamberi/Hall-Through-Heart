@@ -23,9 +23,17 @@ const BOSSES := {
 	"weeping_shade": {"name": "The Weeping Shade", "monster": "ghost", "tint": Color(0.75, 0.8, 1.0), "size": 2.6, "health": 0.9,
 		"attacks": ["teleport", "volley", "spiral"], "phase2": ["summon"], "phase3": ["nova"], "color": Color(0.7, 0.85, 1.0),
 		"tiles": [T.ASH, T.DEAD_GRASS, T.SNOW], "set": "nightstalker", "unique": "frostbite", "min_level": 18},
-	"hollow_king": {"name": "The Hollow King", "monster": "husk", "tint": Color(0.75, 0.68, 0.95), "size": 2.6, "health": 1.0,
-		"attacks": ["slam", "charge", "summon"], "phase2": ["volley"], "phase3": ["nova"], "color": Color(0.75, 0.55, 1.0),
-		"tiles": [T.DEAD_GRASS, T.DARK_GRASS, T.MUD], "set": "gravewarden", "unique": "bloodthirst"},
+	# Drawn at his own size (tools/bosses/hollow_king.py), with his own moves
+	# and his own pattern; his arena has a way out (he is the first of them).
+	"hollow_king": {"name": "The Hollow King", "monster": "husk", "tint": Color.WHITE, "size": 2.6, "health": 1.0,
+		"attacks": ["cleave", "fissure", "charge", "summon"], "phase2": ["volley"], "phase3": ["nova"], "color": Color(0.75, 0.55, 1.0),
+		"tiles": [T.DEAD_GRASS, T.DARK_GRASS, T.MUD], "set": "gravewarden", "unique": "bloodthirst",
+		"art": "hollow_king", "ground": 258, "radius": 30.0,
+		"rows": {"cleave": "cleave", "fissure": "slam", "slam": "slam", "summon": "cast", "volley": "cast", "nova": "slam", "charge": "charge", "teleport": "cast", "spiral": "cast", "meteor": "cast"},
+		"pattern": ["cleave", "+cleave", "fissure", "charge", "+cleave", "summon", "fissure", "cleave"],
+		"pattern2": ["volley", "+fissure"], "pattern3": ["nova", "+cleave", "+cleave"],
+		"epithet": "Crowned in the dark, he keeps his court of the dead.",
+		"escape": true, "arena": {"floor": T.DEAD_GRASS, "ring": T.TRACK, "walls": "stone", "light": Color(1.0, 0.78, 0.6)}},
 	"rot_mother": {"name": "Mother of Rot", "monster": "bog_slime", "tint": Color(0.7, 1.0, 0.6), "size": 3.0, "health": 1.2,
 		"attacks": ["pools", "slam", "summon"], "phase2": ["nova"], "phase3": ["volley"], "color": Color(0.55, 0.95, 0.35),
 		"tiles": [T.BOG, T.FUNGAL, T.TAR], "set": "nightstalker", "unique": "voidwalker"},
@@ -62,6 +70,13 @@ const BOSSES := {
 	"unblinking_eye": {"name": "The Unblinking Eye", "monster": "void_eye", "tint": Color(1.0, 0.85, 1.15), "size": 3.0, "health": 1.1,
 		"attacks": ["teleport", "spiral", "volley"], "phase2": ["summon"], "phase3": ["nova"], "color": Color(0.8, 0.5, 1.0),
 		"tiles": [T.VOIDSCAR, T.ASH], "set": "archmage", "unique": "stormcaller", "min_level": 30},
+}
+## The rows a boss drawn at its own size has after the shared ones, in the
+## sheet's order (tools/bosses/kit.py: intro, then each move's wind-up and
+## move).
+const DRAWN_ROWS := {
+	"hollow_king": [["intro", 8], ["cleave_windup", 6], ["cleave", 6], ["slam_windup", 6], ["slam", 6], ["cast_windup", 4], ["cast", 6],
+		["charge_windup", 4], ["charge", 6]],
 }
 ## Boss health and damage on top of a Mini-boss's.
 const HEALTH := 3.5

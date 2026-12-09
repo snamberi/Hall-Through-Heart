@@ -105,8 +105,11 @@ func play_boss_intro(player: Player, boss: Node2D, title: String, words: String)
 	_ensure_bars()
 	var camera := player.camera
 	var home := camera.offset
-	var toward := (boss.global_position - player.global_position).limit_length(320.0)
-	Engine.time_scale = 0.4
+	var toward := (boss.global_position + Vector2(0, -60) - player.global_position).limit_length(360.0)
+	# A boss drawn at its own size plays its own entrance (it rises, it
+	# roars): time runs on for it, and the card stays up while it does.
+	var entrance := boss is Enemy and (boss as Enemy).brain != null and (boss as Enemy).brain.has_own_art()
+	Engine.time_scale = 1.0 if entrance else 0.4
 	var intro_tween := _tween().set_parallel()
 	for k in 2:
 		var bar := _bars[k]
@@ -127,7 +130,7 @@ func play_boss_intro(player: Player, boss: Node2D, title: String, words: String)
 	words_in.tween_property(_card, "modulate:a", 1.0, 0.35)
 	words_in.tween_property(_sub, "modulate:a", 1.0, 0.6)
 	Audio.play("level_up", -4.0, 0.0)
-	await _real_seconds(1.5)
+	await _real_seconds(2.0 if entrance else 1.5)
 	var back := _tween().set_parallel()
 	back.tween_property(camera, "offset", home, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	back.tween_property(_card, "modulate:a", 0.0, 0.4)

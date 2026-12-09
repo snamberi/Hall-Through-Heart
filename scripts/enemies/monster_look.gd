@@ -143,6 +143,13 @@ static var _shader: Shader
 static var _colours: Dictionary = {}
 
 
+## The sheet an enemy is drawn from: a boss with its own art (tools/bosses)
+## has its own, the rest their monster's.
+static func _sheet_of(enemy: Enemy) -> Texture2D:
+	var sprite := enemy.get_node_or_null("Visual/Sprite") as EnemyAnimator
+	return sprite.sheet if sprite and sprite.sheet else EnemyDB.sheet(enemy.enemy_id)
+
+
 static func dress(enemy: Enemy, sprite: CanvasItem) -> ShaderMaterial:
 	if _shader == null:
 		_shader = Shader.new()
@@ -161,7 +168,7 @@ static func dress(enemy: Enemy, sprite: CanvasItem) -> ShaderMaterial:
 		look.set_shader_parameter("edge", colour)
 		look.set_shader_parameter("glint", data[1])
 		look.set_shader_parameter("pattern", data[2])
-	look.set_shader_parameter("frame_px", float(EnemyDB.frame_size(EnemyDB.sheet(enemy.enemy_id))))
+	look.set_shader_parameter("frame_px", float(EnemyDB.frame_size(_sheet_of(enemy))))
 	sprite.material = look
 	return look
 
@@ -367,7 +374,7 @@ static func fall(enemy: Enemy, sprite: CanvasItem, look: ShaderMaterial, death_f
 		# Let the collapse play; as it comes to rest a heart-shaped wound
 		# opens on its body; it lies still a moment, then fades away.
 		tween.tween_interval(death_frames * 0.6)
-		tween.tween_callback(func() -> void: heart_wound(sprite, EnemyDB.sheet(enemy.enemy_id)))
+		tween.tween_callback(func() -> void: heart_wound(sprite, _sheet_of(enemy)))
 		tween.tween_interval(death_frames * 0.4 + 3.5)
 		tween.tween_property(enemy, "modulate:a", 0.0, 1.2)
 		tween.tween_callback(done)
@@ -377,8 +384,8 @@ static func fall(enemy: Enemy, sprite: CanvasItem, look: ShaderMaterial, death_f
 	if style in ["crumble", "bones", "shatter"]:
 		var mark := enemy.create_tween()
 		mark.tween_interval(death_frames * 0.5)
-		mark.tween_callback(func() -> void: heart_wound(sprite, EnemyDB.sheet(enemy.enemy_id)))
-	var colours := colours_of(EnemyDB.sheet(enemy.enemy_id))
+		mark.tween_callback(func() -> void: heart_wound(sprite, _sheet_of(enemy)))
+	var colours := colours_of(_sheet_of(enemy))
 	var parent := enemy.get_parent()
 	var at := enemy.global_position
 	look.set_shader_parameter("way", int(how[0]))

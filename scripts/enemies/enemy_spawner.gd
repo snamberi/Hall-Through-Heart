@@ -104,7 +104,8 @@ func _physics_process(delta: float) -> void:
 	# More things stir after dark.
 	var night: DayNight = get_parent().get_node_or_null("DayNight")
 	var limit := roundi(max_alive * (1.5 if night and night.is_night() else 0.6) * (1.8 if DayNight.blood_moon else 1.0) * _violence())
-	if alive_count() < limit:
+	# A boss fight is left alone.
+	if alive_count() < limit and not Enemy.in_duel():
 		_try_spawn()
 
 
