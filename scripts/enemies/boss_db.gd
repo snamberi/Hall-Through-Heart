@@ -26,9 +26,9 @@ const BOSSES := {
 	# Drawn at his own size (tools/bosses/hollow_king.py), with his own moves
 	# and his own pattern; his arena has a way out (he is the first of them).
 	"hollow_king": {"name": "The Hollow King", "monster": "husk", "tint": Color.WHITE, "size": 2.6, "health": 1.0,
-		"attacks": ["cleave", "fissure", "charge", "summon"], "phase2": ["volley"], "phase3": ["nova"], "color": Color(0.75, 0.55, 1.0),
+		"attacks": ["cleave", "fissure", "charge", "summon"], "phase2": ["volley"], "phase3": ["nova"], "color": Color(0.51, 1.0, 0.69),
 		"tiles": [T.DEAD_GRASS, T.DARK_GRASS, T.MUD], "set": "gravewarden", "unique": "bloodthirst",
-		"art": "hollow_king", "ground": 258, "radius": 30.0,
+		"art": "hollow_king", "ground": 356, "radius": 36.0,
 		"rows": {"cleave": "cleave", "fissure": "slam", "slam": "slam", "summon": "cast", "volley": "cast", "nova": "slam", "charge": "charge", "teleport": "cast", "spiral": "cast", "meteor": "cast"},
 		"pattern": ["cleave", "+cleave", "fissure", "charge", "+cleave", "summon", "fissure", "cleave"],
 		"pattern2": ["volley", "+fissure"], "pattern3": ["nova", "+cleave", "+cleave"],

@@ -41,6 +41,7 @@ it is never noise.
 | --- | --- | --- |
 | Player, villagers, goblins, humanoid monsters | 30-40 px | 96 x 96 |
 | Big monsters (troll, golem, treant, knight) | 50-80 px | 128 x 128 |
+| Bosses drawn at their own size (`tools/bosses/`) | 160-260 px, 5-8 x the player | 384 x 384, feet on row 356 |
 | Small wildlife (rabbit, bird, frog) | 8-14 px | 32 x 32 |
 | Animals and mounts | 20-40 px tall, up to 60 long | 96 x 96 |
 | Door of a house | 34-38 px | in the house |
@@ -121,6 +122,7 @@ it is never noise.
 | Prop, furniture, decoration | 16 |
 | Tree, bush | 16 (great trees 20) |
 | Actor (player layer, monster, animal, mount) | 24 (big monsters 32) |
+| Boss (`tools/bosses/`, see the `hth-boss-design` skill) | about 112 per sheet, 7 tones per material |
 | House, structure | 48 |
 | Ground tile, plain variant | 4-7 for the ground, plus its features |
 

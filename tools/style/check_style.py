@@ -35,6 +35,7 @@ KINDS = {
     "decor":    (64, 64, 16, True, None),
     "creature": (96, 96, 24, True, 72),
     "big":      (128, 128, 32, True, 88),
+    "boss":     (384, 384, 112, True, 356),
     "critter":  (32, 32, 12, True, None),
     "tree":     (64, 96, 16, True, 90),
     "grand":    (96, 128, 20, True, 122),
