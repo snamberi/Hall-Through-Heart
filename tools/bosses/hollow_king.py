@@ -39,21 +39,22 @@ MOVES = [("cleave", 6, 6), ("slam", 6, 6), ("cast", 4, 6), ("charge", 4, 6)]
 ROWS = kit.rows_for(MOVES)
 BUDGET = 112
 
-IRON = mat("6a6e76", "3c3f46", "1d1f24")
+IRON = mat("9497a2", "555862", "272930")
 IRON_F = IRON.far(1)
-EDGE = mat("9a9cb0", "62647c", "34364c")
-MAIL = mat("56586a", "30323e", "17181f")
+DARK = mat("74767f", "3e4048", "1c1d22")
+DARK_F = DARK.far(1)
+EDGE = mat("c8cad4", "888a98", "46485a")
 RUST = mat("b0683c", "7a3e24", "442018")
-GOLD = mat("d8b25c", "9a7634", "5a3e18")
-CAPE = mat("a2302e", "641a22", "330c16")
+GOLD = mat("e4c068", "a88038", "5e4018")
+CAPE = mat("a83430", "681c24", "340c16")
 CAPE_F = CAPE.far(1)
-BONE = mat("ece0c2", "b4a486", "6e604c")
-RIB = mat("e2ffe8", "9ad8b0", "3c7258")
-BLADE = mat("a4a8b4", "5e6270", "30333f")
-BLOOD = mat("8a1e1a", "561014", "2c060a")
-GRIP = mat("6a4a36", "432c22", "241812")
+BONE = mat("f6ecd2", "c8b894", "7e6e54")
+BLADE = mat("c6cad4", "7c808c", "3a3d48")
+BLOOD = mat("8e201c", "581016", "2c060a")
+GRIP = mat("7a5640", "4a3226", "261a14")
 HOLLOW = mat("1c2626", "121a1c", "0a0e10")
-SOUL_M = mat("eaffe8", "7cf0a8", "22a86c")
+SOUL_M = mat("d4ffdc", "56e894", "17985e")
+HEART = mat("bcffd0", "3ed880", "0f7a4a")
 SMEAR = mat("e6fff0", "9cf0c4", "48b888")
 SOUL = (130, 255, 176, 255)
 SOUL_HI = (236, 255, 226, 255)
@@ -61,15 +62,18 @@ SOUL_DEEP = (40, 180, 110, 255)
 EMBER = (240, 132, 52, 255)
 EMBER_DIM = (168, 74, 34, 255)
 
-THIGH, SHIN = 24.0, 23.0
-TORSO = 46.0
-UPPER, FORE = 23.0, 22.0
-BLADE_LEN = 76.0
+# Proportions (design units, scaled by K): legs half his height, a short
+# chest, the skull sunk between the pauldrons.
+THIGH, SHIN = 32.0, 31.0
+TORSO = 31.0
+UPPER, FORE = 21.0, 21.0
+BLADE_LEN = 86.0
+HIP_UP = 61.0
 
 
 def pose(**kw):
     p = dict(bx=0.0, by=0.0, lean=2.0, crouch=0.0, kneel=0.0, t=0.0, walk=0.0, stance=0.0,
-             grip=(8.0, 36.0), sword=34.0, two=False, far_hand=(-3.0, 40.0), head=0.0, jaw=0.4, eye=1.0,
+             grip=(8.0, 36.0), sword=40.0, two=False, far_hand=(-3.0, 40.0), head=0.0, jaw=0.4, eye=1.0,
              cape=0.0, fall=0.0, flame=0.0, smear=None, planted=False, sword_behind=False, core=1.0, dust=0.0,
              motes=0.0)
     p.update(kw)
@@ -105,31 +109,31 @@ def joint(a, target, l1, l2, out):
 
 def skeleton(p):
     kneel = p["kneel"]
-    hip = (CX + p["bx"], G - 46 * (1 - kneel * 0.46) + p["by"] + p["crouch"])
-    neck = (hip[0] + p["lean"] * 0.7, hip[1] - TORSO + p["crouch"] * 0.3 + abs(p["lean"]) * 0.2)
-    head = (neck[0] + 2 + p["head"] * 0.8 + p["lean"] * 0.2, neck[1] - 3 + p["head"] * 1.5)
-    sh_n = (neck[0] + 24, neck[1] + 7)
-    sh_f = (neck[0] - 24, neck[1] + 6)
+    hip = (CX + p["bx"], G - HIP_UP * (1 - kneel * 0.46) + p["by"] + p["crouch"])
+    neck = (hip[0] + p["lean"] * 0.7, hip[1] - TORSO + p["crouch"] * 0.3 + abs(p["lean"]) * 0.15)
+    head = (neck[0] + 1 + p["head"] * 0.8 + p["lean"] * 0.2, neck[1] - 15 + p["head"] * 1.5)
+    sh_n = (neck[0] + 27, neck[1] + 3)
+    sh_f = (neck[0] - 27, neck[1] + 2)
     ph = p["t"] * math.tau
-    stride = 9.0 * p["walk"]
-    fn = [hip[0] + 16 + p["stance"] + math.sin(ph) * stride * 0.6, G]
-    ff = [hip[0] - 16 - p["stance"] * 0.8 - math.sin(ph) * stride * 0.6, G - 1]
-    fn[1] -= max(0.0, math.cos(ph)) * 7.0 * p["walk"]
-    ff[1] -= max(0.0, -math.cos(ph)) * 7.0 * p["walk"]
-    hip_n = (hip[0] + 10, hip[1] + 1)
-    hip_f = (hip[0] - 10, hip[1])
+    stride = 11.0 * p["walk"]
+    fn = [hip[0] + 21 + p["stance"] + math.sin(ph) * stride * 0.6, G]
+    ff = [hip[0] - 21 - p["stance"] * 0.8 - math.sin(ph) * stride * 0.6, G - 1]
+    fn[1] -= max(0.0, math.cos(ph)) * 8.0 * p["walk"]
+    ff[1] -= max(0.0, -math.cos(ph)) * 8.0 * p["walk"]
+    hip_n = (hip[0] + 12, hip[1] + 2)
+    hip_f = (hip[0] - 12, hip[1] + 1)
     kn = joint(hip_n, fn, THIGH, SHIN, 1)
     kf = joint(hip_f, ff, THIGH, SHIN, -1)
     if kneel:
-        kn = lerp2(kn, (hip_n[0] + 8, hip_n[1] + 8), kneel)
-        fn = list(lerp2(fn, (kn[0] + 2, G), kneel))
-        kf = lerp2(kf, (hip_f[0] - 4, G - 2), kneel)
-        ff = list(lerp2(ff, (hip_f[0] - 6, G - 1), kneel))
+        kn = lerp2(kn, (hip_n[0] + 12, hip_n[1] + 10), kneel)
+        fn = list(lerp2(fn, (kn[0] + 3, G), kneel))
+        kf = lerp2(kf, (hip_f[0] - 5, G - 3), kneel)
+        ff = list(lerp2(ff, (hip_f[0] - 12, G - 1), kneel))
     grip = (sh_n[0] + p["grip"][0], sh_n[1] + p["grip"][1])
     a = math.radians(p["sword"])
     d = (math.cos(a), math.sin(a))
     hn = grip
-    hf = (grip[0] - d[0] * 10, grip[1] - d[1] * 10) if p["two"] else (sh_f[0] + p["far_hand"][0], sh_f[1] + p["far_hand"][1])
+    hf = (grip[0] - d[0] * 11, grip[1] - d[1] * 11) if p["two"] else (sh_f[0] + p["far_hand"][0], sh_f[1] + p["far_hand"][1])
     en = joint(sh_n, hn, UPPER, FORE, 1)
     ef = joint(sh_f, hf, UPPER, FORE, -1)
     return dict(hip=hip, neck=neck, head=head, sh_n=sh_n, sh_f=sh_f, hip_n=hip_n, hip_f=hip_f, knee_n=kn, knee_f=kf,
@@ -137,25 +141,43 @@ def skeleton(p):
 
 
 # ------------------------------------------------------------------ parts
+def _cone(b, base, tip, w, m, o=1):
+    """A spike: two flat faces, the lit one toward the upper left."""
+    dx, dy = tip[0] - base[0], tip[1] - base[1]
+    L = math.hypot(dx, dy) or 1.0
+    nx, ny = -dy / L * w / 2, dx / L * w / 2
+    left, right = (base[0] + nx, base[1] + ny), (base[0] - nx, base[1] - ny)
+    mid = lerp2(base, tip, 0.12)
+    b.facet([left, tip, mid], m, normal=(-1, -0.4), ao=1)
+    b.facet([mid, tip, right], m, normal=(1, 0.4), ao=0, sep=False)
+
+
 def _spears(b, J, p):
-    """Two broken spears and an arrow driven into his back long ago,
-    standing up behind his far shoulder."""
-    nk = J["neck"]
-    for base, ang, ln, w in (((nk[0] - 14, nk[1] + 8), -112, 42, 2.8), ((nk[0] - 4, nk[1] + 4), -96, 32, 2.6)):
-        a = math.radians(ang - p["fall"] * 90)
+    """Broken spears and an arrow driven into his back, standing up behind
+    his far shoulder; behind the near one, a pike with a skull on it."""
+    sf, sn = J["sh_f"], J["sh_n"]
+    turn = -p["fall"] * 90
+    for base, ang, ln, w in (((sf[0] + 10, sf[1] - 2), -103, 52, 3.0), ((sf[0] + 3, sf[1] + 1), -117, 44, 2.8)):
+        a = math.radians(ang + turn)
         tip = (base[0] + math.cos(a) * ln, base[1] + math.sin(a) * ln)
         b.slab(base, tip, w, w * 0.85, GRIP, ao=1)
-        n = (-math.sin(a), math.cos(a))
-        b.facet([(tip[0] + n[0] * 1.8, tip[1] + n[1] * 1.8), (tip[0] + math.cos(a) * 5, tip[1] + math.sin(a) * 5),
-                 (tip[0] + math.cos(a) * 2, tip[1] + math.sin(a) * 2), (tip[0] - n[0] * 1.8, tip[1] - n[1] * 1.8)],
-                GRIP, normal=(-0.6, -0.8), ao=0)
-    a0 = (nk[0] + 10, nk[1] + 2)
-    a = math.radians(-70 - p["fall"] * 90)
-    a1 = (a0[0] + math.cos(a) * 15, a0[1] + math.sin(a) * 15)
-    b.slab(a0, a1, 1.3, 1.3, GRIP, ao=0, sep=False)
+        head_end = (tip[0] + math.cos(a) * 8, tip[1] + math.sin(a) * 8)
+        _cone(b, tip, head_end, 5.0, EDGE.far())
+    a0 = (sf[0] + 18, sf[1] - 4)
+    a = math.radians(-80 + turn)
+    a1 = (a0[0] + math.cos(a) * 24, a0[1] + math.sin(a) * 24)
+    b.slab(a0, a1, 1.6, 1.6, GRIP, ao=0, sep=False)
     n = (-math.sin(a), math.cos(a))
     for s in (1, -1):
-        b.facet([lerp2(a0, a1, 0.68), (a1[0] + n[0] * 3.2 * s, a1[1] + n[1] * 3.2 * s), lerp2(a0, a1, 1.06)], CAPE_F, ao=0, sep=False)
+        b.facet([lerp2(a0, a1, 0.72), (a1[0] + n[0] * 3.4 * s, a1[1] + n[1] * 3.4 * s), lerp2(a0, a1, 1.04)], CAPE_F, ao=0, sep=False)
+    # The pike, and the skull rammed down on it.
+    base = (sn[0] - 10, sn[1] + 2)
+    a = math.radians(-87 + turn)
+    tip = (base[0] + math.cos(a) * 46, base[1] + math.sin(a) * 46)
+    b.slab(base, tip, 2.4, 2.0, DARK_F, ao=1)
+    _cone(b, tip, (tip[0] + math.cos(a) * 6, tip[1] + math.sin(a) * 6), 3.6, DARK)
+    _skull(b, tip[0], tip[1] + 7, 1.15, p, glow=False, jaw=0.4)
+    b.streak((tip[0] + 0.5, tip[1] + 12.5), 9, BLOOD)
 
 
 def _cape(b, J, p):
@@ -163,26 +185,25 @@ def _cape(b, J, p):
     wide at the bottom and torn into long points; it shows either side."""
     sf, sn, hip = J["sh_f"], J["sh_n"], J["hip"]
     sway = p["cape"]
-    foot_y = G - 2 if p["fall"] < 0.5 else hip[1] + 20
-    left = hip[0] - 48 - max(0.0, -sway) * 16 - p["walk"] * 3
-    right = hip[0] + 44 + max(0.0, sway) * 6 - max(0.0, -sway) * 10
-    lift_l = max(0.0, -sway) * 18
-    tears = [2, 12, 4, 0, 14, 5, 1, 10, 3, 13, 0, 7, 4, 11, 1, 8, 2]
+    foot_y = G - 2 if p["fall"] < 0.5 else hip[1] + 22
+    left = hip[0] - 54 - max(0.0, -sway) * 18 - p["walk"] * 3
+    right = hip[0] + 50 + max(0.0, sway) * 6 - max(0.0, -sway) * 10
+    lift_l = max(0.0, -sway) * 20
+    tears = [2, 13, 4, 0, 15, 5, 1, 11, 3, 14, 0, 8, 4, 12, 1, 9, 2]
     hem = []
     for k, tear in enumerate(tears):
         f = k / (len(tears) - 1)
         x = lerp(right, left, f)
         hem.append((x, foot_y - tear - lift_l * f * f))
-    pts = [(sn[0] - 4, sn[1] - 6), (sn[0] + 10, sn[1] + 6), (right - 4, lerp(sn[1], foot_y, 0.55))] + hem + \
-          [(left + 4, lerp(sf[1], foot_y, 0.5) - lift_l * 0.6), (sf[0] - 12, sf[1] + 6), (sf[0] + 4, sf[1] - 6)]
+    pts = [(sn[0] - 6, sn[1] - 6), (sn[0] + 10, sn[1] + 6), (right - 4, lerp(sn[1], foot_y, 0.55))] + hem + \
+          [(left + 4, lerp(sf[1], foot_y, 0.5) - lift_l * 0.6), (sf[0] - 12, sf[1] + 6), (sf[0] + 6, sf[1] - 6)]
     mask = b._polym([b.P(q) for q in pts])
-    # Lit in long faces: the cape hangs in folds that fan out downward.
     cx, cy = b.P((hip[0], sf[1] - 10))
     ang = np.arctan2(b.XX - cx, np.maximum(1.0, b.YY - cy))
     fold = np.floor(ang * 9.0).astype(int) % 3
-    lit = np.select([fold == 0, fold == 1], [-0.2, 0.1], -0.5)
+    lit = np.select([fold == 0, fold == 1], [-0.1, 0.2], -0.45)
     m = b.lay(mask, lit, CAPE)
-    for hx, hy, rx, ry in ((0.15, 0.8, 2.6, 3.6), (0.88, 0.72, 2.0, 2.8), (0.08, 0.58, 1.6, 2.2)):
+    for hx, hy, rx, ry in ((0.12, 0.8, 2.8, 3.8), (0.9, 0.72, 2.2, 3.0), (0.06, 0.6, 1.8, 2.4)):
         cxh, cyh = lerp(left, right, hx), lerp(sf[1], foot_y, hy)
         X0, Y0 = b.P((cxh, cyh))
         hole = b._polym([(X0 - b.S(rx), Y0), (X0 - b.S(rx) * 0.3, Y0 - b.S(ry)), (X0 + b.S(rx), Y0 - b.S(ry) * 0.4),
@@ -193,299 +214,291 @@ def _cape(b, J, p):
         ring[:, 1:] |= hole[:, :-1]
         ring &= ~hole & (b.tone >= 0)
         b.tone[ring] = 0
-    b.stain(lerp(left, right, 0.25), foot_y - 4, 22, 8, BLOOD, seed=2, ragged=0.3, shift=-1)
-    b.stain(lerp(left, right, 0.88), foot_y - 4, 12, 7, BLOOD, seed=5, ragged=0.3, shift=-1)
+    b.stain(lerp(left, right, 0.22), foot_y - 4, 22, 8, BLOOD, seed=2, ragged=0.3, shift=-1)
+    b.stain(lerp(left, right, 0.9), foot_y - 4, 12, 7, BLOOD, seed=5, ragged=0.3, shift=-1)
 
 
 def _leg(b, J, near):
     hp, kn, ft = (J["hip_n"], J["knee_n"], J["foot_n"]) if near else (J["hip_f"], J["knee_f"], J["foot_f"])
     iron = IRON if near else IRON_F
+    dark = DARK if near else DARK_F
     out = 1 if near else -1
-    # The thigh: a heavy cuisse of plate over mail.
-    b.slab(hp, kn, 18.0, 15.0, MAIL if near else MAIL.far(), ao=2)
-    t0, t1 = lerp2(hp, kn, 0.05), lerp2(hp, kn, 0.78)
-    b.slab(t0, t1, 17.0, 14.5, iron, bias=0.05)
-    b.ember([lerp2(t0, t1, 0.3), (lerp2(t0, t1, 0.45)[0] + 2 * out, lerp2(t0, t1, 0.45)[1]), lerp2(t0, t1, 0.62)], EMBER, EMBER_DIM)
-    # The greave: a wedge of plate, its ridge worn bright.
-    b.slab(kn, (ft[0], ft[1] - 4), 15.0, 11.5, iron)
-    b.tone_line(lerp2(kn, ft, 0.2), lerp2(kn, ft, 0.8), 5)
+    # The thigh: one heavy plate, banded, cracked through to the fire.
+    b.slab(hp, kn, 20.0, 16.0, iron, bias=0.05)
+    q0, q1 = lerp2(hp, kn, 0.42), lerp2(hp, kn, 0.48)
+    b.tone_line((q0[0] - 8, q0[1]), (q0[0] + 8, q0[1] - 1), 1)
+    b.tone_line((q1[0] - 8, q1[1]), (q1[0] + 8, q1[1] - 1), 4)
+    b.ember([lerp2(hp, kn, 0.6), (lerp2(hp, kn, 0.7)[0] + 2 * out, lerp2(hp, kn, 0.7)[1]), lerp2(hp, kn, 0.82)], EMBER, EMBER_DIM)
+    # The greave, its ridge worn bright.
+    b.slab(kn, (ft[0], ft[1] - 5), 16.0, 12.0, iron)
+    b.tone_line(lerp2(kn, ft, 0.22), lerp2(kn, ft, 0.78), 5)
     if near:
-        b.ember([lerp2(kn, ft, 0.35), (lerp2(kn, ft, 0.5)[0] - 2, lerp2(kn, ft, 0.5)[1]), lerp2(kn, ft, 0.62)], EMBER, EMBER_DIM)
-    # A chiselled knee cop with a spike jutting outward.
+        b.ember([lerp2(kn, ft, 0.4), (lerp2(kn, ft, 0.52)[0] - 2, lerp2(kn, ft, 0.52)[1]), lerp2(kn, ft, 0.64)], EMBER, EMBER_DIM)
+    # The knee cop: a bright plate with a spike jutting out.
     k = kn
-    b.facet([(k[0] + 4 * out, k[1] - 4), (k[0] + 15 * out, k[1] - 2), (k[0] + 4 * out, k[1] + 3)], iron, normal=(-0.5, -1), ao=0)
-    b.chisel((k[0] + 1 * out, k[1] - 1), [(k[0] - 8, k[1] - 6), (k[0] + 7, k[1] - 7), (k[0] + 9, k[1] + 1), (k[0] + 4, k[1] + 7),
-                                          (k[0] - 5, k[1] + 7), (k[0] - 9, k[1])], iron)
-    b.rivet((k[0] + 1, k[1] + 3))
-    # A heavy sabaton, clawed.
+    _cone(b, (k[0] + 5 * out, k[1] - 1), (k[0] + 15 * out, k[1] - 4), 5.0, dark)
+    b.plate([(k[0] - 8, k[1] - 6), (k[0], k[1] - 9), (k[0] + 8, k[1] - 6), (k[0] + 8, k[1] + 3), (k[0], k[1] + 7), (k[0] - 8, k[1] + 3)],
+            iron, tone=3 if near else 2)
+    b.rivet((k[0], k[1] - 1))
+    # A heavy clawed sabaton.
     f = ft
-    b.chisel((f[0] + 2 * out, f[1] - 4), [(f[0] - 8, f[1] - 7), (f[0] + 7, f[1] - 8), (f[0] + 12 * out + 1, f[1] - 2), (f[0] + 10 * out, f[1]),
-                                          (f[0] - 9, f[1]), (f[0] - 10, f[1] - 4)], iron)
+    b.plate([(f[0] - 9, f[1] - 9), (f[0] + 7, f[1] - 10), (f[0] + 10 * out + 2, f[1] - 4), (f[0] + 12 * out, f[1]),
+             (f[0] - 10, f[1]), (f[0] - 11, f[1] - 5)], iron, tone=2)
     for c in range(3):
-        x = f[0] - 5 + c * 5 + (3 if near else -1)
-        b.facet([(x - 1.6, f[1] - 1.5), (x + 1.2 + out, f[1] + 0.8), (x + 1.6, f[1] - 1.5)], EDGE if near else iron, normal=(0, -1), ao=0)
+        x = f[0] - 6 + c * 5.5 + (3 if near else -1)
+        b.facet([(x - 1.8, f[1] - 2), (x + 1.4 + out, f[1] + 1.2), (x + 1.8, f[1] - 2)], EDGE if near else EDGE.far(), normal=(0, -1), ao=0)
 
 
 def _skull(b, x, y, s, p, glow=True, jaw=0.0):
-    """A small skull (trophies), cut in facets."""
-    out = [(x - 4.4 * s, y - 1 * s), (x - 2.6 * s, y - 4.2 * s), (x + 1.6 * s, y - 4.6 * s), (x + 4.4 * s, y - 1.8 * s),
-           (x + 4 * s, y + 2.2 * s), (x - 4 * s, y + 2.2 * s)]
-    b.chisel((x - 0.5 * s, y - 1.5 * s), out, BONE, bias=0.15, ao=1)
-    b.facet([(x - 2.6 * s, y + 2 * s), (x + 3.2 * s, y + 2 * s), (x + 2.4 * s, y + (5 + jaw) * s), (x - 1.8 * s, y + (5 + jaw) * s)],
+    """A small skull (trophies): a cranium, two sockets, teeth."""
+    out = [(x - 4.4 * s, y + 0.5 * s), (x - 4 * s, y - 3 * s), (x - 1.6 * s, y - 4.8 * s), (x + 1.8 * s, y - 4.8 * s),
+           (x + 4.2 * s, y - 3 * s), (x + 4.6 * s, y + 0.5 * s), (x + 3.4 * s, y + 2.6 * s), (x - 3.2 * s, y + 2.6 * s)]
+    b.plate(out, BONE, tone=4, bevel=1, ao=1)
+    b.facet([(x - 2.8 * s, y + 2.2 * s), (x + 3 * s, y + 2.2 * s), (x + 2.4 * s, y + (5 + jaw) * s), (x - 2 * s, y + (5 + jaw) * s)],
             BONE, normal=(0.2, 1), ao=0)
-    for ex in (-1.8, 1.6):
+    for ex in (-1.9, 1.5):
         for dx in (0, 1 / K):
-            b.tone_px((x + ex * s + dx, y + 0.4 * s), 0)
-            b.tone_px((x + ex * s + dx, y + 0.4 * s + 1 / K), 0)
+            for dy in (0, 1 / K):
+                b.tone_px((x + ex * s + dx, y + 0.1 * s + dy), 0)
         if glow and p["eye"] > 0.3:
-            b.glow((x + ex * s + 0.5 / K, y + 0.6 * s), SOUL_DEEP)
-    b.tone_px((x + 0.1 * s, y + 2.1 * s), 0)
+            b.glow((x + ex * s + 0.5 / K, y + 0.4 * s), SOUL_DEEP)
+    b.tone_px((x - 0.2 * s, y + 1.9 * s), 0)
     for k in range(4):
-        b.tone_px((x - 1.8 * s + k * 1.2 * s, y + 3.4 * s), 1)
-    b.crack([(x - 1 * s, y - 4 * s), (x + 0.2 * s, y - 1.8 * s)])
+        b.tone_px((x - 1.8 * s + k * 1.2 * s, y + 3.5 * s), 1)
+    b.crack([(x - 1 * s, y - 4.4 * s), (x + 0.2 * s, y - 2 * s)])
 
 
 def _pauldron(b, J, near, p):
     s0 = J["sh_n"] if near else J["sh_f"]
-    iron = IRON if near else IRON_F
+    iron = IRON
+    dark = DARK if near else DARK_F
     o = 1 if near else -1
-    c = (s0[0] + 2 * o, s0[1] - 4)
+    c = (s0[0] + 2 * o, s0[1] - 3)
 
     def X(dx, dy):
         return (c[0] + dx * o, c[1] + dy)
 
-    # Great spikes rising off it, swept outward.
-    spikes = [(-8, -8, 30, 0.12), (0, -10, 26, 0.38), (9, -6, 19, 0.7)]
-    for bx, by, h, sweep in spikes:
+    # Great black spikes rising off it, swept outward.
+    for bx, by, h, sweep, w in ((-11, -8, 28, 0.12, 6.5), (1, -11, 36, 0.32, 7.5), (13, -6, 25, 0.7, 6.0)):
         base = X(bx, by)
-        tip = (base[0] + h * sweep * o, base[1] - h)
-        mid = lerp2(base, tip, 0.4)
-        b.facet([(base[0] - 5, base[1] + 5), mid, tip], iron, normal=(-1, -0.3), ao=1)
-        b.facet([(base[0] + 5, base[1] + 4), mid, tip], iron, normal=(1, 0.3), ao=0, sep=False)
-    if near:
-        # A lone spike further in, a skull driven down onto it.
-        base, tip = X(-16, -6), X(-15, -36)
-        b.facet([(base[0] - 3, base[1]), tip, (base[0] + 3, base[1])], iron, normal=(-1, -0.2), ao=1)
-        _skull(b, tip[0], tip[1] + 6, 0.95, p, glow=False)
-        b.streak((tip[0] - 0.5, tip[1] + 10.5), 8, BLOOD)
-    # The top plate: a big angular shell over the shoulder.
-    top = [X(-15, 7), X(-13, -6), X(-3, -12), X(12, -9), X(19, 1), X(17, 9), X(2, 12), X(-11, 11)]
+        _cone(b, base, (base[0] + h * sweep * o, base[1] - h), w, dark)
+    # The top plate: a broad angular shell over the shoulder.
+    top = [X(-17, 9), X(-16, -5), X(-6, -13), X(10, -12), X(21, -3), X(23, 8), X(8, 13), X(-12, 13)]
     if o < 0:
         top = top[::-1]
-    b.plate(top, iron, tone=3 if near else 2)
-    b.ember([X(-6, -6), X(-2, -1), X(-4, 4)], EMBER, EMBER_DIM)
+    b.plate(top, iron, tone=3)
+    b.ember([X(-8, -7), X(-4, -2), X(-6, 4)], EMBER, EMBER_DIM)
+    b.ember([X(12, -6), X(15, 0)], EMBER, EMBER_DIM)
     # Two lames stepping down and out over the arm.
     for k in range(2):
-        y = 10 + k * 6
-        lame = [X(-6 + k * 3, y - 1), X(19 + k * 2, y - 4), X(21 + k * 2, y + 3), X(17 + k * 2, y + 6), X(-4 + k * 3, y + 5)]
+        y = 12 + k * 7
+        lame = [X(-8 + k * 3, y - 1), X(22 + k * 2, y - 4), X(24 + k * 2, y + 3), X(20 + k * 2, y + 7), X(-6 + k * 3, y + 6)]
         if o < 0:
             lame = lame[::-1]
-        b.plate(lame, iron, tone=2 - k if near else 1)
-    for q in (X(-8, 8), X(4, 10), X(14, 7)):
+        b.plate(lame, iron, tone=2 - k if near else 2 - k)
+    for q in (X(-10, 9), X(4, 11), X(16, 7)):
         b.rivet(q)
     if near:
-        b.scratch(X(-6, -8), X(0, -10))
-        b.dent(X(11, -2), 2.0)
+        b.scratch(X(-8, -9), X(-1, -11))
+        b.dent(X(12, 3), 2.0)
 
 
 def _belt(b, J, p):
-    """His sword belt: square iron plates on leather, a skull for a buckle,
-    and chains hanging in loops with the skulls of his court."""
+    """His sword belt: big square plates, a skull for a buckle, and chains
+    hanging in loops with the skulls of his court."""
     h = J["hip"]
-    by = h[1] - 7
-    b.slab((h[0] - 25, by + 1), (h[0] + 25, by - 1), 8.0, 8.0, GRIP, sep=False)
-    for k in (-21, -14, -7, 9, 16, 23):
-        b.chisel((h[0] + k - 0.5, by - 1), [(h[0] + k - 3.2, by - 4), (h[0] + k + 3.2, by - 4), (h[0] + k + 3.2, by + 3.5),
-                                            (h[0] + k - 3.2, by + 3.5)], IRON, ao=1)
+    by = h[1] - 3
+    b.slab((h[0] - 27, by + 1), (h[0] + 27, by - 1), 9.0, 9.0, GRIP, sep=False)
+    for k in (-23, -15, 9, 17, 25):
+        b.plate([(h[0] + k - 3.8, by - 5), (h[0] + k + 3.8, by - 5.4), (h[0] + k + 3.8, by + 4.6), (h[0] + k - 3.8, by + 5)],
+                DARK, tone=3, bevel=1, ao=1)
         b.rivet((h[0] + k, by))
+
+
+def _chains(b, J, p):
+    h = J["hip"]
+    by = h[1] - 3
     sw = math.sin(p["t"] * math.tau) * 2 * p["walk"]
-    for x0, x1, sag in ((-22, -8, 13), (8, 22, 14)):
+    for x0, x1, sag in ((-6, -25, 17), (8, 26, 18)):
         pts = []
-        for i in range(10):
-            f = i / 9
+        for i in range(12):
+            f = i / 11
             pts.append((h[0] + lerp(x0, x1, f) + sw * f, by + 3 + math.sin(f * math.pi) * sag))
         for i in range(len(pts) - 1):
-            w = 2.6 if i % 2 == 0 else 1.4
+            w = 2.8 if i % 2 == 0 else 1.5
             b.slab(pts[i], pts[i + 1], w, w, EDGE.far(), ao=0)
-    _skull(b, h[0] + 15 + sw, by + 21, 0.9, p, jaw=0.6)
-    _skull(b, h[0] - 15 + sw * 0.5, by + 20, 0.85, p, jaw=0.3)
-    _skull(b, h[0] + 1, by, 1.1, p)
+    _skull(b, h[0] + 17 + sw, by + 22, 1.05, p, jaw=0.6)
+    _skull(b, h[0] - 15 + sw * 0.5, by + 21, 1.0, p, jaw=0.3)
+    _skull(b, h[0] + 1, by - 0.5, 1.3, p)
 
 
 def _torso(b, J, p):
     h, n = J["hip"], J["neck"]
-    sf, sn = J["sh_f"], J["sh_n"]
-    # Faulds: two rows of plates round the hips, the far ones darker.
-    for row in range(2):
-        y = h[1] - 3 + row * 6
-        for k in range(6):
-            x = h[0] - 26 + k * 9 - row * 0.5
-            nx = (k - 2.5) * 0.4
-            b.plate([(x - 1, y), (x + 9.5, y - 0.4), (x + 10, y + 7.5), (x - 0.5, y + 8)], IRON, tone=2 - (1 if k < 2 else 0), bevel=1, ao=1)
-    # Banded plates over the belly.
-    for k in range(3):
-        y0 = lerp(h[1] - 8, n[1] + 31, k / 3)
-        y1 = lerp(h[1] - 8, n[1] + 31, (k + 1) / 3) - 1
-        hw = 20 + k * 1.5
-        b.plate([(h[0] - hw, y0 + 1), (h[0] + hw, y0), (h[0] + hw + 1, y1 + 1), (h[0] - hw - 1, y1 + 2)], IRON, tone=2, band=False, ao=1)
-    # The breastplate: a great wedge, broad at the shoulders, cut in faces.
-    ridge = (n[0] + 2, n[1] + 16)
-    chest = [(sf[0] + 1, n[1] + 1), (n[0] - 8, n[1] - 3), (n[0] + 10, n[1] - 3), (sn[0] - 1, n[1] + 1), (sn[0] + 3, n[1] + 16),
-             (n[0] + 20, n[1] + 31), (n[0] + 2, n[1] + 35), (n[0] - 17, n[1] + 31), (sf[0] - 3, n[1] + 16)]
+    # The breastplate: a great wedge, broad at the shoulders, its near half
+    # turned to the light.
+    bot = h[1] - 6
+    chest = [(n[0] - 25, n[1] + 1), (n[0] - 10, n[1] - 4), (n[0] + 12, n[1] - 4), (n[0] + 26, n[1] + 1), (n[0] + 23, n[1] + 14),
+             (n[0] + 17, bot), (n[0] - 15, bot), (n[0] - 22, n[1] + 14)]
     b.plate(chest, IRON, tone=2)
-    b.plate([chest[2], chest[3], chest[4], chest[5], chest[6], (n[0] + 2, n[1] + 14)], IRON, tone=3, sep=False, ao=0)
-    b.ember([(n[0] - 19, n[1] + 6), (n[0] - 15, n[1] + 12), (n[0] - 17, n[1] + 19), (n[0] - 13, n[1] + 24)], EMBER, EMBER_DIM)
-    b.ember([(n[0] + 16, n[1] + 4), (n[0] + 19, n[1] + 10), (n[0] + 16, n[1] + 15)], EMBER, EMBER_DIM)
-    b.ember([(n[0] + 12, n[1] + 24), (n[0] + 16, n[1] + 28)], EMBER, EMBER_DIM)
-    b.scratch((n[0] - 21, n[1] + 22), (n[0] - 16, n[1] + 27))
-    b.dent((n[0] + 15, n[1] + 21), 2.0)
-    for k in range(4):
-        b.rivet(lerp2((sf[0] + 5, n[1] + 3), (n[0] - 15, n[1] + 29), k / 3))
-        b.rivet(lerp2((sn[0] - 3, n[1] + 3), (n[0] + 18, n[1] + 28), k / 3))
-    _belt(b, J, p)
-    # Ripped open down the middle: the hollow, a ribcage, and the grave-fire
-    # burning where his heart was.
-    c = (n[0] + 1, n[1] + 24)
-    hole = [(c[0] - 12, c[1] - 9), (c[0] - 6, c[1] - 12), (c[0] - 1, c[1] - 9), (c[0] + 4, c[1] - 13), (c[0] + 11, c[1] - 9),
-            (c[0] + 13, c[1] - 1), (c[0] + 10, c[1] + 7), (c[0] + 5, c[1] + 12), (c[0] - 2, c[1] + 10), (c[0] - 8, c[1] + 13),
-            (c[0] - 12, c[1] + 5), (c[0] - 14, c[1] - 2)]
+    b.plate([(n[0] + 1, n[1] - 4), (n[0] + 12, n[1] - 4), (n[0] + 26, n[1] + 1), (n[0] + 23, n[1] + 14), (n[0] + 17, bot), (n[0] + 1, bot)],
+            IRON, tone=3, sep=False, ao=0)
+    b.ember([(n[0] - 20, n[1] + 4), (n[0] - 16, n[1] + 9), (n[0] - 18, n[1] + 15)], EMBER, EMBER_DIM)
+    b.ember([(n[0] + 18, n[1] + 3), (n[0] + 21, n[1] + 8), (n[0] + 18, n[1] + 12)], EMBER, EMBER_DIM)
+    b.scratch((n[0] - 19, n[1] + 17), (n[0] - 14, n[1] + 20))
+    for k in range(3):
+        b.rivet(lerp2((n[0] - 21, n[1] + 3), (n[0] - 15, bot - 2), k / 2))
+        b.rivet(lerp2((n[0] + 22, n[1] + 3), (n[0] + 16, bot - 2), k / 2))
+    # Ripped open over the heart: pale ribs clutching the grave-fire.
+    c = (n[0] + 1, n[1] + 13)
+    hole = [(c[0] - 14, c[1] - 8), (c[0] - 7, c[1] - 12), (c[0], c[1] - 9), (c[0] + 6, c[1] - 12), (c[0] + 14, c[1] - 8),
+            (c[0] + 15, c[1] + 1), (c[0] + 10, c[1] + 9), (c[0] + 3, c[1] + 12), (c[0] - 3, c[1] + 10), (c[0] - 10, c[1] + 12),
+            (c[0] - 15, c[1] + 3)]
     b.facet(hole, EDGE, normal=(0.4, 0.8), up=0.4, sep=False, ao=0)
-    inner = [(x + (c[0] - x) * 0.16, y + (c[1] - y) * 0.16) for x, y in hole]
+    inner = [(x + (c[0] - x) * 0.14, y + (c[1] - y) * 0.14) for x, y in hole]
     b.facet(inner, HOLLOW, normal=(1, 1), up=0, bias=-1, sep=False, ao=0)
     core = p["core"]
     if core > 0.1:
-        r = 5.5 + 3.5 * core
-        b.chisel((c[0], c[1]), [(c[0] - r, c[1] + 1), (c[0] - r * 0.5, c[1] - r * 1.1), (c[0] + r * 0.5, c[1] - r),
-                                (c[0] + r, c[1] + 1), (c[0], c[1] + r * 1.1)], SOUL_M, bias=0.7 * core, sep=False, ao=0, ridge=False)
-    # Ribs curving round from the breastbone, lit green by the fire.
-    for k in range(4):
-        y = c[1] - 7 + k * 4.6
+        r = 7.5 + 2.5 * core
+        b.chisel((c[0] - 1, c[1]), [(c[0] - r - 1, c[1] - 1), (c[0] - r * 0.4, c[1] - r * 1.0), (c[0] + r * 0.6, c[1] - r * 0.9),
+                                    (c[0] + r, c[1] + 0.5), (c[0], c[1] + r * 1.15)], HEART, bias=0.35 * core, sep=False, ao=0, ridge=False)
+    # Bony fingers curled round the heart from both sides, holding it.
+    for k in range(3):
+        y = c[1] - 6 + k * 5.5
         for sgn in (-1, 1):
-            a0 = (c[0] + 1 * sgn, y)
-            a1 = (c[0] + 7 * sgn, y - 1.5)
-            a2 = (c[0] + 11 * sgn, y + 1.5)
-            b.slab(a0, a1, 2.2, 2.0, RIB, ao=0)
-            b.slab(a1, a2, 2.0, 1.6, RIB, ao=0)
-    b.slab((c[0], c[1] - 10), (c[0], c[1] + 9), 3.0, 2.4, RIB, ao=0)
+            a0 = (c[0] + 15 * sgn, y - 1)
+            a1 = (c[0] + 11 * sgn, y - 2.8)
+            a2 = (c[0] + 7.5 * sgn, y + 0.2)
+            b.slab(a0, a1, 3.0, 2.7, BONE, ao=1)
+            b.slab(a1, a2, 2.6, 2.0, BONE, ao=0)
+            b.tone_px(a1, 1)
+    b.slab((c[0] - 6, c[1] + 9), (c[0] + 6, c[1] + 9.5), 2.6, 2.6, BONE, ao=1)
     if core > 0:
-        b.glow((c[0], c[1] - 1), SOUL_HI if core > 0.6 else SOUL, spill=34 * core, strength=0.6 * core)
-        b.glow((c[0] + 1 / K, c[1] - 1), SOUL)
-        b.glow((c[0], c[1] - 1 + 1 / K), SOUL)
-    b.streak((c[0] + 6, c[1] + 11), 12, BLOOD, width=2)
+        b.glow((c[0] - 1, c[1]), SOUL, spill=30 * core, strength=0.45 * core)
+        for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1), (-1, 0), (0, -1)):
+            b.glow((c[0] - 1 + dx / K, c[1] - 1 + dy / K), SOUL_HI)
+    b.streak((c[0] + 7, c[1] + 10), 8, BLOOD, width=2)
+    _belt(b, J, p)
     # A long torn tabard hanging in front between his legs.
-    t0 = (h[0] + 1, h[1] - 3)
-    L = 34
-    pts = [(t0[0] - 8, t0[1]), (t0[0] + 8, t0[1]), (t0[0] + 10, t0[1] + L), (t0[0] + 6, t0[1] + L - 6), (t0[0] + 3, t0[1] + L + 3),
-           (t0[0] - 1, t0[1] + L - 5), (t0[0] - 5, t0[1] + L + 1), (t0[0] - 10, t0[1] + L - 4)]
-    b.facet(pts, CAPE, normal=(-0.2, -0.3), up=0.9, bias=-0.05)
-    b.facet([(t0[0] + 2, t0[1]), (t0[0] + 8, t0[1]), (t0[0] + 10, t0[1] + L), (t0[0] + 6, t0[1] + L - 6), (t0[0] + 3, t0[1] + L + 3),
+    t0 = (h[0] + 1, h[1] + 1)
+    L = 36
+    pts = [(t0[0] - 10, t0[1]), (t0[0] + 10, t0[1]), (t0[0] + 13, t0[1] + L), (t0[0] + 8, t0[1] + L - 7), (t0[0] + 4, t0[1] + L + 3),
+           (t0[0] - 1, t0[1] + L - 6), (t0[0] - 6, t0[1] + L + 1), (t0[0] - 13, t0[1] + L - 4)]
+    b.facet(pts, CAPE, normal=(-0.2, -0.3), up=0.9, bias=-0.25)
+    b.facet([(t0[0] + 2, t0[1]), (t0[0] + 10, t0[1]), (t0[0] + 13, t0[1] + L), (t0[0] + 8, t0[1] + L - 7), (t0[0] + 4, t0[1] + L + 3),
              (t0[0] + 2, t0[1] + L - 4)], CAPE, normal=(1, 0.2), up=0.6, sep=False, ao=0)
     for xx in (-4, 5):
-        b.tone_line((t0[0] + xx, t0[1] + 4), (t0[0] + xx * 1.3, t0[1] + L - 6), 1)
+        b.tone_line((t0[0] + xx, t0[1] + 4), (t0[0] + xx * 1.3, t0[1] + L - 7), 1)
     b.stain(t0[0], t0[1] + L - 2, 9, 4, BLOOD, seed=7, shift=-1)
+    _chains(b, J, p)
 
 
 def _head(b, J, p):
-    h, n = J["head"], J["neck"]
-    # A high iron collar standing up behind his head.
-    b.plate([(h[0] - 18, h[1] + 17), (h[0] - 17, h[1] - 2), (h[0] - 9, h[1] + 4), (h[0] + 10, h[1] + 4),
-             (h[0] + 18, h[1] - 3), (h[0] + 19, h[1] + 17), (h[0], h[1] + 21)], IRON_F, tone=2)
-    # The skull: long, its face toward you.
+    h = J["head"]
     jaw = p["jaw"]
-    b.chisel((h[0] + 2, h[1] - 3), [(h[0] - 9, h[1] - 9), (h[0] - 2, h[1] - 12), (h[0] + 8, h[1] - 11), (h[0] + 10, h[1] - 2),
-                                    (h[0] + 9, h[1] + 5), (h[0] - 8, h[1] + 5), (h[0] - 10, h[1] - 2)], BONE, bias=0.15, up=0.7)
-    # The teeth: a grille of long teeth top and bottom, the mouth black.
-    top, bot = h[1] + 4, h[1] + 13 + jaw * 3
-    b.facet([(h[0] - 7, top), (h[0] + 9, top), (h[0] + 8, bot + 1), (h[0] - 6, bot + 1)], HOLLOW, normal=(1, 1), up=0, bias=-1, sep=False, ao=0)
-    for k in range(7):
-        x = h[0] - 6 + k * 2.2
-        L = 4.2 + jaw * 1.2
-        b.facet([(x, top), (x + 1.5, top), (x + 1.5, top + L - 0.6), (x + 0.75, top + L), (x, top + L - 0.6)], BONE, normal=(-0.3, -1), bias=0.2, ao=0)
-        b.facet([(x + 0.2, bot), (x + 1.7, bot), (x + 1.7, bot - L * 0.55), (x + 0.2, bot - L * 0.55)], BONE, normal=(-0.3, -1), bias=0.0, ao=0)
-    b.chisel((h[0] + 1, bot + 2), [(h[0] - 7, bot), (h[0] + 9, bot), (h[0] + 8, bot + 3.5), (h[0] - 6, bot + 3.5)], BONE, bias=-0.2, ridge=False)
-    if jaw > 0.6:
-        b.slab((h[0] + 5, bot + 3.5), (h[0] + 5.3, bot + 3.5 + 5 * jaw), 1.2, 1.0, BLOOD, ao=0, sep=False)
-    # The near socket, huge; the nose a black notch.
-    b.facet([(h[0] + 0.5, h[1] - 6), (h[0] + 7, h[1] - 7), (h[0] + 8, h[1] - 1.5), (h[0] + 5, h[1] + 1), (h[0] + 1, h[1])],
+    # The helm: a dark hood of iron round the top and far side of the skull.
+    b.plate([(h[0] - 16, h[1] + 15), (h[0] - 18, h[1] - 3), (h[0] - 13, h[1] - 15), (h[0] - 3, h[1] - 20), (h[0] + 9, h[1] - 19),
+             (h[0] + 15, h[1] - 12), (h[0] + 15, h[1] + 1), (h[0] + 12, h[1] + 15)], DARK, tone=2)
+    b.ember([(h[0] - 14, h[1] - 2), (h[0] - 12, h[1] + 3), (h[0] - 14, h[1] + 8)], EMBER, EMBER_DIM)
+    b.rivet((h[0] - 14, h[1] - 8))
+    # The skull: a broad cranium turned a little toward you.
+    skull = [(h[0] - 11, h[1] - 1), (h[0] - 10, h[1] - 10), (h[0] - 5, h[1] - 15), (h[0] + 4, h[1] - 15), (h[0] + 10, h[1] - 11),
+             (h[0] + 12, h[1] - 3), (h[0] + 11, h[1] + 3), (h[0] + 8, h[1] + 6), (h[0] - 7, h[1] + 6), (h[0] - 11, h[1] + 3)]
+    b.plate(skull, BONE, tone=4)
+    b.facet([(h[0] - 11, h[1] - 1), (h[0] - 10, h[1] - 10), (h[0] - 6, h[1] - 14), (h[0] - 4, h[1] + 6), (h[0] - 7, h[1] + 6),
+             (h[0] - 11, h[1] + 3)], BONE, normal=(-0.3, 0.4), up=0.4, sep=False, ao=0)
+    # Sockets: the far one black, the near one huge, burning.
+    b.facet([(h[0] - 8, h[1] - 6), (h[0] - 2.5, h[1] - 7.5), (h[0] - 1.5, h[1] - 2), (h[0] - 4, h[1] + 0.5), (h[0] - 8, h[1] - 2)],
             HOLLOW, normal=(1, 1), up=0, bias=-1, sep=False, ao=0)
-    b.facet([(h[0] - 1, h[1] + 0.5), (h[0] + 1.5, h[1] + 0.5), (h[0] + 0.2, h[1] + 3.5)], HOLLOW, normal=(1, 1), up=0, bias=-1, sep=False, ao=0)
-    b.crack([(h[0] + 3, h[1] - 11), (h[0] + 4, h[1] - 7)])
-    # The helm: a dark shell over the crown of the skull and down its far
-    # side, torn away from the near half of the face.
-    helm = [(h[0] - 12, h[1] + 12), (h[0] - 14, h[1] - 4), (h[0] - 10, h[1] - 13), (h[0] - 1, h[1] - 16), (h[0] + 9, h[1] - 15),
-            (h[0] + 13, h[1] - 10), (h[0] + 12, h[1] - 7), (h[0] + 6, h[1] - 10), (h[0] + 2, h[1] - 8), (h[0] - 1, h[1] - 9),
-            (h[0] - 3, h[1] - 4), (h[0] - 2, h[1] + 1), (h[0] - 5, h[1] + 5), (h[0] - 6, h[1] + 12)]
-    b.plate(helm, IRON, tone=2)
-    b.tone_path([(h[0] - 12, h[1] - 6), (h[0] - 9, h[1] - 12), (h[0] - 1, h[1] - 15)], 5)
-    b.ember([(h[0] - 10, h[1] + 1), (h[0] - 8, h[1] + 5), (h[0] - 10, h[1] + 9)], EMBER, EMBER_DIM)
-    for q in ((h[0] - 11, h[1] - 3), (h[0] - 9, h[1] + 8)):
-        b.rivet(q)
+    b.facet([(h[0] + 1, h[1] - 7.5), (h[0] + 8.5, h[1] - 8.5), (h[0] + 10, h[1] - 2), (h[0] + 7, h[1] + 1), (h[0] + 2, h[1])],
+            HOLLOW, normal=(1, 1), up=0, bias=-1, sep=False, ao=0)
+    b.tone_line((h[0] - 8, h[1] - 9), (h[0] + 9, h[1] - 10.5), 6)
+    b.facet([(h[0] - 0.8, h[1] + 1.2), (h[0] + 2, h[1] + 1.2), (h[0] + 0.6, h[1] + 4.5)], HOLLOW, normal=(1, 1), up=0, bias=-1, sep=False, ao=0)
+    b.crack([(h[0] + 2, h[1] - 14), (h[0] + 3.5, h[1] - 9)])
+    # The teeth: a grille of long teeth, the mouth black behind them.
+    top, bot = h[1] + 5, h[1] + 14 + jaw * 3
+    b.facet([(h[0] - 7, top), (h[0] + 10, top), (h[0] + 9, bot + 1), (h[0] - 6, bot + 1)], HOLLOW, normal=(1, 1), up=0, bias=-1, sep=False, ao=0)
+    for k in range(7):
+        x = h[0] - 6 + k * 2.3
+        L = 6.0 + jaw * 1.2 - (0.8 if k in (0, 6) else 0)
+        b.facet([(x, top), (x + 1.7, top), (x + 1.7, top + L - 0.7), (x + 0.85, top + L), (x, top + L - 0.7)], BONE, normal=(-0.3, -1), bias=0.25, ao=0)
+        b.facet([(x + 0.3, bot), (x + 1.8, bot), (x + 1.8, bot - L * 0.45), (x + 0.3, bot - L * 0.45)], BONE, normal=(-0.3, -1), bias=0.0, ao=0)
+    b.plate([(h[0] - 7, bot), (h[0] + 10, bot), (h[0] + 9, bot + 4), (h[0] + 2, bot + 5), (h[0] - 6, bot + 4)], BONE, tone=3, bevel=1)
+    if jaw > 0.6:
+        b.slab((h[0] + 6, bot + 4), (h[0] + 6.3, bot + 4 + 5 * jaw), 1.3, 1.0, BLOOD, ao=0, sep=False)
     e = p["eye"]
     if e > 0.05:
-        ex, ey = h[0] + 4, h[1] - 3.5
-        b.glow((ex, ey), SOUL_HI if e > 0.5 else SOUL_DEEP, spill=20 * e, strength=0.55 * e)
+        ex, ey = h[0] + 5.5, h[1] - 4
+        b.glow((ex, ey), SOUL_HI if e > 0.5 else SOUL_DEEP, spill=22 * e, strength=0.55 * e)
         ring = ((1, 0, SOUL_HI), (0, 1, SOUL_HI), (1, 1, SOUL_HI), (-1, 0, SOUL), (2, 0, SOUL), (0, -1, SOUL), (1, -1, SOUL),
                 (-1, 1, SOUL), (2, 1, SOUL), (0, 2, SOUL), (1, 2, SOUL), (-1, -1, SOUL_DEEP), (2, -1, SOUL_DEEP), (-1, 2, SOUL_DEEP),
-                (2, 2, SOUL_DEEP))
+                (2, 2, SOUL_DEEP), (-2, 0, SOUL_DEEP), (3, 1, SOUL_DEEP), (0, -2, SOUL_DEEP), (1, 3, SOUL_DEEP))
         for dx, dy, col in ring:
             b.glow((ex + dx / K, ey + dy / K), col if e > 0.5 else SOUL_DEEP)
-    # A gorget plate under his jaw, between the skull and the hollow.
-    gy = h[1] + 17 + jaw * 3
-    b.plate([(h[0] - 12, gy - 1), (h[0] + 12, gy - 2), (h[0] + 10, gy + 4), (h[0] - 10, gy + 5)], IRON_F, tone=2, bevel=1)
-    # The crown: a gold band and five spikes.
-    band = h[1] - 16
-    for dx, tall in ((-10, 9), (-5, 13), (0, 16), (5, 13), (10, 9)):
+    # The crown: a gold band on the helm and five spikes.
+    band = h[1] - 17
+    for dx, tall in ((-11, 9), (-5.5, 13), (0, 16), (5.5, 13), (11, 9)):
         x = h[0] + dx
         tip = (x, band - tall)
-        b.facet([(x - 2.6, band + 1), tip, (x + 0.1, band + 1)], GOLD, normal=(-1, -0.3), bias=0.15)
-        b.facet([(x + 0.1, band + 1), tip, (x + 2.6, band + 1)], GOLD, normal=(1, 0.2), sep=False, ao=0)
-    b.facet([(h[0] - 13, band - 1.5), (h[0] + 13, band - 1.5), (h[0] + 12, band + 4), (h[0] - 12, band + 4)], GOLD, normal=(0, -0.4), up=0.8)
-    b.tone_line((h[0] - 12, band - 1), (h[0] + 12, band - 1), 5)
-    b.tone_line((h[0] - 12, band + 3.5), (h[0] + 12, band + 3.5), 1)
+        b.facet([(x - 2.8, band + 1), tip, (x + 0.1, band + 1)], GOLD, normal=(-1, -0.3), bias=0.15)
+        b.facet([(x + 0.1, band + 1), tip, (x + 2.8, band + 1)], GOLD, normal=(1, 0.2), sep=False, ao=0)
+    b.plate([(h[0] - 14, band - 1.5), (h[0] + 14, band - 1.5), (h[0] + 13, band + 4.5), (h[0] - 13, band + 4.5)], GOLD, tone=4, bevel=1)
+    for x in (-8, 0, 8):
+        b.tone_px((h[0] + x, band + 1.5), 6)
+        b.tone_px((h[0] + x + 1 / K, band + 1.5 + 1 / K), 1)
 
 
 def _arm(b, J, near, p, part="all"):
     sh, el, hd = (J["sh_n"], J["el_n"], J["hand_n"]) if near else (J["sh_f"], J["el_f"], J["hand_f"])
-    iron = IRON if near else IRON_F
-    mail = MAIL if near else MAIL.far()
+    iron = IRON
+    dark = DARK if near else DARK_F
     out = 1 if near else -1
     if part in ("all", "upper"):
-        b.slab(sh, el, 16.0, 13.0, mail)
-        for f in (0.35, 0.7):
-            q = lerp2(sh, el, f)
-            b.tone_line((q[0] - 5, q[1] + 1), (q[0] + 5, q[1] - 1), 1)
+        b.slab(sh, el, 15.0, 13.0, iron)
+        q = lerp2(sh, el, 0.55)
+        b.tone_line((q[0] - 6, q[1] + 1), (q[0] + 6, q[1] - 1), 1)
     if part == "upper":
         return
-    # The vambrace, flaring to a cuff, and its elbow cop with a spike
-    # pointing back.
-    b.slab(el, hd, 12.0, 16.0, iron)
+    # The vambrace, flaring to a cuff, and its elbow cop with a spike.
+    b.slab(el, hd, 13.0, 17.0, iron)
     ax, ay = el[0] - sh[0], el[1] - sh[1]
     la = max(1e-3, math.hypot(ax, ay))
     bx, by = el[0] - hd[0], el[1] - hd[1]
     lb = max(1e-3, math.hypot(bx, by))
-    spike = (el[0] + (ax / la + bx / lb) * 8, el[1] + (ay / la + by / lb) * 8)
-    b.facet([(el[0] - 3.5, el[1] - 2.5), spike, (el[0] + 3.5, el[1] + 2.5)], iron, normal=(-0.6, -0.8), ao=0)
-    b.chisel(el, [(el[0] - 6, el[1] - 4), (el[0] + 1, el[1] - 7), (el[0] + 7, el[1] - 2), (el[0] + 5, el[1] + 5), (el[0] - 2, el[1] + 6),
-                  (el[0] - 7, el[1] + 2)], iron)
+    _cone(b, el, (el[0] + (ax / la + bx / lb) * 9, el[1] + (ay / la + by / lb) * 9), 5.0, dark)
+    b.plate([(el[0] - 6, el[1] - 4), (el[0] + 1, el[1] - 7), (el[0] + 7, el[1] - 3), (el[0] + 6, el[1] + 5), (el[0] - 2, el[1] + 6),
+             (el[0] - 7, el[1] + 2)], iron, tone=3 if near else 2, bevel=1)
     b.rivet(el)
-    cuff = lerp2(el, hd, 0.7)
-    b.tone_line((cuff[0] - 7, cuff[1] - 1), (cuff[0] + 7, cuff[1] - 3), 4)
-    b.tone_line((cuff[0] - 7, cuff[1]), (cuff[0] + 7, cuff[1] - 2), 1)
-    # The clawed gauntlet: a squared fist.
+    cuff = lerp2(el, hd, 0.72)
+    b.tone_line((cuff[0] - 8, cuff[1] - 1), (cuff[0] + 8, cuff[1] - 3), 5)
+    b.tone_line((cuff[0] - 8, cuff[1]), (cuff[0] + 8, cuff[1] - 2), 1)
+    # The gauntlet: a big squared fist.
     f = hd
-    b.chisel((f[0] - 1, f[1] - 2), [(f[0] - 7, f[1] - 5), (f[0] + 2, f[1] - 8), (f[0] + 8, f[1] - 4), (f[0] + 8, f[1] + 4), (f[0] + 1, f[1] + 7),
-                                    (f[0] - 7, f[1] + 4)], iron, bias=0.05)
+    b.plate([(f[0] - 8, f[1] - 5), (f[0] + 2, f[1] - 9), (f[0] + 9, f[1] - 4), (f[0] + 9, f[1] + 4), (f[0] + 1, f[1] + 8),
+             (f[0] - 8, f[1] + 4)], iron, tone=3 if near else 2, bevel=1)
     for k in range(4):
-        b.tone_px((f[0] - 4 + k * 3, f[1] - 4), 5)
-        b.tone_px((f[0] - 4 + k * 3, f[1] - 3), 1)
+        b.tone_px((f[0] - 5 + k * 3.2, f[1] - 4), 6)
+        b.tone_px((f[0] - 5 + k * 3.2, f[1] - 3), 1)
     if not near and not p["two"]:
         for k in range(3):
-            base = (f[0] - 3 + k * 3.5, f[1] + 5)
-            b.facet([(base[0] - 1.4, base[1]), (base[0] + 0.8 * out, base[1] + 8 + k % 2), (base[0] + 1.4, base[1])], EDGE.far(),
+            base = (f[0] - 4 + k * 3.8, f[1] + 6)
+            b.facet([(base[0] - 1.5, base[1]), (base[0] + 0.8 * out, base[1] + 9 + k % 2), (base[0] + 1.5, base[1])], EDGE.far(),
                     normal=(-1, 0), ao=0)
     if near:
         b.dent((cuff[0] + 2, cuff[1] + 3), 1.8)
         b.streak((cuff[0] - 2, cuff[1] + 3), 6, RUST)
+
+
+def _reach(b, g, d):
+    """The blade's length, shortened where it would leave the frame."""
+    for L in range(int(BLADE_LEN), 40, -1):
+        ok = True
+        for side in (-11, 11):
+            x, y = b.P((g[0] + d[0] * (L + 7) - d[1] * side, g[1] + d[1] * (L + 7) + d[0] * side))
+            if x < 4 or x > SIZE - 4 or y < 4:
+                ok = False
+        if ok:
+            return float(L)
+    return 40.0
 
 
 def _sword(b, J, p):
@@ -495,47 +508,45 @@ def _sword(b, J, p):
     def at(k, s=0.0):
         return (g[0] + d[0] * k + n[0] * s, g[1] + d[1] * k + n[1] * s)
 
-    L = BLADE_LEN
+    L = _reach(b, g, d)
     # A cleaver: broad, wider toward the end, a clipped point; the back
-    # notched, the edge chipped all along. Two faces either side of the
-    # spine, the bevel a third.
-    back = [at(9, 8), at(L * 0.3, 8.4), at(L * 0.34, 6.8), at(L * 0.38, 8.6), at(L * 0.7, 9.6), at(L * 0.74, 8.0),
-            at(L * 0.78, 9.8), at(L * 0.9, 9.6), at(L + 4, 3.0)]
-    edge = [at(L + 7, -4.5), at(L * 0.92, -10.5), at(L * 0.84, -10.0), at(L * 0.8, -8.0), at(L * 0.77, -10.2), at(L * 0.6, -9.6),
-            at(L * 0.55, -7.6), at(L * 0.5, -9.4), at(L * 0.3, -8.8), at(L * 0.26, -6.8), at(L * 0.22, -8.8), at(9, -8)]
-    spine = [at(9, 0), at(L + 5, 0)]
+    # notched, the edge chipped all along.
+    back = [at(10, 8.5), at(L * 0.3, 9), at(L * 0.34, 7.2), at(L * 0.38, 9.2), at(L * 0.7, 10.2), at(L * 0.74, 8.4),
+            at(L * 0.78, 10.4), at(L * 0.9, 10.2), at(L + 4, 3.2)]
+    edge = [at(L + 7, -4.8), at(L * 0.92, -11), at(L * 0.84, -10.5), at(L * 0.8, -8.4), at(L * 0.77, -10.8), at(L * 0.6, -10.2),
+            at(L * 0.55, -8.0), at(L * 0.5, -10), at(L * 0.3, -9.4), at(L * 0.26, -7.2), at(L * 0.22, -9.4), at(10, -8.5)]
+    spine = [at(10, 0), at(L + 5, 0)]
     b.facet(back + edge, BLADE, normal=n, up=0.55)
     b.facet(back + [spine[1], spine[0]], BLADE, normal=(-n[0], -n[1]), up=0.55, sep=False, ao=0)
-    b.facet([at(L * 0.2, -6.2), at(L * 0.9, -7.4), at(L + 5, -4.0)] + edge[1:-1] + [at(L * 0.2, -8.2)], BLADE,
+    b.facet([at(L * 0.2, -6.6), at(L * 0.9, -7.8), at(L + 5, -4.2)] + edge[1:-1] + [at(L * 0.2, -8.6)], BLADE,
             normal=(-n[0], -n[1]), up=0.2, bias=0.45, sep=False, ao=0)
-    b.tone_line(at(10, -6.0), at(L * 0.9, -7.2), 1)
-    # The fuller, its runes burning.
-    b.tone_line(at(12, 1.8), at(L * 0.82, 2.4), 0)
-    b.tone_line(at(12, 3.6), at(L * 0.82, 4.4), 5)
+    b.tone_line(at(11, -6.4), at(L * 0.9, -7.6), 1)
+    # The fuller, its runes burning, a cross of green fire.
+    b.tone_line(at(13, 2.0), at(L * 0.82, 2.6), 0)
+    b.tone_line(at(13, 3.8), at(L * 0.82, 4.6), 5)
     for k in range(6):
-        b.glow(at(17 + k * 9.5, 1.8), SOUL if k % 2 == 0 else SOUL_DEEP)
-    b.glow(at(17 + 2 * 9.5, 1.8), SOUL_HI, spill=8, strength=0.35)
-    q = at(L * 0.62, 1.5)
+        b.glow(at(18 + k * 10, 2.0), SOUL if k % 2 == 0 else SOUL_DEEP)
+    q = at(L * 0.62, 1.6)
     for dx in range(-3, 4):
-        b.glow(at(L * 0.62 + dx / K, 1.5), SOUL_HI if dx == 0 else SOUL)
+        b.glow(at(L * 0.62 + dx / K, 1.6), SOUL_HI if dx == 0 else SOUL)
     for dy in range(-3, 4):
         b.glow((q[0] + n[0] * dy / K, q[1] + n[1] * dy / K), SOUL_HI if dy == 0 else SOUL)
     b.glow(q, SOUL_HI, spill=7, strength=0.4)
     for s in range(3):
-        q = at(L * (0.5 + s * 0.16), -7.5)
-        b.stain(q[0], q[1], 7, 3.6, BLOOD, seed=s * 3 + 1)
+        q = at(L * (0.5 + s * 0.16), -7.8)
+        b.stain(q[0], q[1], 7.5, 3.8, BLOOD, seed=s * 3 + 1)
     b.scratch(at(L * 0.4, 5), at(L * 0.46, 3))
     # A heavy spiked crossguard with a skull at its heart.
-    b.facet([at(5, 14), at(1, 18), at(8.5, 15), at(9.5, -15), at(1, -18), at(5, -14), at(6, 0)], IRON, normal=(-0.6, -0.8), up=0.5)
-    b.tone_line(at(6, 13), at(7.5, -13), 5)
-    _skull(b, *at(7, 0), 0.7, p)
+    b.facet([at(5, 15), at(1, 19), at(8.5, 16), at(9.5, -16), at(1, -19), at(5, -15), at(6, 0)], DARK, normal=(-0.6, -0.8), up=0.5)
+    b.tone_line(at(6, 14), at(7.5, -14), 5)
+    _skull(b, *at(7, 0), 0.75, p)
     # The grip wrapped in leather, a spiked pommel.
-    b.slab(at(-14, 0), at(4, 0), 5.5, 5.5, GRIP)
+    b.slab(at(-15, 0), at(4, 0), 6.0, 6.0, GRIP)
     for k in range(5):
-        b.tone_line(at(-12 + k * 3.4, -2.5), at(-10.5 + k * 3.4, 2.5), 1)
-    b.chisel(at(-16, 0), [at(-12, -3.5), at(-16, -5), at(-20, -3.5), at(-20, 3.5), at(-16, 5), at(-12, 3.5)], IRON)
-    for sp in ((-23, 0), (-17, 7), (-17, -7)):
-        b.facet([at(-16, sp[1] * 0.4 - 1.5), at(sp[0], sp[1]), at(-16, sp[1] * 0.4 + 1.5)], IRON, normal=(-0.6, -0.8), ao=0)
+        b.tone_line(at(-13 + k * 3.5, -2.7), at(-11.5 + k * 3.5, 2.7), 1)
+    b.plate([at(-12, -3.8), at(-16, -5.4), at(-21, -3.8), at(-21, 3.8), at(-16, 5.4), at(-12, 3.8)], DARK, tone=3, bevel=1)
+    for sp in ((-25, 0), (-18, 7.5), (-18, -7.5)):
+        b.facet([at(-17, sp[1] * 0.4 - 1.6), at(sp[0], sp[1]), at(-17, sp[1] * 0.4 + 1.6)], DARK, normal=(-0.6, -0.8), ao=0)
 
 
 def _smear(b, J, p):
@@ -626,12 +637,16 @@ def draw(p):
     if p["fall"]:
         ang = math.atan2(L["d"][1], L["d"][0]) - a
         J["d"] = (math.cos(ang), math.sin(ang))
-    b.shadow(J["hip"][0] + p["fall"] * 24, 44 + p["fall"] * 20, ry=7, alpha=80)
+    b.shadow(J["hip"][0] + p["fall"] * 24, 50 + p["fall"] * 20, ry=7, alpha=80)
     _cape(b, J, p)
     _spears(b, J, p)
     _leg(b, J, False)
-    _arm(b, J, False, p, "upper" if p["two"] else "all")
+    raised = J["hand_f"][1] < J["sh_f"][1] - 6 and not p["two"]
+    if not raised:
+        _arm(b, J, False, p, "upper" if p["two"] else "all")
     _pauldron(b, J, False, p)
+    if raised:
+        _arm(b, J, False, p)
     if p["sword_behind"]:
         _sword(b, J, p)
     _leg(b, J, True)
@@ -664,7 +679,7 @@ def _anims():
     for k in range(8):
         s = math.sin(k / 8 * math.tau)
         bob = -2.4 * abs(s)
-        a["walk"].append(pose(t=k / 8, walk=1.0, by=bob, lean=4.0, cape=0.6 + 0.3 * s, sword=34 + bob,
+        a["walk"].append(pose(t=k / 8, walk=1.0, by=bob, lean=4.0, cape=0.6 + 0.3 * s, sword=40 + bob,
                               grip=(8.0, 36.0 + bob * 0.5), far_hand=(-3 + 5 * s, 38), motes=1.0))
     # The usual blow: hauled up over his shoulder, then chopped down in front.
     a["windup"] = [pose(two=True, lean=2 - k * 0.6, crouch=k * 0.6, grip=lerp2((6, 30), (-12, -16), (k / 5) ** 0.7),
