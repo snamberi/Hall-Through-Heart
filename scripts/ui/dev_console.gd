@@ -19,6 +19,7 @@ const COMMANDS: Array[Array] = [
 	["locate", "locate <place> | locate list", "Find the nearest place of a kind; sets the map waypoint to it."],
 	["summon", "summon <monster> [level] [rank] [count]", "Summon monsters (and animals) next to you. Rank: normal, elite, champion, miniboss, boss."],
 	["boss", "boss <boss id> [level]", "Summon a world boss next to you."],
+	["arena", "arena <boss id> [level]", "Step into a world boss's arena."],
 	["give", "give <item> [count] [rarity 0-5]", "Put items in your bag. Gear is made at your level."],
 	["gold", "gold <amount>", "Add (or with a minus, take) gold."],
 	["xp", "xp <amount>", "Give experience, as if earned."],
@@ -217,7 +218,7 @@ func run(text: String) -> bool:
 		return false
 	var cmd := words[0].to_lower()
 	var args := words.slice(1)
-	if Net.is_guest() and cmd in ["summon", "boss", "kill", "time", "weather"]:
+	if Net.is_guest() and cmd in ["summon", "boss", "arena", "kill", "time", "weather"]:
 		_err("Only the host can do that in a shared game.")
 		return false
 	match cmd:
@@ -226,6 +227,7 @@ func run(text: String) -> bool:
 		"locate": return _locate(args)
 		"summon": return _summon(args)
 		"boss": return _boss(args)
+		"arena": return _arena(args)
 		"give": return _give(args)
 		"gold": return _gold(args)
 		"xp": return _xp(args)
@@ -435,6 +437,19 @@ func _boss(args: PackedStringArray) -> bool:
 	return true
 
 
+func _arena(args: PackedStringArray) -> bool:
+	if args.is_empty() or not BossDB.BOSSES.has(args[0]):
+		_err("Usage: arena <boss id> [level]. Tab lists bosses.")
+		return false
+	var instances: Instances = _main.get_node_or_null("Instances")
+	if instances == null:
+		return false
+	var level := int(args[1]) if args.size() > 1 and args[1].is_valid_int() else _player.leveling.level
+	instances.enter_boss_arena(args[0], clampi(level, 1, Leveling.MAX_LEVEL), Callable())
+	_ok("Into %s's arena." % BossDB.BOSSES[args[0]]["name"])
+	return true
+
+
 func _give(args: PackedStringArray) -> bool:
 	if args.is_empty():
 		_err("Usage: give <item> [count] [rarity 0-5]. Tab lists items.")
@@ -633,7 +648,7 @@ func options_for(command: String, index: int) -> PackedStringArray:
 			out = PackedStringArray(EnemyDB.ENEMIES.keys())
 		["summon", 2]:
 			out = PackedStringArray(RANKS.keys())
-		["boss", 0]:
+		["boss", 0], ["arena", 0]:
 			out = PackedStringArray(BossDB.BOSSES.keys())
 		["give", 0]:
 			out = PackedStringArray(ItemDB.ITEMS.keys())

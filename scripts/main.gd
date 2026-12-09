@@ -374,8 +374,12 @@ func _ready() -> void:
 		var enemy := boss as Enemy
 		if enemy == null:
 			return
+		if enemy.boss_id != "":
+			Enemy.begin_duel(enemy)
 		var title := str(BossDB.BOSSES[enemy.boss_id]["name"]) if BossDB.BOSSES.has(enemy.boss_id) else str(EnemyDB.ENEMIES.get(enemy.enemy_id, {}).get("name", "A great foe"))
-		var words := str(Codex.LORE.get(enemy.enemy_id, "It has waited for you."))
+		var words := str(BossDB.BOSSES[enemy.boss_id].get("epithet", "")) if BossDB.BOSSES.has(enemy.boss_id) else ""
+		if words == "":
+			words = str(Codex.LORE.get(enemy.enemy_id, "It has waited for you."))
 		_cinematic.play_boss_intro(_player, enemy, title, words))
 	Events.boss_defeated.connect(func(boss_id: String) -> void:
 		_cinematic.play_boss_fall(str(BossDB.BOSSES[boss_id]["name"]) if BossDB.BOSSES.has(boss_id) else boss_id.capitalize()))

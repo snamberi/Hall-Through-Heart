@@ -869,57 +869,52 @@ func _build_portal(cell: Vector2i, key: String, level: int, random: RandomNumber
 	placed.append(portal)
 
 
-## A world boss's arena: a paved ring of braziers and banners. The boss
-## waits in the middle, and comes back some days after it is beaten.
-func _build_boss(cell: Vector2i, key: String, level: int, random: RandomNumberGenerator, placed: Array) -> void:
+## A world boss's colosseum: a great drum of stone with a gate in its face
+## (Colosseum). Through the gate is its arena, a closed place of its own
+## (BossArena, Instances.enter_boss_arena), where it is fought alone. It
+## comes back some days after it is beaten.
+func _build_boss(cell: Vector2i, key: String, level: int, _random: RandomNumberGenerator, placed: Array) -> void:
 	var boss_id := BossDB.for_site(_world.generator.tile_type_at(cell), level, hash(key))
 	var data: Dictionary = BossDB.BOSSES[boss_id]
-	_floor(placed, cell, 5, "basalt")
-	for index in 10:
-		var spot := cell + Vector2i(Vector2.from_angle(TAU * index / 10.0) * 6.0)
-		if index % 2 == 0:
-			_decor(placed, Prop.Decor.BRAZIER, spot, 10.0, true)
-		else:
-			_decor(placed, Prop.Decor.STANDING_STONE, spot, 10.0)
-	_decor(placed, Prop.Decor.BANNER, cell + Vector2i(-2, -6), 4.0)
-	_decor(placed, Prop.Decor.BANNER, cell + Vector2i(2, -6), 4.0)
-	for i in 4:
-		_decor(placed, Prop.Decor.BONES, cell + Vector2i(random.randi_range(-4, 4), random.randi_range(-4, 4)))
+	var name := str(data["name"])
+	# The paved way up to the gate, a brazier either side of it.
+	_floor(placed, cell + Vector2i(0, 3), 2, "basalt")
+	var building := Colosseum.create(_at(cell), "", Callable())
+	placed.append(building)
+	placed.append(building.gate)
+	for side: int in [-1, 1]:
+		_decor(placed, Prop.Decor.BRAZIER, cell + Vector2i(side * 3, 2), 10.0, true)
 	var day: int = (get_parent().get_node("DayNight") as DayNight).day
 	var beaten: int = int(boss_days.get(key, -999))
-	var signpost := Prop.create_decor(Prop.Decor.SIGNPOST, _at(cell + Vector2i(0, 7)), 0.0, "%s's arena" % data["name"] if day - beaten >= BossDB.RESPAWN_DAYS else "%s returns in %d days" % [data["name"], BossDB.RESPAWN_DAYS - (day - beaten)])
-	placed.append(signpost)
-	# The arena lies quiet until world bosses (or the Keeper) open (Unlocks).
+	placed.append(Prop.create_decor(Prop.Decor.SIGNPOST, _at(cell + Vector2i(4, 4)), 0.0, "%s's arena" % name))
+	# The gate stays barred until world bosses (or the Keeper) open (Unlocks).
 	var feature := "sword_keeper" if boss_id == "sword_keeper" else "world_bosses"
 	if not Unlocks.is_open(_player, feature):
-		signpost.prompt_text = "%s's arena lies quiet (opens at level %d)" % [data["name"], Unlocks.level_of(feature)]
+		building.gate.prompt_text = "The gate of %s's arena is barred (opens at level %d)" % [name, Unlocks.level_of(feature)]
 		return
 	if day - beaten < BossDB.RESPAWN_DAYS:
-		# Treasure left behind is still waiting.
+		building.gate.prompt_text = "The arena stands empty: %s returns in %d days" % [name, BossDB.RESPAWN_DAYS - (day - beaten)]
+		# Treasure left behind waits before the gate.
 		var left_key := "%s:%d" % [key, beaten]
 		if chests.has(left_key) and not (chests[left_key] as Array).is_empty():
-			placed.append(_chest(cell, left_key, level, 3.0))
+			placed.append(_chest(cell + Vector2i(0, 3), left_key, level, 3.0))
 		return
-	var boss: Enemy = _spawner.enemy_scene.instantiate()
-	boss.boss_id = boss_id
-	boss.position = _at(cell)
-	boss.target = _player
-	boss.configure(level + 3, Enemy.Rank.BOSS, data["monster"])
-	boss.lair_home = _at(cell)
-	boss.wants_minion.connect(func(from: Enemy) -> void:
-		_spawner.spawn_at(from.global_position + Vector2.from_angle(randf() * TAU) * 70.0, from.level, Enemy.Rank.NORMAL, from.enemy_id)
-	)
-	_spawner.add_child(boss)
-	placed.append(boss)
-	boss.died.connect(func(_enemy: Enemy) -> void:
+	building.gate.prompt_text = "Enter %s's arena" % name
+	building.gate.on_interact = func(_p: Player) -> void: _enter_boss_arena(key, boss_id, level, cell)
+
+
+## Through the colosseum's gate: the fight, alone; its treasure in the
+## middle of the sand when the master falls.
+func _enter_boss_arena(key: String, boss_id: String, level: int, cell: Vector2i) -> void:
+	var data: Dictionary = BossDB.BOSSES[boss_id]
+	_instances.enter_boss_arena(boss_id, level + 3, func(arena: BossArena) -> void:
 		var now: int = (get_parent().get_node("DayNight") as DayNight).day
 		boss_days[key] = now
-		var chest_key := "%s:%d" % [key, now]
-		var chest := _chest(cell, chest_key, level, 3.0, BossDB.drops(boss_id, level + 3, _player))
-		add_child(chest)
-		placed.append(chest)
-		LightPillar.spawn(get_parent(), _at(cell), data["color"])
-		Events.announcement.emit("%s HAS FALLEN" % (data["name"] as String).to_upper(), "Its treasure lies in the arena")
+		var chest := _chest(cell, "%s:%d" % [key, now], level, 3.0, BossDB.drops(boss_id, level + 3, _player))
+		chest.position = arena.room.cell_position(Vector2i(0, -2))
+		arena.room.add_prop(chest)
+		LightPillar.spawn(arena.room, chest.position, data["color"])
+		Events.announcement.emit("%s HAS FALLEN" % str(data["name"]).to_upper(), "Its treasure lies on the sand")
 		Events.boss_defeated.emit(boss_id)
 		SaveGame.request_save()
 	)

@@ -682,6 +682,30 @@ func _dress_crypt_room(crypt: Room, rect: Rect2i, random: RandomNumberGenerator)
 		on_wall.call(Prop.Decor.IVY_WALL, rect.get_center().x)
 
 
+# --- boss arenas
+
+## Steps into a world boss's colosseum (BossArena) and wakes its master
+## there: one against one. `on_won` is called with the arena when it falls.
+func enter_boss_arena(boss_id: String, level: int, on_won: Callable) -> BossArena:
+	_choose_origin()
+	var data: Dictionary = BossDB.BOSSES[boss_id]
+	var boss: Enemy = _spawner.enemy_scene.instantiate()
+	boss.boss_id = boss_id
+	boss.target = _player
+	boss.configure(level, Enemy.Rank.BOSS, data["monster"])
+	var arena := BossArena.make(self, boss_id, boss, _player, _world.tile_set())
+	enter(arena.room)
+	boss.wants_minion.connect(func(from: Enemy) -> void:
+		if room:
+			room.enemies.append(_spawner.spawn_at(from.global_position + Vector2.from_angle(randf() * TAU) * 70.0, from.level, Enemy.Rank.NORMAL, from.enemy_id))
+	)
+	_spawner.add_child(boss)
+	room.enemies.append(boss)
+	if on_won.is_valid():
+		arena.won.connect(func() -> void: on_won.call(arena))
+	return arena
+
+
 # --- dwellings
 
 ## Steps into a small furnished interior: a "tent" (canvas walls, a

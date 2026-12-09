@@ -269,6 +269,27 @@ var _look: ShaderMaterial
 
 
 ## Sets what this is. Call before adding the enemy to the scene.
+## The boss being fought, if any: a boss fight is one against one, so the
+## monsters already about keep out of it (those that come after, near the
+## boss, are its own summons) and no new ones are spawned (EnemySpawner).
+static var duel: Enemy = null
+static var _duel_began := 0
+var _born := 0
+
+
+static func begin_duel(boss: Enemy) -> void:
+	duel = boss
+	_duel_began = Time.get_ticks_msec()
+
+
+static func in_duel() -> bool:
+	return duel != null and is_instance_valid(duel) and duel.state != State.DEAD and not duel.health.is_dead()
+
+
+func _kept_out() -> bool:
+	return rank < Rank.MINIBOSS and duel != self and _born < _duel_began and in_duel()
+
+
 func configure(p_level: int, p_rank: Rank = Rank.NORMAL, p_id: String = "husk") -> void:
 	level = maxi(p_level, 1)
 	rank = p_rank
@@ -276,6 +297,7 @@ func configure(p_level: int, p_rank: Rank = Rank.NORMAL, p_id: String = "husk") 
 
 
 func _ready() -> void:
+	_born = Time.get_ticks_msec()
 	add_to_group("enemies")
 	add_to_group("combat_targets")
 	SunShadow.follow(_animator)
@@ -348,6 +370,14 @@ func _ready() -> void:
 	_visual.scale = Vector2(shown, shown)
 	_visual.modulate = _tint
 	_animator.sheet = EnemyDB.sheet(enemy_id)
+	var art := str(BossDB.BOSSES[boss_id].get("art", "")) if boss_id != "" else ""
+	if art != "":
+		# A boss drawn at its own size (tools/bosses), never a monster blown up.
+		_visual.scale = Vector2.ONE
+		body_radius = float(BossDB.BOSSES[boss_id]["radius"])
+		_animator.sheet = load("res://assets/sprites/bosses/%s.png" % art)
+		_animator.boss_rows = BossDB.DRAWN_ROWS.get(boss_id, [])
+		_animator.ground_row = int(BossDB.BOSSES[boss_id]["ground"])
 	_animator.rebuild()
 	_look = Look.dress(self, _animator)
 	# Walkers are stopped by walls; fliers by nothing.
@@ -536,7 +566,7 @@ func _physics_process(delta: float) -> void:
 			velocity = _direction * _speed * 0.4 * _ground_speed
 			_gave_up_left = maxf(_gave_up_left - delta, 0.0)
 			_follow_trail(delta)
-			if has_target and distance < AGGRO_RADIUS * senses * Atmosphere.cover() and (not Difficulty.monsters_passive() or _since_hurt < 30.0) and not target.buffs.has("night_veil") and not _at_peace() \
+			if has_target and distance < AGGRO_RADIUS * senses * Atmosphere.cover() and (not Difficulty.monsters_passive() or _since_hurt < 30.0) and not target.buffs.has("night_veil") and not _at_peace() and not _kept_out() \
 					and (_gave_up_left == 0.0 or _since_hurt < 0.5):
 				state = State.CHASE
 				_chase_time = 0.0
@@ -551,7 +581,12 @@ func _physics_process(delta: float) -> void:
 			elif _state_time_left == 0.0:
 				_pick_wander()
 		State.CHASE:
-			if not has_target or distance > LEASH_RADIUS:
+			if _kept_out():
+				# A boss fight is not to be joined: it backs off.
+				_pick_wander()
+				_direction = -to_target.normalized() if distance > 0.0 else _direction
+				_gave_up_left = 8.0
+			elif not has_target or distance > LEASH_RADIUS:
 				_pick_wander()
 			elif lair_home != Vector2.INF and global_position.distance_to(lair_home) > 520.0:
 				# Too far from the lair: give up the chase and head back, still wounded.
@@ -2175,6 +2210,9 @@ func _add_nameplate(rank_data: Dictionary, size: float) -> void:
 	# The camera zooms in 2x; shrink so the text stays small and sharp.
 	label.scale = Vector2.ONE / 2.0
 	var top := _art_top(EnemyDB.sheet(enemy_id)) * size - (8.0 if _data.get("flying", false) else 2.0)
+	if _animator.ground_row >= 0:
+		# A boss drawn at its own size: over the top of its own picture.
+		top = _art_top(_animator.sheet) + _animator.offset.y - 4.0
 	label.position = Vector2(-label.get_minimum_size().x / 4.0, top - 14.0)
 	label.z_index = 10
 	add_child(label)

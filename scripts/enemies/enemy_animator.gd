@@ -23,6 +23,12 @@ const BACK_ROWS: Array[Dictionary] = [
 
 @export var sheet: Texture2D
 @export var frame_size := 96
+## A boss drawn at its own size (tools/bosses): the rows after the shared
+## six, top to bottom, [name, frames], and the row its feet stand on.
+var boss_rows: Array = []
+var ground_row := -1
+## The boss's brain asked for this (BossBrain.animation()).
+var _asked_serial := -1
 
 @onready var _enemy: Enemy = owner
 
@@ -40,10 +46,20 @@ func rebuild() -> void:
 	if not _cache.has(sheet):
 		var rows: Array[Dictionary] = ROWS.duplicate()
 		frame_size = EnemyDB.frame_size(sheet)
-		if sheet.get_height() >= (BACK_ROWS[1]["row"] + 1) * frame_size:
+		if not boss_rows.is_empty():
+			for index in boss_rows.size():
+				var row_name: String = boss_rows[index][0]
+				# Wind-ups gather slowly; the blows land fast; a charge runs on.
+				var fps := 9.0 if row_name.ends_with("_windup") or row_name == "intro" else 12.0
+				rows.append({"name": row_name, "frames": int(boss_rows[index][1]), "fps": fps, "loop": row_name == "charge", "row": ROWS.size() + index})
+		elif sheet.get_height() >= (BACK_ROWS[1]["row"] + 1) * frame_size:
 			rows.append_array(BACK_ROWS)
 		_cache[sheet] = SheetAnimations.build(sheet, frame_size, rows)
 	sprite_frames = _cache[sheet]
+	frame_size = EnemyDB.frame_size(sheet)
+	# A big boss frame: its feet on the same spot as a monster's.
+	if ground_row >= 0:
+		offset = Vector2(0.0, 24.0 - ground_row + frame_size / 2.0)
 	# Seen from the front only, mirrored to face its way, like everyone.
 	_has_back = false
 	play("idle")
@@ -119,6 +135,16 @@ func _add_motion() -> void:
 
 
 func _choose_animation() -> void:
+	# A boss's own moves, as its brain plays them.
+	if _enemy.brain and _enemy.state != Enemy.State.DEAD:
+		var asked: Array = _enemy.brain.animation()
+		if not asked.is_empty() and sprite_frames.has_animation(asked[0]):
+			if int(asked[2]) != _asked_serial or animation != asked[0]:
+				_asked_serial = int(asked[2])
+				speed_scale = SheetAnimations.seconds(sprite_frames, asked[0]) / maxf(float(asked[1]), 0.05)
+				stop()
+				play(asked[0])
+			return
 	# A blow shows its hurt frames, unless it is mid-attack or falling.
 	if _flinch_left > 0.0 and not _enemy.state in [Enemy.State.WINDUP, Enemy.State.LUNGE, Enemy.State.DEAD, Enemy.State.STAGGER]:
 		_play_for("hurt", 0.22)
