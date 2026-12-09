@@ -1,7 +1,7 @@
 class_name CharacterMenu
 extends GameMenu
 ## The character sheet. Points are planned before they are spent: choose an
-## amount, press + or - beside an attribute, watch the statistics on the
+## amount (1, 5, 10 or any typed in), press + or - beside an attribute, watch the statistics on the
 ## right show what would change, then Apply (or Reset the plan). The
 ## statistics are grouped into combat, defence and utility.
 
@@ -24,6 +24,8 @@ var _respec: Button
 const SANCTUARY_REACH := 14 * 44
 var _amount := 1
 var _amount_buttons: Array[Button] = []
+## Any other amount, typed in.
+var _custom: LineEdit
 var _values: Dictionary[String, Label] = {}
 var _planned: Dictionary[String, Label] = {}
 var _minus: Dictionary[String, Button] = {}
@@ -44,8 +46,9 @@ func _build() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 18)
 	content.add_child(head)
-	_title = UITheme.heading("", 26)
-	head.add_child(_title)
+	# The class and level are the window's title, on its plaque.
+	title = "Character"
+	_title = UITheme.heading("", 22)
 	# Your name, shown over your head (worlds made before names had none).
 	_name_edit = LineEdit.new()
 	_name_edit.placeholder_text = "Your name"
@@ -78,7 +81,7 @@ func _build() -> void:
 	var left_panel := UITheme.inset_panel()
 	columns.add_child(left_panel)
 	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 6)
+	left.add_theme_constant_override("separation", 4)
 	left.custom_minimum_size.x = 450.0
 	left_panel.add_child(left)
 	var top := HBoxContainer.new()
@@ -97,6 +100,26 @@ func _build() -> void:
 		button.custom_minimum_size.y = 30.0
 		top.add_child(button)
 		_amount_buttons.append(button)
+	_custom = LineEdit.new()
+	_custom.placeholder_text = "Custom"
+	_custom.tooltip_text = "Type any amount to add or take away with + and −."
+	_custom.max_length = 4
+	_custom.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_custom.custom_minimum_size = Vector2(74.0, 30.0)
+	_custom.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_custom.text_changed.connect(func(text: String) -> void:
+		var digits := ""
+		for character in text:
+			if character >= "0" and character <= "9":
+				digits += character
+		if digits != text:
+			_custom.text = digits
+			_custom.caret_column = digits.length()
+		if digits != "" and int(digits) > 0:
+			_amount = int(digits)
+			refresh())
+	_custom.text_submitted.connect(func(_text: String) -> void: _custom.release_focus())
+	top.add_child(_custom)
 	for id in Attributes.IDS:
 		left.add_child(_attribute_row(id))
 	var spacer := Control.new()
@@ -121,21 +144,24 @@ func _build() -> void:
 	var right_panel := UITheme.inset_panel()
 	columns.add_child(right_panel)
 	var right := HBoxContainer.new()
-	right.add_theme_constant_override("separation", 22)
+	right.add_theme_constant_override("separation", 32)
 	right_panel.add_child(right)
 	var first := VBoxContainer.new()
-	first.add_theme_constant_override("separation", 3)
+	first.add_theme_constant_override("separation", 7)
+	first.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_child(first)
 	var second := VBoxContainer.new()
-	second.add_theme_constant_override("separation", 3)
+	second.add_theme_constant_override("separation", 7)
+	second.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_child(second)
 	for index in GROUPS.size():
 		var column: VBoxContainer = first if index == 0 else second
 		if index == 2:
 			var gap := Control.new()
-			gap.custom_minimum_size.y = 10.0
+			gap.custom_minimum_size.y = 12.0
 			column.add_child(gap)
-		column.add_child(UITheme.heading(GROUPS[index][0], 17))
+		column.add_child(UITheme.heading(GROUPS[index][0], 18))
+		column.add_child(UITheme.rule())
 		for id: String in GROUPS[index][1]:
 			var entry := _entry(id)
 			if entry.is_empty():
@@ -145,6 +171,7 @@ func _build() -> void:
 			column.add_child(row)
 			var name_label := UITheme.label(entry["name"], 15, Color(0.74, 0.72, 0.66))
 			name_label.custom_minimum_size.x = 152.0
+			name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(name_label)
 			var value := UITheme.strong("", 15)
 			value.custom_minimum_size.x = 64.0
@@ -191,7 +218,7 @@ func _entry(id: String) -> Dictionary:
 func _attribute_row(id: String) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", UITheme.card("card", 8))
-	panel.custom_minimum_size.y = 62.0
+	panel.custom_minimum_size.y = 54.0
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	panel.add_child(row)
@@ -264,6 +291,8 @@ func refresh() -> void:
 	if _planned_total() > attributes.unspent:
 		_plan.clear()
 	_title.text = "%s  ·  Level %d" % [HeroClasses.CLASSES[player.class_id]["name"], leveling.level]
+	if title != _title.text:
+		set_title(_title.text)
 	var spent := 0
 	for id: String in attributes.points:
 		spent += attributes.points[id]
@@ -282,6 +311,9 @@ func refresh() -> void:
 	_points.add_theme_color_override("font_color", UITheme.GOLD if attributes.unspent > 0 else UITheme.DIM)
 	for index in AMOUNTS.size():
 		_amount_buttons[index].set_pressed_no_signal(AMOUNTS[index] == _amount)
+	# A preset picked: the custom box empties, unless it holds that number.
+	if _amount in AMOUNTS and not _custom.has_focus() and _custom.text != str(_amount):
+		_custom.text = ""
 	for id in Attributes.IDS:
 		var planned := int(_plan.get(id, 0))
 		_values[id].text = str(attributes.points[id])

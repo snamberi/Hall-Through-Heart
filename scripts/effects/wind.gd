@@ -61,6 +61,7 @@ float gust_at(vec2 p) {
 // Trees sway by drawn frames stacked down their column of the sheet
 // (tools/sway.py): 0 at rest, 1 leaning right as drawn, 2 at rest with
 // its leaves fluttered, 3 leaning left. 0 frames: the old row lean.
+// -1: held still (a falling tree's drawn frames: no lean, no rustle).
 uniform int sway_frames = 0;
 
 // Which frame a tree at `at` shows now. `flipped`: drawn mirrored, so its
@@ -207,10 +208,7 @@ const LEAFY_SHADER := """
 shader_type canvas_item;
 uniform float reach = 48.0;
 """ + DUSTING + GUSTS + """
-uniform vec4 cuts = vec4(0.235, 0.337, 0.453, 0.6);
-uniform float canopy_line = 0.63;
-// Only green pixels are leaves (bark, fruit and blossom drawn among them stay).
-uniform bool green_only = false;
+uniform vec4 cuts = vec4(0.239, 0.336, 0.448, 0.598);
 uniform vec4 modes = vec4(1.0, 0.0, 3.0, 7.0);
 uniform int season_a = 0;
 uniform int season_b = 1;
@@ -266,10 +264,7 @@ vec4 turned(int mode, int i, vec4 original, float tree, vec2 texel) {
 		if (b > 0.94 && i >= 2) {
 			return vec4(b > 0.975 ? blossom_1.rgb : blossom_0.rgb, original.a);
 		}
-		// Green-leaf art already has its own detailed shading. Spring adds
-		// a gentle tint instead of replacing it with five flat colour bands.
-		vec3 spring = pick(i, spring_0, spring_1, spring_2, spring_3, spring_4);
-		return vec4(mix(original.rgb, spring, green_only ? 0.25 : 1.0), original.a);
+		return vec4(pick(i, spring_0, spring_1, spring_2, spring_3, spring_4), original.a);
 	}
 	if (mode == 2) {
 		return vec4(pick(i, summer_0, summer_1, summer_2, summer_3, summer_4), original.a);
@@ -310,39 +305,29 @@ int mode_for(int season) {
 }
 
 void fragment() {
-	vec2 uv = sway_frames > 0 ? swayed(UV, place, dFdx(UV.x) < 0.0) : UV - vec2(lean_px() * TEXTURE_PIXEL_SIZE.x, 0.0);
+	vec2 uv = sway_frames > 0 ? swayed(UV, place, dFdx(UV.x) < 0.0) : sway_frames < 0 ? UV : UV - vec2(lean_px() * TEXTURE_PIXEL_SIZE.x, 0.0);
 	vec4 picture = texture(TEXTURE, uv);
-	vec4 c = picture * sprite_tint;
 	vec2 texel = floor(UV / TEXTURE_PIXEL_SIZE);
-	// How far down its own frame this pixel is (0 top, 1 foot).
-	float in_frame = fract(UV.y * float(max(sway_frames, 1)));
-	bool leafy = !green_only || (picture.g > picture.r * 1.05 && picture.g >= picture.b * 0.98);
-	// Fruit drawn among the leaves drops with them: none on a bare tree.
-	if (green_only && !leafy && picture.a > 0.5 && picture.r > picture.g * 2.0 && picture.r > picture.b * 1.6 && picture.r > 0.45) {
-		float tree0 = hash12(floor(place / 4.0));
-		if (mode_for(hash12(floor(texel / 2.0) + tree0 * 19.0) < season_blend ? season_b : season_a) == 7) {
-			c = vec4(0.0);
-		}
+	// The sheet marks what each solid pixel is in its alpha (seasons.gd):
+	// leaves 255, fruit and blossom 253, everything else 254.
+	float mark = picture.a * 255.0;
+	bool leaf = mark > 254.5;
+	bool fruit = mark > 252.5 && mark < 253.5;
+	if (mark > 252.5) {
+		picture.a = 1.0;
 	}
-	if (picture.a > 0.5 && in_frame < canopy_line && leafy) {
-		vec3 rgb = picture.rgb;
-		float l = dot(rgb, vec3(0.299, 0.587, 0.114));
-		float hi = max(rgb.r, max(rgb.g, rgb.b));
-		float lo = min(rgb.r, min(rgb.g, rgb.b));
-		float saturation = hi > 0.0 ? (hi - lo) / hi : 0.0;
-		// Berries stay as they are.
-		bool berry = saturation > 0.6 && rgb.r > rgb.g * 2.5 && rgb.r > rgb.b * 2.0 && modes.y == 0.0 && modes.z == 6.0;
-		bool outline = hi < 0.14;
-		if (!berry) {
-			int i = l < cuts.x ? 0 : l < cuts.y ? 1 : l < cuts.z ? 2 : l < cuts.w ? 3 : 4;
-			float tree = hash12(floor(place / 4.0));
-			bool next = hash12(floor(texel / 2.0) + tree * 19.0) < season_blend;
-			int mode = mode_for(next ? season_b : season_a);
-			if (!outline || mode == 7) {
-				vec4 leaf = turned(mode, outline ? 0 : i, picture, tree, texel);
-				c = vec4(leaf.rgb * sprite_tint.rgb, leaf.a * sprite_tint.a);
-			}
-		}
+	vec4 c = picture * sprite_tint;
+	float tree = hash12(floor(place / 4.0));
+	int mode = mode_for(hash12(floor(texel / 2.0) + tree * 19.0) < season_blend ? season_b : season_a);
+	// Fruit and blossom drawn among the leaves drop with them.
+	if (fruit && mode == 7) {
+		c = vec4(0.0);
+	}
+	if (leaf) {
+		float l = dot(picture.rgb, vec3(0.299, 0.587, 0.114));
+		int i = l < cuts.x ? 0 : l < cuts.y ? 1 : l < cuts.z ? 2 : l < cuts.w ? 3 : 4;
+		vec4 turned_leaf = turned(mode, i, picture, tree, texel);
+		c = vec4(turned_leaf.rgb * sprite_tint.rgb, turned_leaf.a * sprite_tint.a);
 	}
 	COLOR = dusted(c, texture(TEXTURE, uv).a, texture(TEXTURE, uv - vec2(0.0, TEXTURE_PIXEL_SIZE.y)).a, texture(TEXTURE, uv - vec2(0.0, TEXTURE_PIXEL_SIZE.y * 2.0)).a, texture(TEXTURE, uv - vec2(0.0, TEXTURE_PIXEL_SIZE.y * 3.0)).a);
 }

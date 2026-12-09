@@ -28,7 +28,7 @@ func _build() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 20)
 	content.add_child(top)
-	top.add_child(UITheme.heading("TALENTS", 28))
+	title = "Talents"
 	_points = UITheme.strong("", 17, UITheme.GOLD)
 	_points.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_points.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -54,7 +54,7 @@ func _build() -> void:
 	var frame := UITheme.inset_panel()
 	columns.add_child(frame)
 	_canvas = Control.new()
-	_canvas.custom_minimum_size = Vector2(820, 520)
+	_canvas.custom_minimum_size = Vector2(820, 490)
 	_canvas.clip_contents = true
 	_canvas.mouse_filter = Control.MOUSE_FILTER_STOP
 	_canvas.draw.connect(_draw_tree)
@@ -68,7 +68,7 @@ func _build() -> void:
 	_details = RichTextLabel.new()
 	_details.bbcode_enabled = true
 	_details.scroll_active = true
-	_details.custom_minimum_size = Vector2(300, 400)
+	_details.custom_minimum_size = Vector2(300, 370)
 	_details.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	UITheme.font_size(_details, 15, "normal_font_size")
 	_details.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -105,8 +105,9 @@ func _fit_tree() -> void:
 		first = false
 	bounds = bounds.grow(40.0)
 	var room := _canvas.size if _canvas.size.x > 10.0 else _canvas.custom_minimum_size
-	_zoom = clampf(minf(room.x / bounds.size.x, (room.y - 40.0) / bounds.size.y), 0.18, 1.6)
-	_offset = -bounds.get_center()
+	_zoom = clampf(minf(room.x / bounds.size.x, room.y / bounds.size.y), 0.18, 1.6)
+	# The view sits 40 px below the canvas middle; lift it back.
+	_offset = -bounds.get_center() - Vector2(0, 40.0) / _zoom
 	refresh()
 
 
@@ -179,8 +180,7 @@ func _on_input(event: InputEvent) -> void:
 
 
 ## One link between two talents, tidily: along the ring when both sit at
-## the same distance from the heart, bowed outward when the jump is long (so
-## it does not cut across the tree), straight otherwise; it stops at each
+## the same distance from the heart, straight otherwise; it stops at each
 ## node's rim rather than running over its picture.
 func _draw_link(a_id: String, b_id: String, color: Color, width: float) -> void:
 	var centre := _to_screen("awakened_heart")
@@ -200,16 +200,6 @@ func _draw_link(a_id: String, b_id: String, color: Color, width: float) -> void:
 		for k in steps + 1:
 			var angle := from + signf(turn) * trim + (turn - signf(turn) * trim * 2.0) * k / steps
 			points.append(centre + Vector2.from_angle(angle) * radius)
-	elif a.distance_to(b) > TalentDB.STEP * 1.6 * _zoom:
-		# A long jump bows outward, away from the heart.
-		var middle := (a + b) / 2.0
-		var out := (middle - centre).normalized() if middle.distance_to(centre) > 1.0 else (b - a).orthogonal().normalized()
-		var bend := middle + out * a.distance_to(b) * 0.22
-		for k in 17:
-			var t := k / 16.0
-			points.append(a.lerp(bend, t).lerp(bend.lerp(b, t), t))
-		points[0] = points[0].move_toward(points[1], rim)
-		points[-1] = points[-1].move_toward(points[-2], rim)
 	else:
 		points.append(a.move_toward(b, rim))
 		points.append(b.move_toward(a, rim))
@@ -220,9 +210,6 @@ func _draw_link(a_id: String, b_id: String, color: Color, width: float) -> void:
 func _draw_tree() -> void:
 	_canvas.draw_rect(Rect2(Vector2.ZERO, _canvas.size), Color("130e0a"))
 	var talents := player.talents
-	# Faint rings for each distance out.
-	for ring in range(1, 10):
-		_canvas.draw_arc(_to_screen("awakened_heart"), ring * TalentDB.STEP * _zoom, 0.0, TAU, 96, Color(1, 1, 1, 0.03), 1.0)
 	# Locked paths first and faint, then those that open now, then the
 	# learned ones in gold on top, so the way taken reads clearly.
 	for pass_index in 3:
@@ -239,6 +226,10 @@ func _draw_tree() -> void:
 			_draw_link(edge[0], edge[1], color, width)
 	for id: String in TalentDB.NODES:
 		_draw_node(id)
+	# The crown has no line to it: a caption says how it opens.
+	var crown := _to_screen(TalentDB.CROWN) + Vector2(-70, RADIUS["milestone"] * _zoom + 22.0)
+	_canvas.draw_string_outline(UITheme.body_bold(), crown, "Any keystone", HORIZONTAL_ALIGNMENT_CENTER, 140, 14, 4, Color.BLACK)
+	_canvas.draw_string(UITheme.body_bold(), crown, "Any keystone", HORIZONTAL_ALIGNMENT_CENTER, 140, 14, UITheme.GOLD if player.talents.reachable(TalentDB.CROWN) else UITheme.DIM)
 	# Branch names, near the top of each branch.
 	for branch: String in TalentDB.BRANCHES:
 		var info: Array = TalentDB.BRANCHES[branch]
@@ -288,7 +279,8 @@ func _draw_node(id: String) -> void:
 		_canvas.draw_texture_rect(UITheme.tick_texture(), Rect2(at + Vector2(radius * 0.4, -radius - 4.0), Vector2(14, 14)), false)
 	if id == _selected:
 		_canvas.draw_arc(at, radius + 10.0 * _zoom + 2.0, 0.0, TAU, 40, Color.WHITE, 2.0)
-	if node["max"] > 1:
+	# Ranks only once near enough to read; pulled back they bury the tree.
+	if node["max"] > 1 and _zoom >= 0.45:
 		var label := "%d/%d" % [rank, node["max"]]
 		var ink := UITheme.body_bold()
 		_canvas.draw_string_outline(ink, at + Vector2(-22, radius + 16.0 * _zoom + 4.0), label, HORIZONTAL_ALIGNMENT_CENTER, 44, 14, 4, Color.BLACK)

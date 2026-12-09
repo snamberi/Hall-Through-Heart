@@ -19,10 +19,8 @@ extends RefCounted
 ##   flurry  several quick swings
 ## "damage" multiplies the player's physical damage per hit.
 
-## Mastery levels between ranks. Each rank adds RANK_DAMAGE to the multiplier.
-const RANK_EVERY := 25
-const RANK_DAMAGE := 0.1
-const MAX_RANK := 10
+## How abilities grow: each has a tier (I-IV, how it works; AbilityTiers)
+## and its own mastery (1-100, how strong and cheap it is; AbilityMastery).
 
 const BASE_ABILITIES := {
 	# --- swords
@@ -720,15 +718,17 @@ static func unlock_level(id: String) -> int:
 	return ABILITIES[id].get("mastery", ABILITIES[id].get("level", 1))
 
 
-## Upgrade rank at a mastery (or character) level: 0 while locked, then 1 up.
-static func rank(id: String, level: int) -> int:
-	var unlock := unlock_level(id)
-	if level < unlock:
-		return 0
-	@warning_ignore("integer_division")
-	return mini(1 + (level - unlock) / RANK_EVERY, MAX_RANK)
+## Tier at a mastery (or character) level climbing to `top`: 0 while
+## locked, then I to IV (see AbilityTiers).
+static func rank(id: String, level: int, top: int = WeaponMastery.MAX_LEVEL) -> int:
+	return AbilityTiers.tier_for(level, unlock_level(id), top)
 
 
-## Damage multiplier of an ability at a rank.
-static func damage(id: String, ability_rank: int) -> float:
-	return ABILITIES[id].get("damage", 0.0) * (1.0 + RANK_DAMAGE * maxi(ability_rank - 1, 0))
+## An ability as it works at a tier and mastery level.
+static func shaped(id: String, tier: int, mastery_level: int = 1) -> Dictionary:
+	return AbilityMastery.empower(AbilityTiers.apply(ABILITIES[id], maxi(tier, 1)), mastery_level)
+
+
+## Damage multiplier of an ability at a tier and mastery level.
+static func damage(id: String, tier: int, mastery_level: int = 1) -> float:
+	return float(shaped(id, tier, mastery_level).get("damage", 0.0))

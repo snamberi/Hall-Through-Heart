@@ -151,9 +151,6 @@ add("Interface", "Small symbols", "Items at 16 px (on the ground, held)", whole(
 for path in sorted(glob.glob("assets/ui/*.png")) + sorted(glob.glob("assets/ui/hub/*.png")):
     group = "Menu hub" if "/hub/" in path else "Interface pieces (in use)"
     add("Interface", group, nice(os.path.basename(path)[:-4]), whole(path), path)
-for path in sorted(glob.glob("assets/ui/themes/*/*.png")):
-    theme = path.split("/")[-2]
-    add("Interface", "Theme: " + theme, nice(os.path.basename(path)[:-4]), whole(path), path)
 for path in sorted(glob.glob("assets/icon/*.png")):
     add("Interface", "App icon", nice(os.path.basename(path)[:-4]), whole(path), path)
 

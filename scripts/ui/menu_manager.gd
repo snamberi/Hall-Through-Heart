@@ -14,7 +14,7 @@ extends CanvasLayer
 ## Main screens go on the wheel (exactly eight, clockwise from the top);
 ## the rest ("side") are listed in the panel to its left.
 const SCREENS: Array[Dictionary] = [
-	{"id": "inventory", "title": "Inventory", "icon": 17, "text": "Bags, gear,\nand crafting by hand"},
+	{"id": "inventory", "title": "Inventory", "icon": 17, "text": "Bags and gear"},
 	{"id": "abilities", "title": "Abilities", "icon": 27, "text": "Choose and rank up\nyour active skills"},
 	{"id": "class", "title": "Class", "icon": 6, "text": "Your calling\nand its path"},
 	{"id": "magic", "title": "Magic", "icon": 33, "text": "Schools of magic\nand their spells"},
@@ -22,6 +22,7 @@ const SCREENS: Array[Dictionary] = [
 	{"id": "professions", "title": "Professions", "icon": 49, "text": "Mining, smithing,\ncooking and the rest"},
 	{"id": "journal", "title": "Quests", "icon": 41, "text": "The quest book:\nevery chapter and goal"},
 	{"id": "map", "title": "Map", "icon": 12, "text": "The land as far\nas you have walked"},
+	{"id": "crafting", "title": "Crafting", "icon": 54, "text": "Make things by hand\nor at a table", "side": true, "group": "Character"},
 	{"id": "progression", "title": "Progression", "icon": 101, "text": "What opens at which level", "side": true, "group": "Character"},
 	{"id": "attributes", "title": "Character", "icon": 38, "text": "Attribute points", "side": true, "group": "Character"},
 	{"id": "talents", "title": "Talents", "icon": 28, "text": "Passive gifts", "side": true, "group": "Character"},
@@ -48,7 +49,7 @@ const SCREEN_FEATURES := {"magic": "magic", "build": "building", "talents": "tal
 	"bounty_board": "bounties", "recruit": "settlers", "projects": "village_projects", "festival": "festivals", "rift": "heart_rift",
 	"teacher": "combat_styles"}
 ## Screens with a key of their own (rebindable): action -> screen id.
-const SHORTCUTS := {"open_inventory": "inventory", "open_quests": "journal", "open_map": "map", "open_system": "pact"}
+const SHORTCUTS := {"open_inventory": "inventory", "open_crafting": "crafting", "open_quests": "journal", "open_map": "map", "open_system": "pact"}
 ## Where a screen's Back button leads, when not to the wheel. "" closes.
 const BACK := {"dialogue": "", "cipher": "", "teacher": "", "villager": "", "furnace": "", "shop": "", "quest_board": "", "bounty_board": "", "waystones": "", "recruit": "", "storage": "", "trophies": "", "projects": "", "rift": "", "festival": "", "trade_board": "shop"}
 
@@ -140,17 +141,13 @@ func setup(player: Player) -> void:
 
 	_back = UITheme.button("<  Menu", _go_back, 118.0)
 	_back.position = Vector2(18.0, 16.0)
-	_back.custom_minimum_size.y = 38.0
+	_back.custom_minimum_size.y = 34.0
 	UITheme.font_size(_back, 17)
 	_root.add_child(_back)
 	# Every screen, and the wheel, can be closed with one press: top right,
 	# big enough for a thumb.
 	_close = UITheme.button("Close  X", close, 118.0)
-	_close.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_close.offset_left = -136.0
-	_close.offset_right = -18.0
-	_close.offset_top = 16.0
-	_close.offset_bottom = 54.0
+	_close.custom_minimum_size.y = 34.0
 	_close.tooltip_text = "Close (Esc)"
 	UITheme.font_size(_close, 17)
 	_root.add_child(_close)
@@ -162,6 +159,7 @@ func setup(player: Player) -> void:
 	_root.add_child(_hint)
 
 	_add("inventory", InventoryMenu.new())
+	_add("crafting", CraftingMenu.new())
 	_add("progression", ProgressionMenu.new())
 	_add("attributes", CharacterMenu.new())
 	_add("mastery", MasteryMenu.new())
@@ -365,6 +363,20 @@ func _process(_delta: float) -> void:
 	# Screens can change size as they fill in; keep them inside the window.
 	if is_open() and _open_id != "wheel":
 		_fit()
+		_place_buttons()
+
+
+## The Back and Close buttons sit on the open window's top edge, just
+## inside its corner vines, so they never cover the frame.
+func _place_buttons() -> void:
+	var menu: GameMenu = _menus[_open_id]
+	var rect := menu.get_global_rect()
+	if rect.size.x < 400.0:
+		return
+	var inset := 92.0 * _holder.scale.x
+	var y := roundf(rect.position.y - _back.size.y / 2.0 - 2.0)
+	_back.position = Vector2(roundf(rect.position.x + inset), y)
+	_close.position = Vector2(roundf(rect.end.x - inset - _close.size.x), y)
 
 
 ## Where the Back button leads from the open screen.
@@ -387,7 +399,9 @@ func _fit() -> void:
 		_fit_wheel()
 		return
 	var menu: GameMenu = _menus[_open_id]
-	var room := _root.size - Vector2(24.0, 70.0)
+	# Clear of the Menu and Close buttons above (the plaque rises over the
+	# window's top edge) and of the ribbon below.
+	var room := _root.size - Vector2(32.0, 84.0)
 	var need := menu.get_combined_minimum_size().max(menu.size)
 	var scale_by := minf(1.0, minf(room.x / maxf(need.x, 1.0), room.y / maxf(need.y, 1.0)))
 	if scale_by >= 0.999:
@@ -398,7 +412,7 @@ func _fit() -> void:
 		# pivot that lands the shrunk menu's middle on the screen's middle
 		# (a little below it, clear of the top bar).
 		var middle := _holder.size / 2.0
-		var want := _root.size / 2.0 + Vector2(0.0, 12.0) - _holder.position
+		var want := _root.size / 2.0 + Vector2(0.0, 28.0) - _holder.position
 		_holder.pivot_offset = (want - middle * scale_by) / (1.0 - scale_by)
 	_holder.scale = Vector2(scale_by, scale_by)
 
@@ -622,8 +636,7 @@ func _wheel_key(event: InputEvent) -> bool:
 		return false
 	var key := event as InputEventKey
 	if key and key.keycode >= KEY_0 and key.keycode <= KEY_9:
-		var order: Array[String] = MenuHub.LEFT + MenuHub.RIGHT
-		_hub._press(order[(key.keycode - KEY_1 + 10) % 10])
+		_hub._press(MenuHub.MAIN[(key.keycode - KEY_1 + 10) % 10])
 		return true
 	return false
 

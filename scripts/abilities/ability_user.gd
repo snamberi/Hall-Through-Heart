@@ -12,8 +12,17 @@ extends Node
 
 signal changed
 
+signal mastery_up(id: String, level: int)
+
 ## ability id -> seconds left
 var cooldowns: Dictionary[String, float] = {}
+## ability id -> [mastery level, experience into it] (AbilityMastery)
+var mastery: Dictionary = {}
+## The ability being cast now, and the casts waiting to be counted.
+var _casting := ""
+var _casts: Dictionary = {}
+## Whether the ability being cast is Perfected (its gilded look).
+var _gilded := false
 ## Each ability's own look (see AbilityFX), and the style of the one being used.
 const FX := preload("res://scripts/effects/ability_fx.gd")
 var _style := "arcane"
@@ -195,27 +204,29 @@ func clear_slot(slot: int) -> void:
 		SaveGame.request_save()
 
 
+## An ability's tier (I-IV, see AbilityTiers), 0 while it is not open.
 func rank(id: String) -> int:
+	return tier(id)
+
+
+func tier(id: String) -> int:
 	if not AbilityDB.ABILITIES.has(id):
 		return 0
 	var ability: Dictionary = AbilityDB.ABILITIES[id]
 	if ability.has("school"):
 		if ability["school"] != _player.magic_school:
 			return 0
-		return AbilityDB.rank(id, _player.leveling.level)
+		return AbilityDB.rank(id, _player.leveling.level, Leveling.MAX_LEVEL)
 	if ability.has("class"):
 		if _player.second_class != "" and ability["class"] == _player.second_class and id in HeroClasses.second_abilities(_player.second_class):
-			# Lent by the second class, growing with your class level.
-			@warning_ignore("integer_division")
-			return mini(1 + _player.class_level / 8, AbilityDB.MAX_RANK)
+			# Lent by the second class, at your class tier.
+			return HeroClasses.class_tier(_player.class_level)
 		var opens := HeroClasses.ability_level(_player.class_id, id)
 		if ability["class"] != _player.class_id or opens <= 0 or _player.class_level < opens:
 			return 0
-		# A rank more every four class levels past where it opened.
-		@warning_ignore("integer_division")
-		return mini(1 + (_player.class_level - opens) / 4, AbilityDB.MAX_RANK)
+		return HeroClasses.class_tier(_player.class_level)
 	if ability.get("universal", false):
-		return AbilityDB.rank(id, _player.leveling.level)
+		return AbilityDB.rank(id, _player.leveling.level, Leveling.MAX_LEVEL)
 	if ability.has("style"):
 		if _player.styles == null or not ability["style"] in _player.styles.learned:
 			return 0
@@ -224,16 +235,137 @@ func rank(id: String) -> int:
 
 
 func stamina_cost(id: String) -> float:
-	return AbilityDB.ABILITIES[id].get("stamina", 0.0) * _player.stats.get_stat("stamina_cost_multiplier") * _player.stats.get_stat("ability_stamina_cost")
+	return AbilityDB.ABILITIES[id].get("stamina", 0.0) * _player.stats.get_stat("stamina_cost_multiplier") * _player.stats.get_stat("ability_stamina_cost") \
+		* (1.0 - AbilityMastery.cost_cut(mastery_level(id)))
 
 
-## How long an ability rests after use, after cooldown bonuses (Ego).
+## How long an ability rests after use, after its mastery and cooldown
+## bonuses (Ego).
 func cooldown_of(id: String) -> float:
-	return float(AbilityDB.ABILITIES[id]["cooldown"]) * _player.stats.get_stat("cooldown_multiplier")
+	return float(AbilityDB.ABILITIES[id]["cooldown"]) * _player.stats.get_stat("cooldown_multiplier") * (1.0 - AbilityMastery.cooldown_cut(mastery_level(id)))
 
 
 func mana_cost(id: String) -> float:
-	return AbilityDB.ABILITIES[id].get("mana", 0.0)
+	return AbilityDB.ABILITIES[id].get("mana", 0.0) * (1.0 - AbilityMastery.cost_cut(mastery_level(id)))
+
+
+## The ability as it works for you now: its tier's mechanics and its
+## mastery's power.
+func shaped(id: String) -> Dictionary:
+	return AbilityDB.shaped(id, tier(id), mastery_level(id))
+
+
+# --------------------------------------------------------------- mastery
+
+func mastery_level(id: String) -> int:
+	return int(mastery.get(id, [1, 0.0])[0])
+
+
+func mastery_xp(id: String) -> float:
+	return float(mastery.get(id, [1, 0.0])[1])
+
+
+## Adds mastery experience to an ability, levelling it as far as it goes.
+func gain_mastery(id: String, amount: float) -> void:
+	if amount <= 0.0 or not AbilityDB.ABILITIES.has(id):
+		return
+	var level := mastery_level(id)
+	if level >= AbilityMastery.MAX_LEVEL:
+		return
+	var xp := mastery_xp(id) + amount
+	var before := AbilityMastery.rank_name(level)
+	while level < AbilityMastery.MAX_LEVEL and xp >= AbilityMastery.xp_to_next(level):
+		xp -= AbilityMastery.xp_to_next(level)
+		level += 1
+	if level >= AbilityMastery.MAX_LEVEL:
+		xp = 0.0
+	var risen := level > mastery_level(id)
+	mastery[id] = [level, xp]
+	if risen:
+		mastery_up.emit(id, level)
+		var name := str(AbilityDB.ABILITIES[id]["name"])
+		var now := AbilityMastery.rank_name(level)
+		if now != before:
+			Events.announcement.emit("%s: %s" % [name.to_upper(), now.to_upper()], "Mastery %d. %s" % [level, mastery_text(id)])
+		elif is_instance_valid(_player) and _player.is_inside_tree():
+			DamageNumber.spawn_text(_player.get_parent(), _player.global_position + Vector2(0, -70), "%s mastery %d" % [name, level], UITheme.GOLD, 13)
+
+
+## How the next tier of an ability is reached, or "" at Tier IV.
+func next_tier_words(id: String) -> String:
+	var now := tier(id)
+	if now >= AbilityTiers.MAX_TIER or now == 0:
+		return ""
+	var ability: Dictionary = AbilityDB.ABILITIES[id]
+	if ability.has("class"):
+		return "class level %d" % HeroClasses.CLASS_TIERS[now]
+	var unlock := AbilityDB.unlock_level(id)
+	if ability.has("school") or ability.get("universal", false):
+		return "level %d" % AbilityTiers.level_for(now + 1, unlock, Leveling.MAX_LEVEL)
+	var weapon := "unarmed" if ability.has("style") else str(ability.get("weapon_item", ability.get("weapon", "")))
+	return "%s mastery %d" % [WeaponMastery.display_name(weapon), AbilityTiers.level_for(now + 1, unlock, WeaponMastery.MAX_LEVEL)]
+
+
+## What an ability's mastery gives now, in a line.
+func mastery_text(id: String) -> String:
+	var level := mastery_level(id)
+	return "+%d%% power, -%d%% cooldown, -%d%% cost" % [roundi(AbilityMastery.power(level) * 100.0), roundi(AbilityMastery.cooldown_cut(level) * 100.0),
+		roundi(AbilityMastery.cost_cut(level) * 100.0)]
+
+
+## A blow from an ability struck a foe (Player.hit_enemy). Projectiles carry
+## the id of the ability that fired them, since they land after the cast.
+func note_hit(enemy: Enemy, killed: bool, projectile: Dictionary = {}) -> void:
+	# A shot counts for the ability that fired it; a blow for the one being cast.
+	var from_id := str(projectile.get("ability_id", "")) if not projectile.is_empty() else _casting
+	var record: Dictionary = _casts.get(from_id, {})
+	if record.is_empty() or enemy == null or enemy.practice_dummy:
+		return
+	if not enemy in record["hit"]:
+		(record["hit"] as Array).append(enemy)
+		record["strongest"] = maxi(int(record["strongest"]), int(enemy.rank))
+		record["top_level"] = maxi(int(record["top_level"]), int(enemy.level))
+	if killed:
+		record["kills"] = int(record["kills"]) + 1
+
+
+func _begin_cast(id: String, ability: Dictionary) -> void:
+	if _casts.has(id):
+		# The last cast of it is still waiting on its shots: count it now.
+		_award(id, _casts[id])
+	_casting = id
+	var near := false
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := node as Enemy
+		if enemy and not enemy.practice_dummy and not enemy.health.is_dead() and enemy.global_position.distance_to(_player.global_position) < AbilityMastery.NEAR:
+			near = true
+			break
+	_casts[id] = {"hit": [], "kills": 0, "strongest": 0, "top_level": 0, "near": near, "cooldown": float(ability["cooldown"]),
+		"practice": _practice_cast, "damaging": float(ability.get("damage", 0.0)) > 0.0}
+
+
+## Once a cast is over (and its shots have had time to land), its mastery.
+func _settle_cast(id: String) -> void:
+	if _casting == id:
+		_casting = ""
+	var record: Dictionary = _casts.get(id, {})
+	if record.is_empty():
+		return
+	await get_tree().create_timer(1.2, false).timeout
+	if _casts.get(id) != record:
+		# Cast again meanwhile, which already counted this one.
+		return
+	_award(id, record)
+
+
+func _award(id: String, record: Dictionary) -> void:
+	_casts.erase(id)
+	if record["practice"]:
+		return
+	var hits: int = (record["hit"] as Array).size()
+	var effective: bool = record["near"] and not record["damaging"]
+	var below := _player.leveling.level - int(record["top_level"]) if hits > 0 else 0
+	gain_mastery(id, AbilityMastery.cast_xp(record["cooldown"], hits, record["kills"], record["strongest"], below, effective))
 
 
 ## Why an ability cannot be used right now, or "" if it can.
@@ -287,7 +419,7 @@ func cost_warning(index: int, id: String) -> Color:
 
 
 func save_data() -> Dictionary:
-	return {"loadout": loadout.duplicate(), "class_loadout": class_loadout.duplicate(), "active_set": active_set}
+	return {"loadout": loadout.duplicate(), "class_loadout": class_loadout.duplicate(), "active_set": active_set, "mastery": mastery.duplicate(true)}
 
 
 func load_data(data: Dictionary) -> void:
@@ -309,6 +441,13 @@ func load_data(data: Dictionary) -> void:
 			if AbilityDB.is_class_ability(id):
 				class_loadout[index] = id
 	active_set = clampi(int(data.get("active_set", 0)), 0, AbilityDB.SETS - 1)
+	mastery.clear()
+	var saved_mastery: Variant = data.get("mastery", {})
+	if saved_mastery is Dictionary:
+		for id: Variant in saved_mastery:
+			var entry: Variant = saved_mastery[id]
+			if AbilityDB.ABILITIES.has(str(id)) and entry is Array and (entry as Array).size() >= 2:
+				mastery[str(id)] = [clampi(int(entry[0]), 1, AbilityMastery.MAX_LEVEL), maxf(float(entry[1]), 0.0)]
 
 
 ## New abilities go into the first free slots by themselves.
@@ -344,7 +483,7 @@ func use(id: String, slot: int = -1) -> bool:
 			_cost_warning_reason = reason
 			_cost_warning_left = COST_WARNING_SECONDS
 		return false
-	var ability: Dictionary = AbilityDB.ABILITIES[id]
+	var ability := shaped(id)
 	var mana_price := mana_cost(id)
 	_windup_spell = id if mana_price > 0.0 and ability["shape"] in WINDUP_SHAPES else ""
 	_windup_mana = mana_price
@@ -354,6 +493,7 @@ func use(id: String, slot: int = -1) -> bool:
 	_player.mana.spend(mana_price)
 	cooldowns[id] = cooldown_of(id)
 	changed.emit()
+	_begin_cast(id, ability)
 	if _windup_spell == "":
 		_record_use(ability)
 	_run(id, ability)
@@ -395,14 +535,17 @@ func _release_after(seconds: float) -> bool:
 	if not wait_finished or _windup_interrupted:
 		return false
 	if id != "":
-		_record_use(AbilityDB.ABILITIES[id])
+		_record_use(shaped(id))
 	return true
 
 
 func _run(id: String, ability: Dictionary) -> void:
 	_style = FX.style_for(id, ability)
 	var direction := _player.aim_direction()
-	var damage := AbilityDB.damage(id, rank(id))
+	var damage := float(ability.get("damage", 0.0))
+	_gilded = AbilityMastery.perfected(mastery_level(id))
+	if _gilded:
+		_perfected_flourish(ability)
 	if ability.get("magic", false):
 		damage *= _player.stats.get_stat("magic_power")
 	var weapon := _player.equipment.weapon_profile()
@@ -436,7 +579,9 @@ func _run(id: String, ability: Dictionary) -> void:
 			await _summon(ability)
 	if ability.has("crit"):
 		_player.stats.set_modifiers("ability_crit", {})
+	_gilded = false
 	_player.end_ability()
+	_settle_cast(id)
 
 
 func _arc(ability: Dictionary, direction: Vector2, damage: float, weapon: Dictionary) -> void:
@@ -450,6 +595,19 @@ func _arc(ability: Dictionary, direction: Vector2, damage: float, weapon: Dictio
 	if _player.strike_arc(direction, reach, ability["arc"], damage, ability["knockback"], hit, ability.get("weapon", "") == "spears") > 0:
 		_player.shake_camera(5.0)
 	_apply_status(ability, hit, damage)
+	if ability.has("wave"):
+		# Tier IV: a cutting wave flies on ahead of the swing.
+		Projectile.fire(_player, direction, {"sprite": 0, "speed": 700.0, "radius": 22.0, "range": reach * 3.0, "pierce": true,
+			"knockback": 200.0, "color": _color(ability), "ability_id": _casting}, damage * float(ability["wave"]))
+	if ability.has("echo"):
+		# Tier III: the swing comes round again, fainter.
+		if not await _wait(0.16):
+			return
+		_player.play_attack_animation(0.2)
+		_player.show_slash(direction.rotated(0.2), reach, ability["arc"], 0.24, Color(_color(ability), 0.7))
+		var again: Array = []
+		_player.strike_arc(direction, reach, ability["arc"], damage * float(ability["echo"]), float(ability["knockback"]) * 0.5, again)
+		_apply_status(ability, again, damage * float(ability["echo"]))
 	await _wait(0.2)
 
 
@@ -460,8 +618,12 @@ func _flurry(ability: Dictionary, direction: Vector2, damage: float, weapon: Dic
 		_player.play_attack_animation(0.1)
 		# Fan the swings a little so the flurry reads as separate strikes.
 		var swing := direction.rotated(deg_to_rad(randf_range(-18.0, 18.0)))
-		_player.show_slash(swing, reach, ability["arc"] * 0.6, 0.12)
-		_player.strike_arc(direction, reach, ability["arc"], damage, ability["knockback"])
+		var last: bool = i == int(ability["hits"]) - 1
+		var power := damage * (float(ability.get("finisher", 1.0)) if last else 1.0)
+		_player.show_slash(swing, reach, ability["arc"] * (0.9 if last and ability.has("finisher") else 0.6), 0.12, _color(ability) if _gilded else Color.TRANSPARENT)
+		var hit: Array = []
+		_player.strike_arc(direction, reach, ability["arc"], power, float(ability["knockback"]) * (2.0 if last and ability.has("finisher") else 1.0), hit)
+		_apply_status(ability, hit, power)
 		if not await _wait(0.085):
 			return
 
@@ -477,10 +639,17 @@ func _spin(ability: Dictionary, damage: float) -> void:
 		else:
 			RingBurst.spawn(_player.get_parent(), _player.global_position + Vector2(0, -14), _color(ability), ability["radius"])
 		var hit: Array = []
-		_player.strike_circle(_player.global_position, ability["radius"], damage, ability["knockback"], hit)
+		# Tier III: the first turn drags foes in instead of throwing them out.
+		var push: float = -absf(float(ability["knockback"])) if i == 0 and ability.get("pull", false) else float(ability["knockback"])
+		_player.strike_circle(_player.global_position, ability["radius"], damage, push, hit)
 		_apply_status(ability, hit, damage)
 		if not await _wait(0.2):
 			return
+	if ability.has("finale"):
+		# Tier IV: it ends in a burst.
+		var wide: Dictionary = ability.duplicate()
+		wide["radius"] = float(ability["radius"]) * 1.3
+		_blast(_player.global_position, wide, damage * float(ability["finale"]))
 	await _wait(0.08)
 
 
@@ -489,7 +658,9 @@ func _slam(ability: Dictionary, direction: Vector2, damage: float) -> void:
 	_player.play_attack_animation(0.55, true)
 	if not await _release_after(0.3):
 		return
-	_blast(_player.global_position + direction * ability["distance"], ability, damage)
+	var center: Vector2 = _player.global_position + direction * ability["distance"]
+	_blast(center, ability, damage)
+	await _aftershock(center, ability, damage)
 	await _wait(0.25)
 
 
@@ -508,6 +679,12 @@ func _dash(ability: Dictionary, direction: Vector2, damage: float) -> void:
 		elapsed += 0.03
 	_player.end_ability_motion()
 	_apply_status(ability, hit, damage)
+	if ability.has("end_blast"):
+		var small: Dictionary = ability.duplicate()
+		small["radius"] = maxf(float(ability["radius"]) * 2.0, 70.0)
+		_blast(_player.global_position, small, damage * float(ability["end_blast"]))
+	if ability.has("refund") and not hit.is_empty() and cooldowns.has(_casting):
+		cooldowns[_casting] *= 1.0 - float(ability["refund"])
 	await _wait(0.06)
 
 
@@ -524,6 +701,9 @@ func _leap(ability: Dictionary, direction: Vector2, damage: float) -> void:
 		elapsed += 0.03
 	_player.end_ability_motion()
 	_blast(_player.global_position, ability, damage)
+	if ability.has("landing_guard"):
+		_player.buffs.add("landing_guard", "Guarded Landing", float(ability["landing_guard"]), {"damage_taken": {"percent": -0.4}})
+	await _aftershock(_player.global_position, ability, damage)
 	await _wait(0.22)
 
 
@@ -539,6 +719,9 @@ func _shot(ability: Dictionary, direction: Vector2, damage: float) -> void:
 		config["status"] = ability["status"]
 	if ability.has("color") and not config.has("color"):
 		config["color"] = ability["color"]
+	if _gilded:
+		config["color"] = _color(ability)
+	config["ability_id"] = _casting
 	for i in count:
 		var offset := 0.0 if count == 1 else lerpf(-0.5, 0.5, i / float(count - 1)) * deg_to_rad(ability["spread"])
 		Projectile.fire(_player, direction.rotated(offset), config, damage)
@@ -558,8 +741,15 @@ func _blink(ability: Dictionary, damage: float) -> void:
 			landing = from
 	FX.play(_player.get_parent(), from, _style, "aura", _color(ability), 36.0)
 	_spawn_trail()
+	if ability.has("origin_blast"):
+		var left: Dictionary = ability.duplicate()
+		left["radius"] = maxf(float(ability.get("radius", 0.0)), 70.0)
+		left["knockback"] = maxf(float(ability.get("knockback", 0.0)), 250.0)
+		_blast(from, left, maxf(damage, 0.6) * float(ability["origin_blast"]))
 	_player.global_position = landing
-	_player.grant_invulnerability(0.3)
+	_player.grant_invulnerability(float(ability.get("guard", 0.3)))
+	if ability.has("haste"):
+		_player.buffs.add("blink_haste", "Quickened", float(ability["haste"]), {"move_speed": {"percent": 0.3}})
 	FX.play(_player.get_parent(), landing, _style, "burst", _color(ability), 50.0)
 	if float(ability.get("radius", 0.0)) > 0.0 and float(ability.get("damage", 0.0)) > 0.0:
 		# Landing hard enough to hurt cracks the ground.
@@ -619,6 +809,15 @@ func _chain(ability: Dictionary, direction: Vector2, damage: float) -> void:
 	for enemy: Enemy in struck:
 		_player.hit_enemy(enemy, damage, Vector2.ZERO)
 		HitSpark.spawn(_player.get_parent(), enemy.global_position + Vector2(0, -14), _color(ability))
+	_apply_status(ability, struck, damage)
+	if ability.has("last_blast") and not struck.is_empty():
+		var last: Enemy = struck[-1]
+		if is_instance_valid(last):
+			var burst: Dictionary = ability.duplicate()
+			burst["radius"] = 80.0
+			burst["knockback"] = 250.0
+			burst.erase("status")
+			_blast(last.global_position, burst, damage * float(ability["last_blast"]))
 	await _wait(0.2)
 
 
@@ -661,7 +860,33 @@ func _draw_lightning(points: PackedVector2Array, color: Color) -> void:
 
 
 func _color(ability: Dictionary) -> Color:
-	return ability.get("color", _player.weapon_color())
+	var colour: Color = ability.get("color", _player.weapon_color())
+	return colour.lerp(PERFECTED_GOLD, 0.35) if _gilded else colour
+
+
+## A Perfected ability's look: gold threaded through its colours, and a
+## crown of gold motes as it begins.
+const PERFECTED_GOLD := Color(1.0, 0.86, 0.42)
+
+
+func _perfected_flourish(ability: Dictionary) -> void:
+	var at := _player.global_position
+	RingBurst.spawn(_player.get_parent(), at + Vector2(0, -14), PERFECTED_GOLD, 46.0)
+	for i in 5:
+		var angle := TAU * i / 5.0 + randf() * 0.4
+		HitSpark.spawn(_player.get_parent(), at + Vector2(0, -30) + Vector2.from_angle(angle) * 16.0, PERFECTED_GOLD.lerp(_color(ability), 0.3))
+
+
+## Tier III of a slam or a leap: a second, weaker blast on the same spot.
+func _aftershock(center: Vector2, ability: Dictionary, damage: float) -> void:
+	if not ability.has("echo"):
+		return
+	if not await _wait(0.3):
+		return
+	var faint: Dictionary = ability.duplicate()
+	faint["knockback"] = float(ability["knockback"]) * 0.5
+	faint.erase("stun")
+	_blast(center, faint, damage * float(ability["echo"]))
 
 
 ## A ground blast: ring, shake, and damage around a point.

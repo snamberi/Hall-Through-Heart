@@ -18,6 +18,7 @@ var _typed := {"name": "", "tag": "", "motto": ""}
 
 
 func _build() -> void:
+	title = "Clans"
 	custom_minimum_size = Vector2(1000.0, 600.0)
 	_body = VBoxContainer.new()
 	_body.add_theme_constant_override("separation", 12)
@@ -58,7 +59,6 @@ func _outside(clans: Clans) -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 14)
 	_body.add_child(head)
-	head.add_child(UITheme.heading("CLANS", 26))
 	var where := "on this server" if Net.online() else "in this world"
 	var count := UITheme.label("%d clan%s %s" % [clans.clans.size(), "" if clans.clans.size() == 1 else "s", where], 15, UITheme.DIM)
 	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -72,7 +72,7 @@ func _outside(clans: Clans) -> void:
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 8)
 	list_panel.add_child(list)
-	list.add_child(UITheme.strong("Power rankings", 18, UITheme.HEADING))
+	list.add_child(UITheme.ribbon_header("Power rankings"))
 	var scroll := _scroll(list, 400.0)
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 6)
@@ -94,7 +94,7 @@ func _outside(clans: Clans) -> void:
 	form.add_theme_constant_override("separation", 6)
 	form.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	form_scroll.add_child(form)
-	form.add_child(UITheme.strong("Found a clan", 18, UITheme.HEADING))
+	form.add_child(UITheme.ribbon_header("Found a clan"))
 	form.add_child(UITheme.paragraph("You lead it: you spend its upgrade points, design its banner and can cast members out. Costs %d gold." % Clans.FOUND_COST, 540.0, 14))
 	form.add_child(UITheme.label("Name", 13, UITheme.DIM))
 	_name_edit = _field("The Ember Oath", 24, "name")

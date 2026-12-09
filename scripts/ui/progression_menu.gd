@@ -30,8 +30,8 @@ func _build() -> void:
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.add_theme_constant_override("separation", 2)
 	top.add_child(left)
+	title = "Progression"
 	_title = UITheme.heading("", 26)
-	left.add_child(_title)
 	_sub = UITheme.label("", 15, UITheme.DIM)
 	left.add_child(_sub)
 	var right := VBoxContainer.new()
@@ -66,7 +66,7 @@ func _build() -> void:
 func refresh() -> void:
 	var level := player.leveling.level
 	var room := available_size()
-	_scroll.custom_minimum_size = Vector2(minf(room.x - 40.0, 980.0), maxf(room.y - 200.0, 260.0))
+	_scroll.custom_minimum_size = Vector2(minf(room.x - 40.0, 980.0), maxf(room.y - 216.0, 260.0))
 	var act := Unlocks.act_of(level)
 	_title.text = "Progression"
 	_sub.text = "Level %d  ·  %s  ·  %s" % [level, act["name"], act["text"]]

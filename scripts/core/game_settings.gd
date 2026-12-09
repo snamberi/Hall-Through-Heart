@@ -24,7 +24,6 @@ const DEFAULTS := {
 	"settings_tab": "Audio",
 	"last_slot": "",
 	"ui_scale": 1.0,
-	"ui_style": UITheme.DEFAULT_STYLE,
 	"text_scale": 1.0,
 	"hud_layout": "compact",
 	"show_worn": false,
@@ -35,7 +34,6 @@ const DEFAULTS := {
 	"reduce_flashes": false,
 	"sprint_mode": "toggle",
 	"controls_version": 0,
-	"style_version": 0,
 	"graphics_preset": "high",
 	"world_detail": 2,
 	"particles": 1.0,
@@ -95,7 +93,7 @@ const REBINDABLE: Array[Array] = [
 	["hotbar_6", "Hotbar 6"], ["hotbar_7", "Hotbar 7"], ["hotbar_8", "Hotbar 8"], ["hotbar_9", "Hotbar 9"], ["hotbar_10", "Hotbar 10"],
 	["toggle_menu", "Menu wheel"], ["build_mode", "Build mode"], ["mount", "Mount / dismount"], ["recall_home", "Recall home"],
 	["relic_ability", "Relic power"], ["toggle_flight", "Fly / land (once flight is won)"],
-	["open_inventory", "Open inventory"], ["open_quests", "Open quest book"], ["open_map", "Open map"],
+	["open_inventory", "Open inventory"], ["open_crafting", "Open crafting"], ["open_quests", "Open quest book"], ["open_map", "Open map"],
 	["loadout_next", "Wear next saved set"],
 	["photo_mode", "Photo mode (hide the interface)"], ["mark_junk", "Mark hovered item as junk"], ["lock_item", "Lock hovered item"],
 	["release_aura", "Release your aura (scares weaker monsters)"], ["open_system", "Open the System window"], ["shadow_swap", "Swap places with a shadow"], ["raise_shadow", "Raise a fallen foe as a shadow"],
@@ -106,7 +104,7 @@ const REBINDABLE: Array[Array] = [
 ]
 ## Actions the game adds itself when it starts (not in the project file):
 ## action -> default physical key (KEY_NONE for pad-only actions).
-const EXTRA_ACTIONS := {"toggle_flight": KEY_T, "open_inventory": KEY_I, "open_quests": KEY_J, "open_map": KEY_N, "hotbar_prev": KEY_NONE, "hotbar_next": KEY_NONE, "loadout_next": KEY_L, "photo_mode": KEY_F10, "mark_junk": KEY_DELETE, "lock_item": KEY_K, "release_aura": KEY_U, "open_system": KEY_P, "shadow_swap": KEY_Y, "raise_shadow": KEY_E, "open_chat": KEY_ENTER, "auto_run": KEY_O, "craft_again": KEY_PERIOD, "hotbar_back": KEY_COMMA, "dev_console": KEY_SLASH}
+const EXTRA_ACTIONS := {"toggle_flight": KEY_T, "open_inventory": KEY_I, "open_crafting": KEY_NONE, "open_quests": KEY_J, "open_map": KEY_N, "hotbar_prev": KEY_NONE, "hotbar_next": KEY_NONE, "loadout_next": KEY_L, "photo_mode": KEY_F10, "mark_junk": KEY_DELETE, "lock_item": KEY_K, "release_aura": KEY_U, "open_system": KEY_P, "shadow_swap": KEY_Y, "raise_shadow": KEY_E, "open_chat": KEY_ENTER, "auto_run": KEY_O, "craft_again": KEY_PERIOD, "hotbar_back": KEY_COMMA, "dev_console": KEY_SLASH}
 ## Gamepad layout, kept alongside whatever keys are bound: action ->
 ## [JOY_BUTTON_*] or ["axis", JOY_AXIS_*, direction].
 const PAD := {
@@ -147,8 +145,6 @@ var settings_tab := "Audio"
 var last_slot := ""
 ## Size of everything on screen that is not the world itself.
 var ui_scale := 1.0
-## The interface style (UITheme.STYLES).
-var ui_style := UITheme.DEFAULT_STYLE
 ## Size of text alone, on top of the interface size (0.9 to 1.25).
 var text_scale := 1.0
 ## Where the ability slots sit: "compact" (a dock by the hotbar) or
@@ -168,9 +164,6 @@ var reduce_flashes := false
 ## The sprint key: "toggle" (press to switch) or "hold" (sprint while held).
 var sprint_mode := "toggle"
 var controls_version := 0
-## Bumped when the default interface style changes, to move saves onto it once.
-const STYLE_VERSION := 1
-var style_version := 0
 var graphics_preset := "high"
 ## 0 Minimal, 1 Medium, 2 High, 3 Maximum: small things on the ground.
 var world_detail := 2
@@ -279,10 +272,6 @@ func _ready() -> void:
 			if saved is Dictionary:
 				bindings = saved
 	ui_scale = clampf(ui_scale, 0.7, 1.3)
-	if not UITheme.STYLES.has(ui_style) or style_version < STYLE_VERSION:
-		# A new default look: everyone moves onto it once (Settings can change it back).
-		ui_style = UITheme.DEFAULT_STYLE
-		style_version = STYLE_VERSION
 	text_scale = clampf(text_scale, 0.9, 1.25)
 	shake_strength = clampf(shake_strength, 0.0, 1.5)
 	damage_number_size = clampf(damage_number_size, 0.7, 1.6)
@@ -539,23 +528,14 @@ func _events_to_data(events: Array) -> Array:
 	return result
 
 
-## Puts a new interface style in use and rebuilds the screen showing (the
-## game is saved first, so nothing is lost).
-func restyle(id: String) -> void:
-	if id == UITheme.style:
-		return
-	set_value("ui_style", id)
-	if not is_inside_tree():
-		return
-	if SaveGame.slot_id != "" and get_tree().get_first_node_in_group("player") != null:
-		SaveGame.save_now()
-	get_tree().reload_current_scene.call_deferred()
+## Whether the game's own pointer has been put in use.
+var _cursor_set := false
 
 
 func _apply() -> void:
-	if UITheme.style != ui_style or not UITheme.styled:
-		UITheme.use_style(ui_style)
-		# The pointer in the style's metal (not on phones, which have none).
+	if not _cursor_set:
+		_cursor_set = true
+		# The pointer in the frame's gold (not on phones, which have none).
 		if DisplayServer.get_name() != "headless" and not OS.has_feature("mobile"):
 			var cursor := UITheme.art("cursor")
 			# The platform keeps its cursor after the renderer is shut down.

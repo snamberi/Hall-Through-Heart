@@ -17,9 +17,7 @@ var _message: Label
 
 
 func _build() -> void:
-	var title := UITheme.heading("ECHOES", 30)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	content.add_child(title)
+	title = "Echoes"
 	_summary = UITheme.label("", 15, UITheme.DIM)
 	_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(_summary)

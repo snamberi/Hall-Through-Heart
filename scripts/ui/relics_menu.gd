@@ -43,9 +43,7 @@ var _confirm_discard := false
 
 func _build() -> void:
 	content.add_theme_constant_override("separation", 8)
-	var title := UITheme.heading("RELIC BAG", 28)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	content.add_child(title)
+	title = "Relic Bag"
 	_summary = UITheme.strong("", 16)
 	_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_summary.tooltip_text = "Relics are won from bosses, and now and then from Ancients. They have no level: a rarer relic gives stronger boons."
@@ -65,7 +63,7 @@ func _build() -> void:
 	var worn_box := VBoxContainer.new()
 	worn_box.add_theme_constant_override("separation", 8)
 	worn_panel.add_child(worn_box)
-	worn_box.add_child(UITheme.heading("Worn relics", 18))
+	worn_box.add_child(UITheme.ribbon_header("Worn relics"))
 	for index in 3:
 		var card := Button.new()
 		card.custom_minimum_size = Vector2(280, 92)
@@ -90,7 +88,7 @@ func _build() -> void:
 	var bag_box := VBoxContainer.new()
 	bag_box.add_theme_constant_override("separation", 8)
 	bag_panel.add_child(bag_box)
-	bag_box.add_child(UITheme.heading("Relic collection", 18))
+	bag_box.add_child(UITheme.ribbon_header("Relic collection"))
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", 4)
 	bag_box.add_child(tools)

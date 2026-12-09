@@ -50,7 +50,6 @@ var _was_ready: Array[bool] = [false, false, false, false]
 var _ready_flash: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _press_flash: Array[float] = []
 ## Pixel-art frames (see tools/generate_ui.py).
-var _plate_style: StyleBox = UITheme._frame("panel", 20, 0)
 var _group_style: StyleBox = UITheme._frame("inset", 6, 0)
 ## The plate the dock and the hotbar sit on, in the style's material.
 var _light_plate: StyleBox = UITheme.hud_plate()
@@ -235,7 +234,11 @@ func _ability_text(id: String) -> String:
 		costs.append("%d stamina" % roundi(_player.abilities.stamina_cost(id)))
 	if _player.abilities.mana_cost(id) > 0.0:
 		costs.append("%d mana" % roundi(_player.abilities.mana_cost(id)))
-	parts.append("Costs %s. Cooldown %ss." % [" and ".join(costs) if not costs.is_empty() else "nothing", str(ability.get("cooldown", 0.0))])
+	parts.append("Costs %s. Cooldown %.1fs." % [" and ".join(costs) if not costs.is_empty() else "nothing", _player.abilities.cooldown_of(id)])
+	var tier := _player.abilities.tier(id)
+	if tier > 0:
+		var level := _player.abilities.mastery_level(id)
+		parts.append("Tier %s  ·  %s %d" % [AbilityTiers.NAMES[tier], AbilityMastery.rank_name(level), level])
 	match _player.abilities.blocked_reason(id):
 		"locked":
 			parts.append("Locked: needs %s." % ("%s mastery %d" % [WeaponMastery.NAMES.get(ability.get("weapon", ""), "weapon"), ability["mastery"]] if ability.has("mastery") else ("class level %d" % HeroClasses.ability_level(_player.class_id, id) if ability.has("class") else "level %d" % ability.get("level", 1))))
@@ -302,16 +305,19 @@ func _draw() -> void:
 	if show_items:
 		# The hotbar: one light plate, the groups told apart by a quiet
 		# label and a thin divider, so the weapon in hand is what stands out.
-		draw_style_box(_light_plate, Rect2(Vector2(-4, -4), size + Vector2(8, 8)))
+		var plate := Rect2(Vector2(-12, -10), size + Vector2(24, 20))
+		draw_style_box(_light_plate, plate)
+		_studs(plate, true)
 		for index in _groups.size():
 			var rect: Rect2 = _groups[index][1]
-			draw_string(_font, rect.position + Vector2(5, 13), _groups[index][0], HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 8.0, 13, Color("9a927c"))
+			draw_string(_font, rect.position + Vector2(5, 13), _groups[index][0], HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 8.0, 13, UITheme.HEADING)
 			if index > 0:
 				var x := rect.position.x - (GROUP - 8.0) / 2.0
 				draw_line(Vector2(x, rect.position.y + 4.0), Vector2(x, rect.end.y - 2.0), Color(UITheme.METAL, 0.45), 1.0)
 	else:
-		# The classic column keeps its riveted bronze plate.
-		draw_style_box(_plate_style, Rect2(Vector2(-8, -8), size + Vector2(16, 16)))
+		# The classic column sits in the window frame, studs at its corners.
+		var plate := Rect2(Vector2(-12, -12), size + Vector2(24, 24))
+		draw_style_box(_light_plate, plate)
 		for group: Array in _groups:
 			var rect: Rect2 = group[1]
 			draw_style_box(_group_style, rect)
@@ -389,8 +395,17 @@ func _draw() -> void:
 
 
 ## The dock: which set the keys use and how to switch, then the four slots.
+## A small crest over a plate's top edge (the frame's own corners carry
+## the jewels).
+func _studs(plate: Rect2, crest: bool) -> void:
+	if crest:
+		var top := UITheme.art("crest")
+		draw_texture(top, Vector2(plate.get_center().x - top.get_width() / 2.0, plate.position.y - top.get_height() + 6.0).round())
+
+
 func _draw_dock() -> void:
-	draw_style_box(_light_plate, Rect2(Vector2(-4, -4), size + Vector2(8, 8)))
+	var plate := Rect2(Vector2(-12, -10), size + Vector2(24, 20))
+	draw_style_box(_light_plate, plate)
 	var abilities := _player.abilities
 	var loadout_name := _set_name(abilities)
 	draw_string(UITheme.body_bold(), Vector2(10, 19), loadout_name, HORIZONTAL_ALIGNMENT_LEFT, size.x - 96.0, 14, UITheme.ON_WORLD_HEADING)
@@ -508,7 +523,16 @@ func _draw_ability(rect: Rect2, index: int, hovered: bool) -> void:
 			border = Color(0.3, 0.28, 0.26)
 	if hovered:
 		draw_rect(rect, Color(1, 1, 1, 0.08))
+	var tier := _player.abilities.tier(id)
+	if AbilityMastery.perfected(_player.abilities.mastery_level(id)) and reason != "locked":
+		# Perfected: a gold frame that glints.
+		border = AbilityUser.PERFECTED_GOLD.lerp(Color.WHITE, 0.25 * (0.5 + 0.5 * sin(t * 3.0)))
 	draw_rect(rect, border, false, 2.0)
+	if tier >= 2:
+		# Its tier in a corner, from II up.
+		var mark := AbilityTiers.NAMES[tier]
+		draw_string_outline(_font, Vector2(rect.position.x + 3.0, rect.position.y + 13.0), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, Color.BLACK)
+		draw_string(_font, Vector2(rect.position.x + 3.0, rect.position.y + 13.0), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.95, 0.85, 0.55))
 	var warning := _player.abilities.cost_warning(index, id)
 	if warning.a > 0.0:
 		draw_rect(rect.grow(2.0), warning, false, 3.0)

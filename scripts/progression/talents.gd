@@ -46,7 +46,7 @@ func blocked_reason(id: String) -> String:
 	if rank(id) >= node["max"]:
 		return "Fully learned."
 	if id != "awakened_heart" and not TalentDB.neighbours(id).any(func(other: String) -> bool: return has(other)):
-		return "Learn a talent next to it first."
+		return "Learn any keystone first." if id == TalentDB.CROWN else "Learn a talent next to it first."
 	if spent_points() < node.get("milestone", 0):
 		return "Needs %d points spent in the tree (you have %d)." % [node["milestone"], spent_points()]
 	if _leveling.talent_points <= 0:

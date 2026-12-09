@@ -7,7 +7,7 @@ extends GameMenu
 ## of its own, then its own four moves, its kind's passive, the combo and
 ## the title in order, with what is not in the game yet tagged as such.
 
-const ROW := Vector2(440.0, 54.0)
+const ROW := Vector2(356.0, 54.0)
 const DETAIL_WIDTH := 640.0
 
 var _selected := ""
@@ -29,9 +29,7 @@ var _source: Label
 
 
 func _build() -> void:
-	var title := UITheme.heading("WEAPON MASTERY", 30)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	content.add_child(title)
+	title = "Weapon Mastery"
 	var note := UITheme.label("Each weapon has its own mastery, grown by fighting with it, apart from your character level.", 15, UITheme.DIM)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(note)
@@ -134,7 +132,7 @@ func _build() -> void:
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 12)
 	box.add_child(foot)
-	var hint := UITheme.label("Abilities gain a rank every %d mastery levels." % AbilityDB.RANK_EVERY, 14, UITheme.DIM)
+	var hint := UITheme.label("Moves rise a tier (I-IV) as this mastery grows; each move's own mastery (1-100) grows as you use it well.", 14, UITheme.DIM)
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(hint)
@@ -297,8 +295,8 @@ func milestones(id: String) -> Array[Dictionary]:
 		var rank := AbilityDB.rank(ability_id, level)
 		var cost := "%d stamina" % roundi(ability.get("stamina", 0.0)) if ability.has("stamina") else "%d mana" % roundi(ability.get("mana", 0.0)) if ability.has("mana") else "no cost"
 		var text := "%s  %ss cooldown, %s." % [ability.get("text", ""), str(ability.get("cooldown", 0)), cost]
-		if rank > 0 and ability.get("damage", 0.0) > 0.0:
-			text += "  Rank %d (x%.1f damage)." % [rank, AbilityDB.damage(ability_id, rank)]
+		if rank > 0:
+			text += "  Tier %s, %s %d." % [AbilityTiers.NAMES[rank], AbilityMastery.rank_name(player.abilities.mastery_level(ability_id)), player.abilities.mastery_level(ability_id)]
 		steps.append({"level": int(ability.get("mastery", 1)), "title": "Move: %s" % ability["name"], "text": text, "icon": AbilityDB.icon(ability_id), "real": true})
 	var kind := WeaponMastery.kind_of(id)
 	var passive: Array = WeaponMastery.PASSIVES.get(kind, [])

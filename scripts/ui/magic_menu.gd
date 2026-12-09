@@ -29,9 +29,7 @@ var _map: Button
 
 
 func _build() -> void:
-	var title := UITheme.heading("MAGIC", 30)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	content.add_child(title)
+	title = "Magic"
 	_status = UITheme.label("", 15, UITheme.TEXT)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD

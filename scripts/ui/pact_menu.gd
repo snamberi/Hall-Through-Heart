@@ -17,10 +17,7 @@ var _message: Label
 
 
 func _build() -> void:
-	var title := UITheme.heading("THE PACT", 30)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_color_override("font_color", ICE)
-	content.add_child(title)
+	title = "The Pact"
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("separation", 6)

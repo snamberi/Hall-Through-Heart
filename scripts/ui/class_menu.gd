@@ -38,16 +38,16 @@ var _pending := ""
 
 
 func _build() -> void:
+	# The title is on the window's plaque; this label only carries it.
+	title = "Class"
 	_title = UITheme.heading("", 28)
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	content.add_child(_title)
 	_note = UITheme.label("", 15, UITheme.DIM)
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(_note)
 	_choose_box = GridContainer.new()
-	_choose_box.columns = 3
-	_choose_box.add_theme_constant_override("h_separation", 12)
-	_choose_box.add_theme_constant_override("v_separation", 10)
+	_choose_box.columns = 4
+	_choose_box.add_theme_constant_override("h_separation", 14)
+	_choose_box.add_theme_constant_override("v_separation", 14)
 	content.add_child(_choose_box)
 	for id in HeroClasses.CHOICES:
 		_choose_box.add_child(_card(id))
@@ -113,18 +113,24 @@ func _build() -> void:
 		var panel := UITheme.inset_panel()
 		_tree_box.add_child(panel)
 		var box := VBoxContainer.new()
-		box.add_theme_constant_override("separation", 2)
+		box.add_theme_constant_override("separation", 6)
 		panel.add_child(box)
-		var head := UITheme.heading(column[1], 19)
-		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var head := UITheme.ribbon_header(column[1], 236.0)
+		head.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		box.add_child(head)
 		var sub := UITheme.label(column[2], 14, UITheme.DIM)
 		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sub.autowrap_mode = TextServer.AUTOWRAP_WORD
+		sub.custom_minimum_size.x = 276.0
 		box.add_child(sub)
 		var canvas := Control.new()
-		canvas.custom_minimum_size = Vector2(276.0, 520.0 if column[0] == "abilities" else 420.0)
+		canvas.custom_minimum_size = Vector2(276.0, 392.0 if column[0] == "abilities" else 380.0)
 		canvas.draw.connect(_draw_links.bind(canvas, column[0]))
 		box.add_child(canvas)
+		# Room for the lowest node's name under the canvas.
+		var foot := Control.new()
+		foot.custom_minimum_size.y = 14.0
+		box.add_child(foot)
 		_trees[column[0]] = canvas
 
 	# --- right: the chosen node
@@ -186,7 +192,9 @@ func refresh() -> void:
 	var level := player.leveling.level
 	_choose_box.visible = not chosen
 	_tree_box.visible = chosen
-	_title.text = "CLASS PROGRESSION" if chosen else "CHOOSE YOUR CLASS"
+	_title.text = "Class Progression" if chosen else "Choose Your Class"
+	if title != _title.text:
+		set_title(_title.text)
 	if not chosen:
 		if level < HeroClasses.CHOICE_LEVEL:
 			_note.text = "Reach level %d to choose a class. You are level %d." % [HeroClasses.CHOICE_LEVEL, level]
@@ -338,7 +346,8 @@ func _pick(id: String, ability: bool, entry: Array) -> void:
 		_detail_icon.texture = AbilityDB.icon(id)
 		head.append("[font_size=20][color=#%s]%s[/color][/font_size]" % [UITheme.HEADING.to_html(false), data["name"]])
 		head.append("[color=#%s]Class ability  -  opens at class level %d[/color]" % [UITheme.DIM.to_html(false), entry[1]])
-		head.append(("[color=#%s]Open  ·  rank %d[/color]" % [UITheme.GOLD.to_html(false), player.abilities.rank(id)]) if rank > 0 else "[color=#%s]Not yet open[/color]" % UITheme.DIM.to_html(false))
+		head.append(("[color=#%s]Open  ·  Tier %s  ·  %s %d[/color]" % [UITheme.GOLD.to_html(false), AbilityTiers.NAMES[player.abilities.rank(id)],
+			AbilityMastery.rank_name(player.abilities.mastery_level(id)), player.abilities.mastery_level(id)]) if rank > 0 else "[color=#%s]Not yet open[/color]" % UITheme.DIM.to_html(false))
 		ranks.append(data["text"])
 		ranks.append("")
 		var costs: PackedStringArray = []
@@ -348,7 +357,7 @@ func _pick(id: String, ability: bool, entry: Array) -> void:
 			costs.append("%d mana" % roundi(data["mana"]))
 		ranks.append("[color=#%s]Cooldown %ss   Costs %s[/color]" % [UITheme.INFO.to_html(false), str(data["cooldown"]), " and ".join(costs) if not costs.is_empty() else "nothing"])
 		ranks.append("")
-		ranks.append("[color=#%s]It goes on the Class set (Tab switches sets): place it on the Abilities screen. It grows a rank every four class levels.[/color]" % UITheme.DIM.to_html(false))
+		ranks.append("[color=#%s]It goes on the Class set (Tab switches sets): place it on the Abilities screen. Its tier rises with your class tier (class levels %s); its mastery grows as you use it well in combat.[/color]" % [UITheme.DIM.to_html(false), ", ".join(PackedStringArray(HeroClasses.CLASS_TIERS.map(func(l: int) -> String: return str(l))))])
 	else:
 		_detail_icon.texture = ItemDB.icon(entry[4])
 		head.append("[font_size=20][color=#%s]%s[/color][/font_size]" % [UITheme.HEADING.to_html(false), entry[1]])
@@ -383,33 +392,32 @@ func _card(id: String) -> Control:
 	var card := PanelContainer.new()
 	card.name = id
 	card.add_theme_stylebox_override("panel", UITheme.card("card", 10))
-	card.custom_minimum_size = Vector2(340.0, 0.0)
+	card.custom_minimum_size = Vector2(268.0, 0.0)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 5)
+	box.add_theme_constant_override("separation", 8)
 	card.add_child(box)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
 	head.add_child(UITheme.icon(data["icon"], 26.0))
 	head.add_child(UITheme.heading(data["name"], 20))
 	box.add_child(head)
-	var text := UITheme.label(data["text"], 14, UITheme.DIM)
+	var text := UITheme.label(data["text"], 15, UITheme.TEXT)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD
-	text.custom_minimum_size = Vector2(300.0, 36.0)
+	text.custom_minimum_size = Vector2(244.0, 0.0)
 	box.add_child(text)
-	var bonuses := UITheme.label(",  ".join(HeroClasses.describe_bonuses(id)), 14, UITheme.GOOD)
+	# The strengths.
+	var bonuses := UITheme.label("  ·  ".join(HeroClasses.describe_bonuses(id)), 14, UITheme.GOOD)
 	bonuses.autowrap_mode = TextServer.AUTOWRAP_WORD
-	bonuses.custom_minimum_size = Vector2(300.0, 58.0)
+	bonuses.custom_minimum_size = Vector2(244.0, 0.0)
+	bonuses.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(bonuses)
+	# Its abilities are named when the card is pointed at.
 	var names: PackedStringArray = []
 	for entry: Array in HeroClasses.TREES[id]["abilities"]:
 		names.append(AbilityDB.ABILITIES[entry[0]]["name"])
-	var abilities := UITheme.label("Abilities: " + ", ".join(names), 14, UITheme.INFO)
-	abilities.autowrap_mode = TextServer.AUTOWRAP_WORD
-	abilities.custom_minimum_size = Vector2(300.0, 36.0)
-	box.add_child(abilities)
-	var button := UITheme.button("Choose %s" % data["name"], _ask.bind(id), 200.0)
+	card.tooltip_text = "Abilities: " + ", ".join(names)
+	var button := UITheme.button("Choose %s" % data["name"], _ask.bind(id), 244.0)
 	button.name = "Choose"
-	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	box.add_child(button)
 	return card
 

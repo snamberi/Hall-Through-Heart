@@ -735,6 +735,9 @@ func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2, projectile: 
 	var weight: float = WEAPON_WEIGHT.get(type, 1.0)
 	var away := global_position.direction_to(enemy.global_position)
 	var killed := enemy.health.is_dead()
+	if abilities:
+		# Ability mastery counts the foes an ability struck and killed.
+		abilities.note_hit(enemy, killed, projectile)
 	var big_foe := enemy.rank >= Enemy.Rank.MINIBOSS
 	if critical:
 		FeelFX.crit(enemy.global_position)

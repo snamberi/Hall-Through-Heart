@@ -18,7 +18,7 @@ const GROUPS := [
 	["World", ["interact", "build_mode", "recall_home"]],
 	["Interface", ["photo_mode", "mark_junk", "lock_item"]],
 	["Hotbar", ["hotbar_1", "hotbar_2", "hotbar_3", "hotbar_4", "hotbar_5", "hotbar_6", "hotbar_7", "hotbar_8", "hotbar_9", "hotbar_10"]],
-	["Menus", ["toggle_menu", "open_inventory", "open_quests", "open_map", "open_system", "open_chat"]],
+	["Menus", ["toggle_menu", "open_inventory", "open_crafting", "open_quests", "open_map", "open_system", "open_chat"]],
 ]
 ## Pairs that share a key on purpose (one works in a menu, one in the world).
 const SHARED_OK := [["attack", "interact"]]
@@ -36,14 +36,17 @@ var _current := "Audio"
 ## (a lambda connected straight to GameSettings outlived the title screen
 ## and crashed the game on the next change).
 var _listeners: Array[Callable] = []
+## Off inside a game window, whose plaque already says Settings.
+var show_heading := true
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_theme_constant_override("separation", 12)
-	var title := UITheme.heading("SETTINGS", 30)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(title)
+	if show_heading:
+		var title := UITheme.heading("SETTINGS", 30)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		add_child(title)
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("separation", 8)
@@ -88,7 +91,6 @@ func _ready() -> void:
 		_combat_numbers(page)
 	)
 	_pages["Interface"] = _scroll_page(holder, func(page: VBoxContainer) -> void:
-		_style_choice(page)
 		_choice(page, "hud_layout", "Ability slots", [["compact", "By the hotbar"], ["classic", "Column on the left"]])
 		_choice(page, "tracker_mode", "Quest tracker", [["full", "Full"], ["compact", "Compact"], ["off", "Off"]])
 		_check(page, "show_worn", "Show worn armour on the hotbar")
@@ -327,43 +329,6 @@ func _check(page: Control, setting: String, title: String) -> CheckBox:
 	return box
 
 
-## A row of buttons for a setting with a few named values.
-## The interface style: six looks, each with a swatch of its frame; picking
-## one rebuilds the screen in it.
-func _style_choice(page: Control) -> void:
-	page.add_child(UITheme.label("Interface style", 17))
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
-	page.add_child(grid)
-	for id: String in UITheme.STYLES:
-		var button := Button.new()
-		button.toggle_mode = true
-		button.text = "  " + str(UITheme.STYLES[id]["name"])
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		# Three to a row, sharing the frame's width (fixed widths ran
-		# through the frame's edge).
-		button.custom_minimum_size = Vector2(160.0, 48.0)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.clip_text = true
-		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		UITheme.font_size(button, 15)
-		var swatch := load("res://assets/ui/themes/%s/panel.png" % id) as Texture2D
-		if swatch:
-			var atlas := AtlasTexture.new()
-			atlas.atlas = swatch
-			atlas.region = Rect2(0, 0, 40, 40)
-			button.icon = atlas
-			button.add_theme_constant_override("icon_max_width", 32)
-		button.set_pressed_no_signal(GameSettings.ui_style == id)
-		button.pressed.connect(func() -> void: GameSettings.restyle(id))
-		UITheme.sounds(button)
-		grid.add_child(button)
-	page.add_child(UITheme.label("Changing style saves the game and redraws the screen.", 14, UITheme.DIM))
-
-
 func _combat_numbers(page: Control) -> void:
 	_choice(page, "combat_text", "Combat numbers", [
 		["all", "All"],
@@ -372,6 +337,7 @@ func _combat_numbers(page: Control) -> void:
 	])
 
 
+## A row of buttons for a setting with a few named values.
 func _choice(page: Control, setting: String, title: String, options: Array, width: float = 150.0) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)

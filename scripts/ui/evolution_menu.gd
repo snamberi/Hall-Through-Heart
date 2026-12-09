@@ -25,9 +25,7 @@ var _evolve: Button
 
 
 func _build() -> void:
-	var head := UITheme.heading("EVOLUTION", 30)
-	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	content.add_child(head)
+	title = "Evolution"
 	_note = UITheme.label("", 15, UITheme.DIM)
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(_note)

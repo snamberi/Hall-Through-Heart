@@ -35,9 +35,7 @@ func _ready() -> void:
 	box.add_theme_constant_override("separation", 10)
 	box.custom_minimum_size.x = 720.0
 	add_child(box)
-	var title := UITheme.heading("MULTIPLAYER", 30)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
+	UITheme.dress(self, "Multiplayer")
 	var line := UITheme.label("On the same Wi-Fi or network cable, or by address. One hosts a world; the others join with a character of their own.", 15, UITheme.DIM)
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

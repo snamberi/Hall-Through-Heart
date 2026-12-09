@@ -43,7 +43,7 @@ var _list: VBoxContainer
 var _crumb: Label
 var _quest_search: LineEdit
 var _view_buttons: Dictionary = {}
-var _tabs: HFlowContainer
+var _tabs: VBoxContainer
 var _tab_buttons: Dictionary = {}
 var _map_tools: Array[Control] = []
 ## "map" shows the chapters as trees; "list" shows everything open now.
@@ -63,61 +63,106 @@ var _map_button: Button
 
 
 func _build() -> void:
+	title = "Quest Book"
 	content.add_theme_constant_override("separation", 8)
-	# One bar along the top: the title, the two views, the chapter to look
-	# at (a drop-down, not a column of filters) and the search.
+	# Along the top: the three ways to read the book, and the search.
 	var top_bar := HBoxContainer.new()
-	top_bar.add_theme_constant_override("separation", 10)
+	top_bar.add_theme_constant_override("separation", 8)
 	content.add_child(top_bar)
-	var title := UITheme.heading("QUEST BOOK", 21)
-	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top_bar.add_child(title)
-	for view: Array in [["pages", "Chapters"], ["list", "Open now"], ["map", "Tree"]]:
-		var view_button := UITheme.button(view[1], func() -> void: _set_view(view[0]), 94.0)
-		view_button.toggle_mode = true
-		view_button.custom_minimum_size = Vector2(94, 32)
+	for view: Array in [["pages", "Chapters", 41], ["list", "Open now", 40], ["map", "Tree", 28]]:
+		var view_button := UITheme.tab(view[1], func() -> void: _set_view(view[0]), 136.0)
+		view_button.custom_minimum_size.y = 36.0
+		view_button.icon = ItemDB.icon(view[2])
+		view_button.expand_icon = false
+		view_button.add_theme_constant_override("icon_max_width", 22)
 		top_bar.add_child(view_button)
 		_view_buttons[view[0]] = view_button
+	# The chapter picker stays for anything that reads it, unseen: the
+	# chapters are the column on the left.
 	_chapter_pick = OptionButton.new()
-	_chapter_pick.custom_minimum_size = Vector2(250, 32)
-	UITheme.font_size(_chapter_pick, 14)
+	_chapter_pick.visible = false
 	for chapter in QuestBookDB.CHAPTERS:
 		_chapter_pick.add_icon_item(QuestBookDB.icon_texture(chapter["icon"]), chapter["name"])
-	_chapter_pick.item_selected.connect(func(index: int) -> void:
-		_open_page(QuestBookDB.CHAPTERS[index]["id"])
-	)
 	top_bar.add_child(_chapter_pick)
-	_quest_search = UITheme.search_box("Search quests...", 220.0, func() -> void:
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_bar.add_child(gap)
+	_quest_search = UITheme.search_box("Search quests...", 300.0, func() -> void:
 		_view = "list" if _quest_search.text.strip_edges() != "" else "pages"
 		refresh()
 	)
 	top_bar.add_child(_quest_search)
-	# One tab for each part of the book, in its own colour.
-	_tabs = HFlowContainer.new()
-	_tabs.add_theme_constant_override("h_separation", 4)
-	_tabs.add_theme_constant_override("v_separation", 4)
-	content.add_child(_tabs)
-	for chapter in QuestBookDB.CHAPTERS:
-		var id: String = chapter["id"]
-		var tab := Button.new()
-		tab.toggle_mode = true
-		tab.icon = QuestBookDB.icon_texture(chapter["icon"])
-		tab.expand_icon = false
-		tab.add_theme_constant_override("icon_max_width", 20)
-		tab.text = chapter["name"]
-		tab.custom_minimum_size = Vector2(0, 30)
-		UITheme.font_size(tab, 13)
-		tab.add_theme_color_override("font_pressed_color", chapter["color"])
-		tab.add_theme_color_override("font_hover_pressed_color", chapter["color"])
-		tab.pressed.connect(func() -> void: _open_page(id))
-		_tabs.add_child(tab)
-		_tab_buttons[id] = tab
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	content.add_child(row)
 
+	# Left: every part of the book, with how much of it is done, and the
+	# whole book's progress underneath.
+	var left_panel := UITheme.section_panel()
+	row.add_child(left_panel)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 8)
+	left_panel.add_child(left)
+	var chapters_scroll := ScrollContainer.new()
+	chapters_scroll.custom_minimum_size = Vector2(226, 0)
+	chapters_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	chapters_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	left.add_child(chapters_scroll)
+	_tabs = VBoxContainer.new()
+	_tabs.add_theme_constant_override("separation", 4)
+	_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chapters_scroll.add_child(_tabs)
+	for chapter in QuestBookDB.CHAPTERS:
+		var id: String = chapter["id"]
+		var tab := Button.new()
+		tab.toggle_mode = true
+		tab.custom_minimum_size = Vector2(212, 36)
+		tab.pressed.connect(func() -> void: _open_page(id))
+		UITheme.sounds(tab)
+		_tabs.add_child(tab)
+		var picture := TextureRect.new()
+		picture.texture = QuestBookDB.icon_texture(chapter["icon"])
+		picture.position = Vector2(8, 6)
+		picture.size = Vector2(24, 24)
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tab.add_child(picture)
+		var name_label := UITheme.label(chapter["name"], 15)
+		name_label.position = Vector2(40, 7)
+		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tab.add_child(name_label)
+		var count := UITheme.label("", 14, UITheme.GOLD)
+		count.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		count.offset_left = -70.0
+		count.offset_right = -10.0
+		count.offset_top = 8.0
+		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tab.add_child(count)
+		_tab_buttons[id] = {"button": tab, "count": count, "name": name_label, "color": chapter["color"]}
+	var progress_box := VBoxContainer.new()
+	progress_box.add_theme_constant_override("separation", 3)
+	left.add_child(progress_box)
+	_progress_label = UITheme.label("", 14)
+	progress_box.add_child(_progress_label)
+	_progress_bar = ProgressBar.new()
+	_progress_bar.show_percentage = false
+	_progress_bar.custom_minimum_size = Vector2(212, 10)
+	var fill_style := StyleBoxFlat.new()
+	fill_style.bg_color = Color("d9a441")
+	_progress_bar.add_theme_stylebox_override("fill", fill_style)
+	var back_style := StyleBoxFlat.new()
+	back_style.bg_color = Color(0.092, 0.070, 0.051)
+	back_style.border_color = Color("8a683a")
+	back_style.set_border_width_all(1)
+	_progress_bar.add_theme_stylebox_override("background", back_style)
+	progress_box.add_child(_progress_bar)
+
 	# The map, under a line that says where you are and what the marks mean.
-	var map_frame := UITheme.inset_panel()
+	var map_frame := UITheme.section_panel()
+	map_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(map_frame)
 	var map_box := VBoxContainer.new()
 	map_box.add_theme_constant_override("separation", 6)
@@ -132,12 +177,12 @@ func _build() -> void:
 	for entry: Array in [["open", "Current path"], ["done", "Completed"], ["locked", "Locked"]]:
 		where.add_child(_legend(entry[0], entry[1]))
 	var map_stack := Control.new()
-	map_stack.custom_minimum_size = Vector2(860, 488)
+	map_stack.custom_minimum_size = Vector2(590, 424)
 	map_stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	map_box.add_child(map_stack)
 	_canvas = Control.new()
 	_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_canvas.custom_minimum_size = Vector2(860, 488)
+	_canvas.custom_minimum_size = Vector2(590, 424)
 	_canvas.clip_contents = true
 	_canvas.mouse_filter = Control.MOUSE_FILTER_STOP
 	_canvas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -150,7 +195,7 @@ func _build() -> void:
 	map_stack.add_child(_canvas)
 	_list_scroll = ScrollContainer.new()
 	_list_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_list_scroll.custom_minimum_size = Vector2(860, 488)
+	_list_scroll.custom_minimum_size = Vector2(590, 424)
 	_list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_list_scroll.visible = false
 	map_stack.add_child(_list_scroll)
@@ -160,8 +205,8 @@ func _build() -> void:
 	_list_scroll.add_child(_list)
 
 	# Details.
-	var right := UITheme.inset_panel()
-	right.custom_minimum_size = Vector2(278, 0)
+	var right := UITheme.section_panel()
+	right.custom_minimum_size = Vector2(290, 0)
 	row.add_child(right)
 	_details = VBoxContainer.new()
 	_details.add_theme_constant_override("separation", 6)
@@ -192,12 +237,12 @@ func _build() -> void:
 	_text.custom_minimum_size = Vector2(256, 0)
 	_details.add_child(_text)
 	_details.add_child(_rule())
-	_details.add_child(_purple_heading("Objectives:"))
+	_details.add_child(_purple_heading("Objectives"))
 	_objectives = VBoxContainer.new()
 	_objectives.add_theme_constant_override("separation", 3)
 	_details.add_child(_objectives)
 	_details.add_child(_rule())
-	_details.add_child(_purple_heading("Rewards:"))
+	_details.add_child(_purple_heading("Rewards"))
 	_rewards = HFlowContainer.new()
 	_rewards.add_theme_constant_override("h_separation", 10)
 	_rewards.add_theme_constant_override("v_separation", 4)
@@ -223,51 +268,28 @@ func _build() -> void:
 	_map_button.tooltip_text = "Set a waypoint to the nearest place for this quest, or the way out to land of its level."
 	_details.add_child(_map_button)
 
-	# The bar along the bottom: where to look, how close, and how far along.
+	# Under the tree: where to look and how close.
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 6)
-	content.add_child(bar)
-	var focus := UITheme.button("Focus active", _recentre, 120.0)
+	map_box.add_child(bar)
+	var focus := UITheme.button("Focus active", _recentre, 112.0)
 	focus.tooltip_text = "Centre on the quest you can work on now, close enough to read."
 	bar.add_child(focus)
-	var fit := UITheme.button("Fit chapter", func() -> void: _fit_chapter(), 110.0)
+	var fit := UITheme.button("Fit chapter", func() -> void: _fit_chapter(), 104.0)
 	fit.tooltip_text = "Pull back until the whole chapter is in view."
 	bar.add_child(fit)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(14, 0)
-	bar.add_child(gap)
 	bar.add_child(_small_button("−", "Zoom out", func() -> void: _set_zoom(_zoom / 1.25, _canvas.size / 2.0)))
 	_zoom_label = UITheme.label("", 15)
-	_zoom_label.custom_minimum_size = Vector2(56, 0)
+	_zoom_label.custom_minimum_size = Vector2(52, 0)
 	_zoom_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_zoom_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.add_child(_zoom_label)
 	bar.add_child(_small_button("+", "Zoom in", func() -> void: _set_zoom(_zoom * 1.25, _canvas.size / 2.0)))
-	bar.add_child(UITheme.label("   Drag to move, scroll to zoom, click a quest to read it", 14, UITheme.DIM))
+	var hint := UITheme.label("Drag to move · scroll to zoom", 14, UITheme.DIM)
+	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.add_child(hint)
 	# The zoom and focus tools only mean anything on the tree.
-	for child in bar.get_children():
-		_map_tools.append(child)
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.add_child(fill)
-	var progress_box := VBoxContainer.new()
-	progress_box.custom_minimum_size = Vector2(240, 0)
-	bar.add_child(progress_box)
-	_progress_label = UITheme.label("", 15)
-	progress_box.add_child(_progress_label)
-	_progress_bar = ProgressBar.new()
-	_progress_bar.show_percentage = false
-	_progress_bar.custom_minimum_size = Vector2(240, 10)
-	var fill_style := StyleBoxFlat.new()
-	fill_style.bg_color = PURPLE
-	fill_style.set_corner_radius_all(3)
-	_progress_bar.add_theme_stylebox_override("fill", fill_style)
-	var back_style := StyleBoxFlat.new()
-	back_style.bg_color = Color(0.092, 0.070, 0.051)
-	back_style.border_color = Color("8a683a")
-	back_style.set_border_width_all(1)
-	back_style.set_corner_radius_all(3)
-	_progress_bar.add_theme_stylebox_override("background", back_style)
-	progress_box.add_child(_progress_bar)
+	_map_tools.append(bar)
 
 
 func _rule() -> ColorRect:
@@ -347,7 +369,7 @@ func refresh() -> void:
 	PURPLE = QuestBookDB.chapter_color(_chapter)
 	var done := _book.count_done()
 	var total := _book.count_all()
-	_progress_label.text = "Progress: %d%%     %d / %d" % [roundi(100.0 * done / maxf(total, 1)), done, total]
+	_progress_label.text = "Whole book: %d%%   ·   %d / %d" % [roundi(100.0 * done / maxf(total, 1)), done, total]
 	_progress_bar.max_value = total
 	_progress_bar.value = done
 	_zoom_label.text = "%d%%" % roundi(_zoom * 100.0)
@@ -358,9 +380,11 @@ func refresh() -> void:
 	_show_details()
 	_canvas.queue_redraw()
 	for id: String in _tab_buttons:
-		var tab: Button = _tab_buttons[id]
-		tab.set_pressed_no_signal(_view == "pages" and id == _chapter)
-		tab.text = "%s  %d/%d" % [QuestBookDB.chapter_name(id), _book.count_done(id), _book.count_all(id)]
+		var entry: Dictionary = _tab_buttons[id]
+		var showing: bool = _view == "pages" and id == _chapter
+		(entry["button"] as Button).set_pressed_no_signal(showing)
+		(entry["count"] as Label).text = "%d / %d" % [_book.count_done(id), _book.count_all(id)]
+		(entry["name"] as Label).add_theme_color_override("font_color", entry["color"] if showing else UITheme.TEXT)
 	if _quest_search.text.strip_edges() != "":
 		_fill_search()
 	elif _view == "list":
@@ -622,13 +646,8 @@ func _section(title: String, note: String) -> VBoxContainer:
 func _row_panel(selected: bool) -> PanelContainer:
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	if UITheme.light_pages():
-		# Light pages: rows of pale stone, the chosen one warmer.
-		style.bg_color = Color("c4b896") if selected else Color("aaa29b")
-		style.border_color = Color("7a4a10") if selected else Color("6a5e54")
-	else:
-		style.bg_color = Color(0.179, 0.136, 0.100) if selected else Color(0.117, 0.089, 0.065)
-		style.border_color = PURPLE if selected else Color(0.3, 0.26, 0.4)
+	style.bg_color = Color(0.179, 0.136, 0.100) if selected else Color(0.117, 0.089, 0.065)
+	style.border_color = UITheme.GOLD if selected else Color("5a3618")
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(4)
 	style.content_margin_left = 8
@@ -676,7 +695,7 @@ func _quest_row(quest: Dictionary) -> PanelContainer:
 	if quest.has("hint"):
 		var hint := UITheme.label(str(quest["hint"]), 13, UITheme.DIM)
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD
-		hint.custom_minimum_size = Vector2(360, 0)
+		hint.custom_minimum_size = Vector2(300, 0)
 		middle.add_child(hint)
 	for objective: Dictionary in quest["objectives"]:
 		middle.add_child(_progress_line(_book.describe(objective), _book.progress(objective), _book.goal(objective)))
@@ -726,17 +745,17 @@ func _progress_line(text: String, have: int, need: int) -> HBoxContainer:
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var done := have >= need
 	var label := UITheme.label(text, 13, UITheme.GOOD if done else UITheme.TEXT)
-	label.custom_minimum_size = Vector2(250, 0)
+	label.custom_minimum_size = Vector2(196, 0)
 	label.clip_text = true
 	line.add_child(label)
 	var bar := Control.new()
-	bar.custom_minimum_size = Vector2(150, 14)
+	bar.custom_minimum_size = Vector2(100, 14)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var share := clampf(float(have) / maxf(need, 1.0), 0.0, 1.0)
 	bar.draw.connect(func() -> void:
-		bar.draw_rect(Rect2(0, 4, 150, 7), Color(0.075, 0.057, 0.042))
-		bar.draw_rect(Rect2(0, 4, 150 * share, 7), UITheme.GOOD if done else PURPLE)
-		bar.draw_rect(Rect2(0, 4, 150, 7), Color("8a683a"), false, 1.0)
+		bar.draw_rect(Rect2(0, 4, bar.size.x, 7), Color(0.075, 0.057, 0.042))
+		bar.draw_rect(Rect2(0, 4, bar.size.x * share, 7), UITheme.GOOD if done else PURPLE)
+		bar.draw_rect(Rect2(0, 4, bar.size.x, 7), Color("8a683a"), false, 1.0)
 	)
 	line.add_child(bar)
 	line.add_child(UITheme.label("%d / %d" % [have, need], 13, UITheme.GOOD if done else UITheme.DIM))

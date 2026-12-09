@@ -80,6 +80,8 @@ func _ready() -> void:
 func _show(view: String) -> void:
 	for view_id in _views:
 		_views[view_id].visible = view_id == view
+	# The page's name on the window's plaque: the list, the form or the log.
+	UITheme.dress(self, "My Servers" if view == "list" else _form_title.text if view == "form" else _log_title.text)
 	_seen = ""
 	_refresh_left = 0.0
 
@@ -98,9 +100,6 @@ func _list_view() -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	box.custom_minimum_size.x = 820.0
-	var title := UITheme.heading("MY SERVERS", 30)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
 	var line := UITheme.label("Worlds hosted in the background. They keep running when you close the game, and show in Task Manager and the tray, until you stop them.", 15, UITheme.DIM)
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -346,7 +345,7 @@ func _form_view() -> Control:
 	box.add_theme_constant_override("separation", 10)
 	box.custom_minimum_size.x = 820.0
 	_form_title = UITheme.heading("CREATE SERVER", 30)
-	_form_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_form_title.visible = false
 	box.add_child(_form_title)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, 470)
@@ -501,11 +500,11 @@ func _open_form(id: String, existing: bool) -> void:
 		_from.add_item("A copy of %s  (day %d)" % [meta.get("name", "World"), int(meta.get("day", 1))])
 		_from_slots.append(slot["id"])
 	if id == "":
-		_form_title.text = "HOST EXISTING WORLD" if existing else "CREATE SERVER"
+		_form_title.text = "Host Existing World" if existing else "Create Server"
 		config["name"] = "%s's Server" % (GameSettings.player_name if GameSettings.player_name != "" else "My")
 		_from.select(1 if existing and _from_slots.size() > 1 else 0)
 	else:
-		_form_title.text = "SERVER SETTINGS"
+		_form_title.text = "Server Settings"
 	(_fields["name"] as LineEdit).text = str(config["name"])
 	(_fields["world_name"] as LineEdit).text = str(config["world_name"]) if id != "" else ""
 	(_fields["seed"] as LineEdit).text = ""
@@ -619,7 +618,7 @@ func _log_view() -> Control:
 	box.add_theme_constant_override("separation", 10)
 	box.custom_minimum_size.x = 820.0
 	_log_title = UITheme.heading("LOG", 26)
-	_log_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_log_title.visible = false
 	box.add_child(_log_title)
 	_log_text = TextEdit.new()
 	_log_text.editable = false
@@ -649,7 +648,7 @@ func _log_view() -> Control:
 func _open_log(id: String) -> void:
 	_log_id = id
 	_armed_restore = ""
-	_log_title.text = "%s: LOG" % str(ServerStore.load_config(id).get("name", id)).to_upper()
+	_log_title.text = "%s: Log" % str(ServerStore.load_config(id).get("name", id))
 	_show("log")
 	_fill_log(true)
 

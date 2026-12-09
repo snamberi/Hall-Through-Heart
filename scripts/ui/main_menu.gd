@@ -77,8 +77,9 @@ func _ready() -> void:
 	_servers.create_character.connect(create_for_server.bind("servers"))
 	_pages["servers"] = _servers
 	var settings := SettingsPanel.new()
+	settings.show_heading = false
 	settings.closed.connect(show_page.bind("home"))
-	_pages["settings"] = _framed(settings)
+	_pages["settings"] = _framed(settings, "Settings")
 	for page: Control in _pages.values():
 		center.add_child(page)
 	stack.queue_free()
@@ -126,6 +127,19 @@ func _draw() -> void:
 		var drift := fmod(now * (0.02 + fmod(star_seed, 0.03)) + fmod(star_seed, 1.0), 1.0)
 		var at := Vector2(fmod(star_seed * 91.7, size.x), size.y * 0.92 - drift * size.y * 0.7)
 		draw_rect(Rect2(at.floor(), Vector2(sky_scale, sky_scale)), Color(1.0, 0.55, 0.3, 0.55 * (1.0 - drift)))
+	# A gold frame round the whole scene, studded at the corners.
+	if _border == null:
+		_border = UITheme._frame("panel", 24, 28)
+		_border.draw_center = false
+	var inset := Rect2(Vector2(8, 8), size - Vector2(16, 16))
+	draw_style_box(_border, inset)
+	var stud := UITheme.art("stud")
+	var half := (stud.get_size() / 2.0).floor()
+	for corner: Vector2 in [inset.position, Vector2(inset.end.x, inset.position.y), Vector2(inset.position.x, inset.end.y), inset.end]:
+		draw_texture(stud, (corner - half).round())
+
+
+var _border: StyleBoxTexture
 
 
 ## The heartbeat: two quick thumps, then a rest (0 to 1).
@@ -197,9 +211,11 @@ func _process(delta: float) -> void:
 			page.scale = Vector2(fit, fit)
 
 
-func _framed(inner: Control) -> PanelContainer:
+## A page in a gold window, its name on the plaque across the top.
+func _framed(inner: Control, title: String = "") -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.add_child(inner)
+	UITheme.dress(panel, title)
 	return panel
 
 
@@ -217,9 +233,7 @@ func _home_page() -> Control:
 	line.add_theme_color_override("font_outline_color", Color(0.037, 0.028, 0.021, 0.95))
 	line.add_theme_constant_override("outline_size", 6)
 	box.add_child(line)
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 24.0
-	box.add_child(gap)
+	box.add_child(_divider(true))
 	box.add_child(_running_banner_panel())
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -231,21 +245,80 @@ func _home_page() -> Control:
 	var play := UITheme.primary_button("PLAY", show_page.bind("load"), 320.0)
 	play.custom_minimum_size.y = 56.0
 	UITheme.font_size(play, 24)
+	play.icon = _glyph("play")
 	buttons.add_child(play)
-	buttons.add_child(UITheme.button("Multiplayer", show_page.bind("together"), 320.0))
-	buttons.add_child(UITheme.button("Settings", show_page.bind("settings"), 320.0))
-	buttons.add_child(UITheme.button("Quit", get_tree().quit, 320.0))
+	for entry: Array in [["Multiplayer", show_page.bind("together"), MenuIcons.icon("party")],
+			["Settings", show_page.bind("settings"), MenuIcons.icon("settings")], ["Quit", get_tree().quit, _glyph("quit")]]:
+		var button := UITheme.button(entry[0], entry[1], 320.0)
+		button.custom_minimum_size.y = 42.0
+		button.icon = entry[2]
+		buttons.add_child(button)
+	for button in buttons.get_children():
+		(button as Button).expand_icon = false
+		(button as Button).add_theme_constant_override("icon_max_width", 24)
+		(button as Button).add_theme_constant_override("h_separation", 10)
 	return box
+
+
+## A thin gold rule with a pink gem at its middle, as under the logo.
+func _divider(short: bool = false) -> Control:
+	var line := Control.new()
+	line.custom_minimum_size = Vector2(240.0 if short else 520.0, 18.0)
+	line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	line.draw.connect(func() -> void:
+		var middle := line.size / 2.0
+		var gold := Color("d9a441")
+		var deep := Color("7a4a1a")
+		for side: float in [-1.0, 1.0]:
+			var from := middle + Vector2(side * 12.0, 0.0)
+			var to := Vector2(middle.x + side * (line.size.x / 2.0 - 4.0), middle.y)
+			line.draw_line(from + Vector2(0, 1), to + Vector2(0, 1), deep, 2.0)
+			line.draw_line(from, to, gold, 2.0)
+			# A small knot at each end.
+			line.draw_rect(Rect2(to - Vector2(2, 2), Vector2(4, 4)), gold)
+		var size := 5.0 if short else 8.0
+		var gem := PackedVector2Array([middle + Vector2(0, -size), middle + Vector2(size, 0), middle + Vector2(0, size), middle + Vector2(-size, 0)])
+		line.draw_colored_polygon(gem, Color("8a2848"))
+		var inner := PackedVector2Array([middle + Vector2(0, -size + 2), middle + Vector2(size - 2, 0), middle + Vector2(0, size - 2), middle + Vector2(-size + 2, 0)])
+		line.draw_colored_polygon(inner, Color("e05a8a"))
+		line.draw_rect(Rect2(middle + Vector2(-2, -size + 3), Vector2(2, 2)), Color("ffd0e0"))
+	)
+	return line
+
+
+## A small picture for a title button, drawn here: "play" (a pointer) or
+## "quit" (an open door and an arrow out). Coloured outlines, never black.
+static func _glyph(kind: String) -> ImageTexture:
+	var image := Image.create(11, 11, false, Image.FORMAT_RGBA8)
+	var light := Color("fff0c8")
+	var edge := Color("7a4a1a")
+	if kind == "play":
+		for y in 11:
+			var reach := 5 - absi(y - 5)
+			for x in range(1, 2 + reach * 2):
+				var outside := x == 1 or x == 1 + reach * 2 or y == 0 or y == 10
+				image.set_pixel(x, y, edge if outside else light)
+	else:
+		var wood := Color("c8a070")
+		for y in range(0, 11):
+			for x in range(0, 6):
+				var rim := x == 0 or x == 5 or y == 0 or y == 10
+				image.set_pixel(x, y, Color("6a4428") if rim else wood)
+		image.set_pixel(4, 5, light)
+		for x in range(6, 11):
+			image.set_pixel(x, 5, light)
+		for step in 3:
+			image.set_pixel(9 - step, 5 - step, light)
+			image.set_pixel(9 - step, 5 + step, light)
+	image.resize(22, 22, Image.INTERPOLATE_NEAREST)
+	return ImageTexture.create_from_image(image)
 
 
 func _load_page() -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
-	var title := UITheme.heading("YOUR WORLDS", 30)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(720.0, 420.0)
+	scroll.custom_minimum_size = Vector2(860.0, 420.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(scroll)
 	_save_list = VBoxContainer.new()
@@ -258,7 +331,7 @@ func _load_page() -> Control:
 	box.add_child(bottom)
 	bottom.add_child(UITheme.button("Back", show_page.bind("home"), 160.0))
 	bottom.add_child(UITheme.primary_button("+  Create New World", show_page.bind("new"), 300.0))
-	return _framed(box)
+	return _framed(box, "Your Worlds")
 
 
 func _fill_save_list() -> void:
@@ -270,25 +343,43 @@ func _fill_save_list() -> void:
 		_save_list.add_child(none)
 	for slot in SaveGame.list_slots():
 		var meta: Dictionary = slot["meta"]
-		var card := UITheme.inset_panel()
+		# The world last played is lit gold and its Play is the main button.
+		var last: bool = slot["id"] == GameSettings.last_slot
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", UITheme.card("card_selected" if last else "card", 8))
 		_save_list.add_child(card)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		card.add_child(row)
+		# The hero of that world, standing in a slot.
+		var portrait := PanelContainer.new()
+		portrait.add_theme_stylebox_override("panel", UITheme.slot("slot_active" if last else "slot"))
+		row.add_child(portrait)
+		var hero := LookPreview.new()
+		hero.framed = false
+		hero.zoom = 1.5
+		hero.custom_minimum_size = Vector2(64.0, 64.0)
+		hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		portrait.add_child(hero)
+		var look: Dictionary = Appearance.DEFAULT.duplicate()
+		look.merge(meta.get("appearance", {}) as Dictionary, true)
+		hero.show_look.call_deferred(look)
 		var text := VBoxContainer.new()
+		text.add_theme_constant_override("separation", 2)
+		text.alignment = BoxContainer.ALIGNMENT_CENTER
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(text)
-		var heading := UITheme.heading(str(meta.get("name", "World")), 20)
-		if slot["id"] == GameSettings.last_slot:
-			heading.text += "   (last played)"
+		var heading := UITheme.heading(str(meta.get("name", "World")) + ("  (last played)" if last else ""), 20)
 		text.add_child(heading)
 		var played := Time.get_datetime_string_from_unix_time(int(meta.get("played_at", 0)), true)
 		var race := str(Appearance.RACES.get(str((meta.get("appearance", {}) as Dictionary).get("race", "human")), Appearance.RACES["human"])["name"])
 		var calling := str(HeroClasses.CLASSES.get(str(meta.get("class", meta.get("class_id", "adventurer"))), HeroClasses.CLASSES["adventurer"])["name"])
-		text.add_child(UITheme.label("%s%s  -  %s %s  -  Level %d  -  Day %d  -  last played %s" % [
-			"HARDCORE  -  " if meta.get("hardcore", false) else "", Difficulty.display_name(str(meta.get("difficulty", "normal"))), race, calling,
-			int(meta.get("level", 1)), int(meta.get("day", 1)), played], 14, UITheme.BAD if meta.get("hardcore", false) else UITheme.DIM))
-		var play := UITheme.button("Play", _play.bind(slot["id"]), 100.0)
+		text.add_child(UITheme.label("%s%s  ·  %s %s  ·  Level %d  ·  Day %d" % [
+			"HARDCORE  ·  " if meta.get("hardcore", false) else "", Difficulty.display_name(str(meta.get("difficulty", "normal"))), race, calling,
+			int(meta.get("level", 1)), int(meta.get("day", 1))], 15, UITheme.BAD if meta.get("hardcore", false) else UITheme.TEXT))
+		text.add_child(UITheme.label("Last played %s" % played.replace("T", " "), 14, UITheme.DIM))
+		var play := UITheme.primary_button("Play", _play.bind(slot["id"]), 100.0) if last else UITheme.button("Play", _play.bind(slot["id"]), 100.0)
+		play.custom_minimum_size.y = 40.0
 		play.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(play)
 		var backups := SaveGame.backups_for(slot["id"])
@@ -297,11 +388,13 @@ func _fill_save_list() -> void:
 			_fill_save_list()
 		, 120.0)
 		history.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		history.custom_minimum_size.y = 40.0
 		history.disabled = backups.is_empty()
 		history.tooltip_text = "Copies of this world saved every ten minutes of play. The newest five are kept."
 		row.add_child(history)
 		var delete := UITheme.button("Delete", func() -> void: _delete(slot["id"]), 100.0)
 		delete.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		delete.custom_minimum_size.y = 40.0
 		delete.name = "Delete"
 		row.add_child(delete)
 		if _armed_delete == slot["id"]:
@@ -354,12 +447,6 @@ const TRADES := preload("res://scripts/progression/trades.gd")
 func _new_page() -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
-	var title := UITheme.heading("HALL THROUGH HEART", 26)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
-	var subtitle := UITheme.label("CHARACTER CREATION", 14, UITheme.DIM)
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(subtitle)
 	# --- the steps, as one line: 1 Look > 2 Class > 3 World
 	var steps := HBoxContainer.new()
 	steps.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -371,8 +458,8 @@ func _new_page() -> Control:
 			var arrow := UITheme.strong(">", 18, UITheme.DIM)
 			arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			steps.add_child(arrow)
-		var button := UITheme.button("%d  %s" % [index + 1, step[1]], _show_step.bind(step[0]), 170.0)
-		button.toggle_mode = true
+		var button := UITheme.tab("%d  %s" % [index + 1, step[1]], _show_step.bind(step[0]), 170.0)
+		button.custom_minimum_size.y = 34.0
 		button.tooltip_text = step[2]
 		steps.add_child(button)
 		_step_buttons[step[0]] = button
@@ -392,9 +479,9 @@ func _new_page() -> Control:
 	var races_box := VBoxContainer.new()
 	races_box.add_theme_constant_override("separation", 6)
 	races_panel.add_child(races_box)
-	races_box.add_child(UITheme.heading("Choose a race", 17))
+	races_box.add_child(UITheme.ribbon_header("Choose a race"))
 	var races_scroll := ScrollContainer.new()
-	races_scroll.custom_minimum_size = Vector2(300.0, 238.0)
+	races_scroll.custom_minimum_size = Vector2(300.0, 214.0)
 	races_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	races_box.add_child(races_scroll)
 	var race_grid := GridContainer.new()
@@ -431,7 +518,7 @@ func _new_page() -> Control:
 	_race_info.bbcode_enabled = true
 	_race_info.fit_content = true
 	_race_info.scroll_active = false
-	_race_info.custom_minimum_size = Vector2(300.0, 150.0)
+	_race_info.custom_minimum_size = Vector2(300.0, 140.0)
 	UITheme.font_size(_race_info, 14, "normal_font_size")
 	_race_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	races_box.add_child(_race_info)
@@ -442,7 +529,7 @@ func _new_page() -> Control:
 	middle.add_theme_constant_override("separation", 6)
 	figure_panel.add_child(middle)
 	_figure = LookPreview.new()
-	_figure.custom_minimum_size = Vector2(250.0, 290.0)
+	_figure.custom_minimum_size = Vector2(250.0, 250.0)
 	middle.add_child(_figure)
 	var turn_row := HBoxContainer.new()
 	turn_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -462,7 +549,7 @@ func _new_page() -> Control:
 		small.zoom = 1.5
 		small.framed = false
 		small.pose = pose
-		small.custom_minimum_size = Vector2(61.0, 76.0)
+		small.custom_minimum_size = Vector2(61.0, 66.0)
 		poses.add_child(small)
 		_poses.append(small)
 	var count := UITheme.label("%d choices" % Appearance.option_count(), 13, UITheme.DIM)
@@ -487,7 +574,7 @@ func _new_page() -> Control:
 	var class_box := VBoxContainer.new()
 	class_box.add_theme_constant_override("separation", 6)
 	class_panel.add_child(class_box)
-	class_box.add_child(UITheme.heading("Choose a class", 17))
+	class_box.add_child(UITheme.ribbon_header("Choose a class"))
 	var classes := GridContainer.new()
 	classes.columns = 2
 	classes.add_theme_constant_override("h_separation", 6)
@@ -512,7 +599,9 @@ func _new_page() -> Control:
 	var detail_box := VBoxContainer.new()
 	class_detail.add_child(detail_box)
 	_class_figure = LookPreview.new()
-	_class_figure.custom_minimum_size = Vector2(300.0, 220.0)
+	_class_figure.custom_minimum_size = Vector2(300.0, 186.0)
+	_class_figure.zoom = 3.0
+	_class_figure.framed = false
 	_class_figure.pose = "attack"
 	detail_box.add_child(_class_figure)
 	_class_text = RichTextLabel.new()
@@ -538,7 +627,7 @@ func _new_page() -> Control:
 		var column := VBoxContainer.new()
 		column.add_theme_constant_override("separation", 4)
 		panel.add_child(column)
-		column.add_child(UITheme.heading("Main profession (to level %d)" % TRADES.MAIN_MAX if half == "main" else "Two side professions (to level %d)" % TRADES.SIDE_MAX, 16))
+		column.add_child(UITheme.ribbon_header("Main profession (to level %d)" % TRADES.MAIN_MAX if half == "main" else "Two side professions (to level %d)" % TRADES.SIDE_MAX))
 		var grid := GridContainer.new()
 		grid.columns = 2
 		grid.add_theme_constant_override("h_separation", 4)
@@ -568,43 +657,58 @@ func _new_page() -> Control:
 	_trade_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	trade_detail.add_child(_trade_text)
 
-	# --- step 4: the world
-	var world_panel := UITheme.inset_panel()
+	# --- step 4: the world: who you are and where, beside how hard
+	var world_panel := HBoxContainer.new()
+	world_panel.add_theme_constant_override("separation", 10)
 	pages.add_child(world_panel)
 	_step_pages["world"] = world_panel
+	var left_panel := UITheme.section_panel()
+	world_panel.add_child(left_panel)
 	var left := VBoxContainer.new()
 	left.add_theme_constant_override("separation", 8)
-	left.custom_minimum_size = Vector2(560.0, 0.0)
-	world_panel.add_child(left)
-	left.add_child(UITheme.heading("Your name", 17))
+	left.custom_minimum_size = Vector2(440.0, 0.0)
+	left_panel.add_child(left)
+	left.add_child(UITheme.ribbon_header("Your name"))
 	_hero_field = LineEdit.new()
 	_hero_field.placeholder_text = HERO_NAMES.pick_random()
 	_hero_field.max_length = 24
-	_hero_field.custom_minimum_size = Vector2(560.0, 34.0)
+	_hero_field.custom_minimum_size = Vector2(440.0, 34.0)
 	_hero_field.text_changed.connect(func(_text: String) -> void: _update_summary())
 	left.add_child(_hero_field)
-	left.add_child(UITheme.heading("The world", 17))
-	left.add_child(UITheme.label("Name", 14, UITheme.DIM))
+	left.add_child(UITheme.ribbon_header("The world"))
 	_name_field = LineEdit.new()
 	_name_field.placeholder_text = "World %d" % (SaveGame.list_slots().size() + 1)
-	_name_field.custom_minimum_size = Vector2(560.0, 34.0)
 	_name_field.text_changed.connect(func(_text: String) -> void: _update_summary())
-	left.add_child(_name_field)
-	left.add_child(UITheme.label("Seed", 14, UITheme.DIM))
+	left.add_child(_field_row("Name", _name_field))
 	_seed_field = LineEdit.new()
 	_seed_field.placeholder_text = "Empty for a random world"
-	_seed_field.custom_minimum_size = Vector2(560.0, 34.0)
 	_seed_field.text_changed.connect(func(_text: String) -> void: _update_summary())
-	left.add_child(_seed_field)
-	left.add_child(UITheme.label("Difficulty", 14, UITheme.DIM))
+	left.add_child(_field_row("Seed", _seed_field))
+	left.add_child(UITheme.ribbon_header("Summary"))
+	_summary = RichTextLabel.new()
+	_summary.bbcode_enabled = true
+	_summary.fit_content = true
+	_summary.scroll_active = false
+	_summary.custom_minimum_size = Vector2(440.0, 96.0)
+	UITheme.font_size(_summary, 15, "normal_font_size")
+	_summary.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_child(_summary)
+	var right_panel := UITheme.section_panel()
+	world_panel.add_child(right_panel)
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 8)
+	right.custom_minimum_size = Vector2(440.0, 0.0)
+	right_panel.add_child(right)
+	right.add_child(UITheme.ribbon_header("Difficulty"))
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	left.add_child(row)
+	row.add_theme_constant_override("separation", 4)
+	right.add_child(row)
 	for level in Difficulty.LEVELS:
 		var button := Button.new()
 		button.text = Difficulty.display_name(level)
 		button.toggle_mode = true
-		button.custom_minimum_size = Vector2(106.0, 36.0)
+		button.custom_minimum_size = Vector2(0.0, 36.0)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UITheme.font_size(button, 15)
 		button.pressed.connect(_choose_difficulty.bind(level))
 		UITheme.sounds(button)
@@ -612,11 +716,11 @@ func _new_page() -> Control:
 		_difficulty_buttons[level] = button
 	_difficulty_text = UITheme.label("", 14, UITheme.DIM)
 	_difficulty_text.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_difficulty_text.custom_minimum_size = Vector2(560.0, 46.0)
-	left.add_child(_difficulty_text)
+	_difficulty_text.custom_minimum_size = Vector2(440.0, 46.0)
+	right.add_child(_difficulty_text)
 	var hardcore_card := PanelContainer.new()
 	hardcore_card.add_theme_stylebox_override("panel", UITheme.card("card", 8))
-	left.add_child(hardcore_card)
+	right.add_child(hardcore_card)
 	var hardcore_box := VBoxContainer.new()
 	hardcore_box.add_theme_constant_override("separation", 2)
 	hardcore_card.add_child(hardcore_box)
@@ -624,20 +728,12 @@ func _new_page() -> Control:
 	_hardcore.text = "Hardcore"
 	UITheme.font_size(_hardcore, 17)
 	hardcore_box.add_child(_hardcore)
-	hardcore_box.add_child(UITheme.paragraph("One life, always Insane. When you die, this world is deleted for good.", 520.0, 15, Color("e8a070")))
+	hardcore_box.add_child(UITheme.paragraph("One life, always Insane. When you die, this world is deleted for good.", 400.0, 15, Color("e8a070")))
 	_hardcore.toggled.connect(func(on: bool) -> void:
 		for level in _difficulty_buttons:
 			_difficulty_buttons[level].disabled = on
 		_choose_difficulty("insane" if on else "normal")
 	)
-	_summary = RichTextLabel.new()
-	_summary.bbcode_enabled = true
-	_summary.fit_content = true
-	_summary.scroll_active = false
-	_summary.custom_minimum_size = Vector2(560.0, 96.0)
-	UITheme.font_size(_summary, 15, "normal_font_size")
-	_summary.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	left.add_child(_summary)
 
 	# --- along the bottom
 	var buttons := HBoxContainer.new()
@@ -661,7 +757,21 @@ func _new_page() -> Control:
 	_choose_trade("", "")
 	_on_look_changed(_appearance)
 	_show_step("look")
-	return _framed(box)
+	return _framed(box, "New Character")
+
+
+## A field with its name before it, on one line.
+func _field_row(words: String, field: LineEdit) -> HBoxContainer:
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 10)
+	var label := UITheme.label(words, 15, UITheme.DIM)
+	label.custom_minimum_size.x = 50.0
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(label)
+	field.custom_minimum_size = Vector2(0.0, 34.0)
+	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(field)
+	return line
 
 
 ## The creator's steps.

@@ -26,45 +26,48 @@ var _sprint_notice: Label
 func setup(player: Player) -> void:
 	_player = player
 	UITheme.apply(self)
-	# The three pools, one under another and the same width, each named.
-	for entry: Array in [[_health_bar, 12.0, 22.0], [_mana_bar, 42.0, 20.0], [_stamina_bar, 70.0, 20.0]]:
-		(entry[0] as Control).position = Vector2(44.0, entry[1])
-		(entry[0] as Control).size = Vector2(280.0, entry[2])
-	_xp_bar.position = Vector2(44.0, 119.0)
-	_xp_bar.size = Vector2(210.0, 10.0)
-	_level_label.position = Vector2(336.0, 8.0)
-	_bind(_health_bar, Color(0.72, 0.13, 0.17), 35, func() -> float:
+	# The hero's face in a round gold frame, top left, with the three pools
+	# beside it, the level in a tag at their end, and the ego and
+	# experience line under them.
+	_portrait_frame(player)
+	for entry: Array in [[_health_bar, 14.0, 24.0], [_mana_bar, 50.0, 18.0], [_stamina_bar, 80.0, 18.0]]:
+		(entry[0] as Control).position = Vector2(124.0, entry[1])
+		(entry[0] as Control).size = Vector2(250.0, entry[2])
+	_xp_bar.position = Vector2(80.0, 138.0)
+	_xp_bar.size = Vector2(294.0, 6.0)
+	_level_label.position = Vector2(388.0, 8.0)
+	_level_label.custom_minimum_size = Vector2(0.0, 36.0)
+	var tag := UITheme._frame("hud_tag", 10, 8)
+	tag.content_margin_left = 14.0
+	tag.content_margin_right = 14.0
+	tag.content_margin_top = 2.0
+	tag.content_margin_bottom = 2.0
+	_level_label.add_theme_stylebox_override("normal", tag)
+	_level_label.add_theme_font_override("font", UITheme.body_bold())
+	_level_label.add_theme_font_size_override("font_size", UITheme.px(20))
+	_level_label.add_theme_color_override("font_color", UITheme.HEADING)
+	_level_label.add_theme_constant_override("outline_size", 0)
+	_level_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_bind(_health_bar, Color(0.80, 0.14, 0.17), 35, func() -> float:
 		return player.health.current / player.health.max_health, func() -> String:
-		return "%d / %d" % [ceili(player.health.current), ceili(player.health.max_health)], "HP")
+		return "%s / %s" % [InventoryMenu._thousands(ceili(player.health.current)), InventoryMenu._thousands(ceili(player.health.max_health))])
 	_bind(_xp_bar, Color(0.95, 0.76, 0.3), -1, func() -> float:
 		return float(player.leveling.xp) / player.leveling.xp_to_next())
-	_bind(_stamina_bar, Color(0.85, 0.7, 0.25), 37, func() -> float:
+	_bind(_stamina_bar, Color(0.93, 0.72, 0.2), 37, func() -> float:
 		return player.stamina.current / player.stamina.max_value, func() -> String:
-		return "%d / %d" % [roundi(player.stamina.current), roundi(player.stamina.max_value)], "STA")
+		return "%s / %s" % [InventoryMenu._thousands(roundi(player.stamina.current)), InventoryMenu._thousands(roundi(player.stamina.max_value))])
 	_sprint_notice = UITheme.label("", 14, UITheme.ON_WORLD_GOLD)
-	_sprint_notice.position = Vector2(292, 0)
+	_sprint_notice.position = Vector2(266, 0)
 	_sprint_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sprint_notice.add_theme_color_override("font_outline_color", Color.BLACK)
 	_sprint_notice.add_theme_constant_override("outline_size", 4)
 	_sprint_notice.hide()
 	_stamina_bar.add_child(_sprint_notice)
 	player.sprint_toggled.connect(_show_sprint)
-	_bind(_mana_bar, Color(0.25, 0.5, 0.95), 36, func() -> float:
+	_bind(_mana_bar, Color(0.22, 0.48, 0.95), 36, func() -> float:
 		return player.mana.current / player.mana.max_value, func() -> String:
-		return "%d / %d" % [roundi(player.mana.current), roundi(player.mana.max_value)], "MP")
-	# Experience: named, with the numbers beside the slim bar.
+		return "%s / %s" % [InventoryMenu._thousands(roundi(player.mana.current)), InventoryMenu._thousands(roundi(player.mana.max_value))])
 	Events.xp_gained.connect(func(_amount: int, _source: String) -> void: _xp_flash = 0.45)
-	_xp_text = Control.new()
-	_xp_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_xp_text.position = Vector2(4.0, 112.0)
-	_xp_text.size = Vector2(330.0, 22.0)
-	_xp_text.draw.connect(func() -> void:
-		_xp_text.draw_string_outline(UITheme.body_bold(), Vector2(8, 17), "XP", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 3, Color(0, 0, 0, 0.8))
-		_xp_text.draw_string(UITheme.body_bold(), Vector2(8, 17), "XP", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1.0, 0.86, 0.5))
-		var numbers := "%d/%d" % [player.leveling.xp, player.leveling.xp_to_next()]
-		PIXEL_DIGITS.draw(_xp_text, Vector2(258, 7), numbers, 2, Color(0.9, 0.86, 0.76))
-	)
-	add_child(_xp_text)
 	$Minimap.setup(player, player.get_parent().get_node("World"))
 	player.health.changed.connect(func(_c: float, _m: float) -> void: _health_bar.queue_redraw())
 	player.stamina.changed.connect(func(_c: float, _m: float) -> void: _stamina_bar.queue_redraw())
@@ -134,16 +137,16 @@ func setup(player: Player) -> void:
 	_buff_label.visible = false
 	var buff_bar := BuffBar.new()
 	buff_bar.setup(player)
-	buff_bar.position = Vector2(166.0, 144.0)
+	buff_bar.position = Vector2(14.0, 236.0)
 	add_child(buff_bar)
 	var menu_button := HudMenuButton.new()
 	menu_button.setup(player)
-	menu_button.position = Vector2(14.0, 142.0)
+	menu_button.position = Vector2(14.0, 160.0)
 	add_child(menu_button)
-	# Ego, between the pools and the experience bar.
+	# Ego and experience, on one line under the portrait and the pools.
 	var ego_bar := EgoBar.new()
 	ego_bar.setup(player)
-	ego_bar.position = Vector2(4.0, 96.0)
+	ego_bar.position = Vector2(30.0, 108.0)
 	add_child(ego_bar)
 	# Pride pressing in at the edges of the screen, from Arrogant on.
 	var pulse := EgoPulse.new()
@@ -155,7 +158,6 @@ func setup(player: Player) -> void:
 	_refresh()
 
 
-var _xp_text: Control
 var _palette: BuildPalette
 ## What build mode hides, and what it was showing before.
 var _hidden_for_build: Dictionary = {}
@@ -215,41 +217,26 @@ func _on_build_mode(on: bool) -> void:
 		_player.view_zoom = 1.0
 
 
-## Words for the death screen, by what struck the last blow.
-const DEATH_LINES := {
-	"blow": ["You have fallen", "Struck down", "The Hall claims another", "Your strength fails you", "Darkness closes in", "Beaten, not broken", "The rot takes you", "Your tale pauses here"],
-	"fire": ["Burned to cinders", "The flames take you", "Ash to ash"],
-	"burn": ["Burned to cinders", "The flames take you", "Ash to ash"],
-	"frost": ["Frozen where you stand", "The cold claims you", "Winter keeps you"],
-	"poison": ["The venom wins", "Poison stills your heart", "Rot runs in your veins"],
-	"bleed": ["Bled dry", "Your wounds would not close", "The last drop falls"],
-	"shadow": ["Swallowed by shadow", "The dark drinks you in", "Your light gutters out"],
-	"holy": ["Judged and found wanting", "Burned by the light"],
-	"storm": ["Struck from the sky", "The storm takes its due", "Thunder has the last word"],
-}
-
-
-func show_death(xp_lost: int, respawn_name: String) -> void:
-	var lines: Array = DEATH_LINES.get(_player.last_harm, DEATH_LINES["blow"])
-	if DayNight.blood_moon and randf() < 0.5:
-		lines = ["The blood moon feeds", "Red night, red end"]
-	_death_message.text = lines.pick_random()
-	var share := roundi(float(Difficulty.value("death_loss")) * 100.0)
-	if xp_lost <= 0:
-		_death_summary.text = "Nothing lost: %s keeps your progress.\nYou keep your gear, gold and bag.  ·  Waking at %s" % [Difficulty.display_name(), respawn_name]
-	else:
-		_death_summary.text = "Lost %s XP: %d%% of your progress toward level %d.\nYou keep your level, gear, gold and bag.  ·  Waking at %s" % [InventoryMenu._thousands(xp_lost), share, _player.leveling.level + 1, respawn_name]
-	var recap := _player.death_recap()
-	if recap != "":
-		_death_summary.text += "\n\n" + recap
+## Death: one big title over the world, nothing more.
+func show_death(_xp_lost: int, _respawn_name: String) -> void:
+	_show_death_title("You Died")
 	_player.harm_log.clear()
-	_death_message.visible = true
 
 
 ## Death on a Hardcore world: there is no waking.
-func show_hardcore_death(day: int) -> void:
-	_death_message.text = "Your tale ends here"
-	_death_summary.text = "Hardcore  -  level %d, day %d. This world is lost with you." % [_player.leveling.level, day]
+func show_hardcore_death(_day: int) -> void:
+	_show_death_title("Your Tale Ends")
+
+
+func _show_death_title(text: String) -> void:
+	_death_message.text = text
+	_death_message.add_theme_font_override("font", UITheme.bold())
+	_death_message.add_theme_font_size_override("font_size", UITheme.px(84))
+	_death_message.add_theme_color_override("font_color", Color("c42a2e"))
+	_death_message.add_theme_color_override("font_outline_color", Color("1a0606"))
+	_death_message.add_theme_constant_override("outline_size", 12)
+	_death_summary.text = ""
+	_death_summary.visible = false
 	_death_message.visible = true
 
 
@@ -259,9 +246,8 @@ func hide_death() -> void:
 
 func _refresh() -> void:
 	_level_label.text = "Lv %d" % _player.leveling.level
-	var codex: Node = _player.get_parent().get_node_or_null("Codex")
-	if codex and codex.title != "":
-		_level_label.text += "   " + codex.title
+	# The tag hugs its text.
+	_level_label.size = Vector2.ZERO
 	# What waits in the menu is said beside the Menu button, which wears the count.
 	var notes: PackedStringArray = []
 	if _player.attributes.unspent > 0:
@@ -278,8 +264,6 @@ func _refresh() -> void:
 	if next > 0:
 		var names: Array = Unlocks.opening_at(next).map(func(f: Dictionary) -> String: return str(f["name"]))
 		_xp_bar.tooltip_text = "Next at level %d: %s" % [next, " and ".join(names)]
-	if _xp_text:
-		_xp_text.queue_redraw()
 
 
 func _on_level_up(level: int) -> void:
@@ -380,76 +364,92 @@ func _draw_gather() -> void:
 ## Draws `bar` as an ornate gauge: a dark trough, the fill with a sheen and
 ## a slow "chip" trail showing what was just lost, bronze frame with corner
 ## studs, the icon in a little medallion and the numbers on top.
-## The pixel-art frame round each bar: a slot's metal lip, its middle
+## The pixel-art frame round each bar: a rounded gold rim, its middle
 ## left open so the fill shows.
-var _bar_frame: StyleBoxTexture = _open_frame()
+var _bar_frame: StyleBoxTexture = UITheme._frame("hud_bar", 10, 0)
 
 
-static func _open_frame() -> StyleBoxTexture:
-	var box := UITheme.hud_slot("hud_slot_hover")
-	box.draw_center = false
-	return box
-
-
-func _bind(bar: Control, fill: Color, icon: int, fraction: Callable, values: Callable = Callable(), title: String = "") -> void:
+func _bind(bar: Control, fill: Color, icon: int, fraction: Callable, values: Callable = Callable()) -> void:
 	var trail := {"value": 1.0}
 	bar.draw.connect(func() -> void:
 		var size := bar.size
 		var share := clampf(fraction.call(), 0.0, 1.0)
 		trail["value"] = maxf(share, move_toward(trail["value"], share, get_process_delta_time() * 0.6))
-		var inner := Rect2(Vector2(3, 3), size - Vector2(6, 6)) if size.y >= 16.0 else Rect2(Vector2(1, 1), size - Vector2(2, 2))
-		bar.draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.04, 0.92))
-		bar.draw_rect(inner, fill.darkened(0.82))
-		bar.draw_rect(Rect2(inner.position, Vector2(inner.size.x * trail["value"], inner.size.y)), Color(1.0, 0.92, 0.8, 0.55))
-		var filled := Rect2(inner.position, Vector2(inner.size.x * share, inner.size.y))
+		var framed := size.y >= 16.0
+		var inner := Rect2(Vector2(2, 2), size - Vector2(4, 4)) if framed else Rect2(Vector2.ZERO, size)
+		bar.draw_rect(inner, fill.darkened(0.84))
+		bar.draw_rect(Rect2(inner.position, Vector2(inner.size.x * trail["value"], inner.size.y)), Color(1.0, 0.92, 0.8, 0.5))
+		var filled := Rect2(inner.position, Vector2(roundf(inner.size.x * share), inner.size.y))
 		bar.draw_rect(filled, fill)
-		bar.draw_rect(Rect2(filled.position, Vector2(filled.size.x, filled.size.y * 0.35)), fill.lightened(0.3))
-		bar.draw_rect(Rect2(filled.position + Vector2(0, filled.size.y * 0.75), Vector2(filled.size.x, filled.size.y * 0.25)), fill.darkened(0.3))
+		bar.draw_rect(Rect2(filled.position, Vector2(filled.size.x, roundf(filled.size.y * 0.3))), fill.lightened(0.32))
+		bar.draw_rect(Rect2(filled.position + Vector2(0, roundf(filled.size.y * 0.75)), Vector2(filled.size.x, filled.size.y - roundf(filled.size.y * 0.75))), fill.darkened(0.3))
 		# A light glint sweeping along the fill.
 		var sweep := fmod(Time.get_ticks_msec() / 1400.0, 1.6) - 0.3
 		if share > 0.02 and sweep > 0.0 and sweep < 1.0:
-			var x := inner.position.x + inner.size.x * share * sweep
-			bar.draw_rect(Rect2(x, inner.position.y, 4.0, inner.size.y), Color(1, 1, 1, 0.22))
-		# Tick marks every tenth.
-		for tick in range(1, 10):
-			var tx := inner.position.x + inner.size.x * tick / 10.0
-			bar.draw_line(Vector2(tx, inner.end.y - 3.0), Vector2(tx, inner.end.y), Color(0, 0, 0, 0.45), 1.0)
-		if size.y >= 16.0:
-			bar.draw_style_box(_bar_frame, Rect2(Vector2(-3, -3), size + Vector2(6, 6)))
+			var x := roundf(inner.position.x + inner.size.x * share * sweep)
+			bar.draw_rect(Rect2(x, inner.position.y, 4.0, inner.size.y), Color(1, 1, 1, 0.2))
+		if framed:
+			bar.draw_style_box(_bar_frame, Rect2(Vector2(-6, -6), size + Vector2(12, 12)))
 		else:
-			# A slim bar gets a slim frame: the slot frame's lip would cover it.
-			bar.draw_rect(Rect2(Vector2(-1, -1), size + Vector2(2, 2)), UITheme.METAL, false, 1.0)
-			bar.draw_rect(Rect2(Vector2(0, 0), Vector2(size.x, 1)), Color(1, 0.9, 0.6, 0.25))
+			# A slim bar gets a slim gold line round it.
+			bar.draw_rect(Rect2(Vector2(-1, -1), size + Vector2(2, 2)), Color("2a1606"), false, 1.0)
+			bar.draw_rect(Rect2(Vector2(-2, -2), size + Vector2(4, 4)), Color("e0a640"), false, 1.0)
+			bar.draw_rect(Rect2(Vector2(-3, -3), size + Vector2(6, 6)), Color("2a1606"), false, 1.0)
 		if icon >= 0:
-			var medal := Vector2(-16.0, size.y / 2.0)
-			var radius := maxf(size.y / 2.0 + 3.0, 11.0)
-			bar.draw_circle(medal, radius + 2.0, Color(UITheme.EDGE))
-			bar.draw_circle(medal, radius, Color(UITheme.WELL).lerp(Color(UITheme.SHADE), 0.5))
-			bar.draw_arc(medal, radius, 0.0, TAU, 24, UITheme.METAL, 1.5)
+			# The pool's sign over the bar's left end.
+			var medal := Vector2(-8.0, roundf(size.y / 2.0))
 			# The heart on the health bar beats with the player's own.
-			var beat := (radius - 3.0) * (1.0 + 0.28 * Heartbeat.pulse if icon == 35 else 1.0)
+			var beat := 13.0 * (1.0 + 0.2 * Heartbeat.pulse if icon == 35 else 1.0)
 			if icon == 35 and Heartbeat.tension > 0.22:
-				bar.draw_circle(medal, radius + 3.0 + 4.0 * Heartbeat.pulse, Color(0.9, 0.15, 0.15, 0.3 * Heartbeat.pulse))
+				bar.draw_circle(medal, 16.0 + 4.0 * Heartbeat.pulse, Color(0.9, 0.15, 0.15, 0.3 * Heartbeat.pulse))
 			if icon == 35 and Difficulty.hardcore:
 				# Hardcore: the evil heart beats here instead.
 				EVIL_HEART.draw(bar, medal.round(), 2, Time.get_ticks_msec() / 1000.0)
 			else:
 				bar.draw_texture_rect(ItemDB.icon(icon), Rect2(medal - Vector2(beat, beat), Vector2(beat, beat) * 2.0), false)
-		if values.is_valid() and size.y >= 14.0:
-			# The pool's name on the left and its numbers beside it, so no
-			# bar has to be told apart by colour alone.
+		if values.is_valid() and framed:
+			# The numbers, light with a dark edge, after the medal.
 			var font := UITheme.body_bold()
 			var text: String = values.call()
-			var font_size := int(clampf(size.y - 5.0, 12.0, 15.0))
-			var y := size.y / 2.0 + font_size * 0.34
-			var x := 8.0
-			if title != "":
-				bar.draw_string_outline(font, Vector2(x, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 3, Color(0, 0, 0, 0.85))
-				bar.draw_string(font, Vector2(x, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(1, 0.97, 0.9))
-				x += font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 8.0
-			# The numbers in pixel digits, two screen pixels to a cell.
-			PIXEL_DIGITS.draw(bar, Vector2(x, roundf(size.y / 2.0) - 5.0), text.replace(" ", ""), 2, Color(1, 0.97, 0.9))
+			var font_size := UITheme.px(16 if size.y >= 22.0 else 15)
+			var y := roundf(size.y / 2.0 + (font.get_ascent(font_size) - font.get_descent(font_size)) / 2.0)
+			bar.draw_string_outline(font, Vector2(14.0, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 4, Color(0.08, 0.03, 0.02, 0.9))
+			bar.draw_string(font, Vector2(14.0, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(1, 0.97, 0.9))
 	)
+
+
+## The hero's portrait, top left: their head and shoulders as they look
+## now, behind a round gold frame with a crown.
+func _portrait_frame(player: Player) -> void:
+	var frame_art := UITheme.art("hud_portrait")
+	var holder := Control.new()
+	holder.name = "Portrait"
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.position = Vector2(8.0, 2.0)
+	holder.size = frame_art.get_size()
+	add_child(holder)
+	# The face shows only inside the ring: a dark disc that clips it.
+	var disc := Control.new()
+	disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	disc.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	var centre := Vector2(44.0, 52.0)
+	disc.position = centre - Vector2(36.0, 36.0)
+	disc.size = Vector2(72.0, 72.0)
+	disc.draw.connect(func() -> void:
+		disc.draw_circle(Vector2(36.0, 36.0), 35.0, Color("2a1c12"))
+		disc.draw_circle(Vector2(36.0, 30.0), 26.0, Color("3a2818"))
+	)
+	holder.add_child(disc)
+	var face := MenuHub.HubPortrait.new()
+	face.size = disc.size
+	face.face_at = 0.46
+	disc.add_child(face)
+	face.setup(player)
+	var ring := TextureRect.new()
+	ring.texture = frame_art
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	holder.add_child(ring)
 
 
 ## The boss bar: the boss's face in a framed medallion, its name and title

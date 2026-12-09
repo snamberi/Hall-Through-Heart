@@ -13,9 +13,7 @@ var _message: Label
 
 
 func _build() -> void:
-	var title := UITheme.heading("YOUR TOWN", 30)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	content.add_child(title)
+	title = "Your Town"
 	_summary = UITheme.label("", 15, UITheme.DIM)
 	_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(_summary)
@@ -110,7 +108,7 @@ func _row(town: MonsterTown, index: int) -> Control:
 
 
 func _fill_side(town: MonsterTown) -> void:
-	_side.add_child(UITheme.heading("The town gives", 18))
+	_side.add_child(UITheme.ribbon_header("The town gives"))
 	var scholars := town.citizens.filter(func(c: Dictionary) -> bool: return c["job"] == "scholar").size()
 	_side.add_child(UITheme.paragraph("+%d%% maximum health from its spirit%s." % [mini(town.level() - 1, 20), ", +%d%% experience from its scholars" % (3 * scholars) if scholars > 0 else ""], 340, 14, UITheme.GOOD))
 	var store_count := 0
@@ -136,7 +134,7 @@ func _fill_side(town: MonsterTown) -> void:
 	if problem != "":
 		_side.add_child(UITheme.reason(problem, 340))
 	_side.add_child(UITheme.rule(340))
-	_side.add_child(UITheme.heading("Treaties", 18))
+	_side.add_child(UITheme.ribbon_header("Treaties"))
 	var factions: Factions = player.get_parent().get_node_or_null("Factions")
 	if factions == null:
 		return

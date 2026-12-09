@@ -1,41 +1,46 @@
 class_name EgoBar
 extends Control
-## The Ego gauge under the pools: a little flame crown that grows taller
-## with each tier, a thick bar cut at every fifth (Proud, Bold, Arrogant,
-## Vainglorious, Unbound at the top) that fills violet and turns angry red,
-## and the tier and its damage bonus beside it. From Vainglorious on the
-## whole gauge throbs like a heartbeat. Point at it for what the tier gives
-## and costs.
+## The line under the portrait and the pools: the Ego emblem in a gold
+## medal (a little flame crown that grows taller with each tier, ringed by
+## how full the Ego is, violet turning angry red), the tier's name, and the
+## experience toward the next level at the far end, over the slim gold
+## experience bar. From Vainglorious on the medal throbs like a heartbeat.
+## Point at it for what the tier gives and costs. Before Ego opens, the
+## line names experience alone.
 
 var _player: Player
 var _font: Font
 var _shown := 0.0
 var _time := 0.0
+var _emblem: Texture2D = UITheme.art("hud_emblem")
 
-const BAR := Rect2(34, 6, 230, 10)
+const MEDAL := Vector2(24, 16)
+const TEXT_X := 50.0
+const RIGHT := 344.0
 
 
 func setup(player: Player) -> void:
 	_player = player
 	_font = UITheme.body_bold()
-	custom_minimum_size = Vector2(400, 22)
+	custom_minimum_size = Vector2(RIGHT + 6.0, 30)
 	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	player.ego.changed.connect(_refresh)
+	player.leveling.xp_changed.connect(func(_x: int, _r: int) -> void: queue_redraw())
 	_refresh()
 
 
 func _refresh() -> void:
-	tooltip_text = "Ego: %s (%d%%)\n%s" % [_player.ego.tier(), roundi(_player.ego.value), _player.ego.describe()]
+	if Unlocks.is_open(_player, "ego"):
+		tooltip_text = "Ego: %s (%d%%)\n%s" % [_player.ego.tier(), roundi(_player.ego.value), _player.ego.describe()]
+	else:
+		tooltip_text = "Experience toward level %d" % (_player.leveling.level + 1)
 
 
 func _process(delta: float) -> void:
 	if _player == null:
 		return
 	_time += delta
-	visible = Unlocks.is_open(_player, "ego")
-	if not visible:
-		return
 	_shown = move_toward(_shown, _player.ego.value, delta * 120.0)
 	if Engine.get_process_frames() % 2 == 0:
 		queue_redraw()
@@ -44,40 +49,31 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if _player == null:
 		return
-	var ego := _player.ego
+	var open := Unlocks.is_open(_player, "ego")
 	var hot := clampf(_shown / Ego.MAX, 0.0, 1.0)
 	var fill := Color(0.6, 0.42, 0.95).lerp(Color(0.95, 0.25, 0.3), hot)
-	var tier := Ego.index_of(_shown)
+	var tier := Ego.index_of(_shown) if open else 0
 	var beat := pow(maxf(sin(_time * 4.0), 0.0), 6.0) if tier >= 4 else 0.0
-	# The crown, a tongue taller for each tier.
-	var crown := Vector2(16, 13)
-	for k in 5:
-		var x := crown.x + (k - 2) * 4.0
-		var tall := 2.0 + tier * 1.4 + (1.0 if k == 2 else 0.0) + roundf(sin(_time * 8.0 + k) * (0.5 + tier * 0.3))
-		draw_rect(Rect2(x - 1, crown.y - tall, 3, tall), Color(0.05, 0.03, 0.06, 0.9))
-		draw_rect(Rect2(x, crown.y - tall + 1, 1, tall - 1), fill.lightened(0.35) if tier > 0 else Color(0.5, 0.48, 0.55))
-	draw_rect(Rect2(crown.x - 10, crown.y, 21, 4), Color(0.05, 0.03, 0.06, 0.9))
-	draw_rect(Rect2(crown.x - 9, crown.y + 1, 19, 2), fill if tier > 0 else Color(0.5, 0.48, 0.55))
-	# The bar, cut into its tiers.
-	var bar := BAR
 	if beat > 0.0:
-		draw_rect(bar.grow(3.0 + beat * 2.0), Color(fill, 0.25 * beat))
-	draw_rect(bar.grow(2.0), Color(0.071, 0.054, 0.040, 0.95))
-	var share := _shown / Ego.MAX
-	if share > 0.0:
-		var width := roundf(bar.size.x * share)
-		draw_rect(Rect2(bar.position, Vector2(width, bar.size.y)), fill)
-		draw_rect(Rect2(bar.position, Vector2(width, 3)), fill.lightened(0.35))
-		draw_rect(Rect2(bar.position + Vector2(0, bar.size.y - 2), Vector2(width, 2)), fill.darkened(0.3))
-	for entry: Array in Ego.TIERS:
-		var at := float(entry[0])
-		if at <= 0.0 or at >= Ego.MAX:
-			continue
-		var x := bar.position.x + roundf(bar.size.x * at / Ego.MAX)
-		draw_rect(Rect2(x, bar.position.y, 1, bar.size.y), Color(0.071, 0.054, 0.040, 0.8))
-	draw_rect(bar.grow(2.0), Color(0.55, 0.45, 0.3), false, 1.0)
-	var index := ego.tier_index()
-	var label := "%s%s" % [ego.tier(), "  +%d%%" % roundi(Ego.DAMAGE[index] * 100.0) if index > 0 else ""]
-	var colour := fill.lightened(0.3) if tier > 0 else Color(0.78, 0.74, 0.84)
-	draw_string_outline(_font, Vector2(bar.end.x + 8, 17), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 4, Color(0, 0, 0, 0.85))
-	draw_string(_font, Vector2(bar.end.x + 8, 17), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, colour)
+		draw_circle(MEDAL, 18.0 + beat * 3.0, Color(fill, 0.25 * beat))
+	# The gold sun, ringed by how full the Ego is; from Proud on its heart
+	# burns the Ego's colour.
+	if open and hot > 0.0:
+		draw_arc(MEDAL, 17.0, -PI / 2.0, -PI / 2.0 + TAU * hot, 40, Color(0.08, 0.03, 0.02, 0.9), 4.0)
+		draw_arc(MEDAL, 17.0, -PI / 2.0, -PI / 2.0 + TAU * hot, 40, fill, 2.0)
+	draw_texture(_emblem, (MEDAL - _emblem.get_size() / 2.0).round())
+	if open and tier > 0:
+		draw_circle(MEDAL, 4.0 + 0.6 * sin(_time * 6.0), fill.lightened(0.2))
+	# The tier's name, then the experience at the far end.
+	var size_px := UITheme.px(17)
+	var baseline := 22.0
+	var label := _player.ego.tier() if open else "Experience"
+	if open and _player.ego.tier_index() > 0:
+		label += "  +%d%%" % roundi(Ego.DAMAGE[_player.ego.tier_index()] * 100.0)
+	var colour := fill.lightened(0.3) if tier > 0 else UITheme.ON_WORLD
+	draw_string_outline(_font, Vector2(TEXT_X, baseline), label, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 4, Color(0.08, 0.03, 0.02, 0.9))
+	draw_string(_font, Vector2(TEXT_X, baseline), label, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, colour)
+	var numbers := "%s / %s" % [InventoryMenu._thousands(_player.leveling.xp), InventoryMenu._thousands(_player.leveling.xp_to_next())]
+	var width := RIGHT - TEXT_X
+	draw_string_outline(_font, Vector2(TEXT_X, baseline), numbers, HORIZONTAL_ALIGNMENT_RIGHT, width, size_px, 4, Color(0.08, 0.03, 0.02, 0.9))
+	draw_string(_font, Vector2(TEXT_X, baseline), numbers, HORIZONTAL_ALIGNMENT_RIGHT, width, size_px, UITheme.ON_WORLD)

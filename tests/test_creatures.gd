@@ -80,21 +80,23 @@ func test_allies_and_pets_are_drawn_for_themselves(t: TestContext) -> void:
 
 
 func test_riders_legs_are_drawn_on_their_mounts(t: TestContext) -> void:
-	for id: String in Mount.MOUNTS:
-		var near: Texture2D = load("res://assets/sprites/mounts/%s_front.png" % Mount.MOUNTS[id]["sheet"])
-		var image := near.get_image()
-		if image.is_compressed():
-			image.decompress()
-		# The trouser colours the rider's palette turns into their own.
+	# The seated leg is drawn into the body sheet's ride row (row 9), so it
+	# fits every mount; the mounts carry no painted leg of their own.
+	var image := (load("res://assets/sprites/player_sheet.png") as Texture2D).get_image()
+	if image.is_compressed():
+		image.decompress()
+	for frame in 4:
 		var found := false
-		for y in range(20, 80):
-			for x in range(20, 76):
+		for y in range(9 * 96 + 40, 9 * 96 + 96):
+			for x in range(frame * 96, frame * 96 + 96):
 				if image.get_pixel(x, y).to_html(false) in ["4c4a5e", "383648", "272633"]:
 					found = true
 					break
 			if found:
 				break
-		t.check(found, "%s carries the rider's leg" % id)
+		t.check(found, "ride frame %d draws the rider's leg" % frame)
+	for id: String in Mount.MOUNTS:
+		t.check(ResourceLoader.exists("res://assets/sprites/mounts/%s_front.png" % Mount.MOUNTS[id]["sheet"]), "%s has its front layer" % id)
 
 
 func test_creatures_swim_and_keep_their_distance(t: TestContext) -> void:

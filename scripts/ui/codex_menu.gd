@@ -28,9 +28,7 @@ const FILTERS := {
 
 
 func _build() -> void:
-	var title := UITheme.heading("CODEX", 30)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	content.add_child(title)
+	title = "Codex"
 	_tip = ItemTooltip.new()
 	add_child(_tip)
 	var tabs := HBoxContainer.new()

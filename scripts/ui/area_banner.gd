@@ -20,6 +20,8 @@ var _last_shown: Dictionary = {}
 var _title: Label
 var _detail: Label
 var _tween: Tween
+## The land the player stands in now (the minimap names it).
+static var current_land := ""
 
 
 func setup(player: Player) -> void:
@@ -31,11 +33,12 @@ func setup(player: Player) -> void:
 	anchor_bottom = 0.0
 	offset_left = -300.0
 	offset_right = 300.0
-	offset_top = 62.0
-	offset_bottom = 122.0
+	offset_top = 22.0
+	offset_bottom = 88.0
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.add_theme_constant_override("separation", 0)
+	box.add_theme_constant_override("separation", -7)
+	box.offset_top = 9.0
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
 	_title = UITheme.heading("", 26)
@@ -43,7 +46,7 @@ func setup(player: Player) -> void:
 	_title.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.04, 0.9))
 	_title.add_theme_constant_override("outline_size", 6)
 	box.add_child(_title)
-	_detail = UITheme.label("", 15, UITheme.ON_WORLD)
+	_detail = UITheme.label("", 14, UITheme.HEADING)
 	_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_detail.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.04, 0.9))
 	_detail.add_theme_constant_override("outline_size", 4)
@@ -79,6 +82,7 @@ func _process(delta: float) -> void:
 		return
 	var first := _current == ""
 	_current = land
+	current_land = land
 	_candidate = ""
 	var now := Time.get_ticks_msec() / 1000.0
 	if first or now - float(_last_shown.get(land, -1000.0)) < REPEAT_AFTER:
@@ -91,11 +95,33 @@ func show_area(land: String, level: int) -> void:
 	_title.text = land
 	var gap := level - _player.leveling.level
 	var warning := "  ·  dangerous for your level" if gap >= 8 else ("  ·  a little above you" if gap >= 3 else "")
-	_detail.text = "Area level %d%s" % [level, warning]
-	_detail.add_theme_color_override("font_color", UITheme.ON_WORLD_BAD if gap >= 8 else (UITheme.ON_WORLD_GOLD if gap >= 3 else UITheme.ON_WORLD))
+	_detail.text = "Lv %d%s" % [level, warning]
+	_detail.add_theme_color_override("font_color", UITheme.ON_WORLD_BAD if gap >= 8 else (UITheme.ON_WORLD_GOLD if gap >= 3 else UITheme.HEADING))
+	queue_redraw()
 	if _tween:
 		_tween.kill()
 	_tween = create_tween()
 	_tween.tween_property(self, "modulate:a", 1.0, 0.4)
 	_tween.tween_interval(SHOW_FOR)
 	_tween.tween_property(self, "modulate:a", 0.0, 0.8)
+
+
+## Behind the name: a plate like a window's title plaque, made taller for
+## the name and its level, under the gold crest.
+func _draw() -> void:
+	if _title == null or _title.text == "":
+		return
+	var cap := UITheme.art("banner_cap")
+	var mid := UITheme.art("banner_mid")
+	var middle := roundf(size.x / 2.0)
+	var font := UITheme.bold()
+	var wide := roundf(clampf(font.get_string_size(_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.px(26)).x + cap.get_width() * 2.0 + 48.0, 240.0, size.x))
+	var left := middle - roundf(wide / 2.0)
+	var top := 10.0
+	draw_texture_rect(mid, Rect2(left + cap.get_width(), top, wide - cap.get_width() * 2.0, cap.get_height()), true)
+	draw_texture(cap, Vector2(left, top))
+	draw_set_transform(Vector2(left + wide, 0.0), 0.0, Vector2(-1.0, 1.0))
+	draw_texture(cap, Vector2(0.0, top))
+	draw_set_transform(Vector2.ZERO)
+	var crest := UITheme.art("crest")
+	draw_texture(crest, Vector2(middle - crest.get_width() / 2.0, top - crest.get_height() + 6.0).round())

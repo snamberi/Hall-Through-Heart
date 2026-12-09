@@ -10,9 +10,7 @@ var _filters: Dictionary = {}
 
 
 func _build() -> void:
-	var title := UITheme.heading("LOG", 30)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	content.add_child(title)
+	title = "Log"
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	content.add_child(row)
