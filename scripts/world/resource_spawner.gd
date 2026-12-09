@@ -321,13 +321,15 @@ func _fell_animation(at: Vector2, look: int, flipped: bool, standing_flipped: Va
 	tree.material = Seasons.material_for(look)
 	holder.add_child(tree)
 	var falling := Flora.fell_sprite(look, Flora.FELL_TILT, flipped)
-	# In the colours of the season, but still: the frames are not a sway sheet.
+	# Where the standing tree's picture sits, so the season shader takes it
+	# for the same tree (its autumn colour is picked by place).
+	falling.position.y = tree.position.y
+	falling.offset.y -= tree.position.y
+	# In the colours of the season, but held still: the frames are drawn
+	# turning, not a sway sheet, and no row may rustle.
 	if tree.material is ShaderMaterial:
 		var still := (tree.material as ShaderMaterial).duplicate() as ShaderMaterial
-		still.set_shader_parameter("sway_frames", 0)
-		still.set_shader_parameter("strength", 0.0)
-		still.set_shader_parameter("gust_power", 0.0)
-		still.set_shader_parameter("canopy_line", 1.0)
+		still.set_shader_parameter("sway_frames", -1)
 		falling.material = still
 	falling.visible = false
 	holder.add_child(falling)

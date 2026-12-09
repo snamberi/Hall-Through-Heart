@@ -30,7 +30,6 @@ func test_wind_preserves_texture_colour(t: TestContext) -> void:
 		material.set_shader_parameter("strength", 0.0)
 		material.set_shader_parameter("gust_power", 0.0)
 		material.set_shader_parameter("modes", Vector4.ZERO)
-		material.set_shader_parameter("canopy_line", 1.0)
 		sprite.material = material
 		for frame in 3:
 			await RenderingServer.frame_post_draw

@@ -17,10 +17,12 @@ const DAYS := 6
 ## The last share of a season over which the leaves turn to the next.
 const TURNING := 0.3
 
-## Ramps, darkest to lightest (shadows cool, lights warm).
+## Ramps, darkest to lightest (shadows cool, lights warm). Summer is the
+## green the broadleaves are drawn in (tools/trees_own.py LEAF), so a tree
+## drawn in another colour turns to the same green as its neighbours.
 const RAMPS := {
-	"spring": [Color8(66, 112, 46), Color8(96, 156, 60), Color8(134, 194, 74), Color8(176, 226, 100), Color8(226, 246, 152)],
-	"summer": [Color8(62, 106, 48), Color8(90, 146, 62), Color8(124, 180, 76), Color8(162, 210, 96), Color8(210, 238, 140)],
+	"spring": [Color8(31, 64, 42), Color8(51, 106, 51), Color8(81, 143, 57), Color8(121, 178, 69), Color8(180, 216, 102)],
+	"summer": [Color8(30, 59, 45), Color8(47, 90, 53), Color8(72, 120, 58), Color8(107, 154, 67), Color8(163, 197, 92)],
 	"gold": [Color8(92, 54, 22), Color8(150, 96, 26), Color8(208, 148, 36), Color8(240, 194, 64), Color8(254, 232, 138)],
 	"orange": [Color8(74, 36, 18), Color8(138, 68, 32), Color8(192, 106, 42), Color8(232, 152, 58), Color8(248, 200, 104)],
 	"red": [Color8(60, 14, 20), Color8(122, 26, 36), Color8(176, 42, 52), Color8(220, 74, 76), Color8(255, 154, 136)],
@@ -41,27 +43,35 @@ const RED := 5
 const RUST := 6
 const BARE := 7
 
-## Tall sheet index -> [tone boundaries (luma), canopy line (share of the
-## picture's height), modes for spring, summer, autumn, winter].
-## (Autumn oak, cherry and red maple: measured from their redrawn pictures,
-## tools/trees_own.py; the crown ends at the canopy line.)
+## Where one tone of a leaf colour ends and the next begins (luma),
+## halfway between the five tones it is drawn in (tools/trees_own.py):
+## each leaf keeps its own step of the ramp, so the shading stays.
+const LEAF_CUTS := Vector4(0.239, 0.336, 0.448, 0.598)
+const AUTUMN_CUTS := Vector4(0.263, 0.406, 0.565, 0.718)
+const MAPLE_CUTS := Vector4(0.175, 0.271, 0.384, 0.524)
+const CHERRY_CUTS := Vector4(0.391, 0.551, 0.709, 0.855)
+const WILLOW_CUTS := Vector4(0.281, 0.4, 0.526, 0.679)
+
+## Tall sheet index -> [tone cuts, modes for spring, summer, autumn,
+## winter]. Only leaves turn: the tree sheets mark each leaf pixel in its
+## alpha (255; fruit and blossom 253, wood and the rest 254), so bark,
+## grass and fruit keep their colours whatever colour the leaves are.
 const SPECIES := {
-	Flora.Tall.OAK: [Vector4(0.404, 0.532, 0.655, 0.787), 1.0, [SPRING, KEEP, AUTUMN, BARE], true],
-	Flora.Tall.OAK_2: [Vector4(0.404, 0.532, 0.655, 0.787), 1.0, [SPRING, KEEP, AUTUMN, BARE], true],
-	Flora.Tall.BROAD_OAK: [Vector4(0.404, 0.532, 0.655, 0.787), 1.0, [SPRING, KEEP, AUTUMN, BARE], true],
-	Flora.Tall.TALL_OAK: [Vector4(0.404, 0.532, 0.655, 0.787), 1.0, [SPRING, KEEP, AUTUMN, BARE], true],
-	Flora.Tall.AUTUMN_OAK: [Vector4(0.174, 0.264, 0.565, 0.718), 0.635, [SPRING, SUMMER, KEEP, BARE]],
-	Flora.Tall.RED_MAPLE: [Vector4(0.139, 0.182, 0.384, 0.524), 0.604, [SPRING, SUMMER, KEEP, BARE]],
-	Flora.Tall.CHERRY: [Vector4(0.249, 0.391, 0.709, 0.855), 0.625, [KEEP, SUMMER, ORANGE, BARE]],
-	Flora.Tall.BUSH: [Vector4(0.404, 0.532, 0.655, 0.787), 1.0, [SPRING, KEEP, RUST, BARE], true],
-	Flora.Tall.BERRY_BUSH: [Vector4(0.404, 0.532, 0.655, 0.787), 1.0, [SPRING, KEEP, RUST, BARE], true],
-	# The grand broadleaves: painted in the summer greens; only green pixels
-	# turn (bark, fruit and blossom keep their colours).
-	Flora.Tall.GREAT_OAK: [Vector4(0.404, 0.532, 0.655, 0.787), 1.0, [SPRING, KEEP, AUTUMN, BARE], true],
-	Flora.Tall.BIRCH: [Vector4(0.404, 0.532, 0.655, 0.787), 1.0, [SPRING, KEEP, AUTUMN, BARE], true],
-	Flora.Tall.APPLE: [Vector4(0.404, 0.532, 0.655, 0.787), 1.0, [SPRING, KEEP, AUTUMN, BARE], true],
-	Flora.Tall.BEECH: [Vector4(0.404, 0.532, 0.655, 0.787), 1.0, [SPRING, KEEP, AUTUMN, BARE], true],
-	Flora.Tall.GREAT_WILLOW: [Vector4(0.404, 0.532, 0.655, 0.787), 1.0, [SPRING, KEEP, AUTUMN, BARE], true],
+	Flora.Tall.OAK: [LEAF_CUTS, [SPRING, KEEP, AUTUMN, BARE]],
+	Flora.Tall.OAK_2: [LEAF_CUTS, [SPRING, KEEP, AUTUMN, BARE]],
+	Flora.Tall.BROAD_OAK: [LEAF_CUTS, [SPRING, KEEP, AUTUMN, BARE]],
+	Flora.Tall.TALL_OAK: [LEAF_CUTS, [SPRING, KEEP, AUTUMN, BARE]],
+	Flora.Tall.AUTUMN_OAK: [AUTUMN_CUTS, [SPRING, SUMMER, KEEP, BARE]],
+	Flora.Tall.RED_MAPLE: [MAPLE_CUTS, [SPRING, SUMMER, KEEP, BARE]],
+	Flora.Tall.CHERRY: [CHERRY_CUTS, [KEEP, SUMMER, ORANGE, BARE]],
+	Flora.Tall.WILLOW: [WILLOW_CUTS, [SPRING, KEEP, AUTUMN, BARE]],
+	Flora.Tall.BUSH: [LEAF_CUTS, [SPRING, KEEP, RUST, BARE]],
+	Flora.Tall.BERRY_BUSH: [LEAF_CUTS, [SPRING, KEEP, RUST, BARE]],
+	Flora.Tall.GREAT_OAK: [LEAF_CUTS, [SPRING, KEEP, AUTUMN, BARE]],
+	Flora.Tall.BIRCH: [LEAF_CUTS, [SPRING, KEEP, AUTUMN, BARE]],
+	Flora.Tall.APPLE: [LEAF_CUTS, [SPRING, KEEP, AUTUMN, BARE]],
+	Flora.Tall.BEECH: [LEAF_CUTS, [SPRING, KEEP, AUTUMN, BARE]],
+	Flora.Tall.GREAT_WILLOW: [WILLOW_CUTS, [SPRING, KEEP, AUTUMN, BARE]],
 }
 
 static var _materials: Dictionary = {}
@@ -117,11 +127,9 @@ static func material_for(tall: int) -> ShaderMaterial:
 		var material := ShaderMaterial.new()
 		material.shader = _shader
 		material.set_shader_parameter("cuts", entry[0])
-		material.set_shader_parameter("canopy_line", entry[1])
-		material.set_shader_parameter("green_only", entry.size() > 3 and entry[3])
 		if tall >= Flora.FIRST_GRAND:
 			material.set_shader_parameter("reach", 64.0)
-		var modes: Array = entry[2]
+		var modes: Array = entry[1]
 		material.set_shader_parameter("modes", Vector4(modes[0], modes[1], modes[2], modes[3]))
 		for key: String in RAMPS:
 			var ramp: Array = RAMPS[key]

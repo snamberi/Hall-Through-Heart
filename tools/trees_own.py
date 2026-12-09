@@ -89,9 +89,20 @@ def darker(c, k=0.62):
     return tuple(int(v * k) for v in c[:3]) + (255,)
 
 
+# What each pixel of a tree is (Canvas.kind). The sheets carry it in the
+# alpha of solid pixels, so the season shader turns only the leaves and
+# the felling art (tools/generate_felling.py) can part leaves from wood:
+# leaves 255, fruit and blossom 253, everything else (wood, grass) 254.
+OTHER, WOOD, LEAVES, FRUIT, GROUND = 0, 1, 2, 3, 4
+MARK = {LEAVES: 255, FRUIT: 253}
+
+
 class Canvas:
-    """RGBA picture with a material per pixel (for the outline) and a layer
-    number per pixel (front shapes cast hollows on those behind)."""
+    """RGBA picture with a material per pixel (for the outline), a layer
+    number per pixel (front shapes cast hollows on those behind) and a kind
+    per pixel (wood, leaves, fruit, ground). Every piece of wood is also
+    kept whole in its own picture (`wood`, `wood_out`), with the parts the
+    leaves hide: that is the tree once its crown is shaken off."""
 
     def __init__(self, w, h, foot):
         self.w, self.h, self.foot = w, h, foot
@@ -99,34 +110,81 @@ class Canvas:
         self.out = np.zeros((h, w, 4), np.uint8)     # outline colour per pixel
         self.layer = np.full((h, w), -1, int)
         self.depth = np.full((h, w), -1, int)
+        self.kind = np.zeros((h, w), np.uint8)
+        self.wood = np.zeros((h, w, 4), np.uint8)
+        self.wood_out = np.zeros((h, w, 4), np.uint8)
+        self.mode = LEAVES
+        self.marks = False
+        # Hidden: drawn into the wood picture only (a trunk inside a crown).
+        self.hidden = False
         self.count = 0
         self.posts = []
         self.YY, self.XX = np.mgrid[0:h, 0:w].astype(float) + 0.5
 
+    def _mark(self, mask, outline):
+        if self.mode == WOOD:
+            self.wood[mask] = self.rgba[mask] if not self.hidden else self.wood[mask]
+            self.wood_out[mask] = outline
+        if not self.hidden:
+            self.kind[mask] = self.mode
+
     def fill(self, mask, colour, outline):
+        if self.hidden:
+            self.wood[mask] = colour
+            self.wood_out[mask] = outline
+            return self.count
         self.count += 1
         self.rgba[mask] = colour
         self.out[mask] = outline
         self.layer[mask] = self.count
+        self._mark(mask, outline)
+        return self.count
 
     def shaded(self, mask, tone_map, ramp, outline):
         """Fills mask with ramp[tone_map]."""
+        if self.hidden:
+            for k in range(5):
+                self.wood[mask & (tone_map == k)] = ramp[k]
+            self.wood_out[mask] = outline
+            return self.count
         self.count += 1
         for k in range(5):
             m = mask & (tone_map == k)
             self.rgba[m] = ramp[k]
         self.out[mask] = outline
         self.layer[mask] = self.count
+        self._mark(mask, outline)
         return self.count
 
     def put(self, x, y, colour, outline=None):
         x, y = int(math.floor(x)), int(math.floor(y))
         if 0 <= x < self.w and 0 <= y < self.h:
+            if self.hidden:
+                self.wood[y, x] = colour
+                self.wood_out[y, x] = outline or darker(colour)
+                return
             self.rgba[y, x] = colour
             self.out[y, x] = outline or darker(colour)
+            if self.mode == WOOD:
+                self.wood[y, x] = colour
+                self.wood_out[y, x] = outline or darker(colour)
+            self.kind[y, x] = self.mode
             if self.layer[y, x] < 0:
                 self.count += 1
                 self.layer[y, x] = self.count
+
+    def as_kind(self, mode, hidden=False):
+        """`with cv.as_kind(WOOD):` what is drawn inside is of that kind."""
+        cv = self
+
+        class _Kind:
+            def __enter__(self):
+                self.saved = (cv.mode, cv.hidden)
+                cv.mode, cv.hidden = mode, hidden or cv.hidden
+
+            def __exit__(self, *exc):
+                cv.mode, cv.hidden = self.saved
+        return _Kind()
 
     def shadow(self, cx, half, ry=3.0, alpha=70, contact=True):
         """A soft shadow on the ground round the foot, and (contact) a
@@ -147,36 +205,63 @@ class Canvas:
     def outline(self):
         """One pixel round the silhouette, each in the material's own darkest
         tone (never black), and no second ring."""
-        solid = self.rgba[..., 3] >= 200
-        ring = np.zeros_like(solid)
-        colour = np.zeros_like(self.rgba)
-        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-            src = np.zeros_like(solid)
-            ys = slice(max(0, -dy), self.h - max(0, dy))
-            yd = slice(max(0, dy), self.h - max(0, -dy))
-            xs = slice(max(0, -dx), self.w - max(0, dx))
-            xd = slice(max(0, dx), self.w - max(0, -dx))
-            src[yd, xd] = solid[ys, xs]
-            new = src & ~solid & ~ring
-            shifted = np.zeros_like(self.out)
-            shifted[yd, xd] = self.out[ys, xs]
-            colour[new] = shifted[new]
-            ring |= new
-        # Never near-black: an outline darker than this is lifted toward its
-        # own hue until it reads as dark brown, dark green... (guide 5).
-        lum = colour[..., 0] * 0.299 + colour[..., 1] * 0.587 + colour[..., 2] * 0.114
-        low = ring & (lum < 38)
-        k = np.where(low, 38.0 / np.maximum(lum, 8.0), 1.0)[..., None]
-        lifted = np.clip(colour[..., :3] * k, 0, 255).astype(np.uint8)
-        colour[..., :3] = np.where(low[..., None], lifted, colour[..., :3])
-        self.rgba[ring] = colour[ring]
+        self.rgba, self.kind = outlined(self.rgba, self.out, self.kind)
 
     def image(self):
-        rgba = self.rgba
+        # Only the trees and bushes carry their kinds (see MARK).
+        rgba = marked(self.rgba, self.kind) if self.marks else self.rgba
         row = getattr(self, "contact_row", None)
         if row is not None:
             rgba = contact_shadow(rgba, row)
         return Image.fromarray(rgba, "RGBA")
+
+
+def outlined(rgba, out, kind, solid_at=200):
+    """`rgba` with one pixel round its silhouette, each in the outline colour
+    (`out`) of the pixel it edges, lifted off near-black toward its own hue
+    (guide 5); and `kind` with the ring taking the kind it edges."""
+    rgba = rgba.copy()
+    kind = kind.copy()
+    h, w = rgba.shape[:2]
+    solid = rgba[..., 3] >= solid_at
+    ring = np.zeros_like(solid)
+    colour = np.zeros_like(rgba)
+    ring_kind = np.zeros_like(kind)
+    for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        src = np.zeros_like(solid)
+        ys = slice(max(0, -dy), h - max(0, dy))
+        yd = slice(max(0, dy), h - max(0, -dy))
+        xs = slice(max(0, -dx), w - max(0, dx))
+        xd = slice(max(0, dx), w - max(0, -dx))
+        src[yd, xd] = solid[ys, xs]
+        new = src & ~solid & ~ring
+        shifted = np.zeros_like(out)
+        shifted[yd, xd] = out[ys, xs]
+        colour[new] = shifted[new]
+        sk = np.zeros_like(kind)
+        sk[yd, xd] = kind[ys, xs]
+        ring_kind[new] = sk[new]
+        ring |= new
+    lum = colour[..., 0] * 0.299 + colour[..., 1] * 0.587 + colour[..., 2] * 0.114
+    low = ring & (lum < 38)
+    k = np.where(low, 38.0 / np.maximum(lum, 8.0), 1.0)[..., None]
+    lifted = np.clip(colour[..., :3] * k, 0, 255).astype(np.uint8)
+    colour[..., :3] = np.where(low[..., None], lifted, colour[..., :3])
+    rgba[ring] = colour[ring]
+    rgba[ring, 3] = 255
+    kind[ring] = ring_kind[ring]
+    return rgba, kind
+
+
+def marked(rgba, kind):
+    """Solid pixels carry their kind in their alpha (see MARK)."""
+    rgba = rgba.copy()
+    solid = rgba[..., 3] >= 200
+    a = np.full(kind.shape, 254, np.uint8)
+    for k, v in MARK.items():
+        a[kind == k] = v
+    rgba[..., 3] = np.where(solid, a, rgba[..., 3])
+    return rgba
 
 
 def contact_shadow(rgba, row, depth=3, strength=(140, 105)):
@@ -308,7 +393,8 @@ def trunk(cv, x, top, w_bottom, w_top, ramp, outline, lean=0.0, roots=3, grooves
                 if 0 <= yy <= foot and 0 <= xx < cv.w:
                     mask[yy, xx] = True
                     tone[yy, xx] = 2 if side < 0 and d == 0 else 1
-    cv.shaded(mask, tone, ramp, outline)
+    with cv.as_kind(WOOD):
+        cv.shaded(mask, tone, ramp, outline)
 
 
 def limb(cv, a, b, wa, wb, ramp, outline):
@@ -329,7 +415,8 @@ def limb(cv, a, b, wa, wb, ramp, outline):
                 mask[py, px] = True
                 lit = -(nx * s) * 0.4 - ny * s * 0.4
                 tone[py, px] = 3 if lit > 0.3 else 2 if lit > -0.4 else 1
-    cv.shaded(mask, tone, ramp, outline)
+    with cv.as_kind(WOOD):
+        cv.shaded(mask, tone, ramp, outline)
 
 
 def branches(cv, x, y, ramp, outline, spread, length, depth, width, seed, droop=0.0):
@@ -417,10 +504,11 @@ def dots(cv, area, count, colour, hi, seed, size=2):
         x, y = rnd.randrange(int(x0), int(x1)), rnd.randrange(int(y0), int(y1))
         if not (0 <= x < cv.w - size and 0 <= y < cv.h - size) or cv.rgba[y, x, 3] < 200:
             continue
-        for dy in range(size):
-            for dx in range(size):
-                cv.put(x + dx, y + dy, colour, darker(colour, 0.55))
-        cv.put(x, y, hi, darker(colour, 0.55))
+        with cv.as_kind(FRUIT):
+            for dy in range(size):
+                for dx in range(size):
+                    cv.put(x + dx, y + dy, colour, darker(colour, 0.55))
+            cv.put(x, y, hi, darker(colour, 0.55))
         placed += 1
 
 
@@ -451,9 +539,10 @@ def poly(cv, pts, colour, outline):
 
 def grass_tuft(cv, x, ramp=LEAF, outline=LEAF_OUT):
     """A small tuft of grass at the foot (as the reference's trees stand in)."""
-    for k, (dx, h) in enumerate(((-2, 3), (-1, 4), (0, 3), (1, 5), (2, 3))):
-        for j in range(h):
-            cv.put(x + dx, cv.foot - 1 - j, ramp[3] if j == h - 1 else ramp[2], outline)
+    with cv.as_kind(GROUND):
+        for k, (dx, h) in enumerate(((-2, 3), (-1, 4), (0, 3), (1, 5), (2, 3))):
+            for j in range(h):
+                cv.put(x + dx, cv.foot - 1 - j, ramp[3] if j == h - 1 else ramp[2], outline)
 
 
 # --------------------------------------------------------------- species
@@ -521,6 +610,10 @@ def bush(cv, cx, w, h, ramp, out, seed, berries=None, snow=False, outline_ramp=N
 def willow(cv, cx, crown_y, w, h, ramp, out, seed, trunk_w=7):
     rnd = random.Random(seed)
     cv.shadow(cx, w * 0.45, ry=3.2)
+    hidden_trunk(cv, cx, crown_y - h * 0.3, trunk_w, 3, seed)
+    with cv.as_kind(WOOD, hidden=True):
+        for side in (-1, 1):
+            limb(cv, (cx, crown_y), (cx + side * w * 0.3, crown_y - h * 0.2), max(2, trunk_w * 0.4), 1.6, BARK, BARK_OUT)
     trunk(cv, cx, crown_y + h * 0.1, trunk_w, trunk_w * 0.6, BARK, BARK_OUT, seed=seed)
     clusters = [(cx + (k / 6 - 0.5) * w * 0.8, crown_y - h * 0.15 + abs(k / 6 - 0.5) * h * 0.2, w * 0.2, k % 2) for k in range(7)]
     crown(cv, clusters, ramp, out, seed)
@@ -554,10 +647,11 @@ def palm(cv, cx, top, ramp, out, seed, bend=10):
         pts.append((cx + bend * t * t, foot - j))
     for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
         limb(cv, (x0, y0), (x1, y1), 5.5 - 2.0 * (foot - y0) / n, 5.5 - 2.0 * (foot - y1) / n, R("4a3418", "6e5226", "947034", "b8924a", "d8b46a"), C("2e2010"))
-    for j in range(4, n, 3):
-        x, y = pts[j]
-        for dx in range(-2, 3):
-            cv.put(x + dx, y, (110, 82, 38, 255), C("2e2010"))
+    with cv.as_kind(WOOD):
+        for j in range(4, n, 3):
+            x, y = pts[j]
+            for dx in range(-2, 3):
+                cv.put(x + dx, y, (110, 82, 38, 255), C("2e2010"))
     tx, ty = pts[-1]
     # Fronds: feathered blades fanning out and drooping.
     for k in range(8):
@@ -586,6 +680,7 @@ def palm(cv, cx, top, ramp, out, seed, bend=10):
 
 def cypress(cv, cx, top, w, ramp, out, seed):
     cv.shadow(cx, w * 0.6, ry=3)
+    hidden_trunk(cv, cx, top + 12, 5, 2, seed, stubs=True)
     trunk(cv, cx, cv.foot - 10, 5, 4, BARK, BARK_OUT, roots=2, seed=seed)
     span = cv.foot - 8 - top
     clusters = []
@@ -636,8 +731,9 @@ def bare(cv, cx, ramp, out, seed, top_h, w_bottom=7, embers=False, spread=1.0):
         for _ in range(16):
             x, y = rnd.randrange(int(cx - w_bottom), int(cx + w_bottom)), rnd.randrange(int(trunk_top), cv.foot - 2)
             if cv.rgba[y, x, 3] >= 200 and tuple(cv.rgba[y, x]) in ramp[:3]:
-                cv.put(x, y, EMBER[2], out)
-                cv.put(x, y + 1, EMBER[1], out)
+                with cv.as_kind(WOOD):
+                    cv.put(x, y, EMBER[2], out)
+                    cv.put(x, y + 1, EMBER[1], out)
     grass_tuft(cv, cx - w_bottom // 2 - 3, STRAW, darker(STRAW[0]))
 
 
@@ -997,6 +1093,27 @@ def bone_arch(cv, cx):
     grass_tuft(cv, cx + 4, STRAW, darker(STRAW[0]))
 
 
+def hidden_trunk(cv, x, top, w_bottom, w_top, seed, ramp=BARK, outline=BARK_OUT, stubs=False):
+    """The trunk running on up inside a conifer's needles to near its tip:
+    drawn only into the wood picture (what lies on the ground once the
+    needles are shaken off)."""
+    with cv.as_kind(WOOD, hidden=True):
+        trunk(cv, x, top, w_bottom, w_top, ramp, outline, roots=0, seed=seed)
+        if stubs:
+            # The stubs of its boughs, snapped short, a side at a time.
+            foot = cv.foot - 12
+            rnd = random.Random(seed + 5)
+            y = foot - 4
+            k = 0
+            while y > top + 8:
+                side = -1 if k % 2 else 1
+                t = (foot - y) / max(foot - top, 1)
+                w = w_bottom + (w_top - w_bottom) * t
+                limb(cv, (x + side * w * 0.3, y), (x + side * (w / 2 + 1.6), y - 2), 2.0, 1.4, ramp, outline)
+                y -= rnd.randint(9, 15)
+                k += 1
+
+
 def needle_pad(cv, x, y, rx, ry, ramp, out, seed):
     """A flat cloud of pine needles: tufted top edge lit from the upper
     left, a flat shaded underside, needle strokes across it."""
@@ -1033,7 +1150,8 @@ def bonsai(cv, cx, ramp, out, seed):
     m &= cv.YY <= foot
     grooves = m & (np.abs(np.sin(ox * 4.2 + cv.YY * 0.15)) < 0.18) & (tone >= 1)
     tone = np.where(grooves, tone - 1, tone)
-    cv.shaded(m, tone, BARK, BARK_OUT)
+    with cv.as_kind(WOOD):
+        cv.shaded(m, tone, BARK, BARK_OUT)
     trunk(cv, cx + 2, foot - 5, 13, 11, BARK, BARK_OUT, roots=4, seed=seed)
 
     def at(t):
@@ -1050,7 +1168,8 @@ def bonsai(cv, cx, ramp, out, seed):
         if t < 1.0:
             b = bezier([(sx, sy), ((sx + px) / 2, sy - 3), (px, py + 2)], 30)
             bm, bt, *_ = tube(cv, b, 4.5, 2.5, BARK, BARK_OUT, draw=False)
-            cv.shaded(bm, bt, BARK, BARK_OUT)
+            with cv.as_kind(WOOD):
+                cv.shaded(bm, bt, BARK, BARK_OUT)
         needle_pad(cv, px + rx * 0.25, py - ry * 0.6, rx * 0.7, ry * 0.8, ramp, out, seed + k * 5)
         needle_pad(cv, px, py, rx, ry, ramp, out, seed + k * 5 + 1)
 
@@ -1312,10 +1431,12 @@ def flower(kind, seed):
 
 # --------------------------------------------------------------- the list
 
-def draw(name, k):
+def draw(name, k, keep=False):
+    """The picture of TALL[k] (keep: the Canvas itself, see Canvas)."""
     grand = k >= FIRST_GRAND
     cv = Canvas(96, 128, 122) if grand else Canvas(64, 96, 90)
     cx = cv.w // 2
+    cv.marks = True
     f = cv.foot
     s = 100 + k * 7
     if name == "OAK":
@@ -1340,22 +1461,27 @@ def draw(name, k):
         bare(cv, cx, CHAR, C("0c0808"), s, 72, w_bottom=8, embers=True)
     elif name == "PINE":
         cv.shadow(cx, 20, ry=3)
+        hidden_trunk(cv, cx, f - 84 + 6, 6, 3, s, stubs=True)
         trunk(cv, cx, f - 14, 6, 5, BARK, BARK_OUT, roots=2, seed=s)
         bough_pine(cv, cx, f - 84, f - 10, 46, 6, CONIFER, CONIFER_OUT, seed=s)
     elif name == "SNOW_PINE":
         cv.shadow(cx, 20, ry=3)
+        hidden_trunk(cv, cx, f - 84 + 6, 6, 3, s, stubs=True)
         trunk(cv, cx, f - 14, 6, 5, BARK, BARK_OUT, roots=2, seed=s)
         bough_pine(cv, cx, f - 84, f - 10, 46, 6, CONIFER, CONIFER_OUT, seed=s, snow=True)
     elif name == "SLENDER_PINE":
         cv.shadow(cx, 14, ry=3)
+        hidden_trunk(cv, cx, f - 86 + 6, 5, 3, s, stubs=True)
         trunk(cv, cx, f - 14, 5, 4, BARK, BARK_OUT, roots=2, seed=s)
         bough_pine(cv, cx, f - 86, f - 10, 32, 7, CONIFER, CONIFER_OUT, seed=s)
     elif name == "SLENDER_SNOW_PINE":
         cv.shadow(cx, 14, ry=3)
+        hidden_trunk(cv, cx, f - 88 + 6, 5, 3, s, stubs=True)
         trunk(cv, cx, f - 14, 5, 4, BARK, BARK_OUT, roots=2, seed=s)
         bough_pine(cv, cx, f - 88, f - 10, 32, 7, CONIFER, CONIFER_OUT, seed=s, snow=True)
     elif name == "SQUAT_PINE":
         cv.shadow(cx, 26, ry=3.2)
+        hidden_trunk(cv, cx, f - 66 + 6, 7, 3, s, stubs=True)
         trunk(cv, cx, f - 12, 7, 6, BARK, BARK_OUT, roots=3, seed=s)
         bough_pine(cv, cx, f - 66, f - 9, 52, 5, CONIFER, CONIFER_OUT, seed=s)
     elif name == "THORN":
@@ -1388,9 +1514,10 @@ def draw(name, k):
         round_tree(cv, cx, f - 74, 86, 62, LEAF, LEAF_OUT, s, trunk_w=13, lumps=12)
     elif name == "BIRCH":
         round_tree(cv, cx, f - 82, 54, 54, LEAF, LEAF_OUT, s, trunk_w=6, bark=BIRCH, bark_out=darker(BIRCH[0], 0.7), lumps=9)
-        for y in range(f - 48, f - 4, 5):
-            cv.put(cx - 1 + (y % 3) - 1, y, BIRCH[0], darker(BIRCH[0], 0.7))
-            cv.put(cx + (y % 3) - 1, y, BIRCH[0], darker(BIRCH[0], 0.7))
+        with cv.as_kind(WOOD):
+            for y in range(f - 48, f - 4, 5):
+                cv.put(cx - 1 + (y % 3) - 1, y, BIRCH[0], darker(BIRCH[0], 0.7))
+                cv.put(cx + (y % 3) - 1, y, BIRCH[0], darker(BIRCH[0], 0.7))
     elif name == "APPLE":
         round_tree(cv, cx, f - 64, 76, 54, LEAF, LEAF_OUT, s, trunk_w=9, lumps=11, fruit=(12, RED[2], RED[4]), blossom=(5, WHITE[3], WHITE[4]))
     elif name == "BEECH":
@@ -1401,10 +1528,12 @@ def draw(name, k):
         cypress(cv, cx, f - 108, 40, CONIFER, CONIFER_OUT, s)
     elif name == "GREAT_FIR":
         cv.shadow(cx, 34, ry=3.4)
+        hidden_trunk(cv, cx, f - 118 + 6, 9, 3, s, stubs=True)
         trunk(cv, cx, f - 20, 9, 7, BARK, BARK_OUT, roots=3, seed=s)
         bough_pine(cv, cx, f - 118, f - 14, 78, 7, CONIFER, CONIFER_OUT, seed=s)
     elif name == "GREAT_SNOW_FIR":
         cv.shadow(cx, 34, ry=3.4)
+        hidden_trunk(cv, cx, f - 118 + 6, 9, 3, s, stubs=True)
         trunk(cv, cx, f - 20, 9, 7, BARK, BARK_OUT, roots=3, seed=s)
         bough_pine(cv, cx, f - 118, f - 14, 78, 7, CONIFER, CONIFER_OUT, seed=s, snow=True)
     elif name == "MOUNTAIN_PINE":
@@ -1422,11 +1551,13 @@ def draw(name, k):
         bare(cv, cx, CHAR, C("0c0808"), s, 110, w_bottom=12, embers=True, spread=1.2)
     elif name == "FALLEN_LOG":
         fallen_log(cv, cx)
+    # Before the outline: the felling art turns these and outlines after.
+    cv.bare_rgba, cv.bare_out, cv.bare_kind = cv.rgba.copy(), cv.out.copy(), cv.kind.copy()
     cv.outline()
     for x, y, colour in cv.posts:
         if 0 <= x < cv.w and 0 <= y < cv.h:
             cv.rgba[y, x] = colour
-    return cv.image()
+    return cv if keep else cv.image()
 
 
 FLOWERS = ["daisy", "tulip", "bluebell", "lupine", "lily"]
