@@ -33,7 +33,7 @@ const BOSSES := {
 		"pattern": ["cleave", "+cleave", "fissure", "charge", "+cleave", "summon", "fissure", "cleave"],
 		"pattern2": ["volley", "+fissure"], "pattern3": ["nova", "+cleave", "+cleave"],
 		"epithet": "Crowned in the dark, he keeps his court of the dead.",
-		"escape": true, "arena": {"floor": T.DEAD_GRASS, "ring": T.TRACK, "walls": "stone", "light": Color(1.0, 0.78, 0.6)}},
+		"escape": true, "arena": {"floor": T.SAND, "ring": T.TRACK, "light": Color(1.0, 0.78, 0.6)}},
 	"rot_mother": {"name": "Mother of Rot", "monster": "bog_slime", "tint": Color(0.7, 1.0, 0.6), "size": 3.0, "health": 1.2,
 		"attacks": ["pools", "slam", "summon"], "phase2": ["nova"], "phase3": ["volley"], "color": Color(0.55, 0.95, 0.35),
 		"tiles": [T.BOG, T.FUNGAL, T.TAR], "set": "nightstalker", "unique": "voidwalker"},

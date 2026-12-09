@@ -409,7 +409,9 @@ func minion_cap() -> int:
 
 
 func living_adds() -> int:
-	_adds = _adds.filter(func(add: Enemy) -> bool: return is_instance_valid(add) and add.state != State.DEAD)
+	# filter() hands back an untyped Array, and a freed add cannot be passed
+	# as an Enemy: check it untyped and assign back.
+	_adds.assign(_adds.filter(func(add: Variant) -> bool: return is_instance_valid(add) and (add as Enemy).state != State.DEAD))
 	return _adds.size()
 
 
