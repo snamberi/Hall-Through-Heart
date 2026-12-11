@@ -90,6 +90,7 @@ var potion_cooldown_left := 0.0
 var gather_target: ResourceNode
 var gather_seconds := 0.0
 var gather_progress := 0.0
+var fishing_cast: FishingCast
 ## True while in deep water: slow, and unable to fight or gather.
 var swimming := false
 ## The trinkets worn and what they have grown into (scripts/player/trinkets.gd).
@@ -1073,7 +1074,9 @@ func _unstick(delta: float) -> void:
 func nearest_resource() -> ResourceNode:
 	var best: ResourceNode = null
 	var best_distance := ResourceNode.REACH
-	for node in get_tree().get_nodes_in_group("resource_nodes"):
+	for node: ResourceNode in get_tree().get_nodes_in_group("resource_nodes"):
+		if node.kind() == "fish" or node.is_queued_for_deletion():
+			continue
 		var distance: float = node.global_position.distance_to(global_position)
 		if distance < best_distance:
 			best_distance = distance
@@ -1315,12 +1318,13 @@ func apply_status(id: String, duration: float, power: float) -> void:
 func _die() -> void:
 	cancel_bow_draw()
 	_practice_dummy = null
+	if state == State.GATHER:
+		_stop_gathering()
 	state = State.DEAD
 	velocity = Vector2.ZERO
 	land()
 	falling = false
 	camera.offset = Vector2.ZERO
-	gather_target = null
 	_afflictions.clear()
 	_hazard_statuses.clear()
 	buffs.clear_all()
@@ -2270,6 +2274,8 @@ func nearest_prop() -> Prop:
 
 ## How near the mouse must be to a thing to count as pointing at it.
 const POINT_RADIUS := 30.0
+const CAST_REACH := 112.0
+const SHOAL_REACH := 22.0
 
 ## The resource node the mouse is on (and the player can reach), lit up so
 ## it is clear what a click will do.
@@ -2326,6 +2332,8 @@ func _update_touch_hover() -> void:
 	if not foe_near:
 		var best := ResourceNode.REACH + 14.0
 		for node: ResourceNode in get_tree().get_nodes_in_group("resource_nodes"):
+			if node.kind() == "fish":
+				continue
 			# Nearer counts for more, and more again in front.
 			var offset := node.global_position - global_position
 			var distance := offset.length() - maxf(facing.dot(offset.normalized()), 0.0) * 10.0
@@ -2366,14 +2374,13 @@ func _foe_within(distance: float) -> bool:
 func _try_work() -> bool:
 	# In a fight a click is always a swing: a tree or rock behind the foe
 	# used to steal the click and start chopping while being hit.
-	if is_instance_valid(hover_node) and not _foe_within(160.0):
+	if _foe_within(160.0):
+		return false
+	if is_instance_valid(hover_node) and hover_node.kind() != "fish" and not hover_node.is_queued_for_deletion():
 		_start_gathering(hover_node)
 		return true
 	if not hover_record.is_empty():
 		var buildings: Buildings = get_parent().get_node("Buildings")
-		# With a foe close by a click is a swing, never packing up a build.
-		if _foe_within(160.0):
-			return false
 		var problem := buildings.take_down_problem(hover_record)
 		if problem != "":
 			# Say why once in a while, and swing anyway: a click that does
@@ -2397,7 +2404,7 @@ func _try_work() -> bool:
 		velocity = Vector2.ZERO
 		_take_tool("hatchet")
 		return true
-	return false
+	return _try_cast(fishing_target())
 
 
 ## Right click (or the interact key): talk, open, use. With the mouse it is
@@ -2429,11 +2436,77 @@ func _try_interact(by_key: bool) -> bool:
 		prop.interact(self)
 		return true
 	if by_key:
+		if not _foe_within(160.0) and _try_cast(fishing_target(true)):
+			return true
 		var node := nearest_resource()
 		if node:
 			_start_gathering(node)
 			return true
 	return false
+
+
+## The water under the mouse, or ahead when using a button without a pointer.
+func fishing_target(allow_facing := false) -> Vector2:
+	if deep_water or flying or falling or placing or equipment.tool("rod") == null:
+		return Vector2.INF
+	var directional := GameSettings.using_pad or TouchControls.active
+	if not directional:
+		var at := get_global_mouse_position()
+		if global_position.distance_squared_to(at) <= CAST_REACH * CAST_REACH and TerrainTiles.is_water(fishing_terrain_at(at)):
+			return at
+		if not allow_facing:
+			return Vector2.INF
+	var direction := aim_direction() if directional else facing
+	# Aim a couple of tiles out, with shorter and longer casts for narrow
+	# water and banks that extend farther than the usual landing point.
+	for distance: float in [64.0, 48.0, 80.0, 32.0, 96.0, 16.0, CAST_REACH]:
+		var at := global_position + direction * distance
+		if TerrainTiles.is_water(fishing_terrain_at(at)):
+			return at
+	return Vector2.INF
+
+
+func fishing_terrain_at(at: Vector2) -> int:
+	if indoors:
+		var instances: Instances = get_parent().get_node_or_null("Instances")
+		if instances == null or not instances.is_inside():
+			return -1
+		var cell := Vector2i(((at - Room.ORIGIN) / TerrainTiles.TILE_SIZE).floor())
+		return instances.room.cells.get(cell, -1)
+	return _world.tile_type_at_position(at) if _world and _world.generator else -1
+
+
+func fishing_spot_at(at: Vector2) -> ResourceNode:
+	if indoors:
+		return null
+	var spot: ResourceNode
+	var nearest := SHOAL_REACH * SHOAL_REACH
+	for candidate: ResourceNode in get_tree().get_nodes_in_group("fishing_spots"):
+		var distance := candidate.global_position.distance_squared_to(at)
+		if distance <= nearest and not candidate.is_queued_for_deletion():
+			spot = candidate
+			nearest = distance
+	return spot
+
+
+func _try_cast(at: Vector2) -> bool:
+	if at == Vector2.INF:
+		return false
+	gather_target = fishing_spot_at(at)
+	var water := gather_target.fishing_water() if gather_target else GatherDB.FishingWater.OPEN
+	gather_seconds = FishingCast.wait_seconds(self, water)
+	state = State.GATHER
+	velocity = Vector2.ZERO
+	var direction := global_position.direction_to(at)
+	_face_visual(direction.x)
+	_take_tool("rod")
+	fishing_cast = FishingCast.new()
+	fishing_cast.top_level = true
+	add_child(fishing_cast)
+	fishing_cast.global_position = at
+	fishing_cast.setup(global_position + Vector2(0, -22) + direction * 15.0, gather_seconds * randf_range(0.65, 1.05))
+	_animator.play_attack(FishingCast.CAST_TIME, false)
+	return true
 
 
 func _start_gathering(node: ResourceNode) -> void:
@@ -2466,12 +2539,19 @@ func _take_tool(kind: String) -> void:
 func _process_gather(delta: float) -> void:
 	velocity = Vector2.ZERO
 	var moving := Input.get_vector("move_left", "move_right", "move_up", "move_down") != Vector2.ZERO
-	if moving or (break_record.is_empty() and not is_instance_valid(gather_target)):
+	var fishing := is_instance_valid(fishing_cast)
+	if moving or (fishing and global_position.distance_squared_to(fishing_cast.global_position) > CAST_REACH * CAST_REACH):
 		_stop_gathering()
 		return
 	# A foe at arm's length, or a click while one is near, ends the work
 	# so the next click is a swing and not one more blow of the axe.
 	if _foe_within(70.0) or (Input.is_action_just_pressed("attack") and not is_instance_valid(_gather_meter) and _foe_within(160.0)):
+		_stop_gathering()
+		return
+	if fishing:
+		_process_fishing(delta)
+		return
+	if break_record.is_empty() and (not is_instance_valid(gather_target) or gather_target.is_queued_for_deletion()):
 		_stop_gathering()
 		return
 	# On a rich node, striking on the beat of the timing bar.
@@ -2506,9 +2586,34 @@ func _process_gather(delta: float) -> void:
 		node.harvest(self, perfects)
 
 
+func _process_fishing(delta: float) -> void:
+	var reel := Input.is_action_just_pressed("interact") or (Input.is_action_just_pressed("attack") and (TouchControls.active or not HudMenuButton.hovered))
+	var at := fishing_cast.global_position
+	# Resolve input against the cue the player has already seen.
+	if reel and fishing_cast.bite_left() > 0.0:
+		var spot := gather_target if is_instance_valid(gather_target) and not gather_target.is_queued_for_deletion() else null
+		var perfect_hook := fishing_cast.perfect()
+		var perfects := (2 if spot and spot.rich else 1) if perfect_hook else 0
+		_stop_gathering()
+		var landed := spot.harvest(self, perfects) if spot else FishingCast.land_catch(self, at, GatherDB.FishingWater.OPEN, perfects)
+		if landed:
+			Audio.play("step_water", -5.0, 0.1)
+			if perfect_hook:
+				DamageNumber.spawn_text(get_parent(), at + Vector2(0, -28), "Perfect catch!", UITheme.ON_WORLD_GOLD, 14)
+		return
+	if reel and not fishing_cast.casting():
+		_stop_gathering()
+		DamageNumber.spawn_text(get_parent(), at + Vector2(0, -28), "Too early", UITheme.ON_WORLD_DIM, 13)
+		return
+	fishing_cast.advance(delta)
+	if fishing_cast.escaped():
+		_stop_gathering()
+		DamageNumber.spawn_text(get_parent(), at + Vector2(0, -28), "The fish got away", UITheme.ON_WORLD_DIM, 13)
+
+
 ## One blow of the tool landing on what is being worked.
 func _work_blow() -> void:
-	if state != State.GATHER:
+	if state != State.GATHER or is_instance_valid(fishing_cast):
 		return
 	if not break_record.is_empty():
 		Audio.play("chop", -6.0, 0.15)
@@ -2521,14 +2626,15 @@ func _work_blow() -> void:
 			Audio.play("chop", -5.0, 0.15)
 		"ore":
 			Audio.play("mine", -7.0, 0.12)
-		"fish":
-			return
 		_:
 			Audio.play("pickup", -14.0, 0.2)
 	gather_target.take_blow(global_position, gather_progress / maxf(gather_seconds, 0.01))
 
 
 func _stop_gathering() -> void:
+	if is_instance_valid(fishing_cast):
+		fishing_cast.queue_free()
+	fishing_cast = null
 	if is_instance_valid(_gather_meter):
 		_gather_meter.queue_free()
 	_gather_meter = null

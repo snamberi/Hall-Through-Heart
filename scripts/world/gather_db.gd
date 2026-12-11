@@ -52,13 +52,34 @@ const RESOURCES := {
 	"thornberry_bush": {"kind": "herb", "item": "thornberries", "level": 10, "tier": 0, "tall": 17, "tiles": []},
 	"fishing_spot": {"kind": "fish", "item": "minnow", "level": 1, "tier": 1, "tiles": [T.SHALLOW_WATER]},
 }
-## What a fishing spot can give: [item, fishing level needed, weight].
+enum FishingWater { OPEN, SHOAL, TEEMING }
+
+## Fish in ascending order of rarity: [item, fishing level needed, weight].
 const FISH: Array[Array] = [["minnow", 1, 10.0], ["perch", 5, 8.0], ["trout", 10, 6.0], ["pike", 15, 5.0], ["salmon", 20, 4.0], ["eel", 25, 3.0],
 	["catfish", 30, 3.0], ["glowfin", 40, 1.5], ["golden_carp", 55, 0.4]]
-## Chance a catch is treasure instead of a fish.
-const TREASURE_CHANCE := 0.05
+## Chance a catch is treasure in open water, a shoal, or a teeming shoal.
+const FISH_TREASURE_CHANCE := [0.01, 0.05, 0.10]
 ## How many resources each kind tries to place per chunk.
 const PER_CHUNK := {"ore": 2, "herb": 3, "fish": 1}
+
+
+## Shoals unlock a few better fish and keep the best of several loot rolls.
+static func roll_fish(skill: int, water: FishingWater) -> String:
+	skill += 4 * water
+	var total := 0.0
+	for fish in FISH:
+		if skill >= fish[1]:
+			total += fish[2]
+	var roll := randf()
+	for extra_roll in water:
+		roll = maxf(roll, randf())
+	roll *= total
+	for fish in FISH:
+		if skill >= fish[1]:
+			roll -= fish[2]
+			if roll <= 0.0:
+				return fish[0]
+	return "minnow"
 
 
 static func display_name(id: String) -> String:

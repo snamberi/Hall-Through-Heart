@@ -3,6 +3,9 @@ extends CanvasLayer
 
 const EVIL_HEART := preload("res://scripts/ui/evil_heart.gd")
 const PIXEL_DIGITS := preload("res://scripts/ui/pixel_digits.gd")
+const STATUS_LEFT := 110.0
+const STATUS_WIDTH := 192.0
+const STATUS_RIGHT := STATUS_LEFT + STATUS_WIDTH
 var _player: Player
 var _banner_tween: Tween
 var _sprint_tween: Tween
@@ -30,16 +33,19 @@ func setup(player: Player) -> void:
 	# beside it, the level in a tag at their end, and the ego and
 	# experience line under them.
 	_portrait_frame(player)
-	for entry: Array in [[_health_bar, 14.0, 24.0], [_mana_bar, 50.0, 18.0], [_stamina_bar, 80.0, 18.0]]:
-		(entry[0] as Control).position = Vector2(124.0, entry[1])
-		(entry[0] as Control).size = Vector2(250.0, entry[2])
-	_xp_bar.position = Vector2(80.0, 138.0)
-	_xp_bar.size = Vector2(294.0, 6.0)
-	_level_label.position = Vector2(388.0, 8.0)
-	_level_label.custom_minimum_size = Vector2(0.0, 36.0)
+	for entry: Array in [[_health_bar, 13.0, 22.0], [_mana_bar, 44.0, 17.0], [_stamina_bar, 70.0, 17.0]]:
+		(entry[0] as Control).position = Vector2(STATUS_LEFT, entry[1])
+		(entry[0] as Control).size = Vector2(STATUS_WIDTH, entry[2])
+	var ego_bar := EgoBar.new()
+	ego_bar.position = Vector2(16.0, 88.0)
+	ego_bar.setup(player, STATUS_RIGHT - ego_bar.position.x)
+	_xp_bar.position = Vector2(ego_bar.position.x + EgoBar.TEXT_X, 115.0)
+	_xp_bar.size = Vector2(STATUS_RIGHT - _xp_bar.position.x, 6.0)
+	_level_label.position = Vector2(STATUS_RIGHT + 14.0, 7.0)
+	_level_label.custom_minimum_size = Vector2(0.0, 32.0)
 	var tag := UITheme._frame("hud_tag", 10, 8)
-	tag.content_margin_left = 14.0
-	tag.content_margin_right = 14.0
+	tag.content_margin_left = 10.0
+	tag.content_margin_right = 10.0
 	tag.content_margin_top = 2.0
 	tag.content_margin_bottom = 2.0
 	_level_label.add_theme_stylebox_override("normal", tag)
@@ -57,7 +63,7 @@ func setup(player: Player) -> void:
 		return player.stamina.current / player.stamina.max_value, func() -> String:
 		return "%s / %s" % [InventoryMenu._thousands(roundi(player.stamina.current)), InventoryMenu._thousands(roundi(player.stamina.max_value))])
 	_sprint_notice = UITheme.label("", 14, UITheme.ON_WORLD_GOLD)
-	_sprint_notice.position = Vector2(266, 0)
+	_sprint_notice.position = Vector2(STATUS_WIDTH + 14.0, 0.0)
 	_sprint_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sprint_notice.add_theme_color_override("font_outline_color", Color.BLACK)
 	_sprint_notice.add_theme_constant_override("outline_size", 4)
@@ -133,20 +139,16 @@ func setup(player: Player) -> void:
 	_place_bars()
 	get_viewport().size_changed.connect(_place_bars)
 	GameSettings.changed.connect(_place_bars)
-	# Buffs as icons to the right of the left-hand blocks, clear of them.
+	# The shortcuts follow experience, with buffs tucked below their key caps.
 	_buff_label.visible = false
-	var buff_bar := BuffBar.new()
-	buff_bar.setup(player)
-	buff_bar.position = Vector2(14.0, 236.0)
-	add_child(buff_bar)
 	var menu_button := HudMenuButton.new()
 	menu_button.setup(player)
-	menu_button.position = Vector2(14.0, 160.0)
+	menu_button.position = Vector2(14.0, 130.0)
 	add_child(menu_button)
-	# Ego and experience, on one line under the portrait and the pools.
-	var ego_bar := EgoBar.new()
-	ego_bar.setup(player)
-	ego_bar.position = Vector2(30.0, 108.0)
+	var buff_bar := BuffBar.new()
+	buff_bar.setup(player)
+	buff_bar.position = Vector2(menu_button.position.x, menu_button.position.y + menu_button.size.y + 3.0)
+	add_child(buff_bar)
 	add_child(ego_bar)
 	# Pride pressing in at the edges of the screen, from Arrogant on.
 	var pulse := EgoPulse.new()
@@ -323,6 +325,9 @@ func _draw_gather() -> void:
 		_gather.draw_rect(draw_bar, Color(0.08, 0.06, 0.04, 0.92))
 		_gather.draw_rect(Rect2(draw_bar.position + Vector2(2, 2), Vector2(80.0 * draw_share, 4)), color)
 		return
+	if _player.state == Player.State.GATHER and is_instance_valid(_player.fishing_cast):
+		_draw_fishing(font, width)
+		return
 	if _player.state == Player.State.GATHER and _player.gather_seconds > 0.0:
 		var share := clampf(_player.gather_progress / _player.gather_seconds, 0.0, 1.0)
 		_gather.draw_rect(Rect2(0, 22, width, 12), Color(0.071, 0.054, 0.040, 0.9))
@@ -347,7 +352,19 @@ func _draw_gather() -> void:
 	# What a left click would work on: the thing under the mouse first.
 	var text := ""
 	var good := true
-	var node: ResourceNode = _player.hover_node if is_instance_valid(_player.hover_node) else _player.nearest_resource()
+	var node := _player.hover_node
+	if not is_instance_valid(node) or node.kind() == "fish" or node.is_queued_for_deletion():
+		node = null
+	if node == null and _player.hover_record.is_empty():
+		var at := _player.fishing_target()
+		var aimed := at != Vector2.INF
+		if not aimed:
+			at = _player.fishing_target(true)
+		if at != Vector2.INF:
+			var shoal := _player.fishing_spot_at(at)
+			text = "[%s]  %s" % [_fishing_control(aimed), shoal.prompt() if shoal else "Cast line"]
+		else:
+			node = _player.nearest_resource()
 	if node:
 		var reason := node.blocked_reason(_player)
 		good = reason == ""
@@ -359,6 +376,29 @@ func _draw_gather() -> void:
 		return
 	_gather.draw_string_outline(font, Vector2(0, 16), text, HORIZONTAL_ALIGNMENT_CENTER, width, 16, 4, Color.BLACK)
 	_gather.draw_string(font, Vector2(0, 16), text, HORIZONTAL_ALIGNMENT_CENTER, width, 16, UITheme.ON_WORLD if good else UITheme.ON_WORLD_BAD)
+
+
+func _fishing_control(aimed: bool) -> String:
+	if TouchControls.active:
+		return "Use"
+	var action := "attack" if aimed and not GameSettings.using_pad else "interact"
+	return GameSettings.describe(action).split(" / ")[0]
+
+
+func _draw_fishing(font: Font, width: float) -> void:
+	var cast := _player.fishing_cast
+	var left := cast.bite_left()
+	var text := "Casting…" if cast.casting() else "Wait for a bite…"
+	var color := UITheme.ON_WORLD
+	if left > 0.0:
+		text = "Bite!  [%s] Reel in" % _fishing_control(true)
+		color = UITheme.ON_WORLD_GOLD if cast.perfect() else UITheme.ON_WORLD
+		var meter := Rect2((width - 104.0) * 0.5, 1.0, 104.0, 8.0)
+		_gather.draw_rect(meter, Color(0.071, 0.054, 0.040, 0.94))
+		_gather.draw_rect(Rect2(meter.position + Vector2(2, 2), Vector2(100.0 * left, 4.0)), color)
+		_gather.draw_rect(meter, UITheme.METAL, false, 1.0)
+	_gather.draw_string_outline(font, Vector2(0, -5), text, HORIZONTAL_ALIGNMENT_CENTER, width, 16, 4, Color.BLACK)
+	_gather.draw_string(font, Vector2(0, -5), text, HORIZONTAL_ALIGNMENT_CENTER, width, 16, color)
 
 
 ## Draws `bar` as an ornate gauge: a dark trough, the fill with a sheen and
@@ -427,6 +467,7 @@ func _portrait_frame(player: Player) -> void:
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.position = Vector2(8.0, 2.0)
 	holder.size = frame_art.get_size()
+	holder.scale = Vector2(0.86, 0.86)
 	add_child(holder)
 	# The face shows only inside the ring: a dark disc that clips it.
 	var disc := Control.new()

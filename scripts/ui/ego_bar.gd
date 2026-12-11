@@ -16,13 +16,12 @@ var _emblem: Texture2D = UITheme.art("hud_emblem")
 
 const MEDAL := Vector2(24, 16)
 const TEXT_X := 50.0
-const RIGHT := 344.0
 
 
-func setup(player: Player) -> void:
+func setup(player: Player, width: float) -> void:
 	_player = player
 	_font = UITheme.body_bold()
-	custom_minimum_size = Vector2(RIGHT + 6.0, 30)
+	custom_minimum_size = Vector2(width, 30)
 	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	player.ego.changed.connect(_refresh)
@@ -68,12 +67,18 @@ func _draw() -> void:
 	var size_px := UITheme.px(17)
 	var baseline := 22.0
 	var label := _player.ego.tier() if open else "Experience"
-	if open and _player.ego.tier_index() > 0:
-		label += "  +%d%%" % roundi(Ego.DAMAGE[_player.ego.tier_index()] * 100.0)
+	var numbers := "%s / %s" % [InventoryMenu._thousands(_player.leveling.xp), InventoryMenu._thousands(_player.leveling.xp_to_next())]
+	var width := size.x - TEXT_X
+	var active_tier := _player.ego.tier_index()
+	if open and active_tier > 0:
+		var with_bonus := "%s  +%d%%" % [label, roundi(Ego.DAMAGE[active_tier] * 100.0)]
+		if _font.get_string_size(with_bonus + "   " + numbers, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x <= width:
+			label = with_bonus
+	var text_width := _font.get_string_size(label + "   " + numbers, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
+	if text_width > width:
+		size_px = floori(float(size_px) * width / text_width)
 	var colour := fill.lightened(0.3) if tier > 0 else UITheme.ON_WORLD
 	draw_string_outline(_font, Vector2(TEXT_X, baseline), label, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 4, Color(0.08, 0.03, 0.02, 0.9))
 	draw_string(_font, Vector2(TEXT_X, baseline), label, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, colour)
-	var numbers := "%s / %s" % [InventoryMenu._thousands(_player.leveling.xp), InventoryMenu._thousands(_player.leveling.xp_to_next())]
-	var width := RIGHT - TEXT_X
 	draw_string_outline(_font, Vector2(TEXT_X, baseline), numbers, HORIZONTAL_ALIGNMENT_RIGHT, width, size_px, 4, Color(0.08, 0.03, 0.02, 0.9))
 	draw_string(_font, Vector2(TEXT_X, baseline), numbers, HORIZONTAL_ALIGNMENT_RIGHT, width, size_px, UITheme.ON_WORLD)

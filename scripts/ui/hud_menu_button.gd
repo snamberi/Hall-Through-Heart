@@ -11,10 +11,11 @@ static var hovered := false
 ## What waits in the menu, in words: shown when the button is pointed at.
 static var waiting_note := ""
 
-const MENU := Rect2(0, 0, 124, 42)
-const QUICK_SIZE := Vector2(46, 42)
-const QUICK_GAP := 12.0
-const CAP := Vector2(24, 20)
+const MENU := Rect2(0, 0, 106, 38)
+const QUICK_SIZE := Vector2(40, 38)
+const QUICK_GAP := 7.0
+const CAP := Vector2(22, 17)
+const CAP_GAP := 2.0
 ## The quick buttons: screen, its key's action, and what it is.
 const QUICK := [
 	["inventory", "open_inventory", "Inventory"],
@@ -33,7 +34,7 @@ var _cap := UITheme._frame("key_cap", 6, 0)
 
 func setup(player: Player) -> void:
 	_player = player
-	custom_minimum_size = Vector2(_zone(QUICK.size() - 1).end.x + 4.0, MENU.size.y + CAP.y + 6.0)
+	custom_minimum_size = Vector2(_zone(QUICK.size() - 1).end.x + 4.0, MENU.size.y + CAP_GAP + CAP.y)
 	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_exited.connect(func() -> void:
@@ -107,10 +108,10 @@ func _draw() -> void:
 	# Menu: three bars, the word, and its key below.
 	draw_style_box(_button_lit if _over == -1 else _button, MENU)
 	for k in 3:
-		draw_rect(Rect2(15.0, 13.0 + k * 7.0, 20.0, 3.0), Color("2a1606"))
-		draw_rect(Rect2(14.0, 12.0 + k * 7.0, 20.0, 3.0), UITheme.HEADING)
-	draw_string_outline(font, Vector2(44.0, 28.0), "Menu", HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.px(19), 4, ink)
-	draw_string(font, Vector2(44.0, 28.0), "Menu", HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.px(19), UITheme.HEADING)
+		draw_rect(Rect2(13.0, 12.0 + k * 6.0, 18.0, 3.0), Color("2a1606"))
+		draw_rect(Rect2(12.0, 11.0 + k * 6.0, 18.0, 3.0), UITheme.HEADING)
+	draw_string_outline(font, Vector2(37.0, 25.0), "Menu", HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.px(19), 4, ink)
+	draw_string(font, Vector2(37.0, 25.0), "Menu", HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.px(19), UITheme.HEADING)
 	_draw_cap(MENU, _key("toggle_menu"), font)
 	for index in QUICK.size():
 		var zone := _zone(index)
@@ -120,7 +121,7 @@ func _draw() -> void:
 			draw_texture_rect(picture, Rect2(zone.get_center() - Vector2(14, 14), Vector2(28, 28)), false)
 		_draw_cap(zone, _key(QUICK[index][1]), font)
 	if _waiting > 0:
-		var at := Vector2(MENU.end.x - 4.0, 2.0)
+		var at := Vector2(MENU.end.x - 4.0, 8.0)
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 220.0)
 		draw_circle(at, 11.0 + pulse * 3.0, Color(0.95, 0.3, 0.25, 0.3))
 		draw_circle(at, 10.0, Color(0.78, 0.16, 0.16))
@@ -132,6 +133,6 @@ func _draw() -> void:
 ## A key's name on a little cap centred under a button.
 func _draw_cap(under: Rect2, key: String, font: Font) -> void:
 	var width := maxf(CAP.x, font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 12.0)
-	var cap := Rect2(Vector2(roundf(under.get_center().x - width / 2.0), under.end.y + 4.0), Vector2(width, CAP.y))
+	var cap := Rect2(Vector2(roundf(under.get_center().x - width / 2.0), under.end.y + CAP_GAP), Vector2(width, CAP.y))
 	draw_style_box(_cap, cap)
-	draw_string(font, cap.position + Vector2(0, 15.0), key, HORIZONTAL_ALIGNMENT_CENTER, cap.size.x, 13, UITheme.HEADING)
+	draw_string(font, cap.position + Vector2(0, 13.0), key, HORIZONTAL_ALIGNMENT_CENTER, cap.size.x, 13, UITheme.HEADING)

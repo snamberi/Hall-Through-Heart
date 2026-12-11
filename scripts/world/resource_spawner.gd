@@ -116,6 +116,7 @@ func _on_chunk_built(chunk: Vector2i) -> void:
 		return (villages != null and villages.is_built_up(c)) or (structures != null and structures.is_reserved(c)) or generator.is_cliff_base(c)
 
 	# Things to gather, a few per chunk.
+	var has_fishing_spot := false
 	for kind: String in GatherDB.PER_CHUNK:
 		for attempt: int in GatherDB.PER_CHUNK[kind]:
 			var cell := origin + Vector2i(random.randi_range(0, World.CHUNK_SIZE - 1), random.randi_range(0, World.CHUNK_SIZE - 1))
@@ -124,6 +125,8 @@ func _on_chunk_built(chunk: Vector2i) -> void:
 				continue
 			used[cell] = true
 			_place_node(placed, id, cell, -1)
+			if kind == "fish":
+				has_fishing_spot = true
 
 	# The chunk's terrain with a two-tile border, looked up once, so the
 	# ground cover can see what is around each tile.
@@ -236,7 +239,34 @@ func _on_chunk_built(chunk: Vector2i) -> void:
 		var critter := Critter.create(kind, _world.cell_to_world(cell))
 		add_child(critter)
 		placed.append(critter)
+	if not has_fishing_spot:
+		_place_shore_fishing_spot(placed, origin, used, type_at, keep_clear)
 	_by_chunk[chunk] = placed
+
+
+## If the random attempt missed the water, look for shallow water that can
+## be reached from dry ground. A stable choice keeps the spot on chunk reload.
+func _place_shore_fishing_spot(placed: Array, origin: Vector2i, used: Dictionary, type_at: Callable, keep_clear: Callable) -> void:
+	var best := Vector2i.ZERO
+	var best_score := -1
+	for y in World.CHUNK_SIZE:
+		for x in World.CHUNK_SIZE:
+			var local := Vector2i(x, y)
+			if type_at.call(local) != TerrainTiles.Type.SHALLOW_WATER:
+				continue
+			var cell := origin + local
+			if used.has(cell) or Vector2(cell).length() < CLEAR_RADIUS or keep_clear.call(cell):
+				continue
+			for direction: Vector2i in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+				var bank: int = type_at.call(local + direction)
+				if not TerrainTiles.is_water(bank) and not TerrainTiles.is_solid(bank):
+					var score := hash(cell)
+					if score > best_score:
+						best = cell
+						best_score = score
+					break
+	if best_score >= 0:
+		_place_node(placed, "fishing_spot", best, -1)
 
 
 func _place_node(placed: Array, id: String, cell: Vector2i, look: int, offset: Vector2 = Vector2.ZERO) -> void:

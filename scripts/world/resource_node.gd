@@ -7,8 +7,8 @@ extends Node2D
 ## its own rarity). About one node in RICH_ONE_IN (of the better ones) is
 ## rich: it glints, takes longer, yields far more, and while it is worked a
 ## timing bar (GatherMeter) gives perfect blows for striking on the beat,
-## each worth one more. A rich fishing spot is teeming:
-## perfect timing lands better fish.
+## each worth one more. A rich fishing spot is teeming and rewards a
+## well-timed reel-in with better fish.
 
 signal harvested(node: ResourceNode)
 
@@ -91,6 +91,7 @@ func _ready() -> void:
 				solid = 14.0
 				ContactShadow.under(sprite)
 			"fish":
+				add_to_group("fishing_spots")
 				sprite.modulate = Color(0.75, 0.9, 1.0, 0.8)
 				sprite.position.y = 0.0
 				var tween := create_tween().set_loops()
@@ -188,11 +189,13 @@ func profession() -> String:
 	return _kind["profession"]
 
 
-## "Mine Copper Vein", "Mine Rich Iron Vein", "Fish Teeming Fishing Spot".
+## "Mine Copper Vein", "Mine Rich Iron Vein", "Cast at teeming shoal".
 func prompt() -> String:
+	if kind() == "fish":
+		return "Cast at teeming shoal" if rich else "Cast at lucky shoal"
 	var resource_name := GatherDB.display_name(resource_id)
 	if rich:
-		resource_name = ("Teeming " if kind() == "fish" else "Rich ") + resource_name
+		resource_name = "Rich " + resource_name
 	return "%s %s" % [_kind["verb"], resource_name]
 
 
@@ -211,6 +214,8 @@ func blocked_reason(player: Player) -> String:
 
 ## Seconds of work for this player to gather it.
 func gather_seconds(player: Player) -> float:
+	if kind() == "fish":
+		return FishingCast.wait_seconds(player, fishing_water())
 	var speed := player.professions.speed_multiplier(profession()) * player.stats.get_stat("gather_speed")
 	if _kind["tool"] != "":
 		speed *= player.equipment.tool(_kind["tool"]).definition()["tool"]["speed"]
@@ -220,58 +225,48 @@ func gather_seconds(player: Player) -> float:
 		speed *= float(RaceTraits.value(player.race(), "mining", 1.0))
 	# Each spare tool tier works a tenth faster again.
 	speed *= 1.0 + 0.1 * tool_surplus(player)
-	# Fish bite in the rain: quicker at the line.
-	if kind() == "fish" and Atmosphere.weather in ["Rain", "Thunderstorm"]:
-		speed *= 1.35
 	return (_kind["seconds"] + _data["level"] * 0.02) / speed * (RICH_WORK if rich else 1.0)
 
 
+func fishing_water() -> GatherDB.FishingWater:
+	return GatherDB.FishingWater.TEEMING if rich else GatherDB.FishingWater.SHOAL
+
+
 ## Gives the player what this yields, then disappears until it regrows.
-## `perfects` is how many perfect blows the timing bar gave on a rich node.
-func harvest(player: Player, perfects := 0) -> void:
+## Returns false if the catch or materials would not fit in the bag.
+func harvest(player: Player, perfects := 0) -> bool:
+	if kind() == "fish":
+		if not FishingCast.land_catch(player, global_position, fishing_water(), perfects):
+			return false
+		_finish_harvest()
+		return true
 	var skill := player.professions.level(profession())
 	var item_id: String = _data["item"]
-	var count := randi_range(1, 2) if kind() != "fish" else 1
+	var count := randi_range(1, 2)
 	var surplus := tool_surplus(player)
 	for tier in surplus:
 		if randf() < SURPLUS_EXTRA:
 			count += 1
 	var luck := 0.25 * surplus + (0.5 + 0.35 * perfects if rich else 0.0)
-	if rich and kind() != "fish":
+	if rich:
 		count += 2 + perfects
-	if kind() == "fish":
-		if randf() < GatherDB.TREASURE_CHANCE * (2.0 if rich else 1.0):
-			_give_treasure(player)
-			item_id = ""
-		else:
-			# Perfect timing on a teeming spot hooks finer fish; rain brings
-			# the better ones up, and now and then two to the hook.
-			var rain := Atmosphere.weather in ["Rain", "Thunderstorm"]
-			item_id = _roll_fish(skill + (perfects * 12 if rich else 0) + (10 if rain else 0))
-			if rich:
-				@warning_ignore("integer_division")
-				count += perfects / 2
-			if rain and randf() < 0.25:
-				count += 1
-	if item_id != "":
-		if randf() < player.professions.double_chance(profession()):
-			count *= 2
-		elif profession() == "mining" and player.trinkets and player.trinkets.has_power("prospector") and randf() < 0.25:
-			count *= 2
-		# Races with a knack for it get one more now and then.
-		if kind() != "fish" and randf() < float(RaceTraits.value(player.race(), "yield", 0.0)) * (1.0 if profession() == "mining" or player.race() == "goblin" else 0.0):
-			count += 1
-		var item := Item.create_rolled(item_id, count, luck)
-		if player.inventory.add(item):
-			Events.pickup_noted.emit(item.display_name(), count, item.tint().lightened(0.3))
-			player.leveling.add_xp(2 + maxi(int(_data.get("level", 1)), 1), "gathering")
-			var land: World = get_tree().get_first_node_in_group("world")
-			if land and not player.indoors:
-				player.remember_recipe_source(item_id, "Gather in %s" % TerrainTiles.display_name(land.tile_type_at_position(global_position)))
-			Events.resource_gathered.emit({"resource": resource_id, "item": item_id, "count": count, "kind": kind()})
-		else:
-			player.pickup_full_feedback()
-			return
+	if randf() < player.professions.double_chance(profession()):
+		count *= 2
+	elif profession() == "mining" and player.trinkets and player.trinkets.has_power("prospector") and randf() < 0.25:
+		count *= 2
+	# Races with a knack for it get one more now and then.
+	if randf() < float(RaceTraits.value(player.race(), "yield", 0.0)) * (1.0 if profession() == "mining" or player.race() == "goblin" else 0.0):
+		count += 1
+	var item := Item.create_rolled(item_id, count, luck)
+	if not player.inventory.add(item):
+		player.pickup_full_feedback()
+		return false
+	Events.pickup_noted.emit(item.display_name(), count, item.tint().lightened(0.3))
+	player.leveling.add_xp(2 + maxi(int(_data.get("level", 1)), 1), "gathering")
+	var land: World = get_tree().get_first_node_in_group("world")
+	if land and not player.indoors:
+		player.remember_recipe_source(item_id, "Gather in %s" % TerrainTiles.display_name(land.tile_type_at_position(global_position)))
+	Events.resource_gathered.emit({"resource": resource_id, "item": item_id, "count": count, "kind": kind()})
 	# Herbs and grasses sometimes shed seeds.
 	if kind() == "herb" and randf() < 0.12:
 		var world_node := get_tree().get_first_node_in_group("world") as World
@@ -288,6 +283,11 @@ func harvest(player: Player, perfects := 0) -> void:
 		if player.inventory.add(gem):
 			Events.pickup_noted.emit(gem.display_name(), 1, gem.tint())
 	player.professions.add_xp(profession(), (10.0 + _data["level"] * 2.0) * (2.5 if rich else 1.0))
+	_finish_harvest()
+	return true
+
+
+func _finish_harvest() -> void:
 	if rich:
 		Events.codex_event.emit("rich_nodes", 1)
 	harvested.emit(self)
@@ -301,26 +301,6 @@ func harvest_by_roots() -> Item:
 	harvested.emit(self)
 	queue_free()
 	return item
-
-
-func _roll_fish(skill: int) -> String:
-	var total := 0.0
-	for fish in GatherDB.FISH:
-		if skill >= fish[1]:
-			total += fish[2]
-	var roll := randf() * total
-	for fish in GatherDB.FISH:
-		if skill >= fish[1]:
-			roll -= fish[2]
-			if roll <= 0.0:
-				return fish[0]
-	return "minnow"
-
-
-func _give_treasure(player: Player) -> void:
-	var gold := randi_range(15, 40) * player.leveling.level
-	player.inventory.add_gold(gold)
-	DamageNumber.spawn_text(get_parent(), player.global_position + Vector2(0, -30), "Sunken treasure: +%d gold" % gold, UITheme.GOLD, 13)
 
 
 ## How far gone it looks: 0 untouched, up to 3 nearly through.
