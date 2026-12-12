@@ -66,3 +66,19 @@ func test_feel_effects(t: TestContext) -> void:
 	t.check(Engine.time_scale < 1.0, "a hit-stop slows the world for a blink")
 	await main.get_tree().create_timer(0.3, true, false, true).timeout
 	t.equal(Engine.time_scale, 1.0, "and lets it go")
+
+
+func test_level_up_beam(t: TestContext) -> void:
+	var main := await t.game()
+	var fx := FeelFX.instance
+	fx._beams.clear()
+	fx.level_up()
+	t.equal(fx._beams.size(), 1, "a level up strikes a beam of light")
+	t.check(is_instance_valid(fx._beam_light), "and the beam lights the ground round it")
+	fx.level_up()
+	t.equal(fx._beams.size(), 1, "two levels at once share one beam")
+	for i in 8:
+		fx._process(FeelFX.BEAM_SECONDS / 7.0)
+		fx.queue_redraw()
+		await main.get_tree().process_frame
+	t.equal(fx._beams.size(), 0, "and it is gone once it has drawn back up")
