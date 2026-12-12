@@ -82,6 +82,14 @@ static func roll_fish(skill: int, water: FishingWater) -> String:
 	return "minnow"
 
 
+## Required fishing level for a catch item.
+static func fish_level(item_id: String) -> int:
+	for fish in FISH:
+		if fish[0] == item_id:
+			return int(fish[1])
+	return 1
+
+
 static func display_name(id: String) -> String:
 	if RESOURCES[id]["kind"] == "fish":
 		return "Fishing Spot"
