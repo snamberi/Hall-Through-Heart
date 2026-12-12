@@ -275,7 +275,7 @@ func _ready() -> void:
 	ego = Ego.new()
 	ego.name = "Ego"
 	add_child(ego)
-	ego.changed.connect(_refresh_nameplate)
+	ego.changed.connect(refresh_nameplate)
 	relics = Relics.new()
 	relics.name = "Relics"
 	add_child(relics)
@@ -1736,6 +1736,9 @@ func wings_shown() -> bool:
 ## (Settings can hide it). Older worlds have none until one is given.
 var hero_name := ""
 var _nameplate: Label
+## The worn title (Codex.title), over the name in its tier's colour
+## (Settings can hide it too).
+var _titleplate: Label
 
 
 func _make_nameplate() -> void:
@@ -1752,13 +1755,22 @@ func _make_nameplate() -> void:
 	# On the player, not the figure: the figure is mirrored to face left.
 	_nameplate.z_index = 6
 	add_child(_nameplate)
-	_refresh_nameplate()
+	_titleplate = Label.new()
+	_titleplate.name = "Titleplate"
+	_titleplate.add_theme_font_override("font", UITheme.bold())
+	_titleplate.add_theme_font_size_override("font_size", 13)
+	_titleplate.add_theme_constant_override("outline_size", 4)
+	_titleplate.scale = Vector2.ONE / 2.0
+	_titleplate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_titleplate.z_index = 6
+	add_child(_titleplate)
+	refresh_nameplate()
 
 
 func set_hero_name(new_name: String) -> void:
 	hero_name = new_name.strip_edges().left(24)
 	SaveGame.set_meta_value("hero_name", hero_name)
-	_refresh_nameplate()
+	refresh_nameplate()
 
 
 ## How high the name floats: over the ego crown when there is one.
@@ -1768,17 +1780,40 @@ func _name_height() -> float:
 	return 60.0
 
 
-func _refresh_nameplate() -> void:
+func refresh_nameplate() -> void:
 	if _nameplate == null:
 		return
 	_nameplate.text = hero_name
 	_nameplate.visible = hero_name != "" and GameSettings.show_own_name
 	_nameplate.reset_size()
 	_nameplate.position = Vector2(roundf(-_nameplate.size.x / 4.0), -_name_height())
+	if _titleplate == null:
+		return
+	var worn := worn_title()
+	_titleplate.text = worn
+	_titleplate.visible = worn != "" and GameSettings.show_own_title
+	if not _titleplate.visible:
+		return
+	# The tier's colour, as on the hub, with an outline of the same colour gone dark.
+	var tint := TitleBook.tier_color(int(TitleBook.find(worn).get("tier", 0))).lerp(Color.WHITE, 0.25)
+	_titleplate.add_theme_color_override("font_color", tint)
+	_titleplate.add_theme_color_override("font_outline_color", tint.darkened(0.85))
+	_titleplate.reset_size()
+	# Just over the name, or in its place when the name is hidden.
+	var top := -_name_height()
+	if _nameplate.visible:
+		top = roundf(_nameplate.position.y - _titleplate.size.y / 2.0 + 2.0)
+	_titleplate.position = Vector2(roundf(-_titleplate.size.x / 4.0), top)
+
+
+## The title worn now ("" for none).
+func worn_title() -> String:
+	var codex: Node = get_parent().get_node_or_null("Codex") if get_parent() else null
+	return str(codex.title).strip_edges() if codex else ""
 
 
 func _on_settings_changed() -> void:
-	_refresh_nameplate()
+	refresh_nameplate()
 	if flight_unlocked:
 		apply_look()
 

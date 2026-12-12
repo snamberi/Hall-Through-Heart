@@ -58,6 +58,10 @@ func test_titles_and_power(t: TestContext) -> void:
 	player.leveling.level = 60
 	t.check(TitleBook.wear(player, "the Blooded"), "an earned one can")
 	t.check(player.stats.sources_of("max_health").size() > 0, "and gives its bonus")
+	var plate: Label = player.get_node("Titleplate")
+	t.check(plate.visible and plate.text == "the Blooded", "the worn title shows over the head")
+	TitleBook.wear(player, "")
+	t.check(not plate.visible, "and goes when it is taken off")
 
 
 func test_clans_in_game(t: TestContext) -> void:
