@@ -13,9 +13,9 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - 5 attribute points per level (Strength, Vitality, Agility, Luck, Intelligence, Endurance).
   - A talent point every 2 levels; points can be reset at the Sanctuary for gold.
   - Death costs a share of your XP.
-- **Progression:** five Acts with features opening at milestones from level 25 to 1200 (two per milestone). The Progression page shows every unlock, and an "unlock card" pops up when you reach one.
-- **Passive talent tree:** a large web around the Awakened Heart (opens at 75).
-- **Second class:** opens at 425.
+- **Progression:** five Acts with features opening at milestones from level 10 to 1200 (mostly two per milestone). The Progression page shows every unlock, and an "unlock card" pops up when you reach one.
+- **Passive talent tree:** a large web around the Awakened Heart (opens at 50).
+- **Second class:** opens at 425. Half its strengths and its weapons; its first 3 abilities on your Class set, a 4th at 600 and a 5th at 800; and its passive tree at half strength, with a point when taken up and one every 45 levels after.
 - **Race evolution:** opens at 625. Stages per race path, each with new looks, powers and passives.
 - **Weapon mastery:** every weapon item has its own mastery track up to 600, with milestone passives. Weapon awakening opens at 1025.
 - **Power rating:** one number built from level, attributes, talents, gear, combat stats, mastery, class rank and evolution. It has a breakdown and a grade (Fledgling to Mythic).
@@ -63,6 +63,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - Junk marking, locking, bulk sell and delete, sorting, loadouts.
   - Chests with 250 slots.
 - **Crafting and cooking:**
+  - A crafting table with its own screen: recipes by trade, a bench showing each ingredient held and needed, and batches.
   - A furnace with coal, smelting, and crafted gear made at your level.
   - Cooking with food buffs and potions.
 
@@ -78,7 +79,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 - **Endless world:**
   - Generated land with biomes, raised ground, cliffs, rivers, lakes and islands.
   - Weather fronts: rain, thunder, snow, blizzards, sandstorms, ash.
-  - A day and night cycle with blood moons, and seasons that turn the leaves.
+  - A day and night cycle (twelve real minutes of daylight, twelve of night, twenty-four for a blood moon) with smooth dawns and dusks, and seasons that turn the leaves.
 - **Land level:** monsters get stronger the further out you go (distance by level).
 - **Places:**
   - Villages: human, elf and dwarf, with 15 house types each, plus castles with kings, guards and capitals.
@@ -93,7 +94,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 - **Story:** written lore for every monster and place, a quest book of about 400 quests in chapters, and lesson quests that teach each feature as it opens.
 
 ## Building and home
-- **Build mode (25):** walls, floors and furniture, beds and a home to recall to, chests, enterable houses and manors.
+- **Build mode (10):** walls, floors and furniture, beds and a home to recall to, chests, enterable houses and manors.
 - **Farming (75):** plots, seeds and scarecrows. Animal farming (325): lures, pens, breeding and young.
 - **Settlements:**
   - Settlers recruited to your base, with raids against it (475).

@@ -6,8 +6,9 @@ extends Node
 ##   2        your school of magic (taken up at an Altar of Magic)
 ##   3, 4     two weapons (staves too)
 ##   5, 6, 7  pickaxe, hatchet, fishing rod
-##   8, 9     supplies: potions, salves, bandages, scrolls, torches and the
-##            like (never food, blocks or furniture)
+##   8, 9     potions: healing, mana and stamina potions, elixirs, tonics,
+##            draughts, salves and bandages (nothing else: no gear, tools,
+##            torches, blocks, furniture, keys, whistles or maps)
 ##   0        food: meals, drinks, treats and anything eaten
 ##
 ## Slots 1 to 7 are the belt (see Equipment): pressing the key takes that
@@ -20,14 +21,14 @@ signal changed
 const SIZE := 10
 const BELT_SIZE := 7
 ## What each slot is for, shown in empty slots and in hints.
-const LABELS: Array[String] = ["Combat", "Magic", "Weapon", "Weapon", "Pickaxe", "Hatchet", "Rod", "Supply", "Supply", "Food"]
+const LABELS: Array[String] = ["Combat", "Magic", "Weapon", "Weapon", "Pickaxe", "Hatchet", "Rod", "Potion", "Potion", "Food"]
 ## The slot index that only takes food.
 const FOOD_SLOT := 9
 const QUICK_POTION := "health_potion"
 ## Icon shown faintly in an empty slot.
-const GHOST_ICONS: Array[int] = [38, 33, 0, 0, 49, 50, 51, 44, 44, 66]
+const GHOST_ICONS: Array[int] = [38, 33, 0, 0, 49, 50, 51, 47, 47, 66]
 
-## Item ids for slots 7, 8 and 9.
+## Item ids for slots 8, 9 and 0 (indexes 7, 8 and 9).
 var slots: Array[String] = ["", "", ""]
 ## The item Q uses; "" falls back to the best healing potion.
 var quick_id := ""
@@ -50,7 +51,7 @@ static func belt_slot(index: int) -> String:
 
 
 ## Puts something in a slot: equips a weapon or tool onto the belt, or
-## remembers a usable item for slots 7 to 9. Returns "" or why not.
+## remembers a potion (slots 8 and 9) or food (slot 0). Returns "" or why not.
 func assign(index: int, item: Item) -> String:
 	if index < 0 or index >= SIZE or item == null:
 		return ""
@@ -85,24 +86,28 @@ static func is_food(item_id: String) -> bool:
 	return item.is_consumable() and ItemText.type_name(item) in ["Food", "Raw food"]
 
 
-## Supplies: what is used up from the bag that is not food (potions,
-## salves, bandages, scrolls, treats for pets, whistles), and whatever is
-## set down (torches, crafting tables, chests, walls).
+## Potions for slots 8 and 9: what is drunk or applied for health, mana,
+## stamina or a short boon (potions, elixirs, tonics, draughts, salves,
+## bandages) and is not food. Gear, tools, things set down, keys, whistles,
+## boats, maps, seeds and bedrolls never go there.
 static func is_supply(item_id: String) -> bool:
 	if not ItemDB.ITEMS.has(item_id) or is_food(item_id):
 		return false
-	var item := Item.create(item_id)
-	if item.is_placeable():
-		# Torches, tables, chests, walls: anything set down from the belt.
-		return true
-	return item.is_consumable() and Crops.by_seed(item_id) == ""
+	var definition: Dictionary = ItemDB.ITEMS[item_id]
+	if definition.has("slot") or definition.has("tool") or definition.has("place"):
+		return false
+	var use: Dictionary = definition.get("use", {})
+	for effect: String in ["heal", "mana", "stamina", "buff"]:
+		if use.has(effect):
+			return true
+	return false
 
 
 ## Why an item cannot go in an item slot (7..9), or "".
 static func slot_problem(index: int, item_id: String) -> String:
 	if index == FOOD_SLOT:
 		return "" if is_food(item_id) else "Slot 0 is for food: meals, drinks and treats."
-	return "" if is_supply(item_id) else ("Food goes in slot 0." if is_food(item_id) else "Slots 8 and 9 are for supplies: potions, bandages, scrolls, torches and things to set down.")
+	return "" if is_supply(item_id) else ("Food goes in slot 0." if is_food(item_id) else "Slots 8 and 9 are for potions: health, mana and stamina potions, elixirs, salves and bandages.")
 
 
 func set_quick(item: Item) -> String:
@@ -188,6 +193,12 @@ func activate(index: int) -> String:
 			_previous = was
 		Audio.play("swing", -12.0, 0.2)
 		return ""
+	var problem := slot_problem(index, id_in(index)) if id_in(index) != "" else ""
+	if problem != "":
+		# Something that does not belong here is let go (it stays in the bag).
+		slots[index - BELT_SIZE] = ""
+		changed.emit()
+		return problem
 	var item := item_in(index)
 	if item == null:
 		return "Nothing in that slot." if id_in(index) == "" else "None left."
@@ -300,12 +311,16 @@ func load_data(data: Dictionary) -> void:
 			# Anything saved in a slot that no longer takes it is let go.
 			slots[index] = id if usable.call(id) and slot_problem(index + BELT_SIZE, id) == "" else ""
 	elif data.get("slots") is Array:
-		# The old five-slot bar: keep its first three usable things.
-		var next := 0
+		# The old five-slot bar: each potion or food takes the first free
+		# slot that holds its kind; anything else stays in the bag only.
 		for entry: Variant in data["slots"]:
-			if next < 3 and usable.call(str(entry)):
-				slots[next] = str(entry)
-				next += 1
+			var id := str(entry)
+			if not usable.call(id) or id in slots:
+				continue
+			for index in slots.size():
+				if slots[index] == "" and slot_problem(index + BELT_SIZE, id) == "":
+					slots[index] = id
+					break
 	quick_id = str(data.get("quick", ""))
 	if not ItemDB.ITEMS.has(quick_id):
 		quick_id = ""

@@ -5,7 +5,8 @@ extends RefCounted
 ## skill, founding or raising a clan, and fighting beside a party. Each has
 ## a tier (common .. mythic, by how hard it is to earn) and a small bonus
 ## while it is worn, of a kind that fits how it was won. One is worn at a
-## time (Codex.title); it shows beside the name on the hub and the HUD.
+## time (Codex.title); it shows beside the name on the hub and the HUD, and
+## over the player's head.
 
 ## The bonus each kind of title gives per tier (tier 0 gives 1x, 5 gives 6x).
 const BONUS := {
@@ -152,6 +153,9 @@ static func apply(player: Node) -> void:
 	if not entry.is_empty() and not earned(entry, player):
 		entry = {}
 	(player.stats as CharacterStats).set_modifiers("title", bonus(entry))
+	# And over their head.
+	if player.has_method("refresh_nameplate"):
+		player.call("refresh_nameplate")
 
 
 ## Wears a title ("" takes it off).

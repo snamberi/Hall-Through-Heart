@@ -139,3 +139,77 @@ func test_settings_search_finds_and_hides_rows(t: TestContext) -> void:
 		t.check(not panel._tab_buttons[tab].disabled, "and no tab stays greyed")
 	panel.queue_free()
 	await t.frames(1)
+
+
+func test_crafting_table_opens_its_own_screen(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var buildings: Buildings = main.get_node("Buildings")
+	var menus := main.get_node("Menus")
+	buildings.place("table", player.global_position + Vector2(50, 40), "crafting_table")
+	var record: Dictionary = buildings.records.back()
+	await t.frames(2)
+	buildings._use(player, record)
+	t.equal(menus.open_id(), "crafting_table", "using a crafting table opens its own screen, not Professions")
+	var bench: CraftingTableMenu = menus.get_menu("crafting_table")
+	player.inventory.items.clear()
+	player.inventory.materials = {}
+	player.inventory.add(Item.create("oak_wood", 2), false)
+	var torches := player.inventory.count_of("torch")
+	bench._search.text = "torch"
+	bench._open_category("all")
+	t.check(not bench._shown.is_empty() and bench._shown[0]["id"] == "torch", "the bench search finds the torch")
+	t.equal(bench._recipe.get("id", ""), "torch", "the first match is laid on the bench")
+	t.equal(bench._parts.get_child_count(), 1, "the torch's one ingredient is laid out")
+	bench._step(1)
+	t.equal(bench._quantity, 2, "two batches can be chosen with two oak wood")
+	bench._craft.pressed.emit()
+	t.equal(player.inventory.count_of("torch") - torches, 6, "crafting two batches makes six torches")
+	bench._ready_box.button_pressed = true
+	t.check(bench._shown.is_empty(), "with no wood left, only-what-I-can-make hides the torch")
+	bench._ready_box.button_pressed = false
+	bench._search.text = ""
+	bench._open_category("cooking")
+	t.check(bench._shown.all(func(r: Dictionary) -> bool: return r["profession"] == "cooking"), "a trade lists only its own recipes")
+	menus.close()
+	menus.open("professions")
+	t.equal(menus.open_id(), "professions", "the Professions screen still opens by itself")
+	menus.close()
+	buildings.take_down(record)
+
+
+func test_select_mode_ends_after_acting_on_marked_items(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var menus := main.get_node("Menus")
+	menus.open("inventory")
+	var bag: InventoryMenu = menus.get_menu("inventory")
+	var first := Item.create("rusty_sword")
+	var second := Item.create("rusty_sword")
+	player.inventory.add(first)
+	player.inventory.add(second)
+	bag._toggle_picking()
+	bag._marked.assign([first, second])
+	bag._discard_selected()
+	bag._discard_selected()
+	t.check(not first in player.inventory.items and not second in player.inventory.items, "discarding throws away every marked item")
+	t.check(not bag._picking, "select mode turns off once the marked items are gone")
+	t.equal(bag._pick_toggle.text, "Select", "the toggle reads Select again")
+	menus.close()
+
+	var npc := Npc.new()
+	main.add_child(npc)
+	npc._stock_period = npc._period()
+	var shop: ShopMenu = menus.get_menu("shop")
+	shop.npc = npc
+	menus.open("shop")
+	var spare := Item.create("rusty_sword")
+	player.inventory.add(spare)
+	shop._picking = true
+	shop._bag_grid.marked.assign([spare])
+	shop._sell_all_marked()
+	t.check(not spare in player.inventory.items, "selling marked items sells them")
+	t.check(not shop._picking, "select mode turns off at the merchant after selling")
+	menus.close()
+	npc.queue_free()
+	t.close_game()

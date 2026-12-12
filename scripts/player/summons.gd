@@ -32,9 +32,9 @@ func setup(player: Player) -> void:
 
 
 ## How many of a kind may stand at once: the ability's own limit, more for
-## a Necromancer's Horde ranks.
+## a Necromancer's Horde ranks (in either class tree).
 func limit(kind: String, base: int) -> int:
-	var extra := int(_player.class_ranks.get("necro_horde", 0)) if kind == "zombie" else 0
+	var extra := int(_player.class_ranks.get("necro_horde", 0)) + int(_player.second_ranks.get("necro_horde", 0)) if kind == "zombie" else 0
 	return base + extra
 
 

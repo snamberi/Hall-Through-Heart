@@ -587,8 +587,7 @@ func _achievements(codex: Codex) -> void:
 			if title == codex.title:
 				_title_pick.select(_title_pick.item_count - 1)
 		_title_pick.item_selected.connect(func(index: int) -> void:
-			_codex().title = "" if index == 0 else _title_pick.get_item_text(index)
-			SaveGame.request_save()
+			TitleBook.wear(player, "" if index == 0 else _title_pick.get_item_text(index))
 		)
 		_right.add_child(_title_pick)
 

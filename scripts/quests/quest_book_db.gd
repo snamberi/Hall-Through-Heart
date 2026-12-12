@@ -405,7 +405,7 @@ static func _main() -> void:
 	_q("main_merchant", "Coin and Trade", "Talk to a village merchant and buy something.", {"atlas": 17}, ["main_village"], [_stat("purchases", 1, "Buy from a merchant")], 2.5)
 	_q("main_warden", "Work for the Warden", "The warden posts jobs. Finish one.", {"atlas": 53}, ["main_village"], [_o("wardens", {"count": 1})], 3.0)
 	var roof := _chain(fog, [
-		["main_roof", "A Roof Overhead", "At level 25 the land lets you stay. Build a house and sleep in a bed: make a home.", {"atlas": 56}, [_stat("houses", 1, "Build a house"), _o("home")], 6.0, [["torch", 5]]],
+		["main_roof", "A Roof Overhead", "At level 10 the land lets you stay. Build a house and sleep in a bed: make a home.", {"atlas": 56}, [_stat("houses", 1, "Build a house"), _o("home")], 6.0, [["torch", 5]]],
 		["main_level25", "Seasoned", "Reach level 25.", {"atlas": 35}, [_o("level", {"level": 25})], 6.0],
 		["main_fields", "Fields of Your Own", "Sow a plot by your home and bring in a harvest.", {"item": "wheat_seeds"}, [_stat("harvests", 1, "Harvest a crop")], 7.0],
 		["main_level75", "Rooted", "Reach level 75.", {"atlas": 35}, [_o("level", {"level": 75})], 8.0],

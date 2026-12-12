@@ -1,6 +1,6 @@
 extends RefCounted
 ## Bugs players hit, kept fixed: points planned for several attributes all
-## land, anything set down fits a supply slot, deserts stay flat, the
+## land, only potions fit slots 8 and 9, deserts stay flat, the
 ## places of the world stand apart from one another, and the click that
 ## sets something down never breaks it again.
 
@@ -20,10 +20,52 @@ func test_planned_points_all_land(t: TestContext) -> void:
 	t.equal(attributes.unspent, 0, "nothing is left over")
 
 
-func test_anything_set_down_fits_a_supply_slot(t: TestContext) -> void:
-	for id: String in ["crafting_table", "torch"]:
-		t.check(Hotbar.is_supply(id), "%s goes in a supply slot" % id)
-	t.check(not Hotbar.is_supply("worn_hatchet"), "a tool does not")
+func test_only_potions_fit_slots_8_and_9(t: TestContext) -> void:
+	for id: String in ["health_potion", "mana_potion", "stamina_tonic", "might_elixir", "aloe_salve", "bandage"]:
+		t.check(Hotbar.is_supply(id), "%s goes in slot 8 or 9" % id)
+	for id: String in ["crafting_table", "torch", "wooden_wall", "worn_hatchet", "sword", "leather_cap", "horse_whistle",
+			"rowboat", "gate_key_e", "bedroll", "orb_of_awakening", "taming_treat", "pumpkin_bread"]:
+		if ItemDB.ITEMS.has(id):
+			t.check(not Hotbar.is_supply(id), "%s does not go in slot 8 or 9" % id)
+	for id: String in ItemDB.ITEMS:
+		var item := Item.create(id)
+		if item.is_equipment() or item.is_tool() or item.is_placeable():
+			t.check(not Hotbar.is_supply(id) and not Hotbar.is_food(id), "%s stays off slots 8 to 0" % id)
+
+
+func test_hotbar_refuses_gear_and_lets_go_of_old_saves(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var hotbar := player.hotbar
+	var sword := Item.create("sword")
+	var torch := Item.create("torch")
+	var potion := Item.create("health_potion")
+	var bread := Item.create("pumpkin_bread")
+	for item: Item in [sword, torch, potion, bread]:
+		player.inventory.add(item)
+	for index: int in [7, 8, Hotbar.FOOD_SLOT]:
+		t.check(hotbar.assign(index, sword) != "", "a sword does not go in slot %d" % ((index + 1) % 10))
+		t.check(hotbar.assign(index, torch) != "", "a torch does not go in slot %d" % ((index + 1) % 10))
+		t.check(hotbar.id_in(index) != "sword" and hotbar.id_in(index) != "torch", "slot %d holds neither" % ((index + 1) % 10))
+	t.equal(hotbar.assign(7, potion), "", "a potion goes in slot 8")
+	t.equal(hotbar.assign(Hotbar.FOOD_SLOT, bread), "", "bread goes in slot 0")
+	# A save from before the fix with a torch and a sword on the bar.
+	hotbar.load_data({"items": ["torch", "sword", "pumpkin_bread"], "quick": ""})
+	t.equal(hotbar.id_in(7), "", "the saved torch is let go")
+	t.equal(hotbar.id_in(8), "", "the saved sword is let go")
+	t.equal(hotbar.id_in(Hotbar.FOOD_SLOT), "pumpkin_bread", "the saved food stays")
+	t.check(player.inventory.count_of("torch") > 0, "the torch is still in the bag")
+	# The old five-slot bar sorts each thing into the slot for its kind.
+	hotbar.load_data({"slots": ["torch", "pumpkin_bread", "health_potion", "wooden_wall"]})
+	t.equal(hotbar.id_in(7), "health_potion", "the potion lands in slot 8")
+	t.equal(hotbar.id_in(8), "", "nothing else lands in slot 9")
+	t.equal(hotbar.id_in(Hotbar.FOOD_SLOT), "pumpkin_bread", "the food lands in slot 0")
+	# Something that slipped in another way is refused when used.
+	hotbar.slots[1] = "torch"
+	t.check(hotbar.activate(8) != "", "a stray torch in slot 9 is not used")
+	t.equal(hotbar.id_in(8), "", "and is let go")
+	for item: Item in [sword, torch, potion, bread]:
+		player.inventory.take(item.id, 1)
 
 
 func test_setting_down_the_last_one_keeps_it(t: TestContext) -> void:
@@ -113,6 +155,24 @@ func test_a_built_waygate_joins_the_waystones(t: TestContext) -> void:
 	t.equal(str(stones.known[key]["name"]), "Your Waygate", "named for you")
 	t.equal(buildings.take_down(record), "", "it can be taken down")
 	t.check(not stones.known.has(key), "and then it is no longer on the list")
+
+
+func test_a_floor_can_be_laid_outdoors(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var buildings: Buildings = main.get_node("Buildings")
+	var world: World = main.get_node("World")
+	var at := player.global_position + Vector2(80, 0)
+	var cell := world.world_to_cell(at)
+	t.check(buildings.placement_problem("floor", at) != "Floors go inside a house", "floors are no longer kept indoors")
+	buildings.place("floor", at, "floor_plank")
+	var record: Dictionary = buildings.records.back()
+	t.equal(str(record["kind"]), "ground", "outdoors a floor is laid ground, not a room")
+	t.equal(str(record["item"]), "floor_plank", "and keeps the floor it came from")
+	t.equal(world.generator.tile_type_at(cell), TerrainTiles.Type.PLANK, "the land there turns to planks")
+	t.equal(buildings.take_down(record), "", "it can be taken up again")
+	t.check(not buildings.records.has(record), "and is gone")
+	t.check(player.inventory.count_of("floor_plank") > 0, "handing the floor back")
 
 
 func test_quality_of_life_extras(t: TestContext) -> void:

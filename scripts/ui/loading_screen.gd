@@ -36,7 +36,7 @@ const TIPS: Array[String] = [
 	"Standing stones bless the traveller who lays a hand on them.",
 	"Waystones remember you once touched. Use them to travel far.",
 	"A Woodwright's Apron, fully grown, makes every wooden thing cheaper.",
-	"Parry just before a blow lands to turn it aside.",
+	"Parry toward a blow just before it lands. Miss, and you are left off balance.",
 ]
 
 var target := ""

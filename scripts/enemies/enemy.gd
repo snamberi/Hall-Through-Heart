@@ -71,7 +71,8 @@ const SUMMON_LIMIT := 3
 ## How much tougher monsters are than their listed health (wild animals
 ## keep theirs): a fair fight takes several blows, not one.
 const TOUGHNESS := 2.5
-## Extra health and damage per level above 1, as a share of the base value.
+## Extra health and damage per level above 1, as a share of the base value
+## (then times the level band's share, Leveling.BANDS).
 const HEALTH_PER_LEVEL := 0.25
 ## Past level 40 foes grow a little tougher still, so the climb keeps
 ## being felt as the player's bonuses pile up (x1.7 at 400).
@@ -343,11 +344,11 @@ func _ready() -> void:
 		size = BossDB.BOSSES[boss_id]["size"]
 	elif named_id != "":
 		size *= float(MinibossDB.NAMED[named_id]["size"])
-	health.max_health = _data["health"] * rank_data["health"] * (1.0 + HEALTH_PER_LEVEL * (level - 1)) * (1.0 + LATE_HEALTH * maxi(level - 40, 0)) * (0.35 if is_fragment else 1.0) * Difficulty.value("health") * (1.6 if giant else 1.0)
+	health.max_health = _data["health"] * rank_data["health"] * (1.0 + HEALTH_PER_LEVEL * (level - 1)) * (1.0 + LATE_HEALTH * maxi(level - 40, 0)) * Leveling.pace(level, Leveling.Pace.FOE_HEALTH) * (0.35 if is_fragment else 1.0) * Difficulty.value("health") * (1.6 if giant else 1.0)
 	if not _data.has("wild"):
 		health.max_health *= TOUGHNESS
 	health.current = health.max_health
-	_damage = _data["damage"] * rank_data["damage"] * (1.0 + DAMAGE_PER_LEVEL * (level - 1)) * (0.6 if is_fragment else 1.0)
+	_damage = _data["damage"] * rank_data["damage"] * (1.0 + DAMAGE_PER_LEVEL * (level - 1)) * Leveling.pace(level, Leveling.Pace.FOE_DAMAGE) * (0.6 if is_fragment else 1.0)
 	_speed = _data["speed"] * (1.4 if "swift" in modifiers else 1.0) * (0.85 if giant else 1.0) * Difficulty.value("speed")
 	if giant:
 		_damage *= 1.3

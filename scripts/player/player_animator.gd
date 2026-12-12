@@ -619,6 +619,12 @@ func play_attack(duration: float, heavy: bool = false) -> void:
 	_play_for(_busy, duration, true)
 
 
+## The flick of a fishing rod: one plain swing, whatever weapon is carried.
+func play_flick(duration: float) -> void:
+	_busy = _viewed("attack")
+	_play_for(_busy, duration, true)
+
+
 func _held_type() -> String:
 	if _player == null or _player.equipment == null or _player.equipment.weapon() == null:
 		return ""
@@ -660,6 +666,14 @@ func _choose_animation(delta: float) -> void:
 		Player.State.DEAD, Player.State.REVIVING:
 			return
 		Player.State.GATHER:
+			if _player.is_fishing():
+				# One flick of the rod for the cast, then held still at the
+				# line (it used to keep swinging like an axe the whole time).
+				if _busy != "":
+					return
+				speed_scale = 1.0
+				_loop("idle" if _view == "front" else "idle_" + _view)
+				return
 			# Keep swinging for as long as the work takes.
 			var swing := _viewed("attack")
 			if animation != swing or not is_playing():

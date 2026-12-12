@@ -377,11 +377,19 @@ static func feature_of(kind: String) -> String:
 	return "building"
 
 
+## What the builder has in hand, or "".
+func _held_item() -> String:
+	var builder := get_tree().get_first_node_in_group("builder") as Builder
+	return builder.held_id() if builder else ""
+
+
 func placement_problem(kind: String, at: Vector2, moving: Dictionary = {}) -> String:
 	var feature := feature_of(kind)
 	if feature != "" and _player and not Unlocks.is_open(_player, feature):
 		return "%s opens at level %d" % [Unlocks.feature(feature)["name"], Unlocks.level_of(feature)]
-	if kind in ["ground", "wall"]:
+	# A floor tile set down outdoors is laid like ground: a path, a patio.
+	var outdoor_floor := kind == "floor" and not _instances.is_inside()
+	if kind in ["ground", "wall"] or outdoor_floor:
 		if _instances.is_inside():
 			return "This belongs outdoors"
 		if at.distance_to(_player.global_position) > 6.0 * TerrainTiles.TILE_SIZE:
@@ -392,6 +400,13 @@ func placement_problem(kind: String, at: Vector2, moving: Dictionary = {}) -> St
 			return "Not on this ground"
 		if Vector2(cell).length() < 6.0:
 			return "Not on the temple's ground"
+		if kind != "wall":
+			# Dragging over a tile laid with the same thing leaves it be.
+			var laid := _cell_record("ground", cell)
+			if not laid.is_empty() and str(laid.get("item", "")) == _held_item():
+				return "Already laid here"
+		if outdoor_floor and TerrainTiles.is_water(type):
+			return "Not in water"
 		if kind == "wall":
 			if not _cell_record("wall", cell).is_empty():
 				return "There is a wall here already"
@@ -416,9 +431,11 @@ func placement_problem(kind: String, at: Vector2, moving: Dictionary = {}) -> St
 		if not _instances.room.is_floor(_room_cell(at)):
 			return "Needs open floor"
 		if kind == "floor":
-			return "" if at.distance_to(_player.global_position) <= 5.0 * TerrainTiles.TILE_SIZE else "Too far away"
-	elif kind == "floor":
-		return "Floors go inside a house"
+			var cell := _room_cell(at)
+			for old in records:
+				if old["kind"] == "floor" and old["where"] == place_id and int(old["x"]) == cell.x and int(old["y"]) == cell.y and str(old.get("item", "")) == _held_item():
+					return "Already laid here"
+			return ""
 	elif KINDS[kind].get("indoors", false):
 		return "This goes inside a house"
 	else:
@@ -526,6 +543,11 @@ func place(kind: String, at: Vector2, item_id: String = "", flip: bool = false, 
 	if kind in ["ground", "wall"]:
 		_place_tile(kind, _world().world_to_cell(at), item_id)
 		return
+	if kind == "floor" and where == "world":
+		# Outdoors a floor tile is laid ground: it changes the land under it
+		# and is no room of any house.
+		_place_tile("ground", _world().world_to_cell(at), item_id)
+		return
 	if kind == "house":
 		record["tier"] = 1
 	if kind == "floor":
@@ -578,7 +600,8 @@ func _place_tile(kind: String, cell: Vector2i, item_id: String) -> void:
 			_share("unbuild", {"id": old["id"]})
 			records.erase(old)
 			_player.inventory.add(Item.create(old["item"]))
-		record["tile"] = int(ItemDB.ITEMS[item_id]["ground"])
+		var made: Dictionary = ItemDB.ITEMS[item_id]
+		record["tile"] = int(made["ground"] if made.has("ground") else made["floor"])
 		records.append(record)
 		_world().generator.overrides[cell] = record["tile"]
 		_world().refresh_cells([cell])
@@ -1269,7 +1292,7 @@ func _use(player: Player, record: Dictionary) -> void:
 	_forfeit_undo(record)
 	match record["kind"]:
 		"table":
-			Events.screen_requested.emit("professions")
+			Events.screen_requested.emit("crafting_table")
 		"chest":
 			Events.storage_opened.emit(record)
 		"house":

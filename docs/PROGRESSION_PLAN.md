@@ -6,7 +6,8 @@ requirement; features open in pairs at milestones; milestones are 50
 levels apart** (25, 75, 125 ... 1025), so each milestone brings two new
 things to learn and there is room to learn them before the next. Two
 exceptions stand alone: Magic at 250 (25 levels from the milestones
-either side) and the Heart Chamber at 1075.
+either side) and the Heart Chamber at 1075. Building and Talents were
+later moved earlier, each on its own: Building at 10, Talents at 50.
 
 This is the plan only; nothing here is built yet.
 
@@ -62,8 +63,10 @@ Each milestone pairs two features that fit together.
 
 | Level | Features | What opens |
 |---:|---|---|
-| 25 | Combat styles; Building and a home | The style teachers and styles in the first hotbar slot. Build mode (B), walls, furniture, beds, chests, recall home. |
-| 75 | Talents; Farming | The passive talent tree (points banked from level 1 are kept). Farm plots, seeds, watering, scarecrows. |
+| 10 | Building and a home | Build mode (B), walls, furniture, beds, chests, recall home. |
+| 25 | Combat styles | The style teachers and styles in the first hotbar slot. |
+| 50 | Talents | The passive talent tree (points banked from level 1 are kept). |
+| 75 | Farming | Farm plots, seeds, watering, scarecrows. |
 | 125 | Waystone travel; Treasure maps | Attune waystones and travel between them. Maps from chests lead to buried treasure. |
 | 175 | Side professions; Bounties | Your two side trades (up to level 10). Village bounty boards and named marks with traits. |
 
@@ -130,7 +133,7 @@ Steps inside one feature keep at least 25 levels apart:
 | Side professions at 10 | 125 |
 | Second class at 75 | 425 |
 | Combat style teachers anywhere | 25 |
-| Talent tree from level 1 | 75 |
+| Talent tree from level 1 | 50 |
 | The Pact chapel at 6, the Vigil at 30 | 725 and 825 |
 | Gate ranks from 1, 8, 18, 30, 50, 80 | 725 to 1100 |
 | Evolution stages from 8 to 160 | 625 to 975 |
@@ -159,6 +162,25 @@ milestones, growing gently:
 Step one is to measure the real time per level now (kills per level at
 each band, bosses, quests), then retune the curve (and kill XP) to meet
 the table, then measure again.
+
+### Feel by band (built, Leveling.BANDS)
+
+On top of the curve, each band has its own feel. The shares multiply the
+experience a level needs, the health and damage of foes of that level, and
+the materials and gold gear work of that level takes (upgrades, raising a
+level, enchanting, infusions, runes). The first 8 levels of a band ease in
+from the one before. Bosses, ancients and quests pay a share of a level, so
+they follow the band too; ordinary kills do not, which is what makes a band
+slow or fast.
+
+| Levels | Feel | Experience a level | Foe health / damage | Gear materials |
+|---|---|---:|---:|---:|
+| 1-40 | Hard | x1.35 | x1.25 / x1.15 | x1 |
+| 41-100 | Easy and fast | x0.55 | x0.85 / x0.85 | x1 |
+| 101-300 | Getting easier | x0.6 down to x0.45 | x0.85 down to x0.75 | x1 down to x0.8 |
+| 301-600 | The grind | x1.7 up to x2.2 | x1.3-1.45 / x1.25-1.35 | x3, and an ingot per gear level |
+| 601-900 | Normal | x1 | x1 | x1 |
+| 901-1200 | Hard | x1.15 up to x1.3 | x1.1-1.2 | x1.5 |
 
 ## 7. Saves
 

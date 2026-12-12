@@ -14,7 +14,6 @@ extends Node
 ## It listens for commands left by the game or the tray (stop, save,
 ## restart) and writes its heartbeat for them to see it by.
 
-const DAY_SECONDS := 600.0
 ## Updates a second with players on, by the host's background quality.
 const BUSY_FPS := {"low": 10, "normal": 20, "high": 30}
 const IDLE_FPS := 4
@@ -270,10 +269,11 @@ func _process(delta: float) -> void:
 	# Resting with nobody on: fewer updates a second.
 	Engine.max_fps = IDLE_FPS if empty and config.get("idle_mode", true) else _busy_fps()
 	if not (empty and config.get("pause_when_empty", false)):
-		_time += delta / DAY_SECONDS
-		if _time >= 1.0:
-			_time -= 1.0
-			_day += 1
+		# The same hours as in the game: twelve minutes of daylight, twelve of
+		# night, and twenty-four for a blood moon.
+		var clock := DayNight.advance(_day, _time, delta)
+		_day = clock[0]
+		_time = clock[1]
 		_front_left -= delta
 		if _front_left <= 0.0:
 			_front_left = randf_range(FRONT_SECONDS.x, FRONT_SECONDS.y)

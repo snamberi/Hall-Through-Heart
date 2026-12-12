@@ -210,6 +210,14 @@ func _build() -> void:
 	doll.setup(player)
 	middle.add_child(doll)
 	_doll = doll
+	# Quick equip, in the doll's empty top corner (the figure stands lower).
+	var best := UITheme.button("Best armour", _equip_best_armour, 112.0)
+	best.custom_minimum_size.y = 28.0
+	UITheme.font_size(best, 14)
+	best.position = Vector2(DOLL_SIZE.x - 112.0, 0.0)
+	best.size = best.custom_minimum_size
+	best.tooltip_text = "Puts on the best helmet, chest, legs, boots and off-hand piece in your bag: the most armour, then the most health.\nTrinkets, jewellery, weapons, tools and the hotbar are left alone."
+	doll.add_child(best)
 	# The Trinkets view, in the doll's place while it is open.
 	_trinket_view = _build_trinket_view()
 	_trinket_view.visible = false
@@ -683,7 +691,9 @@ func _refresh_details() -> void:
 		if item.is_equipment():
 			var problem := Crafting.level_up_problem(player, item)
 			_secondary.text = "Level up to %d  ·  %d gold" % [item.level + 1, Crafting.level_up_cost(item)]
-			_secondary.disabled = problem != "" and not problem.begins_with("Costs")
+			if Crafting.level_up_ingots(item) > 0:
+				_secondary.text += ", %d %s" % [Crafting.level_up_ingots(item), ItemDB.ITEMS[ItemDB.tier_ingot(item.level)]["name"]]
+			_secondary.disabled = problem != "" and not problem.begins_with("Costs") and not problem.begins_with("Needs")
 			_secondary.tooltip_text = problem
 		else:
 			var spot := _hotbar_spot(item)
@@ -987,6 +997,8 @@ func _discard_selected() -> void:
 			if item in player.inventory.items:
 				player.inventory.remove(item)
 		_marked.clear()
+		# The job the marks were for is done: clicks select again.
+		_picking = false
 		_report("")
 		_message.text = "Threw away %d item%s." % [count, "" if count == 1 else "s"]
 		return
@@ -1319,6 +1331,21 @@ func _use_set(index: int, keep: bool) -> void:
 		var problem := player.loadouts.wear_set(index)
 		_message.text = problem
 		_message.add_theme_color_override("font_color", UITheme.BAD)
+	refresh()
+
+
+## Quick equip: the best armour in the bag goes on, and says what changed.
+func _equip_best_armour() -> void:
+	var put_on := player.equipment.equip_best_armour()
+	if put_on.is_empty():
+		_message.text = "You already wear the best armour you carry."
+		_message.add_theme_color_override("font_color", UITheme.DIM)
+	else:
+		var names: Array[String] = []
+		for item: Item in put_on:
+			names.append(item.display_name())
+		_message.text = "Put on " + ", ".join(names) + "."
+		_message.add_theme_color_override("font_color", UITheme.GOOD)
 	refresh()
 
 

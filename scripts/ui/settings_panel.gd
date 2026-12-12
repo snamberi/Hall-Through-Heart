@@ -150,6 +150,7 @@ func _ready() -> void:
 		_check(page, "show_worn", "Show worn armour on the hotbar")
 		_check(page, "show_minimap", "Show the minimap")
 		_check(page, "show_own_name", "Show your name over your head")
+		_check(page, "show_own_title", "Show your worn title over your head")
 		_combat_numbers(page)
 		_choice(page, "wing_display", "Wings of flight", [["flight", "While flying"], ["always", "Always"], ["never", "Never"]], 130.0)
 		_check(page, "show_other_player_damage", "Show other players' damage numbers")

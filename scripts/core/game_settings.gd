@@ -16,6 +16,7 @@ const DEFAULTS := {
 	"low_stamina_sound": false,
 	"show_minimap": true,
 	"show_own_name": true,
+	"show_own_title": true,
 	"fullscreen": false,
 	"vsync": true,
 	"screen_shake": true,
@@ -136,6 +137,8 @@ var low_stamina_sound := false
 var show_minimap := true
 ## Your own name over your head.
 var show_own_name := true
+## Your worn title over your name.
+var show_own_title := true
 var fullscreen := false
 var vsync := true
 var screen_shake := true

@@ -78,7 +78,7 @@ static func modifier(material: String, item_level: int) -> Dictionary:
 
 ## {"count": how many of the material, "gold": n} for the next infusion.
 static func cost(item: Item) -> Dictionary:
-	return {"count": 2 + 2 * item.infusions.size(), "gold": GOLD_PER_LEVEL * item.level * (1 + item.infusions.size())}
+	return {"count": Crafting.scaled_count(2 + 2 * item.infusions.size(), item.level), "gold": Crafting.scaled_gold(GOLD_PER_LEVEL * item.level * (1 + item.infusions.size()), item.level)}
 
 
 ## Why `material` can't be worked into `item` now, or "".

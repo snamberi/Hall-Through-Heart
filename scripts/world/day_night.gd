@@ -5,21 +5,38 @@ extends CanvasModulate
 
 signal day_changed(day: int)
 
-## Real seconds in one full day.
-const DAY_SECONDS := 600.0
+## Night falls at half past seven in the evening and lifts at half past
+## five in the morning (as fractions of the day, 0 = midnight).
+const NIGHT_START := 19.5 / 24.0
+const NIGHT_END := 5.5 / 24.0
+## Real seconds of daylight, dawn to dusk, and of an ordinary night.
+const DAYLIGHT_SECONDS := 720.0
+const NIGHT_SECONDS := 720.0
+## A blood moon night is twice as long: a slow, red ordeal.
+const BLOOD_NIGHT_SECONDS := 1440.0
+## Real seconds in one ordinary full day (a blood moon adds twelve minutes).
+const DAY_SECONDS := DAYLIGHT_SECONDS + NIGHT_SECONDS
 ## Colour of the world at points through the day (0 = midnight, 0.5 = noon).
+## The colours are joined by a smooth curve, so there are no sudden turns:
+## a deep blue night, a violet blue hour, a rosy then golden sunrise, plain
+## daylight, a golden hour, an orange sunset, and a violet dusk.
 const SKY: Array[Array] = [
-	[0.0, Color(0.28, 0.32, 0.52)], [0.2, Color(0.3, 0.34, 0.54)], [0.27, Color(0.85, 0.66, 0.62)],
-	[0.34, Color(1.0, 0.98, 0.94)], [0.68, Color(1.0, 0.98, 0.94)], [0.76, Color(0.95, 0.62, 0.48)],
-	[0.84, Color(0.34, 0.36, 0.58)], [1.0, Color(0.28, 0.32, 0.52)],
+	[0.0, Color(0.27, 0.31, 0.52)], [0.16, Color(0.29, 0.33, 0.55)], [0.205, Color(0.4, 0.41, 0.63)],
+	[NIGHT_END, Color(0.57, 0.5, 0.64)], [0.26, Color(0.9, 0.7, 0.6)], [0.3, Color(1.0, 0.89, 0.77)],
+	[0.36, Color(1.0, 0.98, 0.94)], [0.5, Color(1.0, 0.99, 0.96)], [0.66, Color(1.0, 0.97, 0.92)],
+	[0.73, Color(1.0, 0.86, 0.7)], [0.775, Color(0.95, 0.6, 0.46)], [NIGHT_START, Color(0.57, 0.44, 0.6)],
+	[0.85, Color(0.36, 0.37, 0.6)], [0.92, Color(0.29, 0.33, 0.55)], [1.0, Color(0.27, 0.31, 0.52)],
 ]
-const PHASES: Array[Array] = [[0.22, "Night"], [0.32, "Dawn"], [0.45, "Morning"], [0.58, "Midday"], [0.7, "Afternoon"], [0.82, "Dusk"], [1.0, "Night"]]
+const PHASES: Array[Array] = [[NIGHT_END, "Night"], [0.32, "Dawn"], [0.45, "Morning"], [0.58, "Midday"], [0.7, "Afternoon"], [NIGHT_START, "Dusk"], [1.0, "Night"]]
 
-## True through a blood moon night: more monsters, more Elites, more loot.
+## True through a blood moon night while the player is out under it: more
+## monsters, more Elites, more loot.
 static var blood_moon := false
 ## One night in this many (after the third day) may be a blood moon.
 const BLOOD_MOON_ODDS := 5
 const BLOOD_SKY := Color(0.62, 0.22, 0.24)
+## Seconds for the red of a blood moon to seep in, or drain away at dawn.
+const BLOOD_FADE_SECONDS := 25.0
 
 ## Days start at 1. `time` runs 0 to 1 through the day; a new game starts in the morning.
 var day := 1
@@ -56,6 +73,15 @@ var _biome_check := 0.0
 var _light: PointLight2D
 ## Brightness left from the last lightning strike, 0 to 1.
 var _lightning := 0.0
+## How much of the blood moon's red is in the sky, 0 to 1. Eases in and
+## out, so the sky turns red slowly rather than all at once.
+var _blood := 0.0
+## Whether tonight's blood moon is up outside, whether or not the player is
+## indoors: going into a house and out again does not end it or raise it
+## anew.
+var _blood_night := false
+## Whether the player has been told tonight's blood moon has risen.
+var _blood_told := false
 
 
 func setup(player: Player) -> void:
@@ -80,12 +106,13 @@ func setup(player: Player) -> void:
 
 func _process(delta: float) -> void:
 	var was_night := is_night()
-	time += delta / DAY_SECONDS
-	if time >= 1.0:
-		time -= 1.0
-		day += 1
+	var next := advance(day, time, delta)
+	time = next[1]
+	if next[0] != day:
+		day = next[0]
 		day_changed.emit(day)
 	_lightning = maxf(_lightning - delta * 2.2, 0.0)
+	_blood = move_toward(_blood, 1.0 if blood_moon else 0.0, delta / BLOOD_FADE_SECONDS)
 	_burn_torch(delta)
 	_read_biome(delta)
 	var night := is_night()
@@ -94,25 +121,72 @@ func _process(delta: float) -> void:
 			Events.announcement.emit("NIGHT FALLS", "Monsters grow bolder. Light a torch, or sleep in a bed till dawn")
 		else:
 			Events.announcement.emit("DAWN", "Day %d" % day)
-	if night and not was_night and not indoors:
-		blood_moon = blood_moon_tonight()
-		if blood_moon:
-			Events.announcement.emit("A BLOOD MOON RISES", "Monsters swarm in greater numbers, and drop richer spoils")
-			Audio.play("level_up", -4.0, 0.0)
-	elif not night and was_night and blood_moon:
-		blood_moon = false
-		Events.announcement.emit("THE BLOOD MOON SETS", "")
-		Events.codex_event.emit("blood_moons", 1)
+	_track_blood_moon()
 	_apply()
+
+
+## The blood moon rises at nightfall and sets at dawn, outside, whatever
+## the player is doing. Its effects hold while the player is out under it;
+## they are told once when it rises, and once when it sets.
+func _track_blood_moon() -> void:
+	var out := is_night_outside()
+	if out and not _blood_night and blood_moon_tonight():
+		_blood_night = true
+	elif not out and _blood_night:
+		_blood_night = false
+		if _blood_told:
+			_blood_told = false
+			Events.announcement.emit("THE BLOOD MOON SETS", "")
+			Events.codex_event.emit("blood_moons", 1)
+	blood_moon = _blood_night and not indoors
+	if blood_moon and not _blood_told:
+		_blood_told = true
+		Events.announcement.emit("A BLOOD MOON RISES", "Monsters swarm in greater numbers, and drop richer spoils")
+		Audio.play("level_up", -4.0, 0.0)
 
 
 ## Whether tonight is a blood moon: decided by the day number, so it is the
 ## same if the game is reloaded.
 func blood_moon_tonight() -> bool:
-	if day < 3:
+	return blood_moon_on(day, time)
+
+
+static func blood_moon_on(p_day: int, p_time: float) -> bool:
+	if p_day < 3:
 		return false
-	var night_of := day if time > 0.5 else day - 1
+	var night_of := p_day if p_time > 0.5 else p_day - 1
 	return posmod(hash(night_of * 7919 + 17), BLOOD_MOON_ODDS) == 0
+
+
+## Whether the clock is in the night hours, dusk to dawn.
+static func night_hours(p_time: float) -> bool:
+	return p_time >= NIGHT_START or p_time < NIGHT_END
+
+
+## The clock moved on by `seconds` of real time, as [day, time]. Daylight
+## and night each take their own real length, whatever share of the 24
+## hours they cover, and a blood moon night takes twice as long. Used by
+## the game and by a hosted world's server, so both keep the same hours.
+static func advance(p_day: int, p_time: float, seconds: float) -> Array:
+	var guard := 0
+	while seconds > 0.0 and guard < 64:
+		guard += 1
+		var night := night_hours(p_time)
+		var span := 1.0 - NIGHT_START + NIGHT_END if night else NIGHT_START - NIGHT_END
+		var length := (BLOOD_NIGHT_SECONDS if blood_moon_on(p_day, p_time) else NIGHT_SECONDS) if night else DAYLIGHT_SECONDS
+		var rate := span / length
+		# Where this stretch of the day ends: dawn, dusk, or midnight (where
+		# the day number turns over, though the night goes on).
+		var edge := NIGHT_START if not night else NIGHT_END if p_time < NIGHT_END else 1.0
+		var step := minf(seconds, (edge - p_time) / rate)
+		p_time += step * rate
+		seconds -= step
+		if seconds > 0.0 or p_time >= edge - 0.000001:
+			p_time = edge
+		if p_time >= 1.0:
+			p_time -= 1.0
+			p_day += 1
+	return [p_day, p_time]
 
 
 ## How dark it is around the player, wherever they are: the night outside,
@@ -143,13 +217,15 @@ func darkness() -> float:
 	return 0.0 if indoors else clampf(1.0 - (_sky().r - 0.28) / 0.72, 0.0, 1.0)
 
 
+## Whether it is night where the player is (never inside, where the light
+## is steady).
 func is_night() -> bool:
-	return darkness() > 0.6
+	return not indoors and night_hours(time)
 
 
 ## Whether it is night out there, even while the player is indoors.
 func is_night_outside() -> bool:
-	return clampf(1.0 - (_sky().r - 0.28) / 0.72, 0.0, 1.0) > 0.6
+	return night_hours(time)
 
 
 ## The hour of the day as "HH:MM" (midnight at 0).
@@ -167,10 +243,34 @@ func phase() -> String:
 
 
 func _sky() -> Color:
-	for index in SKY.size() - 1:
-		if time <= SKY[index + 1][0]:
-			var span: float = SKY[index + 1][0] - SKY[index][0]
-			return (SKY[index][1] as Color).lerp(SKY[index + 1][1], (time - SKY[index][0]) / span)
+	return sky_at(time)
+
+
+## The sky's colour at a time of day, on a smooth curve through the SKY
+## colours (a curve, not straight lines, so dawn and dusk swell and fade
+## rather than turning sharply at each colour).
+static func sky_at(p_time: float) -> Color:
+	p_time = fposmod(p_time, 1.0)
+	var last := SKY.size() - 1
+	for index in last:
+		var t0: float = SKY[index][0]
+		var t1: float = SKY[index + 1][0]
+		if p_time > t1:
+			continue
+		var c0: Color = SKY[index][1]
+		var c1: Color = SKY[index + 1][1]
+		# The colours either side, the list wrapping round at midnight.
+		var before: Array = SKY[index - 1] if index > 0 else [SKY[last - 1][0] - 1.0, SKY[last - 1][1]]
+		var after: Array = SKY[index + 2] if index + 2 <= last else [SKY[1][0] + 1.0, SKY[1][1]]
+		var span := t1 - t0
+		var u := (p_time - t0) / span
+		# Cubic Hermite: the slope at each colour follows its neighbours.
+		var m0 := ((c1 - (before[1] as Color)) / (t1 - float(before[0]))) * span
+		var m1 := (((after[1] as Color) - c0) / (float(after[0]) - t0)) * span
+		var u2 := u * u
+		var u3 := u2 * u
+		var colour := c0 * (2.0 * u3 - 3.0 * u2 + 1.0) + m0 * (u3 - 2.0 * u2 + u) + c1 * (-2.0 * u3 + 3.0 * u2) + m1 * (u3 - u2)
+		return Color(clampf(colour.r, 0.0, 1.0), clampf(colour.g, 0.0, 1.0), clampf(colour.b, 0.0, 1.0))
 	return SKY[0][1]
 
 
@@ -189,8 +289,11 @@ func _read_biome(delta: float) -> void:
 
 func _apply() -> void:
 	var sky := _sky()
-	if blood_moon:
-		sky = sky.lerp(BLOOD_SKY, darkness() * 0.7)
+	if _blood > 0.0:
+		# The red seeps in as the moon rises, breathes slowly through the
+		# night, and drains away at dawn.
+		var breath := 0.93 + 0.07 * sin(Time.get_ticks_msec() / 1000.0 * 0.35)
+		sky = sky.lerp(BLOOD_SKY, darkness() * 0.7 * smoothstep(0.0, 1.0, _blood) * breath)
 	# The land's own light, softer at night, except on snow, which holds
 	# the moonlight.
 	var snowy := _biome_tile in [TerrainTiles.Type.SNOW, TerrainTiles.Type.FROSTPINE, TerrainTiles.Type.PEAK]

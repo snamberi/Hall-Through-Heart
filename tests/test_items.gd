@@ -455,13 +455,13 @@ func test_food_and_supply_slots(t: TestContext) -> void:
 	player.inventory.add(potion)
 	player.inventory.add(pie)
 	player.inventory.add(wall)
-	t.equal(player.hotbar.assign(7, potion), "", "a potion goes in a supply slot")
-	t.check(player.hotbar.assign(7, pie) != "", "food does not go in a supply slot")
+	t.equal(player.hotbar.assign(7, potion), "", "a potion goes in a potion slot")
+	t.check(player.hotbar.assign(7, pie) != "", "food does not go in a potion slot")
 	t.check(player.hotbar.assign(Hotbar.FOOD_SLOT, potion) != "", "a potion does not go in the food slot")
 	t.equal(player.hotbar.assign(Hotbar.FOOD_SLOT, pie), "", "food goes in the food slot")
 	t.check(player.hotbar.assign(Hotbar.FOOD_SLOT, wall) != "", "a wall is not food")
-	t.equal(player.hotbar.assign(8, wall), "", "but anything set down goes in a supply slot")
-	t.check(Hotbar.is_supply("torch"), "torches are supplies")
+	t.check(player.hotbar.assign(8, wall) != "", "nor does it go in a potion slot")
+	t.check(not Hotbar.is_supply("torch"), "torches are not potions")
 	t.check(Hotbar.is_food("wild_berries"), "berries are food")
 
 
@@ -579,4 +579,41 @@ func test_chests_nearby_feed_crafting_and_take_quick_stacks(t: TestContext) -> v
 	var lines: Array = tracker._lines()
 	t.check(not lines.is_empty() and str(lines[0][0]).begins_with("Craft:"), "the pinned recipe heads the tracker")
 	player.pinned_recipe = ""
+	t.close_game()
+
+
+func test_best_armour_goes_on_and_nothing_else(t: TestContext) -> void:
+	var main: Node = await t.game()
+	var player: Player = main.get_node("Player")
+	var equipment := player.equipment
+	for slot: String in ItemDB.ARMOR_SLOTS:
+		equipment.equipped.erase(slot)
+	player.inventory.items.clear()
+	var cap := Item.create("leather_cap")
+	player.inventory.add(cap, false)
+	t.equal(equipment.equip(cap, "helmet"), "", "a leather cap is worn first")
+	var helm := Item.create("helmet")
+	helm.rarity = 2
+	var weak_vest := Item.create("leather_vest")
+	var plate := Item.create("chestplate")
+	var too_high := Item.create("chestplate")
+	too_high.level = 999
+	too_high.rarity = 5
+	var ring := Item.create("ring")
+	var sword := Item.create("sword")
+	for item: Item in [helm, weak_vest, plate, too_high, ring, sword]:
+		player.inventory.add(item, false)
+	var ring_before: Item = equipment.equipped.get("ring_1")
+	var weapon_before: Item = equipment.equipped.get("weapon_2")
+	var put_on := equipment.equip_best_armour()
+	t.check(equipment.equipped.get("helmet") == helm, "the better helm replaces the cap")
+	t.check(cap in player.inventory.items, "the cap goes back into the bag")
+	t.check(equipment.equipped.get("chest") == plate, "the strongest chest piece that can be worn goes on")
+	t.check(too_high in player.inventory.items, "a piece above the player's level is left in the bag")
+	t.check(weak_vest in player.inventory.items, "the weaker vest stays in the bag")
+	t.check(equipment.equipped.get("ring_1") == ring_before and ring in player.inventory.items, "rings are not touched")
+	t.check(equipment.equipped.get("weapon_2") == weapon_before and sword in player.inventory.items, "weapons are not touched")
+	t.equal(put_on.size(), 2, "two pieces were put on")
+	t.check(equipment.equip_best_armour().is_empty(), "pressing again changes nothing")
+	t.check(Equipment.better_armour(helm, cap), "more armour counts as better")
 	t.close_game()

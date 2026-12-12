@@ -207,6 +207,56 @@ func equip(item: Item, into: String = "") -> String:
 	return ""
 
 
+## How good a piece of armour is for quick equip: its armour first, then
+## its health, weighed as the power rating weighs them in a fight. Only
+## flat amounts count, so the number is the same whatever else is worn.
+static func armour_score(item: Item) -> float:
+	if item == null:
+		return -INF
+	var score := 0.0
+	for modifier: Dictionary in item.all_modifiers():
+		if modifier["kind"] != "flat":
+			continue
+		if modifier["stat"] == "armor":
+			score += float(modifier["value"]) * 1.5
+		elif modifier["stat"] == "max_health":
+			score += float(modifier["value"]) * 0.4
+	return score
+
+
+## Whether one armour piece beats another: the higher armour score, and on
+## a tie the piece worth more to the power rating.
+static func better_armour(item: Item, than: Item) -> bool:
+	if than == null:
+		return true
+	var difference := armour_score(item) - armour_score(than)
+	if absf(difference) > 0.001:
+		return difference > 0.0
+	return PowerRating.piece_points(item) > PowerRating.piece_points(than)
+
+
+## Puts on the best armour in the bag: for the helmet, chest, legs, boots
+## and off hand, whatever beats what is worn there and can be worn now.
+## Trinkets, jewellery, weapons, tools and the hotbar are left alone.
+## Returns the pieces put on.
+func equip_best_armour() -> Array[Item]:
+	var put_on: Array[Item] = []
+	for slot: String in ItemDB.ARMOR_SLOTS:
+		var best: Item = equipped.get(slot)
+		var found: Item = null
+		for item: Item in _inventory.items:
+			if not item.is_equipment() or item.definition().has("trinket") or not fits(item, slot):
+				continue
+			if cannot_equip_reason(item) != "":
+				continue
+			if better_armour(item, best):
+				best = item
+				found = item
+		if found and equip(found, slot) == "":
+			put_on.append(found)
+	return put_on
+
+
 ## Moves an equipped item back to the bag. Returns "" or the failure reason.
 func unequip(slot: String) -> String:
 	if slot == "main_hand":
