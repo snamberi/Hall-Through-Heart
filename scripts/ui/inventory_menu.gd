@@ -987,6 +987,8 @@ func _discard_selected() -> void:
 			if item in player.inventory.items:
 				player.inventory.remove(item)
 		_marked.clear()
+		# The job the marks were for is done: clicks select again.
+		_picking = false
 		_report("")
 		_message.text = "Threw away %d item%s." % [count, "" if count == 1 else "s"]
 		return
