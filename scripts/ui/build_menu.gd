@@ -378,7 +378,7 @@ static func rules_for(id: String) -> Array[String]:
 		"ground":
 			lines.append("Lays new ground outdoors. Hold and drag to lay a run.")
 		"floor":
-			lines.append("Inside a house only. Hold and drag to lay a run.")
+			lines.append("In a house or outdoors, for paths and patios. Hold and drag to lay a run.")
 		"table":
 			lines.append("Lets you make things while standing beside it.")
 		"bed":

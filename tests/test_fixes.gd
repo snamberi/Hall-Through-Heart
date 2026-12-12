@@ -157,6 +157,24 @@ func test_a_built_waygate_joins_the_waystones(t: TestContext) -> void:
 	t.check(not stones.known.has(key), "and then it is no longer on the list")
 
 
+func test_a_floor_can_be_laid_outdoors(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var buildings: Buildings = main.get_node("Buildings")
+	var world: World = main.get_node("World")
+	var at := player.global_position + Vector2(80, 0)
+	var cell := world.world_to_cell(at)
+	t.check(buildings.placement_problem("floor", at) != "Floors go inside a house", "floors are no longer kept indoors")
+	buildings.place("floor", at, "floor_plank")
+	var record: Dictionary = buildings.records.back()
+	t.equal(str(record["kind"]), "ground", "outdoors a floor is laid ground, not a room")
+	t.equal(str(record["item"]), "floor_plank", "and keeps the floor it came from")
+	t.equal(world.generator.tile_type_at(cell), TerrainTiles.Type.PLANK, "the land there turns to planks")
+	t.equal(buildings.take_down(record), "", "it can be taken up again")
+	t.check(not buildings.records.has(record), "and is gone")
+	t.check(player.inventory.count_of("floor_plank") > 0, "handing the floor back")
+
+
 func test_quality_of_life_extras(t: TestContext) -> void:
 	var main := await t.game()
 	var player: Player = main.get_node("Player")

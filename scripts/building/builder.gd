@@ -115,7 +115,7 @@ func _process(_delta: float) -> void:
 	var at := _target()
 	_problem = _buildings.placement_problem(_kind, at) if _moving_chest.is_empty() else _buildings.chest_move_problem(_moving_chest, at)
 	# Dragging lays a run of walls or ground, one tile at a time.
-	if _painting and _kind in ["ground", "wall"]:
+	if _painting and _kind in ["ground", "wall", "floor"]:
 		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 			_painting = false
 		elif _problem == "":
@@ -169,7 +169,7 @@ func _draw() -> void:
 	# What the mouse does here, right under the preview: first line the
 	# click (or why it cannot), second the other keys.
 	var left := _player.inventory.count_of(_item_id)
-	var how := "Hold and drag  ·  " if _kind in ["ground", "wall"] else "T: mirror  ·  " if _ghost.visible else ""
+	var how := "Hold and drag  ·  " if _kind in ["ground", "wall", "floor"] else "T: mirror  ·  " if _ghost.visible else ""
 	if _turnable():
 		how = "R: rotate (%s)  ·  %s" % [["south", "east", "north", "west"][_facing], how]
 	var first := "Click: place  ·  %d left" % left if _problem == "" else _problem
@@ -234,7 +234,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		# enough: without this, setting down the last one broke it again.
 		_player.spend_click()
 		confirm(_target())
-		_painting = _kind in ["ground", "wall"]
+		_painting = _kind in ["ground", "wall", "floor"]
 	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_T:
 		_flip = not _flip
 		_ghost.flip_h = _flip
