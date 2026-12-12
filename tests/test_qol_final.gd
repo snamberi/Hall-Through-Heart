@@ -95,3 +95,31 @@ func test_copy_host_join_address(t: TestContext) -> void:
 		DisplayServer.clipboard_set(old_clipboard)
 	page.queue_free()
 	t.close_game()
+
+
+func test_quest_rewards_in_a_burst_share_one_card(t: TestContext) -> void:
+	var lone: Array[Dictionary] = [{"heading": "QUEST COMPLETE", "title": "Four Walls", "xp": 40, "gold": 5, "items": []}]
+	t.equal(RewardCard.merge(lone)["heading"], "QUEST COMPLETE", "a single payout keeps its own heading")
+	var burst: Array[Dictionary] = []
+	for index in 4:
+		burst.append({"heading": "QUEST COMPLETE", "title": "Quest %d" % index, "xp": 10, "gold": 3, "items": [Item.create("oak_wood")]})
+	var merged := RewardCard.merge(burst)
+	t.equal(merged["heading"], "4 QUESTS COMPLETE", "a burst counts its quests in one heading")
+	t.equal(merged["title"], "Quest 0, Quest 1 and 2 more", "a merged card names a few quests and counts the rest")
+	t.equal(int(merged["xp"]), 40, "a merged card adds up the XP")
+	t.equal(int(merged["gold"]), 12, "a merged card adds up the gold")
+	t.equal((merged["items"] as Array).size(), 4, "a merged card keeps every item")
+	burst.append({"heading": "JOB DONE", "title": "A job", "xp": 0, "gold": 1, "items": []})
+	t.equal(RewardCard.merge(burst)["heading"], "5 REWARDS", "mixed payouts share a plain heading")
+	t.equal(RewardCard.plural("CARAVAN BROUGHT IN"), "CARAVANS BROUGHT IN", "headings turn plural on their first word")
+	var card := RewardCard.new()
+	t.tree.root.add_child(card)
+	var chimes := [0]
+	card.shown.connect(func() -> void: chimes[0] += 1)
+	for index in 3:
+		card.show_reward("QUEST COMPLETE", "Quest %d" % index, 10, 0, [])
+	await t.frames(2)
+	t.equal(chimes[0], 1, "three quests finishing at once show one card with one chime")
+	var heading: Label = card.get_child(0).get_child(0) as Label if card.get_child_count() > 0 else null
+	t.check(heading != null and heading.text == "3 QUESTS COMPLETE", "the card shown counts all three")
+	card.queue_free()

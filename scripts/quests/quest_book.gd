@@ -122,9 +122,7 @@ func _physics_process(delta: float) -> void:
 		_destinations.erase(quest["id"])
 		completed.emit(quest["id"])
 		_note_entry(quest["id"], "%s complete" % quest["title"])
-	# Each pays out on its own reward card; a burst of several also gets a banner.
-	if finished.size() > 1:
-		Events.announcement.emit("%d QUESTS COMPLETE" % finished.size(), "Open the Quest Book (J) to see them")
+	# A burst of several shares one reward card that counts them (RewardCard).
 	Events.codex_event.emit("quests", finished.size())
 	changed.emit()
 	SaveGame.request_save()

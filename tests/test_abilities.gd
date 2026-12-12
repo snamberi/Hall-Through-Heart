@@ -128,3 +128,39 @@ func test_mastery_levels_and_is_kept(t: TestContext) -> void:
 	abilities.load_data(saved)
 	t.equal(abilities.mastery_level(id), AbilityMastery.MAX_LEVEL, "mastery survives a save")
 	abilities.mastery.erase(id)
+
+
+func test_every_ability_has_a_range_preview(t: TestContext) -> void:
+	var kinds := ["range", "disc", "cone", "lane", "path", "self"]
+	for id: String in AbilityDB.ABILITIES:
+		for tier in range(1, AbilityTiers.MAX_TIER + 1):
+			var shapes := AbilityPreview.shapes_for(AbilityDB.shaped(id, tier), 60.0, Vector2.RIGHT, Vector2(120, 40))
+			t.check(not shapes.is_empty(), "%s tier %d shows nothing" % [id, tier])
+			for shape: Dictionary in shapes:
+				t.check(shape.get("kind", "") in kinds, "%s tier %d shows an unknown shape" % [id, tier])
+				for size: String in ["radius", "reach", "length", "half"]:
+					if shape.has(size):
+						t.check(float(shape[size]) > 0.0, "%s tier %d shows a %s of %s" % [id, tier, size, shape[size]])
+
+
+func test_range_preview_matches_the_strike(t: TestContext) -> void:
+	# A slam lands its blast `distance` ahead, as AbilityUser._slam strikes.
+	var slam := {"shape": "slam", "distance": 80.0, "radius": 50.0}
+	var shapes := AbilityPreview.shapes_for(slam, 60.0, Vector2.DOWN, Vector2.ZERO)
+	var blast: Dictionary = shapes.filter(func(s: Dictionary) -> bool: return s["kind"] == "disc")[0]
+	t.equal(blast["at"], Vector2(0, 80), "slam blast centre")
+	t.equal(float(blast["radius"]), 50.0, "slam blast radius")
+	# A swing reaches the weapon's range times the move's reach.
+	var arc := {"shape": "arc", "reach": 1.5, "arc": 120.0}
+	var cone: Dictionary = AbilityPreview.shapes_for(arc, 60.0, Vector2.RIGHT, Vector2.ZERO).filter(func(s: Dictionary) -> bool: return s["kind"] == "cone")[0]
+	t.equal(float(cone["reach"]), 90.0, "swing reach")
+	# A blink lands no further than its distance.
+	var blink := {"shape": "blink", "distance": 200.0, "radius": 30.0, "damage": 0.5}
+	var landing: Dictionary = AbilityPreview.shapes_for(blink, 60.0, Vector2.RIGHT, Vector2(900, 0)).filter(func(s: Dictionary) -> bool: return s["kind"] == "disc")[0]
+	t.check((landing["at"] as Vector2).is_equal_approx(Vector2(200, 0)), "a blink lands at most its distance away, not at %s" % landing["at"])
+
+
+func test_ctrl_previews_abilities(t: TestContext) -> void:
+	t.equal(GameSettings.EXTRA_ACTIONS.get("ability_preview", KEY_NONE), KEY_CTRL, "preview key")
+	t.check(InputMap.has_action("ability_preview"), "the preview action exists")
+	t.check(GameSettings.REBINDABLE.any(func(entry: Array) -> bool: return entry[0] == "ability_preview"), "the preview key can be rebound")

@@ -2,7 +2,8 @@ class_name AbilityUser
 extends Node
 ## The player's abilities: which are known, the three sets of four on the
 ## bar (weapon, universal, class; switched with a key), and using them with
-## keys 1-4.
+## keys 1-4. Holding the preview key (Ctrl) with an ability key shows where
+## that ability reaches and what it would strike instead (AbilityPreview).
 ##
 ## Weapon abilities are known through mastery and only work with that kind
 ## of weapon in hand; class abilities are learned in the class tree. With a
@@ -59,6 +60,12 @@ func _ready() -> void:
 		changed.emit()
 	)
 	changed.connect(_fill_empty_slots)
+	if _player != null:
+		var preview := AbilityPreview.new()
+		preview.setup(self)
+		_player.add_child.call_deferred(preview)
+		# Under the player's sprite, on the ground.
+		_player.move_child.call_deferred(preview, 0)
 
 
 func _physics_process(delta: float) -> void:
@@ -401,12 +408,38 @@ func try_use_pressed() -> bool:
 	if Input.is_action_just_pressed("ability_swap"):
 		switch_set()
 		return false
+	if previewing():
+		# Ctrl and an ability key only show it (AbilityPreview).
+		return false
 	var ids := slots()
 	for index in ids.size():
 		var action := "ability_%d" % (index + 1)
 		if InputMap.has_action(action) and Input.is_action_just_pressed(action):
 			return use(ids[index], index)
 	return false
+
+
+## Whether the preview key (Ctrl) is held, so ability keys show their
+## ability instead of using it. Keyboard only: touch controls use theirs.
+func previewing() -> bool:
+	return InputMap.has_action("ability_preview") and Input.is_action_pressed("ability_preview") \
+		and not TouchControls.active and not ChatBox.typing
+
+
+## The ability to show on the ground now: the one whose key is held with
+## the preview key, while the player is free to act; "" for none.
+func preview_id() -> String:
+	if _player == null or _player.state != Player.State.MOVE or _player.placing or _player.is_dead() or not previewing():
+		return ""
+	var menus: Node = _player.get_parent().get_node_or_null("Menus")
+	if menus != null and menus.is_open():
+		return ""
+	var ids := slots()
+	for index in ids.size():
+		var action := "ability_%d" % (index + 1)
+		if ids[index] != "" and rank(ids[index]) > 0 and InputMap.has_action(action) and Input.is_action_pressed(action):
+			return ids[index]
+	return ""
 
 
 ## The resource colour briefly shown when a press cannot pay the cost.
@@ -768,7 +801,7 @@ func _veil(id: String, ability: Dictionary, damage: float) -> void:
 		_player.strike_circle(at, ability["radius"], damage, ability["knockback"])
 	for node in get_tree().get_nodes_in_group("enemies"):
 		var enemy := node as Enemy
-		if enemy and enemy.rank < Enemy.Rank.BOSS and enemy.global_position.distance_to(at) < 600.0:
+		if enemy and enemy.rank < Enemy.Rank.BOSS and enemy.global_position.distance_to(at) < AbilityPreview.VEIL_REACH:
 			enemy.lose_track()
 	if ability.has("mods"):
 		_player.buffs.add(id, ability["name"], ability["duration"], ability["mods"])

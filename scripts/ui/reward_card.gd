@@ -1,13 +1,21 @@
 class_name RewardCard
 extends PanelContainer
 ## A card that slides in on the right when a quest or errand pays out: its
-## title, and every reward with its picture. Cards queue up and each stays
-## a few seconds.
+## title, and every reward with its picture. Payouts that land together, or
+## while a card is up, share one card ("3 QUESTS COMPLETE") instead of each
+## waiting its turn, so a burst never stacks into a long line of cards.
+
+signal shown
 
 const STAY := 4.5
+## Quest names written out on a merged card before "and N more".
+const MAX_TITLES := 2
+## Reward chips on one card before the rest fold into "+N more".
+const MAX_CHIPS := 8
 
 var _queue: Array[Dictionary] = []
 var _showing := false
+var _starting := false
 
 
 func _ready() -> void:
@@ -21,17 +29,50 @@ func _ready() -> void:
 ## heading: "QUEST COMPLETE"; title: the quest; xp/gold; items: Item list.
 func show_reward(heading: String, title: String, xp: int, gold: int, items: Array) -> void:
 	_queue.append({"heading": heading, "title": title, "xp": xp, "gold": gold, "items": items})
-	if not _showing:
-		_next()
+	# Wait to the end of the frame, so quests finishing in one pass share a card.
+	if not _showing and not _starting:
+		_starting = true
+		_next.call_deferred()
+
+
+## Folds every waiting payout into one card: the XP and gold added up, the
+## items together, and a heading that counts them.
+static func merge(cards: Array[Dictionary]) -> Dictionary:
+	if cards.size() == 1:
+		return cards[0]
+	var merged := {"heading": "", "title": "", "xp": 0, "gold": 0, "items": []}
+	var titles: PackedStringArray = []
+	var same_heading := true
+	for card: Dictionary in cards:
+		merged["xp"] += int(card["xp"])
+		merged["gold"] += int(card["gold"])
+		(merged["items"] as Array).append_array(card["items"])
+		titles.append(card["title"])
+		same_heading = same_heading and card["heading"] == cards[0]["heading"]
+	merged["heading"] = "%d %s" % [cards.size(), plural(cards[0]["heading"]) if same_heading else "REWARDS"]
+	var shown_titles := titles.slice(0, MAX_TITLES)
+	merged["title"] = ", ".join(shown_titles)
+	if titles.size() > MAX_TITLES:
+		merged["title"] += " and %d more" % (titles.size() - MAX_TITLES)
+	return merged
+
+
+## "QUEST COMPLETE" -> "QUESTS COMPLETE", "CARAVAN BROUGHT IN" -> "CARAVANS BROUGHT IN".
+static func plural(heading: String) -> String:
+	var words := heading.split(" ")
+	words[0] += "S"
+	return " ".join(words)
 
 
 func _next() -> void:
+	_starting = false
 	if _queue.is_empty():
 		_showing = false
 		visible = false
 		return
 	_showing = true
-	var card: Dictionary = _queue.pop_front()
+	var card := merge(_queue)
+	_queue.clear()
 	for child in get_children():
 		child.queue_free()
 	var column := VBoxContainer.new()
@@ -50,10 +91,14 @@ func _next() -> void:
 		flow.add_child(UITheme.label("+%d XP" % card["xp"], 14, Color(0.8, 0.68, 1.0)))
 	if card["gold"] > 0:
 		flow.add_child(_chip(ItemDB.icon(17), "+%d" % card["gold"], UITheme.GOLD))
-	for item: Item in card["items"]:
+	var items: Array = card["items"]
+	for item: Item in items.slice(0, MAX_CHIPS):
 		var text := "x%d" % item.count if item.count > 1 or not item.is_equipment() else item.display_name()
 		flow.add_child(_chip(item.icon(), text, ItemDB.RARITIES[item.rarity]["color"] if item.is_equipment() else UITheme.TEXT, item.icon_tint()))
+	if items.size() > MAX_CHIPS:
+		flow.add_child(UITheme.label("+%d more" % (items.size() - MAX_CHIPS), 13, UITheme.TEXT))
 	visible = true
+	shown.emit()
 	reset_size()
 	var tween := create_tween()
 	position.x = get_parent_area_size().x + 10.0
