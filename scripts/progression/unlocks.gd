@@ -2,8 +2,9 @@ class_name Unlocks
 extends RefCounted
 ## What opens at which level: one table for the whole game (see
 ## docs/PROGRESSION_PLAN.md). Features open in pairs at milestones 50
-## levels apart (25, 75 ... 1025); Magic stands alone at 250 and the Heart
-## Chamber at 1075. Every system asks `allow(player, id)` (or `is_open`)
+## levels apart (25, 75 ... 1025); Building comes early on its own at 10,
+## Talents on their own at 50, Magic alone at 250 and the Heart Chamber
+## at 1075. Every system asks `allow(player, id)` (or `is_open`)
 ## before letting the player in.
 ##
 ## "icon" is [kind, key]: "menu" a menu screen's icon, "map" a map icon,
@@ -18,11 +19,11 @@ const ACTS := [
 ]
 
 const FEATURES := [
+	{"id": "building", "level": 10, "name": "Building and a home", "icon": ["menu", "build"],
+		"text": "Build mode (B): walls, floors, furniture, beds, chests, and a home to recall to."},
 	{"id": "combat_styles", "level": 25, "name": "Combat styles", "icon": ["menu", "abilities"],
 		"text": "The rare style teachers open their doors. A style takes the first hotbar slot."},
-	{"id": "building", "level": 25, "name": "Building and a home", "icon": ["menu", "build"],
-		"text": "Build mode (B): walls, floors, furniture, beds, chests, and a home to recall to."},
-	{"id": "talents", "level": 75, "name": "Talents", "icon": ["menu", "talents"],
+	{"id": "talents", "level": 50, "name": "Talents", "icon": ["menu", "talents"],
 		"text": "The passive talent tree. Points earned before now are kept for you.", "screen": "talents"},
 	{"id": "farming", "level": 75, "name": "Farming", "icon": ["item", "wheat_seeds"],
 		"text": "Farm plots, seeds, watering and scarecrows."},

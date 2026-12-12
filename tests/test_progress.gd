@@ -485,9 +485,21 @@ func test_the_progression_ladder_keeps_its_rules(t: TestContext) -> void:
 		t.check(int(levels[level]) <= 2, "at most two features open at level %d" % level)
 	var ordered := Unlocks.milestones()
 	for index in range(1, ordered.size()):
-		t.check(int(ordered[index]) - int(ordered[index - 1]) >= 25, "milestones %d and %d are 25 or more apart" % [ordered[index - 1], ordered[index]])
+		# Building at 10 comes early on purpose, 15 levels before 25.
+		var gap := 15 if int(ordered[index - 1]) == Unlocks.level_of("building") else 25
+		t.check(int(ordered[index]) - int(ordered[index - 1]) >= gap, "milestones %d and %d are %d or more apart" % [ordered[index - 1], ordered[index], gap])
+	t.equal(Unlocks.level_of("building"), 10, "building at 10")
 	t.equal(Unlocks.level_of("combat_styles"), 25, "combat styles at 25")
-	t.equal(Unlocks.level_of("talents"), 75, "talents at 75")
+	t.equal(Unlocks.level_of("talents"), 50, "talents at 50")
+	Unlocks.everything_open = false
+	t.check(not Unlocks.is_open_at("building", 9) and Unlocks.is_open_at("building", 10), "build mode opens at 10, not 9")
+	t.check(not Unlocks.is_open_at("talents", 49) and Unlocks.is_open_at("talents", 50), "talents open at 50, not 49")
+	t.equal(Unlocks.opening_at(10).size(), 1, "building has level 10 to itself")
+	t.equal(Unlocks.next_milestone(1), 10, "the first milestone is building at 10")
+	t.equal(int(QuestBookDB.find("lesson_building")["level"]), 10, "the building lesson opens at 10")
+	t.equal(int(QuestBookDB.find("lesson_talents")["level"]), 50, "the talents lesson opens at 50")
+	t.equal(int(QuestBookDB.find("main_roof")["level"]), 10, "A Roof Overhead opens at 10")
+	Unlocks.everything_open = true
 	t.equal(Unlocks.level_of("magic"), 250, "magic at 250")
 	Unlocks.everything_open = false
 	t.equal(Unlocks.rarity_cap(10), 1, "only common and uncommon at first")
