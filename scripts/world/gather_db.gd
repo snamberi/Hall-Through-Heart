@@ -61,6 +61,14 @@ const TREASURE_CHANCE := 0.05
 const PER_CHUNK := {"ore": 2, "herb": 3, "fish": 1}
 
 
+## The fishing level a catch needs (0 for treasure or anything else).
+static func fish_level(item_id: String) -> int:
+	for fish in FISH:
+		if fish[0] == item_id:
+			return int(fish[1])
+	return 0
+
+
 static func display_name(id: String) -> String:
 	if RESOURCES[id]["kind"] == "fish":
 		return "Fishing Spot"

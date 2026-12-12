@@ -215,6 +215,8 @@ var trade: Trade
 var stable: Stable
 ## The timing bar over a rich node being worked (see GatherMeter).
 var _gather_meter: GatherMeter
+## The cast out at a fishing spot being fished (see Fishing).
+var _fishing: Fishing
 var hotbar: Hotbar
 ## Skin tone, hair, clothes, trousers and look (see Appearance).
 var appearance: Dictionary = Appearance.DEFAULT.duplicate()
@@ -2612,7 +2614,9 @@ func _start_gathering(node: ResourceNode) -> void:
 	gather_seconds = node.gather_seconds(self)
 	# Work already done on it (the notch cut, the cracks) carries on.
 	gather_progress = node.worked * gather_seconds
-	if node.rich:
+	if node.kind() == "fish":
+		_cast_line(node)
+	elif node.rich:
 		_gather_meter = GatherMeter.new()
 		_gather_meter.position = Vector2(0, -96.0 if node.is_tall() else -50.0)
 		node.add_child(_gather_meter)
@@ -2621,6 +2625,54 @@ func _start_gathering(node: ResourceNode) -> void:
 	velocity = Vector2.ZERO
 	_face_visual(node.global_position.x - global_position.x)
 	_take_tool(node.tool_kind())
+
+
+## Casts out at a fishing spot: one flick of the rod, then the line is
+## fished (see Fishing) until it ends.
+func _cast_line(node: ResourceNode) -> void:
+	facing = global_position.direction_to(node.global_position)
+	_fishing = Fishing.new()
+	_fishing.player = self
+	_fishing.spot = node
+	_fishing.start(node.bite_seconds(self) * randf_range(0.7, 1.3))
+	_fishing.finished.connect(_line_finished)
+	node.add_child(_fishing)
+	_animator.play_flick(0.45)
+	Audio.play("swing", -10.0, 0.15)
+
+
+## Whether a line is out at a fishing spot.
+func is_fishing() -> bool:
+	return is_instance_valid(_fishing)
+
+
+func _line_finished(result: String) -> void:
+	var spot := gather_target
+	var catch := _fishing.catch
+	var clean := _fishing.clean
+	_stop_gathering()
+	# The button held to reel is not a swing once the line is in.
+	spend_click()
+	var at := global_position + Vector2(0, -78)
+	match result:
+		"got_away":
+			DamageNumber.spawn_text(get_parent(), at, "It got away", UITheme.DIM, 12)
+		"slipped":
+			DamageNumber.spawn_text(get_parent(), at, "It slipped the hook", UITheme.DIM, 12)
+		"snapped":
+			DamageNumber.spawn_text(get_parent(), at, "The line snapped!", UITheme.BAD, 13)
+			Audio.play("hit", -10.0, 0.1)
+		"caught":
+			if not is_instance_valid(spot) or not spot.catch_fish(self, catch, clean):
+				return
+			var fine := catch == "treasure" or GatherDB.fish_level(catch) >= 30
+			if fine:
+				Audio.play("level_up", -8.0, 0.1)
+				shake_camera(2.5)
+			else:
+				Audio.play("pickup", -6.0, 0.15)
+			if clean:
+				DamageNumber.spawn_text(get_parent(), at, "Clean catch!", UITheme.GOLD, 13)
 
 
 ## Shows the right tool in hand for a job; "" for bare hands.
@@ -2639,6 +2691,9 @@ func _process_gather(delta: float) -> void:
 	# so the next click is a swing and not one more blow of the axe.
 	if _foe_within(70.0) or (Input.is_action_just_pressed("attack") and not is_instance_valid(_gather_meter) and _foe_within(160.0)):
 		_stop_gathering()
+		return
+	# At a fishing spot the line does the work (see Fishing).
+	if is_instance_valid(_fishing):
 		return
 	# On a rich node, striking on the beat of the timing bar.
 	if is_instance_valid(_gather_meter) and (Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("interact")):
@@ -2698,6 +2753,9 @@ func _stop_gathering() -> void:
 	if is_instance_valid(_gather_meter):
 		_gather_meter.queue_free()
 	_gather_meter = null
+	if is_instance_valid(_fishing):
+		_fishing.queue_free()
+	_fishing = null
 	gather_target = null
 	break_record = {}
 	gather_progress = 0.0

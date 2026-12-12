@@ -7,8 +7,11 @@ extends Node2D
 ## its own rarity). About one node in RICH_ONE_IN (of the better ones) is
 ## rich: it glints, takes longer, yields far more, and while it is worked a
 ## timing bar (GatherMeter) gives perfect blows for striking on the beat,
-## each worth one more. A rich fishing spot is teeming:
-## perfect timing lands better fish.
+## each worth one more.
+##
+## A fishing spot is fished a cast at a time (see Fishing) and holds a few
+## fish before it is fished out until it regrows. A teeming one holds more
+## and brings up finer fish, as do rain and the hours about dawn and dusk.
 
 signal harvested(node: ResourceNode)
 
@@ -21,6 +24,9 @@ const RICH_ONE_IN := 6
 const RICH_WORK := 1.6
 ## Chance per spare tool tier of one more of what is gathered.
 const SURPLUS_EXTRA := 0.3
+## Fish a spot holds before it is fished out, and a teeming one.
+const FISH_IN_SPOT := 3
+const FISH_IN_TEEMING := 5
 
 var resource_id := ""
 ## A rich node: glints, yields far more, and is worked with a timing bar.
@@ -34,6 +40,8 @@ var _kind: Dictionary
 ## How much of the work is done, 0 to 1: shown as a notch cut into a tree
 ## or cracks through a rock, and kept if the work stops and starts again.
 var worked := 0.0
+## Fish still in a fishing spot.
+var fish_left := 0
 ## Which side the last blow came from (-1 left, 1 right).
 var _struck_from := 1.0
 var _marks: Node2D
@@ -53,6 +61,7 @@ func _ready() -> void:
 	_kind = GatherDB.KINDS[_data["kind"]]
 	rich = absi(hash([cell, resource_id])) % RICH_ONE_IN == 0 and (int(_data["level"]) >= 5 or _data["kind"] == "fish")
 	set_process(rich)
+	fish_left = FISH_IN_TEEMING if rich else FISH_IN_SPOT
 	var tint := GatherDB.color(resource_id)
 	var solid := 0.0
 	if tall_look >= 0 or _data.has("tall"):
@@ -229,46 +238,30 @@ func gather_seconds(player: Player) -> float:
 ## Gives the player what this yields, then disappears until it regrows.
 ## `perfects` is how many perfect blows the timing bar gave on a rich node.
 func harvest(player: Player, perfects := 0) -> void:
+	if kind() == "fish":
+		catch_fish(player, roll_catch(player), perfects > 0)
+		return
 	var skill := player.professions.level(profession())
 	var item_id: String = _data["item"]
-	var count := randi_range(1, 2) if kind() != "fish" else 1
+	var count := randi_range(1, 2)
 	var surplus := tool_surplus(player)
 	for tier in surplus:
 		if randf() < SURPLUS_EXTRA:
 			count += 1
 	var luck := 0.25 * surplus + (0.5 + 0.35 * perfects if rich else 0.0)
-	if rich and kind() != "fish":
+	if rich:
 		count += 2 + perfects
-	if kind() == "fish":
-		if randf() < GatherDB.TREASURE_CHANCE * (2.0 if rich else 1.0):
-			_give_treasure(player)
-			item_id = ""
-		else:
-			# Perfect timing on a teeming spot hooks finer fish; rain brings
-			# the better ones up, and now and then two to the hook.
-			var rain := Atmosphere.weather in ["Rain", "Thunderstorm"]
-			item_id = _roll_fish(skill + (perfects * 12 if rich else 0) + (10 if rain else 0))
-			if rich:
-				@warning_ignore("integer_division")
-				count += perfects / 2
-			if rain and randf() < 0.25:
-				count += 1
 	if item_id != "":
 		if randf() < player.professions.double_chance(profession()):
 			count *= 2
 		elif profession() == "mining" and player.trinkets and player.trinkets.has_power("prospector") and randf() < 0.25:
 			count *= 2
 		# Races with a knack for it get one more now and then.
-		if kind() != "fish" and randf() < float(RaceTraits.value(player.race(), "yield", 0.0)) * (1.0 if profession() == "mining" or player.race() == "goblin" else 0.0):
+		if randf() < float(RaceTraits.value(player.race(), "yield", 0.0)) * (1.0 if profession() == "mining" or player.race() == "goblin" else 0.0):
 			count += 1
 		var item := Item.create_rolled(item_id, count, luck)
 		if player.inventory.add(item):
-			Events.pickup_noted.emit(item.display_name(), count, item.tint().lightened(0.3))
-			player.leveling.add_xp(2 + maxi(int(_data.get("level", 1)), 1), "gathering")
-			var land: World = get_tree().get_first_node_in_group("world")
-			if land and not player.indoors:
-				player.remember_recipe_source(item_id, "Gather in %s" % TerrainTiles.display_name(land.tile_type_at_position(global_position)))
-			Events.resource_gathered.emit({"resource": resource_id, "item": item_id, "count": count, "kind": kind()})
+			_note_gathered(player, item, count, int(_data.get("level", 1)))
 		else:
 			player.pickup_full_feedback()
 			return
@@ -292,6 +285,79 @@ func harvest(player: Player, perfects := 0) -> void:
 		Events.codex_event.emit("rich_nodes", 1)
 	harvested.emit(self)
 	queue_free()
+
+
+## Tells the player and the world that `count` of `item` was gathered here.
+func _note_gathered(player: Player, item: Item, count: int, level: int) -> void:
+	Events.pickup_noted.emit(item.display_name(), count, item.tint().lightened(0.3))
+	player.leveling.add_xp(2 + maxi(level, 1), "gathering")
+	var land: World = get_tree().get_first_node_in_group("world")
+	if land and not player.indoors:
+		player.remember_recipe_source(item.id, "Gather in %s" % TerrainTiles.display_name(land.tile_type_at_position(global_position)))
+	Events.resource_gathered.emit({"resource": resource_id, "item": item.id, "count": count, "kind": kind()})
+
+
+## Seconds until a fish bites here, about: as long as the work would take,
+## though a teeming spot is no slower, and sooner about dawn and dusk.
+func bite_seconds(player: Player) -> float:
+	var seconds := gather_seconds(player) / (RICH_WORK if rich else 1.0)
+	return seconds * (0.7 if _golden_hour(player) else 1.0)
+
+
+## What bites here: a fish for the player's skill, now and then "treasure".
+## A teeming spot, rain, and the hours about dawn and dusk bring up finer fish.
+func roll_catch(player: Player) -> String:
+	if randf() < GatherDB.TREASURE_CHANCE * (2.0 if rich else 1.0):
+		return "treasure"
+	var skill := player.professions.level(profession())
+	var rain := Atmosphere.weather in ["Rain", "Thunderstorm"]
+	return _roll_fish(skill + (12 if rich else 0) + (10 if rain else 0) + (8 if _golden_hour(player) else 0))
+
+
+## The hours about dawn and dusk, when fish bite best.
+static func golden_hour(time: float) -> bool:
+	return (time >= 4.5 / 24.0 and time < 7.5 / 24.0) or (time >= 18.0 / 24.0 and time < 21.0 / 24.0)
+
+
+func _golden_hour(player: Player) -> bool:
+	if player.indoors or not player.is_inside_tree():
+		return false
+	var day_night := player.get_parent().get_node_or_null("DayNight") as DayNight
+	return day_night != null and golden_hour(day_night.time)
+
+
+## Lands what was hooked here: a fish (a finer one for a clean reel, and
+## more experience for that and for a finer fish), or sunken treasure. The
+## spot is fished out after its last fish. Returns false if the bag was full.
+func catch_fish(player: Player, catch: String, clean := false) -> bool:
+	var level := GatherDB.fish_level(catch)
+	if catch == "treasure":
+		_give_treasure(player)
+	else:
+		var count := 1
+		var surplus := tool_surplus(player)
+		for tier in surplus:
+			if randf() < SURPLUS_EXTRA:
+				count += 1
+		# Rain brings now and then two to the hook.
+		if Atmosphere.weather in ["Rain", "Thunderstorm"] and randf() < 0.25:
+			count += 1
+		if randf() < player.professions.double_chance(profession()):
+			count *= 2
+		var luck := 0.25 * surplus + (0.5 if rich else 0.0) + (0.6 if clean else 0.0)
+		var item := Item.create_rolled(catch, count, luck)
+		if not player.inventory.add(item):
+			player.pickup_full_feedback()
+			return false
+		_note_gathered(player, item, count, level)
+	player.professions.add_xp(profession(), (10.0 + _data["level"] * 2.0 + level * 1.5) * (1.5 if clean else 1.0) * (1.5 if rich else 1.0))
+	fish_left -= 1
+	if fish_left <= 0:
+		if rich:
+			Events.codex_event.emit("rich_nodes", 1)
+		harvested.emit(self)
+		queue_free()
+	return true
 
 
 ## Root-tech worked this: what it yields, and it goes until it regrows.
