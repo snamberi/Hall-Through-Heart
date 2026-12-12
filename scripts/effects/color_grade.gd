@@ -91,7 +91,7 @@ func apply(time: float, amount: float, weather: String, blood_moon: bool) -> voi
 	var shadow: Vector3 = grade[2]
 	if weather in ["Rain", "Thunderstorm", "Ash storm", "Ashfall"]:
 		saturation *= 0.84
-	if blood_moon and (time < 0.22 or time > 0.84):
+	if blood_moon and DayNight.night_hours(time):
 		shadow += Vector3(0.06, -0.02, -0.03)
 	_material.set_shader_parameter("saturation", saturation)
 	_material.set_shader_parameter("contrast", grade[1])
