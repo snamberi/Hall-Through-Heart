@@ -144,15 +144,28 @@ var _hazard_statuses: Dictionary = {}
 var boss_rewards := BossRewards.new()
 ## Seconds until the Unbreakable talent can save the player again.
 var _unbreakable_left := 0.0
-## Parry: a short window in which a blow is turned aside and its attacker
-## left open to a finisher.
-const PARRY_WINDOW := 0.28
-const PARRY_COOLDOWN := 0.9
+## Parry: a short window in which a blow from the way you aim is turned
+## aside and its attacker left open to a finisher. Blows from the side or
+## behind go through, and a parry that catches nothing leaves you off
+## balance: slowed, and hurt harder, until you find your feet.
+const PARRY_WINDOW := 0.18
+const PARRY_COOLDOWN := 1.1
 const PARRY_STAMINA := 12.0
+## How far off your aim a parry still reaches (0.5 is 60 degrees either side).
+const PARRY_ARC := 0.5
+## The wait after a parry that caught a blow, so a second blow needs its own timing.
+const PARRY_CHAIN_COOLDOWN := 0.3
+const PARRY_MISS_SECONDS := 0.6
+const PARRY_MISS_DAMAGE := 1.25
 const EXPOSE_SECONDS := 2.0
 const FINISHER_DAMAGE := 3.0
 var parry_left := 0.0
+var parry_direction := Vector2.DOWN
 var _parry_cooldown := 0.0
+## Whether the open window is a bare parry, so a miss leaves you off balance
+## (a raised shield keeps guarding, so its parry costs nothing to miss).
+var _parry_armed := false
+var off_balance_left := 0.0
 ## Holding a shield up (right mouse held with a shield on): blows from the
 ## way it faces are stopped, for stamina. See ShieldGuard.
 var blocking := false
@@ -351,7 +364,11 @@ func _physics_process(delta: float) -> void:
 	_invulnerable_left = maxf(_invulnerable_left - delta, 0.0)
 	_state_time_left = maxf(_state_time_left - delta, 0.0)
 	_unbreakable_left = maxf(_unbreakable_left - delta, 0.0)
-	parry_left = maxf(parry_left - delta, 0.0)
+	if parry_left > 0.0:
+		parry_left = maxf(parry_left - delta, 0.0)
+		if parry_left == 0.0 and _parry_armed:
+			_parry_missed()
+	off_balance_left = maxf(off_balance_left - delta, 0.0)
 	_parry_cooldown = maxf(_parry_cooldown - delta, 0.0)
 	_block_cooldown = maxf(_block_cooldown - delta, 0.0)
 	if blocking:
@@ -1293,7 +1310,7 @@ func take_damage(amount: float, source_position: Vector2, attacker_level: int = 
 		return false
 	# Struck while auto-running: stop, so you are never carried into a fight.
 	auto_running = false
-	if parry_left > 0.0:
+	if parry_left > 0.0 and _parry_covers(source_position):
 		_parried(source_position)
 		if SharedWorld.current:
 			SharedWorld.current.credit_guard(source_position, amount)
@@ -1311,6 +1328,8 @@ func take_damage(amount: float, source_position: Vector2, attacker_level: int = 
 			if talents.has("perfect_dodge"):
 				buffs.add("perfect_dodge", "Perfect Dodge", 5.0, {"critical_chance": {"flat": 0.1}})
 		return false
+	if off_balance_left > 0.0:
+		amount *= PARRY_MISS_DAMAGE
 	if element != "":
 		# Part of the blow is the attacker's element; resistance turns it away.
 		amount *= 1.0 - Elements.ATTACK_SHARE * Elements.resistance(stats, element)
@@ -1899,6 +1918,8 @@ func _process_move(delta: float, allow_actions: bool = true) -> void:
 
 	if parry_left > 0.0:
 		velocity *= 0.3
+	elif off_balance_left > 0.0:
+		velocity *= 0.5
 	if not allow_actions:
 		return
 	# Ctrl with an ability key only shows the ability, so it keeps you mounted.
@@ -2001,6 +2022,7 @@ func _start_block() -> void:
 	block_direction = aim_direction()
 	if _parry_cooldown == 0.0:
 		parry_left = PARRY_WINDOW * 0.8
+		_parry_armed = false
 		_parry_cooldown = PARRY_COOLDOWN
 	if _guard == null:
 		_guard = ShieldGuard.new()
@@ -2065,18 +2087,36 @@ func _start_parry() -> void:
 	if not stamina.spend(PARRY_STAMINA * stats.get_stat("stamina_cost_multiplier")):
 		return
 	parry_left = PARRY_WINDOW
+	_parry_armed = true
 	_parry_cooldown = PARRY_COOLDOWN
 	var direction := aim_direction()
+	parry_direction = direction
 	face(direction)
 	_animator.play_attack(0.22, false)
 	show_slash(direction, 38.0, 150.0, 0.2, Color(1.0, 0.95, 0.7))
 
 
+## Whether a blow from this place meets the parry: a raised shield's way,
+## or the way the parry was aimed.
+func _parry_covers(source_position: Vector2) -> bool:
+	var toward := global_position.direction_to(source_position)
+	var way := block_direction if blocking else parry_direction
+	return toward == Vector2.ZERO or toward.dot(way) >= PARRY_ARC
+
+
+## A bare parry that caught nothing: you stumble, slowed and open.
+func _parry_missed() -> void:
+	_parry_armed = false
+	off_balance_left = PARRY_MISS_SECONDS
+	DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -46), "Off balance", UITheme.DIM, 12)
+
+
 ## A blow caught in the parry window: no damage, and the attacker reels.
 func _parried(source_position: Vector2) -> void:
 	parry_left = 0.0
+	_parry_armed = false
 	_keep_combo()
-	_parry_cooldown = 0.15
+	_parry_cooldown = PARRY_CHAIN_COOLDOWN
 	stamina.current = minf(stamina.current + PARRY_STAMINA, stamina.max_value)
 	var attacker: Enemy = null
 	var best := 170.0
