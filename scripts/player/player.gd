@@ -1834,8 +1834,11 @@ func _process_move(delta: float, allow_actions: bool = true) -> void:
 		velocity *= 0.3
 	if not allow_actions:
 		return
+	# Ctrl with an ability key only shows the ability, so it keeps you mounted.
+	var ability_pressed := Input.is_action_just_pressed("ability_1") or Input.is_action_just_pressed("ability_2") \
+			or Input.is_action_just_pressed("ability_3") or Input.is_action_just_pressed("ability_4")
 	if mount_id != "" and (Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("parry") \
-			or Input.is_action_just_pressed("ability_1") or Input.is_action_just_pressed("ability_2") or Input.is_action_just_pressed("ability_3") or Input.is_action_just_pressed("ability_4")):
+			or (ability_pressed and not abilities.previewing())):
 		dismount()
 	if Input.is_action_just_pressed("mount"):
 		if mount_id != "":
