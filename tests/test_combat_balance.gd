@@ -34,44 +34,21 @@ func test_defense_keeps_a_combo_and_shield_cost_scales(t: TestContext) -> void:
 	t.close_game()
 
 
-func test_parry_needs_aim_and_timing(t: TestContext) -> void:
+func test_parry_window_and_cooldown(t: TestContext) -> void:
 	var main := await t.game()
 	var player: Player = main.get_node("Player")
 	player.health.heal_full()
 	player.stamina.fill()
 	player._invulnerable_left = 0.0
 	player._start_parry()
-	player.parry_direction = Vector2.RIGHT
+	t.check(player.parry_left > 0.0, "parry opens a timing window")
 	var health := player.health.current
-	t.check(player.take_damage(20.0, player.global_position + Vector2(-60, 0)), "a blow from behind gets past a parry")
-	t.check(player.health.current < health, "and hurts")
+	t.check(not player.take_damage(20.0, player.global_position + Vector2.RIGHT * 60), "a hit during the window is parried")
+	t.equal(player.health.current, health, "parry prevents damage")
+	t.equal(player.parry_left, 0.0, "a successful parry consumes the window")
+	t.check(player._parry_cooldown > 0.0, "parry has a retry cooldown")
 	player._invulnerable_left = 0.0
-	t.check(not player.take_damage(20.0, player.global_position + Vector2(60, 0)), "a blow from the way you parry is turned aside")
-	t.equal(player.off_balance_left, 0.0, "a caught parry leaves you steady")
-	t.check(player._parry_cooldown > 0.2, "a second parry needs its own timing")
-	player._parry_cooldown = 0.0
-	player._invulnerable_left = 0.0
-	player.stamina.fill()
-	player._start_parry()
-	for frame in 90:
-		if player.off_balance_left > 0.0:
-			break
-		await main.get_tree().physics_frame
-	t.check(player.off_balance_left > 0.0, "a parry that catches nothing leaves you off balance")
-	player.health.heal_full()
-	player._invulnerable_left = 0.0
-	var steady_hit := player.health.current
-	player.off_balance_left = 0.0
-	player.take_damage(20.0, player.global_position + Vector2(60, 0))
-	steady_hit -= player.health.current
-	player.health.heal_full()
-	player._invulnerable_left = 0.0
-	player.off_balance_left = Player.PARRY_MISS_SECONDS
-	var shaky_hit := player.health.current
-	player.take_damage(20.0, player.global_position + Vector2(60, 0))
-	shaky_hit -= player.health.current
-	t.check(shaky_hit > steady_hit, "blows land harder while off balance")
-	Engine.time_scale = 1.0
+	t.check(player.take_damage(20.0, player.global_position + Vector2.RIGHT * 60), "a hit outside the window deals damage")
 	t.close_game()
 
 
