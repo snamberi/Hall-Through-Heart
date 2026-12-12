@@ -1837,7 +1837,9 @@ func _process_move(delta: float, allow_actions: bool = true) -> void:
 	# Ctrl with an ability key only shows the ability, so it keeps you mounted.
 	var ability_pressed := Input.is_action_just_pressed("ability_1") or Input.is_action_just_pressed("ability_2") \
 			or Input.is_action_just_pressed("ability_3") or Input.is_action_just_pressed("ability_4")
-	if mount_id != "" and (Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("parry") \
+	# The click that set something down is the builder's alone.
+	var click_free := _click_free()
+	if mount_id != "" and ((click_free and (Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("parry"))) \
 			or (ability_pressed and not abilities.previewing())):
 		dismount()
 	if Input.is_action_just_pressed("mount"):
@@ -1857,19 +1859,19 @@ func _process_move(delta: float, allow_actions: bool = true) -> void:
 		var problem := hotbar.use_quick()
 		if problem != "":
 			DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -50), problem, UITheme.BAD, 13)
-	elif Input.is_action_just_pressed("interact") and _try_interact(not Input.is_action_just_pressed("parry")):
+	elif Input.is_action_just_pressed("interact") and click_free and _try_interact(not Input.is_action_just_pressed("parry")):
 		pass
-	elif Input.is_action_just_pressed("parry") and not placing and not swimming and held_shield() != null and mount_id == "" and _block_cooldown == 0.0:
+	elif Input.is_action_just_pressed("parry") and click_free and not placing and not swimming and held_shield() != null and mount_id == "" and _block_cooldown == 0.0:
 		_start_block()
-	elif Input.is_action_just_pressed("parry") and _parry_cooldown == 0.0 and not placing and not swimming and held_shield() == null:
+	elif Input.is_action_just_pressed("parry") and click_free and _parry_cooldown == 0.0 and not placing and not swimming and held_shield() == null:
 		_start_parry()
 	elif Input.is_action_just_pressed("recall_home"):
 		Events.recall_requested.emit()
-	elif Input.is_action_just_pressed("attack") and not placing and (TouchControls.active or not HudMenuButton.hovered) and _try_work():
+	elif Input.is_action_just_pressed("attack") and click_free and not placing and (TouchControls.active or not HudMenuButton.hovered) and _try_work():
 		cancel_bow_draw()
-	elif weapon_type == "bows":
+	elif weapon_type == "bows" and click_free:
 		_bow_input(delta)
-	elif Input.is_action_pressed("attack") and _attack_cooldown_left == 0.0 and not placing and (TouchControls.active or not HudMenuButton.hovered) and not blocking:
+	elif Input.is_action_pressed("attack") and click_free and _attack_cooldown_left == 0.0 and not placing and (TouchControls.active or not HudMenuButton.hovered) and not blocking:
 		attack(aim_direction())
 
 
@@ -2284,6 +2286,25 @@ var break_record: Dictionary = {}
 var _swing_left := 0.0
 var _confirm_break_id := -1
 var _confirm_break_left := 0.0
+## Set when a mouse click went to setting something down or putting it
+## away. The builder ends placing on that same click, so without this the
+## click also reached the player: the last thing set down was broken
+## straight back up with the hatchet, and a right-click cancel parried.
+var _click_spent := false
+
+
+## The builder used this click; until the mouse is let go it is not the
+## player's to act on.
+func spend_click() -> void:
+	_click_spent = true
+
+
+## Whether a mouse click is the player's to act on: not while the click
+## that set something down (or put it away) is still held.
+func _click_free() -> bool:
+	if _click_spent and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		_click_spent = false
+	return not _click_spent
 
 
 ## Finds what the mouse is pointing at, each frame the player is free.

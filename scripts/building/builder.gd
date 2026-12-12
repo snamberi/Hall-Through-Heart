@@ -224,10 +224,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 			return
 	if event.is_action_pressed("ui_cancel") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT):
+		if event is InputEventMouseButton:
+			_player.spend_click()
 		cancel()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		get_viewport().set_input_as_handled()
+		# The player polls the mouse, so marking the event handled is not
+		# enough: without this, setting down the last one broke it again.
+		_player.spend_click()
 		confirm(_target())
 		_painting = _kind in ["ground", "wall"]
 	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_T:

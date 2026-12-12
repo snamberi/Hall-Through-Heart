@@ -1,7 +1,8 @@
 extends RefCounted
 ## Bugs players hit, kept fixed: points planned for several attributes all
-## land, anything set down fits a supply slot, deserts stay flat, and the
-## places of the world stand apart from one another.
+## land, anything set down fits a supply slot, deserts stay flat, the
+## places of the world stand apart from one another, and the click that
+## sets something down never breaks it again.
 
 
 func test_planned_points_all_land(t: TestContext) -> void:
@@ -23,6 +24,33 @@ func test_anything_set_down_fits_a_supply_slot(t: TestContext) -> void:
 	for id: String in ["crafting_table", "torch"]:
 		t.check(Hotbar.is_supply(id), "%s goes in a supply slot" % id)
 	t.check(not Hotbar.is_supply("worn_hatchet"), "a tool does not")
+
+
+func test_setting_down_the_last_one_keeps_it(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var builder: Builder = main.get_tree().get_first_node_in_group("builder")
+	if player.inventory.count_of("torch") > 0:
+		player.inventory.take("torch", player.inventory.count_of("torch"))
+	var torch := Item.create("torch")
+	player.inventory.add(torch)
+	builder.begin(torch)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	builder._unhandled_input(click)
+	t.check(player._click_spent, "the click that sets it down is the builder's, so the hatchet does not take it back up")
+	t.check(player._click_free(), "once the button is let go, clicks are the player's again")
+	var another := Item.create("torch")
+	player.inventory.add(another)
+	builder.begin(another)
+	var cancel := InputEventMouseButton.new()
+	cancel.button_index = MOUSE_BUTTON_RIGHT
+	cancel.pressed = true
+	builder._unhandled_input(cancel)
+	t.check(not builder.is_active() and player._click_spent, "a right-click puts it away without also parrying")
+	player._click_free()
+	t.close_game()
 
 
 func test_flat_ground_stays_flat(t: TestContext) -> void:
