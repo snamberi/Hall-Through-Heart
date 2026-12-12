@@ -77,8 +77,10 @@ var _surge_speed := 0.0
 var _dodge_direction := Vector2.ZERO
 ## The level the class was chosen at, and ranks learned in its tree.
 var class_chosen_at := 10
-## The second class, taken up at level 75 ("" until then).
+## The second class, taken up at HeroClasses.SECOND_CLASS_LEVEL ("" until then).
 var second_class := ""
+## Passive ranks bought in the second class's tree (at half strength).
+var second_ranks: Dictionary = {}
 ## Passive ranks bought in the class tree (abilities open by class level).
 var class_ranks: Dictionary = {}
 ## Class level and the experience toward the next (see HeroClasses).
@@ -1111,9 +1113,10 @@ func choose_second_class(id: String) -> String:
 	if not id in HeroClasses.CHOICES or id == class_id:
 		return "Choose a class other than your own."
 	second_class = id
+	second_ranks.clear()
 	_apply_class()
 	_on_equipment_changed()
-	Events.announcement.emit("SECOND CLASS: %s" % str(HeroClasses.CLASSES[id]["name"]).to_upper(), "Half its strengths, its weapons, and its first abilities on your Class set.")
+	Events.announcement.emit("SECOND CLASS: %s" % str(HeroClasses.CLASSES[id]["name"]).to_upper(), "Half its strengths, its weapons, its first abilities on your Class set, and a point for its tree.")
 	class_changed.emit()
 	abilities.changed.emit()
 	SaveGame.request_save()
@@ -1225,6 +1228,62 @@ func learn_class_node(id: String) -> bool:
 	class_changed.emit()
 	SaveGame.request_save()
 	return true
+
+
+## Points for the second class's tree not yet spent: one when it is taken
+## up and one more every HeroClasses.SECOND_POINT_LEVELS levels.
+func second_points_free() -> int:
+	if second_class == "":
+		return 0
+	var spent := 0
+	for id: String in second_ranks:
+		spent += int(second_ranks[id])
+	return HeroClasses.second_points(leveling.level) - spent
+
+
+## Why a passive of the second class's tree cannot be learned now, or "".
+func second_node_problem(id: String) -> String:
+	if second_class == "":
+		return "Take up a second class first."
+	var entries: Array = HeroClasses.TREES.get(second_class, {}).get("passives", [])
+	for index in entries.size():
+		var entry: Array = entries[index]
+		if entry[0] != id:
+			continue
+		if int(second_ranks.get(id, 0)) >= int(entry[2]):
+			return "Fully learned."
+		if index > 0 and int(second_ranks.get(entries[index - 1][0], 0)) <= 0:
+			return "Learn the one above first."
+		if second_points_free() <= 0:
+			return "No second class points. The next comes at level %d." % HeroClasses.next_second_point_level(leveling.level)
+		return ""
+	return "Not part of your second class."
+
+
+func learn_second_node(id: String) -> bool:
+	if second_node_problem(id) != "":
+		return false
+	second_ranks[id] = int(second_ranks.get(id, 0)) + 1
+	_apply_class()
+	class_changed.emit()
+	SaveGame.request_save()
+	return true
+
+
+## A second class grows with your level: more of its abilities open on
+## their schedule (its points are counted from the level, see above).
+func _second_class_grew(level: int) -> void:
+	if second_class == "":
+		return
+	var opened: PackedStringArray = []
+	for id: String in HeroClasses.second_abilities(second_class, level):
+		if HeroClasses.second_ability_level(second_class, id) == level and level > HeroClasses.SECOND_CLASS_LEVEL:
+			opened.append(str(AbilityDB.ABILITIES[id]["name"]))
+	if opened.is_empty():
+		return
+	Events.announcement.emit("SECOND CLASS: %s" % str(HeroClasses.CLASSES[second_class]["name"]).to_upper(), "New ability on your Class set: %s" % ", ".join(opened))
+	abilities.changed.emit()
+	class_changed.emit()
 
 
 ## Hurts the player. Returns whether the blow landed (false if it was
@@ -1525,7 +1584,7 @@ func take_up_magic(school: String) -> String:
 
 
 func save_data() -> Dictionary:
-	return {"evolution_path": evolution_path, "evolution_stage": evolution_stage, "magic_school": magic_school, "magic_schools": magic_schools.duplicate(), "class_id": class_id, "second_class": second_class, "show_helmet": show_helmet, "class_chosen_at": class_chosen_at, "class_ranks": class_ranks.duplicate(), "class_level": class_level, "class_xp": class_xp, "appearance": appearance.duplicate(), "flight_unlocked": flight_unlocked, "pinned_recipe": pinned_recipe, "boss_rewards": boss_rewards.save_data(), "early_respec_used": early_respec_used, "favorite_recipes": favorite_recipes.duplicate(), "recipe_sources": recipe_sources.duplicate(true)}
+	return {"evolution_path": evolution_path, "evolution_stage": evolution_stage, "magic_school": magic_school, "magic_schools": magic_schools.duplicate(), "class_id": class_id, "second_class": second_class, "second_ranks": second_ranks.duplicate(), "show_helmet": show_helmet, "class_chosen_at": class_chosen_at, "class_ranks": class_ranks.duplicate(), "class_level": class_level, "class_xp": class_xp, "appearance": appearance.duplicate(), "flight_unlocked": flight_unlocked, "pinned_recipe": pinned_recipe, "boss_rewards": boss_rewards.save_data(), "early_respec_used": early_respec_used, "favorite_recipes": favorite_recipes.duplicate(), "recipe_sources": recipe_sources.duplicate(true)}
 
 
 ## Sleeps on a bedroll till morning, if it is night and no monster is
@@ -1731,6 +1790,14 @@ func load_data(data: Dictionary) -> void:
 	pinned_recipe = str(data.get("pinned_recipe", ""))
 	class_id = str(data.get("class_id", class_id))
 	second_class = str(data.get("second_class", ""))
+	# Ranks in the second class's tree; anything not in it is dropped.
+	second_ranks.clear()
+	var saved_second: Variant = data.get("second_ranks", {})
+	if saved_second is Dictionary and HeroClasses.TREES.has(second_class):
+		for entry: Array in HeroClasses.TREES[second_class]["passives"]:
+			var rank := int(saved_second.get(entry[0], 0))
+			if rank > 0:
+				second_ranks[entry[0]] = mini(rank, int(entry[2]))
 	magic_school = str(data.get("magic_school", ""))
 	if not MagicDB.SCHOOLS.has(magic_school):
 		magic_school = ""
@@ -2571,17 +2638,9 @@ func _apply_class() -> void:
 		class_id = "adventurer"
 	stats.set_modifiers("class", HeroClasses.CLASSES[class_id]["mods"])
 	stats.set_modifiers("second_class", HeroClasses.second_mods(second_class) if second_class != "" else {})
-	# Passives learned in the class tree.
-	var totals := {}
-	if HeroClasses.TREES.has(class_id):
-		for entry: Array in HeroClasses.TREES[class_id]["passives"]:
-			var ranks: int = class_ranks.get(entry[0], 0)
-			for stat: String in entry[3]:
-				if not totals.has(stat):
-					totals[stat] = {"flat": 0.0, "percent": 0.0}
-				for kind: String in entry[3][stat]:
-					totals[stat][kind] += entry[3][stat][kind] * ranks
-	stats.set_modifiers("class_tree", totals)
+	# Passives learned in the class tree, and in the second class's at half strength.
+	stats.set_modifiers("class_tree", HeroClasses.tree_mods(class_id, class_ranks))
+	stats.set_modifiers("second_tree", HeroClasses.tree_mods(second_class, second_ranks, HeroClasses.SECOND_SHARE) if second_class != "" else {})
 
 
 ## Extra scaling for the weapon in hand: magic weapons use magic damage.
@@ -2631,8 +2690,9 @@ func _restore_all() -> void:
 	mana.fill()
 
 
-func _on_leveled_up(_level: int) -> void:
+func _on_leveled_up(level: int) -> void:
 	attributes.grant_points(Leveling.STAT_POINTS_PER_LEVEL)
+	_second_class_grew(level)
 	if not is_dead():
 		_restore_all()
 	RingBurst.spawn(get_parent(), global_position + Vector2(0, -16), Color(1.0, 0.82, 0.3))

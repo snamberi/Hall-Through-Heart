@@ -510,6 +510,7 @@ func badge_for(id: String) -> int:
 				waiting += 1
 			if _player.class_id != "adventurer" and _player.second_class == "" and _player.leveling.level >= HeroClasses.SECOND_CLASS_LEVEL:
 				waiting += 1
+			waiting += maxi(_player.second_points_free(), 0)
 			return waiting
 		"evolution":
 			# The next stage is ready to be taken.

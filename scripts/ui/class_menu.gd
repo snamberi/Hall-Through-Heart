@@ -217,6 +217,8 @@ func refresh() -> void:
 	_portrait.play("attack")
 	_class_name.text = data["name"] + ((" / " + str(HeroClasses.CLASSES[player.second_class]["name"])) if player.second_class != "" else "")
 	_second_button.text = "Second class..." if player.second_class == "" else "Second: %s" % HeroClasses.CLASSES[player.second_class]["name"]
+	if player.second_points_free() > 0:
+		_second_button.text += "  ·  %d point%s" % [player.second_points_free(), "" if player.second_points_free() == 1 else "s"]
 	_second_button.tooltip_text = "Opens at level %d." % HeroClasses.SECOND_CLASS_LEVEL if player.second_class == "" and level < HeroClasses.SECOND_CLASS_LEVEL else ""
 	_class_text.text = data["text"]
 	_points.text = "%d class point%s free" % [player.class_points_free(), "" if player.class_points_free() == 1 else "s"]
@@ -425,50 +427,137 @@ func _card(id: String) -> Control:
 var _second_button: Button
 
 
-## The second class: at level 75, one of the others, for half its
-## strengths, its weapons and its first abilities.
+## The second class waiting on Confirm in its pop-up.
+var _second_pending := ""
+
+
+## The second class: at HeroClasses.SECOND_CLASS_LEVEL, one of the others,
+## for half its strengths, its weapons, its abilities as you climb, and its
+## passive tree at half strength. Before it is taken: the choice, with what
+## each would give. After: what it lends, and its tree to spend points in.
 func _show_second_class() -> void:
+	_second_pending = ""
 	var popup := PopupPanel.new()
 	popup.add_theme_stylebox_override("panel", UITheme.get_theme().get_stylebox("panel", "PanelContainer"))
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(500.0, 540.0)
+	popup.add_child(scroll)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
-	popup.add_child(box)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(box)
+	_fill_second(box, popup)
+	add_child(popup)
+	popup.popup_hide.connect(func() -> void:
+		_second_pending = ""
+		popup.queue_free()
+		if is_inside_tree():
+			refresh()
+	)
+	popup.popup_centered()
+
+
+func _fill_second(box: VBoxContainer, popup: PopupPanel) -> void:
+	for child in box.get_children():
+		box.remove_child(child)
+		child.queue_free()
 	var level := player.leveling.level
 	if player.second_class != "":
-		var data: Dictionary = HeroClasses.CLASSES[player.second_class]
-		box.add_child(UITheme.heading("Second class: %s" % data["name"], 20))
-		box.add_child(UITheme.paragraph(",  ".join(HeroClasses.describe_bonuses(player.second_class)) + "  (at half strength)", 460.0, 14, UITheme.GOOD))
-		var lent := HeroClasses.second_abilities(player.second_class).map(func(id: String) -> String: return str(AbilityDB.ABILITIES[id]["name"]))
-		box.add_child(UITheme.paragraph("On your Class set: " + ", ".join(lent), 460.0, 14, UITheme.INFO))
+		var id := player.second_class
+		var data: Dictionary = HeroClasses.CLASSES[id]
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 10)
+		head.add_child(UITheme.icon(data["icon"], 28.0))
+		head.add_child(UITheme.heading("Second class: %s" % data["name"], 20))
+		box.add_child(head)
+		box.add_child(UITheme.paragraph(",  ".join(HeroClasses.describe_second(id)) + "  (half its strengths)", 470.0, 14, UITheme.GOOD))
+		box.add_child(UITheme.label("Abilities on your Class set", 15, UITheme.HEADING))
+		for ability: String in HeroClasses.second_abilities(id):
+			var opens := HeroClasses.second_ability_level(id, ability)
+			var open := level >= opens
+			box.add_child(_second_row(AbilityDB.icon(ability), AbilityDB.ABILITIES[ability]["name"],
+				"Lent at your class tier." if open else "Opens at level %d." % opens, UITheme.INFO if open else UITheme.DIM, AbilityDB.ABILITIES[ability]["text"]))
+		var free := player.second_points_free()
+		box.add_child(UITheme.rule())
+		box.add_child(UITheme.label("Its path, at half strength", 15, UITheme.HEADING))
+		var next := HeroClasses.next_second_point_level(level)
+		box.add_child(UITheme.label("%d point%s free" % [free, "" if free == 1 else "s"] + ("  ·  the next at level %d" % next if next <= Leveling.MAX_LEVEL else ""), 14, UITheme.GOLD))
+		for entry: Array in HeroClasses.TREES[id]["passives"]:
+			var passive: String = entry[0]
+			var rank := int(player.second_ranks.get(passive, 0))
+			var each := {}
+			for stat: String in entry[3]:
+				each[stat] = {}
+				for kind: String in entry[3][stat]:
+					each[stat][kind] = float(entry[3][stat][kind]) * HeroClasses.SECOND_SHARE
+			var words := "Each rank: " + ", ".join(HeroClasses.describe_mods(each))
+			if entry.size() > 5:
+				words += "  " + str(entry[5])
+			var row := _second_row(ItemDB.icon(entry[4]), "%s  %d / %d" % [entry[1], rank, entry[2]], words, UITheme.GOLD if rank > 0 else UITheme.TEXT)
+			var problem := player.second_node_problem(passive)
+			var learn := UITheme.button("Fully learned" if rank >= int(entry[2]) else "Learn", func() -> void:
+				player.learn_second_node(passive)
+				_fill_second(box, popup)
+			, 110.0)
+			learn.disabled = problem != ""
+			learn.tooltip_text = problem
+			row.add_child(learn)
+			box.add_child(row)
 	else:
 		box.add_child(UITheme.heading("Take up a second class", 20))
-		box.add_child(UITheme.paragraph("At level %d you may learn a second path: half its strengths, its weapons as your own, and its first %d abilities on your Class set. It is for life." % [HeroClasses.SECOND_CLASS_LEVEL, HeroClasses.SECOND_ABILITIES],
-			460.0, 14, UITheme.DIM if level >= HeroClasses.SECOND_CLASS_LEVEL else UITheme.BAD))
+		box.add_child(UITheme.paragraph("At level %d you may learn a second path, for life: half its strengths, its weapons as your own, its first %d abilities on your Class set (two more at levels %d and %d), and its passive tree at half strength, with a point every %d levels." % [HeroClasses.SECOND_CLASS_LEVEL, HeroClasses.SECOND_ABILITIES, HeroClasses.SECOND_ABILITY_LEVELS[3], HeroClasses.SECOND_ABILITY_LEVELS[4], HeroClasses.SECOND_POINT_LEVELS],
+			470.0, 14, UITheme.DIM if level >= HeroClasses.SECOND_CLASS_LEVEL else UITheme.BAD))
 		for id: String in HeroClasses.CHOICES:
 			if id == player.class_id:
 				continue
 			var data: Dictionary = HeroClasses.CLASSES[id]
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 10)
-			row.add_child(UITheme.icon(data["icon"], 26.0))
-			var words := VBoxContainer.new()
-			words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			words.add_child(UITheme.strong(data["name"], 16))
-			words.add_child(UITheme.paragraph(data["text"], 300.0, 13, UITheme.DIM))
-			row.add_child(words)
-			var take := UITheme.button("Take up", func() -> void:
-				_message.text = player.choose_second_class(id)
-				popup.hide()
-				refresh()
-			, 110.0)
+			var lent: PackedStringArray = []
+			for ability: String in HeroClasses.second_abilities(id):
+				var opens := HeroClasses.second_ability_level(id, ability)
+				lent.append(str(AbilityDB.ABILITIES[ability]["name"]) + ("" if opens <= HeroClasses.SECOND_CLASS_LEVEL else " (%d)" % opens))
+			var row := _second_row(ItemDB.icon(data["icon"]), data["name"], data["text"], UITheme.TEXT)
+			var words := row.get_child(1) as VBoxContainer
+			words.add_child(UITheme.paragraph(",  ".join(HeroClasses.describe_second(id)), 330.0, 13, UITheme.GOOD))
+			words.add_child(UITheme.paragraph("Lends: " + ", ".join(lent), 330.0, 13, UITheme.INFO))
+			# For life, so the first press asks and the second takes it up.
+			var asking := _second_pending == id
+			var press := func() -> void:
+				if _second_pending != id:
+					_second_pending = id
+				else:
+					_second_pending = ""
+					_message.text = player.choose_second_class(id)
+				_fill_second(box, popup)
+			var take := UITheme.primary_button("Confirm", press, 110.0) if asking else UITheme.button("Take up", press, 110.0)
 			take.disabled = level < HeroClasses.SECOND_CLASS_LEVEL
-			take.tooltip_text = "Reach level %d first." % HeroClasses.SECOND_CLASS_LEVEL if take.disabled else ""
+			take.tooltip_text = "Reach level %d first." % HeroClasses.SECOND_CLASS_LEVEL if take.disabled else "For life: it cannot be changed later." if asking else ""
 			row.add_child(take)
 			box.add_child(row)
-	box.add_child(UITheme.button("Close", popup.hide, 460.0))
-	add_child(popup)
-	popup.popup_centered()
-	popup.popup_hide.connect(popup.queue_free)
+	box.add_child(UITheme.button("Close", popup.hide, 470.0))
+
+
+## One line of the second class pop-up: a picture, a name and a few words
+## (the words box is the row's second child, for more lines).
+func _second_row(texture: Texture2D, name_text: String, words: String, color: Color, tip: String = "") -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var picture := TextureRect.new()
+	picture.texture = texture
+	picture.custom_minimum_size = Vector2(32, 32)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	picture.tooltip_text = tip
+	row.add_child(picture)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(UITheme.strong(name_text, 15, color))
+	box.add_child(UITheme.paragraph(words, 330.0, 13, UITheme.DIM))
+	row.add_child(box)
+	return row
 
 
 ## The other classes, for reference: a pop-up list with what each was.

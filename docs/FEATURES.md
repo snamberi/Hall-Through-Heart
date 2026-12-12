@@ -15,7 +15,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - Death costs a share of your XP.
 - **Progression:** five Acts with features opening at milestones from level 25 to 1200 (two per milestone). The Progression page shows every unlock, and an "unlock card" pops up when you reach one.
 - **Passive talent tree:** a large web around the Awakened Heart (opens at 75).
-- **Second class:** opens at 425.
+- **Second class:** opens at 425. Half its strengths and its weapons; its first 3 abilities on your Class set, a 4th at 600 and a 5th at 800; and its passive tree at half strength, with a point when taken up and one every 45 levels after.
 - **Race evolution:** opens at 625. Stages per race path, each with new looks, powers and passives.
 - **Weapon mastery:** every weapon item has its own mastery track up to 600, with milestone passives. Weapon awakening opens at 1025.
 - **Power rating:** one number built from level, attributes, talents, gear, combat stats, mastery, class rank and evolution. It has a breakdown and a grade (Fledgling to Mythic).

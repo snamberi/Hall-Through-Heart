@@ -20,10 +20,18 @@ const MAX_CLASS_LEVEL := 25
 ## (I to IV, see AbilityTiers); their mastery is kept.
 const CLASS_TIERS: Array[int] = [1, 8, 16, 25]
 ## At this character level a second class can be taken up: half its
-## strengths, its weapons as your own, and the first of its abilities.
+## strengths, its weapons as your own, the first of its abilities, and its
+## passive tree at half strength. It grows with your character level.
 const SECOND_CLASS_LEVEL := 425
 const SECOND_SHARE := 0.5
+## Abilities it lends when taken up; more follow at SECOND_ABILITY_LEVELS.
 const SECOND_ABILITIES := 3
+## The character level each of its first five abilities opens at (the
+## sixth, its crown, stays with those who walk it as their first path).
+const SECOND_ABILITY_LEVELS: Array[int] = [425, 425, 425, 600, 800]
+## Points for its passive tree: one when it is taken up, then one more
+## every SECOND_POINT_LEVELS levels (the whole tree by level 1100).
+const SECOND_POINT_LEVELS := 45
 ## (Older saves: class points once came every CLASS_POINT_LEVELS levels.)
 const CLASS_POINT_LEVELS := 2
 ## Class experience: per ability used (class abilities give more), and per
@@ -163,13 +171,55 @@ static func class_tier(class_level: int) -> int:
 const CHOICES: Array[String] = ["warrior", "guardian", "ranger", "assassin", "mage", "spellblade", "necromancer", "spellcaster"]
 
 
-## Class experience needed to go from a class level to the next.
-## The abilities a second class lends: the first few of its tree.
-static func second_abilities(id: String) -> Array[String]:
+## The abilities a second class lends at a character level: the first of
+## its tree, then more as you climb. With no level, all it will ever lend.
+static func second_abilities(id: String, level: int = Leveling.MAX_LEVEL) -> Array[String]:
 	var out: Array[String] = []
-	for entry: Array in TREES.get(id, {}).get("abilities", []).slice(0, SECOND_ABILITIES):
-		out.append(str(entry[0]))
+	var entries: Array = TREES.get(id, {}).get("abilities", [])
+	for index in mini(entries.size(), SECOND_ABILITY_LEVELS.size()):
+		if level >= SECOND_ABILITY_LEVELS[index]:
+			out.append(str(entries[index][0]))
 	return out
+
+
+## The character level a second class lends one of its abilities at, or 0.
+static func second_ability_level(id: String, ability_id: String) -> int:
+	var entries: Array = TREES.get(id, {}).get("abilities", [])
+	for index in mini(entries.size(), SECOND_ABILITY_LEVELS.size()):
+		if entries[index][0] == ability_id:
+			return SECOND_ABILITY_LEVELS[index]
+	return 0
+
+
+## Points earned for a second class's tree by a character level.
+static func second_points(level: int) -> int:
+	if level < SECOND_CLASS_LEVEL:
+		return 0
+	@warning_ignore("integer_division")
+	return 1 + (level - SECOND_CLASS_LEVEL) / SECOND_POINT_LEVELS
+
+
+## The level the next second class point comes at.
+static func next_second_point_level(level: int) -> int:
+	if level < SECOND_CLASS_LEVEL:
+		return SECOND_CLASS_LEVEL
+	@warning_ignore("integer_division")
+	return SECOND_CLASS_LEVEL + ((level - SECOND_CLASS_LEVEL) / SECOND_POINT_LEVELS + 1) * SECOND_POINT_LEVELS
+
+
+## What the passives learned in a class's tree add up to, at `share`.
+static func tree_mods(id: String, ranks: Dictionary, share: float = 1.0) -> Dictionary:
+	var totals := {}
+	for entry: Array in TREES.get(id, {}).get("passives", []):
+		var rank: int = int(ranks.get(entry[0], 0))
+		if rank <= 0:
+			continue
+		for stat: String in entry[3]:
+			if not totals.has(stat):
+				totals[stat] = {"flat": 0.0, "percent": 0.0}
+			for kind: String in entry[3][stat]:
+				totals[stat][kind] += float(entry[3][stat][kind]) * rank * share
+	return totals
 
 
 ## A class's strengths at the share a second class gives.
@@ -183,6 +233,7 @@ static func second_mods(id: String) -> Dictionary:
 	return out
 
 
+## Class experience needed to go from a class level to the next.
 static func xp_to_next(level: int) -> int:
 	return int(30.0 + 18.0 * pow(float(level), 1.25))
 
@@ -200,15 +251,35 @@ static func off_class_penalty(difficulty: String) -> Array:
 	return OFF_CLASS.get(difficulty, OFF_CLASS["normal"])
 
 
-## Lines describing a class's permanent bonuses.
-static func describe_bonuses(id: String) -> PackedStringArray:
+## Lines describing stat modifiers, such as a class's strengths.
+static func describe_mods(mods: Dictionary) -> PackedStringArray:
 	var lines: PackedStringArray = []
-	var data: Dictionary = CLASSES[id]
-	for stat: String in data["mods"]:
-		for kind: String in data["mods"][stat]:
-			var amount: float = data["mods"][stat][kind]
+	for stat: String in mods:
+		for kind: String in mods[stat]:
+			var amount: float = mods[stat][kind]
+			if is_zero_approx(amount):
+				continue
 			var text := ItemDB.describe_modifier({"stat": stat, "kind": kind, "value": absf(amount)})
 			lines.append(text if amount >= 0.0 else "-" + text.substr(1))
+	return lines
+
+
+## Lines describing what a class gives as a second class: half its
+## strengths, and its weapons as ones you train with.
+static func describe_second(id: String) -> PackedStringArray:
+	var lines := describe_mods(second_mods(id))
+	var names: PackedStringArray = []
+	for type: String in CLASSES[id]["weapons"]:
+		names.append(WeaponMastery.NAMES[type].to_lower())
+	if not names.is_empty():
+		lines.append("+%d%% damage with %s" % [roundi(WEAPON_BONUS * 100.0), ", ".join(names)])
+	return lines
+
+
+## Lines describing a class's permanent bonuses.
+static func describe_bonuses(id: String) -> PackedStringArray:
+	var data: Dictionary = CLASSES[id]
+	var lines := describe_mods(data["mods"])
 	if not data["weapons"].is_empty():
 		var names: PackedStringArray = []
 		for type: String in data["weapons"]:

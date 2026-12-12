@@ -104,7 +104,7 @@ func known_class() -> Array[String]:
 		if rank(entry[0]) > 0:
 			ids.append(entry[0])
 	# The second class's first abilities follow your own.
-	for id: String in HeroClasses.second_abilities(_player.second_class):
+	for id: String in HeroClasses.second_abilities(_player.second_class, _player.leveling.level):
 		if rank(id) > 0 and not id in ids:
 			ids.append(id)
 	return ids
@@ -225,7 +225,7 @@ func tier(id: String) -> int:
 			return 0
 		return AbilityDB.rank(id, _player.leveling.level, Leveling.MAX_LEVEL)
 	if ability.has("class"):
-		if _player.second_class != "" and ability["class"] == _player.second_class and id in HeroClasses.second_abilities(_player.second_class):
+		if _player.second_class != "" and ability["class"] == _player.second_class and id in HeroClasses.second_abilities(_player.second_class, _player.leveling.level):
 			# Lent by the second class, at your class tier.
 			return HeroClasses.class_tier(_player.class_level)
 		var opens := HeroClasses.ability_level(_player.class_id, id)

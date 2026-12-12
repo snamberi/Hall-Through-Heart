@@ -138,28 +138,77 @@ func test_races_play_differently(t: TestContext) -> void:
 	t.close_game()
 
 
-func test_a_second_class_at_level_75(t: TestContext) -> void:
+func test_a_second_class_at_its_level(t: TestContext) -> void:
 	var main := await t.game()
 	var player: Player = main.get_node("Player")
 	var before_class := player.class_id
 	var before_second := player.second_class
+	var before_ranks := player.second_ranks.duplicate()
 	player.class_id = "warrior"
 	player.class_level = maxi(player.class_level, 1)
 	player.second_class = ""
 	var level := player.leveling.level
-	player.leveling.level = 74
-	t.check(player.choose_second_class("mage") != "", "not before level 75")
+	player.leveling.level = HeroClasses.SECOND_CLASS_LEVEL - 1
+	t.check(player.choose_second_class("mage") != "", "not before its level")
 	player.leveling.level = HeroClasses.SECOND_CLASS_LEVEL
 	t.check(player.choose_second_class("warrior") != "", "not your own class again")
 	var power := player.stats.get_stat("magic_power")
-	t.equal(player.choose_second_class("mage"), "", "at 75 a Warrior can take up the Mage's path")
+	t.equal(player.choose_second_class("mage"), "", "at its level a Warrior can take up the Mage's path")
 	t.check(player.stats.get_stat("magic_power") > power, "and gains part of its strengths")
-	var lent := HeroClasses.second_abilities("mage")
+	var lent := HeroClasses.second_abilities("mage", player.leveling.level)
 	t.check(lent.size() == HeroClasses.SECOND_ABILITIES and player.abilities.rank(lent[0]) > 0, "its first abilities are usable")
 	t.check(lent[0] in player.abilities.known_class(), "and sit on the Class set")
 	t.check(player.choose_second_class("ranger") != "", "a second class is for life")
 	t.equal(str(player.save_data().get("second_class", "")), "mage", "and is saved")
 	player.leveling.level = level
 	player.second_class = before_second
+	player.second_ranks = before_ranks
+	player.class_id = before_class
+	player._apply_class()
+
+
+func test_a_second_class_grows_with_your_level(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var before_class := player.class_id
+	var before_second := player.second_class
+	var before_ranks := player.second_ranks.duplicate()
+	var level := player.leveling.level
+	player.class_id = "warrior"
+	player.class_level = maxi(player.class_level, 1)
+	player.second_class = "mage"
+	player.second_ranks.clear()
+	player.leveling.level = HeroClasses.SECOND_CLASS_LEVEL
+	player._apply_class()
+	# Abilities: three at first, five in the end, never the crown.
+	var all := HeroClasses.second_abilities("mage")
+	t.equal(all.size(), 5, "a second class lends five abilities in the end")
+	t.check(not "meteor_swarm" in all, "but never its crowning sixth")
+	var later: String = all[3]
+	t.check(not later in player.abilities.known_class() and player.abilities.rank(later) == 0, "the fourth is not lent at first")
+	player.leveling.level = HeroClasses.SECOND_ABILITY_LEVELS[3]
+	t.check(later in player.abilities.known_class() and player.abilities.rank(later) > 0, "it opens at its level")
+	# Its tree: a point when taken up, one more every few levels, at half strength.
+	player.leveling.level = HeroClasses.SECOND_CLASS_LEVEL
+	t.equal(player.second_points_free(), 1, "a point for its tree when it is taken up")
+	t.check(player.second_node_problem("mage_well") != "", "its passives are learned in order")
+	var power := player.stats.get_stat("magic_power")
+	t.check(player.learn_second_node("mage_power"), "the first passive can be learned")
+	t.check(player.stats.get_stat("magic_power") > power, "and makes you stronger")
+	t.check(not player.learn_second_node("mage_power"), "with no points left, no more")
+	player.leveling.level = HeroClasses.SECOND_CLASS_LEVEL + HeroClasses.SECOND_POINT_LEVELS
+	t.equal(player.second_points_free(), 1, "another point comes with the levels")
+	t.check(player.second_node_problem("warrior_might") != "", "your first class's passives are not in it")
+	# Half of what the first class's tree gives for the same rank.
+	var half := HeroClasses.tree_mods("mage", {"mage_power": 2}, HeroClasses.SECOND_SHARE)
+	var full := HeroClasses.tree_mods("mage", {"mage_power": 2})
+	t.check(is_equal_approx(float(half["magic_power"]["percent"]) * 2.0, float(full["magic_power"]["percent"])), "its passives count at half strength")
+	t.check(HeroClasses.second_points(1100) >= 16, "the whole tree by level 1100")
+	# Kept in the save, and only for its own tree.
+	var data := player.save_data()
+	t.equal(int(data["second_ranks"].get("mage_power", 0)), 1, "its ranks are saved")
+	player.leveling.level = level
+	player.second_class = before_second
+	player.second_ranks = before_ranks
 	player.class_id = before_class
 	player._apply_class()
