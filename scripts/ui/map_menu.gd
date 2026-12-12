@@ -405,7 +405,7 @@ func refresh() -> void:
 	elif waypoint != null:
 		_picked = {"tile": _world.world_to_cell(waypoint), "name": "Your waypoint", "kind": ""}
 	var here := _player_tile()
-	_region.text = "%s  ·  area level %d  ·  you are at %d, %d" % [TerrainTiles.display_name(_world.generator.tile_type_at(here)), _world.generator.enemy_level_at(here), here.x, here.y]
+	_region.text = "%s  ·  area levels %s  ·  you are at %d, %d" % [TerrainTiles.display_name(_world.generator.tile_type_at(here)), WorldGenerator.range_text(_world.generator.enemy_range_at(here)), here.x, here.y]
 	_fill_pin_fields()
 	_show_picked()
 	_view.queue_redraw()
@@ -453,7 +453,7 @@ func _show_picked() -> void:
 	var tile: Vector2i = _picked["tile"]
 	_pick_name.text = _picked["name"]
 	var seen := _exploration.is_tile_seen(tile)
-	_pick_text.text = "%s, area level %d  ·  %d, %d" % [TerrainTiles.display_name(_world.generator.tile_type_at(tile)), _world.generator.enemy_level_at(tile), tile.x, tile.y] if seen else "Not explored yet."
+	_pick_text.text = "%s, area levels %s  ·  %d, %d" % [TerrainTiles.display_name(_world.generator.tile_type_at(tile)), WorldGenerator.range_text(_world.generator.enemy_range_at(tile)), tile.x, tile.y] if seen else "Not explored yet."
 	var offset := Vector2(tile - _player_tile())
 	var tiles := roundi(offset.length())
 	_pick_distance.text = "You are here." if tiles < 2 else "%s tiles to the %s" % [InventoryMenu._thousands(tiles), MagicMenu._compass(offset)]
@@ -778,7 +778,7 @@ func _describe(point: Vector2) -> void:
 	if not _exploration.is_seen(map_cell):
 		_hover.text = "Unexplored"
 		return
-	var text := "%s   -   area level %d   -   %d, %d" % [TerrainTiles.display_name(_world.generator.tile_type_at(tile)), _world.generator.enemy_level_at(tile), tile.x, tile.y]
+	var text := "%s   -   area levels %s   -   %d, %d" % [TerrainTiles.display_name(_world.generator.tile_type_at(tile)), WorldGenerator.range_text(_world.generator.enemy_range_at(tile)), tile.x, tile.y]
 	for icon: Array in _icons:
 		if (icon[0] as Vector2).distance_to(point) < 12.0:
 			var named := marker_name(icon[1])

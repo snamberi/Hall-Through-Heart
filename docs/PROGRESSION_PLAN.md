@@ -48,8 +48,14 @@ Everything needed to play the core loop; none of it is locked:
 ## 3. The ladder
 
 Five acts. Each act is a band of the world too: a feature's places stand
-where the land's level matches its unlock level (the land's level rises
-by 1 every 40 tiles from the Sanctuary), so the world leads you outward.
+where the land's level matches its unlock level, so the world leads you
+outward. The land is cut into areas, each 200 tiles deep and each a range
+of enemy levels: 1-5, 6-10, ... in fives to 100, then tens to 300,
+twenties to 700 and 25 at a time after (1176-1200). So the early levels
+still come one per 40 tiles, and level 1200 land is about 16,000 tiles out
+(it was 48,000). Monsters roll a level anywhere in their area's range.
+Foes below you give less experience: x0.85 at five levels below, x0.55 at
+25 below, never under x0.4 (Enemy.level_gap_factor).
 Each milestone pairs two features that fit together.
 
 ### Act I: Wanderer (levels 1-175). Learn the land.

@@ -51,7 +51,7 @@ func _process(_delta: float) -> void:
 		"XY: %.1f / %.1f" % [position.x, position.y],
 		"Tile: %d %d   Chunk: %d %d" % [cell.x, cell.y, chunk.x, chunk.y],
 		"Biome: %s" % TerrainTiles.display_name(generator.tile_type_at(cell)),
-		"Area level: %d" % generator.enemy_level_at(cell),
+		"Area level: %d (area %s)" % [generator.enemy_level_at(cell), WorldGenerator.range_text(generator.enemy_range_at(cell))],
 		"Seed: %d" % generator.world_seed,
 		"",
 		"Chunks loaded: %d" % _world.loaded_chunk_count(),

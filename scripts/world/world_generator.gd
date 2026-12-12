@@ -15,13 +15,75 @@ const SANCTUARY_INNER := 5.0
 const SANCTUARY_OUTER := 14.0
 ## Inside this many tiles of the origin the climate is always temperate.
 const HOME_CLIMATE_RADIUS := 70.0
-## Tiles of travel away from the start per enemy level.
-const LEVEL_DISTANCE_TILES := 40.0
+## Areas: the land is cut into rings, each AREA_TILES of travel deep, and
+## each area spans a range of enemy levels instead of one (the first is
+## levels 1-5). Further out the ranges widen, so the far levels come sooner:
+## [last level of the stretch, levels per area]. Each stretch divides evenly.
+## 1-100 in fives, 101-300 in tens, 301-700 in twenties, then 25 at a time
+## (701-725, ..., 1176-1200, and on past it).
+const AREA_BANDS: Array[Array] = [[100, 5], [300, 10], [700, 20]]
+const LAST_AREA_WIDTH := 25
+## Tiles of travel across one area.
+const AREA_TILES := 200.0
+
+
+## How many whole areas lie before the one holding `level`, plus how far
+## into that area the level is (0 at its first level, nearly 1 at its last).
+static func area_position_of_level(level: int) -> float:
+	var start := 1
+	var areas := 0.0
+	for band: Array in AREA_BANDS:
+		var top: int = band[0]
+		var width: int = band[1]
+		if level <= top:
+			return areas + float(maxi(level, 1) - start) / width
+		@warning_ignore("integer_division")
+		areas += (top - start + 1) / width
+		start = top + 1
+	return areas + float(level - start) / LAST_AREA_WIDTH
+
+
+## The other way round: the level reached `position` areas out (with a
+## fraction for how far into that area).
+static func level_at_area_position(position: float) -> float:
+	var start := 1
+	for band: Array in AREA_BANDS:
+		var top: int = band[0]
+		var width: int = band[1]
+		@warning_ignore("integer_division")
+		var count: int = (top - start + 1) / width
+		if position < count:
+			return start + position * width
+		position -= count
+		start = top + 1
+	return start + position * LAST_AREA_WIDTH
+
+
+## The range of levels of the area a level falls in: 3 -> 1-5, 112 -> 111-120.
+static func area_range_of_level(level: int) -> Vector2i:
+	level = maxi(level, 1)
+	var start := 1
+	var width := LAST_AREA_WIDTH
+	for band: Array in AREA_BANDS:
+		if level <= int(band[0]):
+			width = band[1]
+			break
+		start = int(band[0]) + 1
+	@warning_ignore("integer_division")
+	var low := start + (level - start) / width * width
+	return Vector2i(low, low + width - 1)
 
 
 ## How far out the land reaches a level (before danger and terrain raise it).
 static func distance_for_level(level: int) -> float:
-	return SANCTUARY_OUTER + (level - 1) * LEVEL_DISTANCE_TILES
+	return SANCTUARY_OUTER + area_position_of_level(level) * AREA_TILES
+
+
+## "1-5": an area's range of levels, for the banner, map and readouts.
+static func range_text(levels: Vector2i) -> String:
+	return "%d-%d" % [levels.x, levels.y]
+
+
 ## The Voidscar only opens up this far out.
 const VOIDSCAR_MIN_DISTANCE := 150.0
 ## Climate bands, coldest first: [upper temperature, [[upper moisture, type], ...]].
@@ -83,15 +145,24 @@ func _init(p_seed: int) -> void:
 
 ## Enemy level for an area. Rises with distance from the start, with pockets
 ## of extra danger and harsher biomes mixed in so it is not distance alone.
-## Roughly: level 10 at 360 tiles out, 50 at 2,000, 200 at 8,000.
+## This is the land's own level at this tile, inside its area's range
+## (enemy_range_at). Before danger and terrain: levels 1-5 in the first 200
+## tiles, 100 at 4,000 tiles out, 300 at 8,000, 700 at 12,000, 1200 at 16,000.
 func enemy_level_at(cell: Vector2i) -> int:
 	var distance := maxf(Vector2(cell).length() - SANCTUARY_OUTER, 0.0)
-	var level := 1.0 + distance / LEVEL_DISTANCE_TILES
+	var level := level_at_area_position(distance / AREA_TILES)
 	level *= 1.0 + maxf(_danger.get_noise_2d(cell.x, cell.y), 0.0) * 0.8
 	level *= DANGER.get(tile_type_at(cell), 1.0)
 	if is_island(cell):
 		level += 5.0
-	return maxi(roundi(level), 1)
+	# A hair over, so a level's own distance (distance_for_level) reads as it.
+	return maxi(floori(level + 0.0001), 1)
+
+
+## The range of enemy levels in the area round this tile: 1-5 at the start.
+## Monsters here roll a level anywhere in it (see enemy_spawner).
+func enemy_range_at(cell: Vector2i) -> Vector2i:
+	return area_range_of_level(enemy_level_at(cell))
 
 
 func tile_type_at(cell: Vector2i) -> int:
@@ -183,7 +254,7 @@ func is_stairs(cell: Vector2i) -> bool:
 	return posmod(hash(Vector3i(cell.x, cell.y, world_seed + 5)), 9) == 0 and is_cliff_base(cell + Vector2i.LEFT) and is_cliff_base(cell + Vector2i.RIGHT)
 
 
-## Where the Altar of Magic stands: about MagicDB.ALTAR_DISTANCE tiles out
+## Where the Altar of Magic stands: about MagicDB.altar_distance() tiles out
 ## from the temple, in a direction the world's seed chooses, on the nearest
 ## open dry ground.
 func magic_altar_cell() -> Vector2i:
@@ -191,7 +262,7 @@ func magic_altar_cell() -> Vector2i:
 		return _altar
 	var random := RandomNumberGenerator.new()
 	random.seed = world_seed + 7177
-	var target := Vector2i(Vector2.from_angle(random.randf() * TAU) * MagicDB.ALTAR_DISTANCE)
+	var target := Vector2i(Vector2.from_angle(random.randf() * TAU) * MagicDB.altar_distance())
 	_altar = target
 	for radius in 120:
 		var found := false
@@ -213,10 +284,10 @@ func magic_altar_cell() -> Vector2i:
 
 
 ## Where the Sky Shrine stands, the way into Puzzlementson and the Trial of
-## Panic: far out (about SKY_SHRINE_DISTANCE tiles), in a direction the
+## Panic: far out (where the land is SKY_SHRINE_LEVEL), in a direction the
 ## seed chooses, on open dry ground. Found, not shown, on the map.
 ## Out where the land is about level 925, when flight opens (Unlocks).
-const SKY_SHRINE_DISTANCE := 36974.0
+const SKY_SHRINE_LEVEL := 925
 var _sky_shrine := Vector2i.ZERO
 var _sky_shrine_found := false
 
@@ -226,7 +297,7 @@ func sky_shrine_cell() -> Vector2i:
 		return _sky_shrine
 	var random := RandomNumberGenerator.new()
 	random.seed = world_seed + 9091
-	var target := Vector2i(Vector2.from_angle(random.randf() * TAU) * SKY_SHRINE_DISTANCE)
+	var target := Vector2i(Vector2.from_angle(random.randf() * TAU) * distance_for_level(SKY_SHRINE_LEVEL))
 	_sky_shrine = target
 	for radius in 120:
 		for y in range(-radius, radius + 1):
@@ -247,8 +318,9 @@ var _landmarks: Dictionary = {}
 ## Saint Lull's House (see SaintLull): where it stands and how far its
 ## grounds reach. Its ground is laid here: a dark lawn inside the wall, a
 ## path from the front gate to the door, and withered wheat-land round it.
-## Saint Lull's House stands where the land is about level 625 (Unlocks).
-const LULL_HOUSE := [7313, 24974.0, 15]
+## Saint Lull's House stands where the land is about level 625 (Unlocks):
+## [seed offset, land level, reach].
+const LULL_HOUSE := [7313, 625, 15]
 var _lull_home := Vector2i.MAX
 var _finding_lull := false
 
@@ -256,7 +328,7 @@ var _finding_lull := false
 func lull_house_cell() -> Vector2i:
 	if _lull_home == Vector2i.MAX:
 		_finding_lull = true
-		_lull_home = landmark_cell(LULL_HOUSE[0], LULL_HOUSE[1], LULL_HOUSE[2])
+		_lull_home = landmark_cell(LULL_HOUSE[0], distance_for_level(LULL_HOUSE[1]), LULL_HOUSE[2])
 		_finding_lull = false
 		# Ground worked out during the search is the bare land: forget it.
 		for y in range(-LULL_HOUSE[2], LULL_HOUSE[2] + 1):

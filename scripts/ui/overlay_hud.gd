@@ -131,7 +131,7 @@ func _check_area_ahead(delta: float) -> void:
 		_warned_area_level = 0
 	elif _warned_area_level == 0:
 		_warned_area_level = next
-		Events.announcement.emit("DANGEROUS AREA AHEAD", "Enemy level %d · here %d" % [next, here])
+		Events.announcement.emit("DANGEROUS AREA AHEAD", "Enemy level %s · here %s" % [WorldGenerator.range_text(WorldGenerator.area_range_of_level(next)), WorldGenerator.range_text(WorldGenerator.area_range_of_level(here))])
 
 
 func _find_incoming_attack() -> void:

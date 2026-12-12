@@ -2,13 +2,13 @@ class_name MagicDB
 extends RefCounted
 ## Schools of magic. Each has four spells (abilities with "school", kept in
 ## AbilityDB). A school is taken up at the Altar of Magic, which stands
-## about ALTAR_DISTANCE tiles from where the world begins; with a magic
+## about altar_distance() tiles from where the world begins; with a magic
 ## weapon in the magic slot (slot 1) in hand, the ability keys cast the
 ## school's four spells instead of the usual abilities. Spells unlock by
 ## character level and rank up with it.
 
 ## Out where the land is about level 250, when magic opens (Unlocks).
-const ALTAR_DISTANCE := 9974.0
+const ALTAR_LEVEL := 250
 const SCHOOLS := {
 	"fire": {"role": "Burns over time; fire in rings and from the sky.", "name": "Pyromancy", "short": "Fire", "color": Color("f08a2e"), "icon": 18,
 		"text": "Burning bolts, rings of flame, falling stars and a cloak of fire.",
@@ -58,3 +58,9 @@ static func spells(school: String) -> Array:
 
 static func school_of(spell_id: String) -> String:
 	return AbilityDB.ABILITIES.get(spell_id, {}).get("school", "")
+
+
+## Tiles from the start to the Altar of Magic: out where the land is
+## ALTAR_LEVEL, however far that is.
+static func altar_distance() -> float:
+	return WorldGenerator.distance_for_level(ALTAR_LEVEL)
