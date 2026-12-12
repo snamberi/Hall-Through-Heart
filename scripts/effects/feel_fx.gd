@@ -4,8 +4,10 @@ const PX := preload("res://scripts/effects/pixel_draw.gd")
 ## Small effects that make moments feel like something happened:
 ##  - soul motes stream out of a defeated foe and home in on the player,
 ##    more of them, and richer in colour, the stronger the foe;
-##  - a level up raises a pillar of gold light with rings and sparks
-##    spiralling up round the player;
+##  - a level up strikes a beam of light down from the sky onto the
+##    player: it lands with a flash, throws rays across the ground, holds
+##    a shimmering moment with flecks rising inside it, then narrows band
+##    by band and draws back up into the sky (see `_draw_beam`);
 ##  - a real heal (not regeneration ticking) blooms green motes;
 ##  - a critical hit flashes a white four-point star where it lands;
 ##  - every other blow that lands sparks there: a bright core and cross,
@@ -25,7 +27,26 @@ var _stars: Array[Dictionary] = []
 var _impacts: Array[Dictionary] = []
 const IMPACT_SECONDS := 0.14
 var _blooms: Array[Dictionary] = []
-var _pillars: Array[Dictionary] = []
+## Level-up beams, and the light one casts on the world round it.
+var _beams: Array[Dictionary] = []
+var _beam_light: PointLight2D
+var _beam_tween: Tween
+const BEAM_SECONDS := 1.3
+## How far up the beam reaches: off the top of the screen at any zoom.
+const BEAM_TOP := 420.0
+## Its phases, as fractions of BEAM_SECONDS: the strike down, the flash
+## at the feet, and where it starts to narrow and draw back up.
+const BEAM_STRIKE := 0.08
+const BEAM_FLASH := 0.2
+const BEAM_NARROW := 0.65
+const BEAM_RETRACT := 0.78
+## Its four colours: white and three tones of the palette's gold ramp
+## (base, light, shine). The beam's bands sit side by side, never over
+## each other, so each band stays one clean colour.
+const BEAM_CORE := Color(1.0, 1.0, 1.0)
+const BEAM_SHINE := Color(1.0, 0.941, 0.627)
+const BEAM_LIGHT := Color(0.949, 0.757, 0.306)
+const BEAM_BASE := Color(0.784, 0.565, 0.18)
 var _last_health := -1.0
 ## A foe's last blow: a white burst, a broken ring and shards.
 var _pops: Array[Dictionary] = []
@@ -56,10 +77,37 @@ func _on_kill(info: Dictionary) -> void:
 
 
 func level_up() -> void:
-	_pillars.append({"age": 0.0})
-	for i in 26:
-		_motes.append({"pos": _player.global_position + Vector2.from_angle(TAU * i / 26.0) * 34.0, "vel": Vector2(0, -randf_range(40.0, 120.0)),
-			"color": Color(1.0, 0.85, 0.4), "age": 0.0, "delay": 99.0, "life": randf_range(0.8, 1.4), "spin": i, "trail": PackedVector2Array(), "size": 2.0})
+	# Several levels at once share one beam: it flashes again rather than
+	# stacking a second beam on the first.
+	if _beams.is_empty():
+		_beams.append({"age": 0.0, "seed": randi()})
+	else:
+		_beams[0]["age"] = BEAM_SECONDS * BEAM_STRIKE
+	# A few sparks still spiral up round the beam's foot.
+	for i in 12:
+		_motes.append({"pos": _player.global_position + Vector2.from_angle(TAU * i / 12.0) * 16.0, "vel": Vector2(0, -randf_range(50.0, 130.0)),
+			"color": BEAM_LIGHT, "age": 0.0, "delay": 99.0, "life": randf_range(0.7, 1.2), "spin": i, "trail": PackedVector2Array(), "size": 1.0})
+	_light_beam()
+
+
+## The beam lights the ground round it, brightest as it lands.
+func _light_beam() -> void:
+	if not is_instance_valid(_beam_light):
+		_beam_light = PointLight2D.new()
+		_beam_light.texture = Prop.LIGHT
+		_beam_light.texture_scale = 6.0
+		_beam_light.color = Color(1.0, 0.9, 0.6)
+		add_child(_beam_light)
+	_beam_light.energy = 0.0
+	_beam_light.global_position = _player.global_position + Vector2(0, -12)
+	if _beam_tween and _beam_tween.is_valid():
+		_beam_tween.kill()
+	var tween := _beam_light.create_tween()
+	_beam_tween = tween
+	tween.tween_interval(BEAM_SECONDS * BEAM_STRIKE)
+	tween.tween_property(_beam_light, "energy", 2.2, BEAM_SECONDS * 0.06)
+	tween.tween_property(_beam_light, "energy", 1.1, BEAM_SECONDS * (BEAM_NARROW - BEAM_STRIKE - 0.06))
+	tween.tween_property(_beam_light, "energy", 0.0, BEAM_SECONDS * (1.0 - BEAM_NARROW))
 
 
 func _on_health(current: float, maximum: float) -> void:
@@ -144,9 +192,11 @@ func _process(delta: float) -> void:
 	for bloom in _blooms:
 		bloom["age"] += delta
 	_blooms = _blooms.filter(func(bloom: Dictionary) -> bool: return bloom["age"] < bloom["life"])
-	for pillar in _pillars:
-		pillar["age"] += delta
-	_pillars = _pillars.filter(func(pillar: Dictionary) -> bool: return pillar["age"] < 1.4)
+	for beam in _beams:
+		beam["age"] += delta
+	_beams = _beams.filter(func(beam: Dictionary) -> bool: return beam["age"] < BEAM_SECONDS)
+	if is_instance_valid(_beam_light):
+		_beam_light.global_position = _player.global_position + Vector2(0, -12)
 	queue_redraw()
 
 
@@ -154,15 +204,8 @@ func _draw() -> void:
 	if _player == null:
 		return
 	var feet := _player.global_position
-	for pillar in _pillars:
-		var t: float = pillar["age"] / 1.4
-		var fade: float = 1.0 - t
-		var width := 26.0 * (1.0 - t * 0.5)
-		draw_rect(Rect2(feet + Vector2(-width / 2.0, -160.0), Vector2(width, 160.0)), Color(1.0, 0.85, 0.45, 0.22 * fade))
-		draw_rect(Rect2(feet + Vector2(-width / 5.0, -160.0), Vector2(width / 2.5, 160.0)), Color(1.0, 0.95, 0.75, 0.35 * fade))
-		for k in 3:
-			var r := 20.0 + (t + k * 0.25) * 70.0
-			PX.arc(self, feet, r, 0.0, TAU, 40, Color(1.0, 0.85, 0.4, fade * 0.6), 2.0)
+	for beam in _beams:
+		_draw_beam(beam, feet.floor())
 	for mote in _motes:
 		var color: Color = mote["color"]
 		var trail: PackedVector2Array = mote["trail"]
@@ -265,3 +308,109 @@ func _draw_glint(mark: Dictionary) -> void:
 		for k in int(size):
 			draw_rect(Rect2(c + way * k, Vector2.ONE), Color(1, 1, 1) if k < 2 else tint)
 	draw_rect(Rect2(c - Vector2(1, 1), Vector2(3, 3)), Color(1, 1, 1))
+
+
+## A level-up beam at the player's feet, in whole pixels: a white core, a
+## band of shine either side and an outer band of light, a pool of light
+## on the ground and rays thrown across it. No outline (it is light).
+func _draw_beam(beam: Dictionary, feet: Vector2) -> void:
+	var t: float = beam["age"] / BEAM_SECONDS
+	var seed_value: int = beam["seed"]
+	var age: float = beam["age"]
+	var bottom := feet.y - 2.0
+	var top := bottom - BEAM_TOP
+	# Strike: a thin white bolt drops from the sky, a block of shine at its head.
+	if t < BEAM_STRIKE:
+		var head := lerpf(top, bottom, t / BEAM_STRIKE)
+		draw_rect(Rect2(feet.x - 1, top, 3, head - top), BEAM_CORE)
+		draw_rect(Rect2(feet.x - 2, head - 4, 5, 5), BEAM_SHINE)
+		return
+	# Widths of the three bands (half widths, in whole pixels). The beam
+	# opens wide on landing, settles, narrows from the outside in, then the
+	# core thins to a line that draws back up into the sky.
+	var core := 2
+	var inner := 5
+	var outer := 9
+	if t < BEAM_FLASH:
+		outer = 12
+		inner = 7
+	elif t >= BEAM_RETRACT:
+		outer = 0
+		inner = 0
+		core = 1
+		var up := (t - BEAM_RETRACT) / (1.0 - BEAM_RETRACT)
+		bottom = roundf(lerpf(bottom, top, up * up))
+	elif t >= BEAM_NARROW:
+		var n := (t - BEAM_NARROW) / (BEAM_RETRACT - BEAM_NARROW)
+		outer = 0 if n > 0.5 else 6
+		inner = 3 if n > 0.5 else 4
+	# The pool of light on the ground and the rays, while the beam stands.
+	if t < BEAM_RETRACT:
+		var spread := clampf((t - BEAM_STRIKE) / (BEAM_FLASH - BEAM_STRIKE), 0.0, 1.0)
+		var shrink := clampf((t - BEAM_NARROW) / (BEAM_RETRACT - BEAM_NARROW), 0.0, 1.0)
+		var pool := roundf((10.0 + 8.0 * spread) * (1.0 - 0.6 * shrink))
+		_ground_ellipse(feet, pool, Color(BEAM_BASE, 0.4))
+		_ground_ellipse(feet, roundf(pool * 0.55), Color(BEAM_LIGHT, 0.5))
+		_draw_rays(feet, seed_value, spread * (1.0 - shrink), age)
+	# The beam itself, four rows at a time, its edges shimmering by a pixel.
+	var y := top
+	while y < bottom:
+		var rows := minf(4.0, bottom - y)
+		var row := int((y - top) / 4.0)
+		var wobble := 1 if sin(row * 0.9 + age * 18.0 + seed_value % 7) > 0.6 else 0
+		# The last rows flare out where the light meets the ground.
+		var flare := 2 if bottom - y <= 8.0 and t < BEAM_NARROW else 0
+		var o := outer + wobble + flare if outer > 0 else 0
+		var i := inner + flare if inner > 0 else 0
+		var c := core
+		if c > 0:
+			draw_rect(Rect2(feet.x - c + 1, y, c * 2 - 1, rows), Color(BEAM_CORE, 0.8))
+		if i > c:
+			draw_rect(Rect2(feet.x - i + 1, y, i - c, rows), Color(BEAM_SHINE, 0.6))
+			draw_rect(Rect2(feet.x + c, y, i - c, rows), Color(BEAM_SHINE, 0.6))
+		if o > i:
+			draw_rect(Rect2(feet.x - o + 1, y, o - i, rows), Color(BEAM_LIGHT, 0.3))
+			draw_rect(Rect2(feet.x + i, y, o - i, rows), Color(BEAM_LIGHT, 0.3))
+		y += rows
+	# Flecks of shine rising inside the beam.
+	if t < BEAM_RETRACT:
+		var height := bottom - top
+		for k in 7:
+			var speed := 160.0 + float((seed_value >> k) % 5) * 40.0
+			var rise := fposmod(age * speed + k * 61.0, height * 0.5)
+			var x := feet.x + float((seed_value >> (k + 3)) % 9) - 4.0
+			draw_rect(Rect2(x, bottom - 6.0 - rise, 1, 2), BEAM_SHINE)
+	# The flash where it lands.
+	if t < BEAM_FLASH:
+		var f := (t - BEAM_STRIKE) / (BEAM_FLASH - BEAM_STRIKE)
+		PX.disc(self, feet + Vector2(0, -6), roundf(5.0 + 7.0 * f), Color(BEAM_CORE, 0.9 * (1.0 - f)))
+		PX.arc(self, feet + Vector2(0, -6), roundf(8.0 + 14.0 * f), 0.0, TAU, 0, Color(BEAM_SHINE, 1.0 - f), 1.0)
+
+
+## Rays of light thrown out along the ground from the beam's foot, squashed
+## to lie flat (the ground is seen from above at a slant).
+func _draw_rays(feet: Vector2, seed_value: int, reach: float, age: float) -> void:
+	if reach <= 0.0:
+		return
+	for k in 8:
+		var way := Vector2.from_angle(k * TAU / 8.0 + float(seed_value % 8) * 0.05)
+		var length := (14.0 + float((seed_value >> k) % 4) * 4.0) * reach
+		# Each ray pulses, its tip a pixel or two longer, then shorter.
+		length += 2.0 if sin(age * 14.0 + k) > 0.0 else 0.0
+		var steps := int(length)
+		for s in range(6, steps):
+			var p := (feet + Vector2(way.x, way.y * 0.5) * s).floor()
+			draw_rect(Rect2(p, Vector2.ONE), BEAM_LIGHT if s < steps - 3 else BEAM_BASE)
+
+
+## A flat ellipse of light on the ground, twice as wide as it is tall.
+func _ground_ellipse(centre: Vector2, half_width: float, colour: Color) -> void:
+	if half_width < 1.0:
+		return
+	var half_height := maxf(roundf(half_width * 0.5), 1.0)
+	for dy in range(-int(half_height), int(half_height) + 1):
+		var span := 1.0 - float(dy * dy) / (half_height * half_height)
+		if span < 0.0:
+			continue
+		var half := floori(half_width * sqrt(span))
+		draw_rect(Rect2(centre.x - half, centre.y + dy, half * 2 + 1, 1), colour)
