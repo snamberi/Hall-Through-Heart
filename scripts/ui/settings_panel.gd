@@ -4,13 +4,15 @@ extends VBoxContainer
 ## previewed before it applies), Interface (the HUD's layout), Comfort
 ## (shake, damage numbers, contrast, flashes) and Controls (rebinding in
 ## groups, with a reset per action and a warning where keys are shared).
-## Everything can be reached and changed with the keyboard. Used on the
-## title screen and in the pause menu.
+## Everything can be reached and changed with the keyboard. A search box
+## over the tabs (Ctrl+F) hides the rows that do not match and greys the
+## tabs with nothing found. Used on the title screen and in the pause menu.
 
 signal closed
 
 const TABS: Array[String] = ["Audio", "Display", "Graphics", "Interface", "Comfort", "Controls"]
-const FRAME := Vector2(760.0, 440.0)
+## (Shorter than it was by the search row, so the window stays the same height.)
+const FRAME := Vector2(760.0, 400.0)
 ## Controls, grouped: [heading, actions].
 const GROUPS := [
 	["Movement", ["move_up", "move_down", "move_left", "move_right", "dodge", "sprint", "mount"]],
@@ -22,6 +24,33 @@ const GROUPS := [
 ]
 ## Pairs that share a key on purpose (one works in a menu, one in the world).
 const SHARED_OK := [["attack", "interact"]]
+## Other words a player might search for a setting by.
+const KEYWORDS := {
+	"master_volume": "sound audio loud quiet mute",
+	"music_volume": "sound audio song mute",
+	"sfx_volume": "sound audio effects mute",
+	"fullscreen": "window borderless resolution",
+	"vsync": "tearing frame rate",
+	"ui_scale": "hud zoom scale bigger smaller",
+	"text_scale": "font letters bigger smaller read",
+	"fps_limit": "frame rate framerate performance",
+	"world_detail": "quality performance",
+	"view_distance": "draw distance performance",
+	"particles": "effects performance",
+	"shaders": "quality performance",
+	"lighting": "light shadows quality",
+	"bloom": "glow",
+	"screen_shake": "camera motion",
+	"shake_strength": "camera motion",
+	"high_contrast": "accessibility readability",
+	"reduce_flashes": "accessibility epilepsy photosensitive",
+	"colorblind": "color colour blind accessibility",
+	"touch_controls": "mobile phone tablet",
+	"dev_mode": "cheat console commands debug",
+	"show_minimap": "map",
+	"hud_layout": "hud abilities",
+	"combat_text": "damage numbers floating text",
+}
 
 var _pages: Dictionary[String, Control] = {}
 var _tab_buttons: Dictionary[String, Button] = {}
@@ -38,6 +67,18 @@ var _current := "Audio"
 var _listeners: Array[Callable] = []
 ## Off inside a game window, whose plaque already says Settings.
 var show_heading := true
+## Every row the search can find: {"nodes": the controls to show or hide,
+## "text": the words it is found by, "tab", "action": a control's action
+## (its current key is searchable too) or "", "heading": a Controls group
+## heading that hides with its rows, or null}.
+var _entries: Array[Dictionary] = []
+## The tab whose rows are being built, for _searchable.
+var _building_tab := ""
+var _search: LineEdit
+var _search_count: Label
+## "Nothing matches", over the frame.
+var _no_match: Label
+var _scrolls: Array[ScrollContainer] = []
 
 
 func _ready() -> void:
@@ -47,6 +88,19 @@ func _ready() -> void:
 		var title := UITheme.heading("SETTINGS", 30)
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		add_child(title)
+	var search_row := HBoxContainer.new()
+	search_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	search_row.add_theme_constant_override("separation", 12)
+	add_child(search_row)
+	_search = UITheme.search_box("Search settings  (Ctrl+F)", 340.0, _apply_search)
+	_search.text_submitted.connect(func(_text: String) -> void:
+		# Enter goes to the first thing found.
+		UITheme.focus_first(_pages[_current])
+	)
+	search_row.add_child(_search)
+	_search_count = UITheme.label("", 15, UITheme.DIM)
+	_search_count.custom_minimum_size.x = 150.0
+	search_row.add_child(_search_count)
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("separation", 8)
@@ -63,19 +117,19 @@ func _ready() -> void:
 	var holder := Control.new()
 	frame.add_child(holder)
 
-	_pages["Audio"] = _page(holder, func(page: VBoxContainer) -> void:
+	_pages["Audio"] = _page(holder, "Audio", func(page: VBoxContainer) -> void:
 		_slider(page, "master_volume", "Master volume")
 		_slider(page, "music_volume", "Music")
 		_slider(page, "sfx_volume", "Sound effects")
 		_check(page, "low_stamina_sound", "Play a soft sound when sprint stamina runs low")
 	)
-	_pages["Display"] = _page(holder, func(page: VBoxContainer) -> void:
+	_pages["Display"] = _page(holder, "Display", func(page: VBoxContainer) -> void:
 		_check(page, "fullscreen", "Full screen")
 		_check(page, "vsync", "Vertical sync (smoother, may limit frame rate)")
 		_slider(page, "ui_scale", "Interface size", 0.7, 1.3, true)
 		_text_size(page)
 	)
-	_pages["Graphics"] = _scroll_page(holder, func(page: VBoxContainer) -> void:
+	_pages["Graphics"] = _scroll_page(holder, "Graphics", func(page: VBoxContainer) -> void:
 		_preset_row(page)
 		_choice(page, "world_detail", "World detail", [[0, "Minimal"], [1, "Medium"], [2, "High"], [3, "Maximum"]], 112.0)
 		_choice(page, "particles", "Particles", [[0.25, "25%"], [0.5, "50%"], [1.0, "100%"], [1.5, "150%"]], 112.0)
@@ -90,7 +144,7 @@ func _ready() -> void:
 		_check(page, "screen_shake", "Screen shake")
 		_combat_numbers(page)
 	)
-	_pages["Interface"] = _scroll_page(holder, func(page: VBoxContainer) -> void:
+	_pages["Interface"] = _scroll_page(holder, "Interface", func(page: VBoxContainer) -> void:
 		_choice(page, "hud_layout", "Ability slots", [["compact", "By the hotbar"], ["classic", "Column on the left"]])
 		_choice(page, "tracker_mode", "Quest tracker", [["full", "Full"], ["compact", "Compact"], ["off", "Off"]])
 		_check(page, "show_worn", "Show worn armour on the hotbar")
@@ -111,7 +165,7 @@ func _ready() -> void:
 		_check(page, "loot_quality_sound", "Quiet chime for legendary and mythic drops")
 		_check(page, "auto_junk", "Mark plain common gear as junk when it is picked up")
 	)
-	_pages["Comfort"] = _scroll_page(holder, func(page: VBoxContainer) -> void:
+	_pages["Comfort"] = _scroll_page(holder, "Comfort", func(page: VBoxContainer) -> void:
 		_choice(page, "sprint_mode", "Sprint key", [["toggle", "Press to toggle"], ["hold", "Hold to sprint"]])
 		_choice(page, "touch_controls", "Touch controls", [["auto", "On phones"], ["on", "Always"], ["off", "Never"]])
 		_check(page, "screen_shake", "Screen shake")
@@ -123,6 +177,13 @@ func _ready() -> void:
 		_check(page, "pause_unfocused", "Pause when the game window loses focus")
 	)
 	_pages["Controls"] = _controls_page(holder)
+	_no_match = UITheme.label("No setting matches that search.", 17, UITheme.DIM)
+	_no_match.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_no_match.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_no_match.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_no_match.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_no_match.visible = false
+	holder.add_child(_no_match)
 
 	var bottom := HBoxContainer.new()
 	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -132,6 +193,10 @@ func _ready() -> void:
 	_restore_tab()
 	visibility_changed.connect(func() -> void:
 		if is_visible_in_tree():
+			# Each visit starts with every setting showing.
+			if _search.text != "":
+				_search.text = ""
+				_apply_search()
 			_restore_tab()
 			_tab_buttons[_current].grab_focus.call_deferred()
 	)
@@ -168,6 +233,19 @@ func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
 	if _listening == "":
+		if event is InputEventKey and event.pressed and not event.echo:
+			# Ctrl+F (Cmd+F on a Mac) goes to the search box.
+			if event.keycode == KEY_F and (event.ctrl_pressed or event.meta_pressed):
+				_search.grab_focus()
+				_search.select_all()
+				get_viewport().set_input_as_handled()
+				return
+			# Esc in a search with words in it clears them first.
+			if event.keycode == KEY_ESCAPE and _search.has_focus() and _search.text != "":
+				_search.text = ""
+				_apply_search()
+				get_viewport().set_input_as_handled()
+				return
 		# Q and E (or Page Up / Down) step through the tabs.
 		if event is InputEventKey and event.pressed and not event.echo and not get_viewport().gui_get_focus_owner() is LineEdit:
 			var step := 0
@@ -176,7 +254,13 @@ func _input(event: InputEvent) -> void:
 			elif event.keycode in [KEY_PAGEDOWN] or (event.keycode == KEY_E and event.ctrl_pressed):
 				step = 1
 			if step != 0:
-				show_tab(TABS[posmod(TABS.find(_current) + step, TABS.size())])
+				# Past the tabs a search left with nothing.
+				var index := TABS.find(_current)
+				for _i in TABS.size():
+					index = posmod(index + step, TABS.size())
+					if not _tab_buttons[TABS[index]].disabled:
+						break
+				show_tab(TABS[index])
 				_tab_buttons[_current].grab_focus()
 				get_viewport().set_input_as_handled()
 		return
@@ -197,8 +281,10 @@ func _input(event: InputEvent) -> void:
 
 
 ## A page that scrolls, for one with more rows than the frame holds.
-func _scroll_page(holder: Control, fill: Callable) -> Control:
+func _scroll_page(holder: Control, tab: String, fill: Callable) -> Control:
+	_building_tab = tab
 	var scroll := ScrollContainer.new()
+	_scrolls.append(scroll)
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	holder.add_child(scroll)
@@ -232,9 +318,11 @@ func _preset_row(page: Control) -> void:
 		custom.text = "Custom" if GameSettings.graphics_preset == "custom" else ""
 	show_hint.call()
 	_listeners.append(show_hint)
+	_searchable([row], "Preset graphics quality low normal high ultra custom")
 
 
-func _page(holder: Control, fill: Callable) -> VBoxContainer:
+func _page(holder: Control, tab: String, fill: Callable) -> VBoxContainer:
+	_building_tab = tab
 	var page := VBoxContainer.new()
 	page.add_theme_constant_override("separation", 14)
 	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -274,6 +362,7 @@ func _slider(page: Control, setting: String, title: String, low: float = 0.0, hi
 	row.add_child(slider)
 	row.add_child(percent)
 	page.add_child(row)
+	_searchable([row], title, setting)
 	return slider
 
 
@@ -313,6 +402,7 @@ func _text_size(page: Control) -> void:
 		apply.disabled = is_equal_approx(value, GameSettings.text_scale)
 	)
 	_listeners.append(func() -> void: apply.disabled = is_equal_approx(slider.value, GameSettings.text_scale))
+	_searchable([row, sample, apply], "Text size", "text_scale")
 
 
 func _check(page: Control, setting: String, title: String) -> CheckBox:
@@ -326,6 +416,7 @@ func _check(page: Control, setting: String, title: String) -> CheckBox:
 	# toggle can be on two tabs).
 	_listeners.append(func() -> void: box.set_pressed_no_signal(GameSettings.get(setting)))
 	page.add_child(box)
+	_searchable([box], title, setting)
 	return box
 
 
@@ -346,7 +437,10 @@ func _choice(page: Control, setting: String, title: String, options: Array, widt
 	label.custom_minimum_size.x = 220.0
 	row.add_child(label)
 	var buttons: Array[Button] = []
+	var words := title
 	for option: Array in options:
+		for part: String in option.slice(1):
+			words += " " + part
 		var button := UITheme.button(option[1], func() -> void:
 			GameSettings.set_value(setting, option[0])
 			for other in buttons:
@@ -363,9 +457,11 @@ func _choice(page: Control, setting: String, title: String, options: Array, widt
 		for index in buttons.size():
 			buttons[index].set_pressed_no_signal(GameSettings.get(setting) == options[index][0])
 	)
+	_searchable([row], words, setting)
 
 
 func _controls_page(holder: Control) -> Control:
+	_building_tab = "Controls"
 	var page := VBoxContainer.new()
 	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	page.add_theme_constant_override("separation", 8)
@@ -389,7 +485,8 @@ func _controls_page(holder: Control) -> Control:
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
 	for group: Array in GROUPS:
-		list.add_child(UITheme.heading(group[0], 17))
+		var heading := UITheme.heading(group[0], 17)
+		list.add_child(heading)
 		for action: String in group[1]:
 			if not InputMap.has_action(action):
 				continue
@@ -419,6 +516,7 @@ func _controls_page(holder: Control) -> Control:
 			conflict.clip_text = true
 			row.add_child(conflict)
 			_conflict_labels[action] = conflict
+			_searchable([row], "%s %s key binding keybind control" % [GameSettings.action_name(action), group[0]], action, action, heading)
 	var reset_all := UITheme.danger_button("Reset all to defaults", GameSettings.reset_bindings, 200.0)
 	reset_all.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(reset_all)
@@ -442,3 +540,56 @@ func _refresh_bindings() -> void:
 			shared.append(GameSettings.action_name(other))
 		_conflict_labels[action].text = "" if shared.is_empty() else "Also: " + ", ".join(shared)
 		_conflict_labels[action].tooltip_text = _conflict_labels[action].text
+
+
+## Lets the search find `nodes` by `title`, the setting's name and its
+## other words (and, for a control, by the key it is on now).
+func _searchable(nodes: Array, title: String, setting: String = "", action: String = "", heading: Control = null) -> void:
+	var words := "%s %s %s %s" % [_building_tab, title, setting.replace("_", " "), KEYWORDS.get(setting, "")]
+	_entries.append({"nodes": nodes, "text": words.to_lower(), "tab": _building_tab, "action": action, "heading": heading})
+
+
+## True when every word of `query` is somewhere in `text` (both lower case).
+static func matches(text: String, query: String) -> bool:
+	for word in query.split(" ", false):
+		if not text.contains(word):
+			return false
+	return true
+
+
+## Shows only the rows the search words find; with no words, every row.
+func _apply_search() -> void:
+	var query := _search.text.strip_edges().to_lower()
+	var found: Dictionary[String, int] = {}
+	var headings: Dictionary = {}
+	for entry: Dictionary in _entries:
+		var text: String = entry["text"]
+		if entry["action"] != "":
+			text += " " + GameSettings.describe(entry["action"]).to_lower()
+		var shown := query == "" or matches(text, query)
+		for node: Control in entry["nodes"]:
+			node.visible = shown
+		if shown:
+			found[entry["tab"]] = found.get(entry["tab"], 0) + 1
+		if entry["heading"] != null:
+			headings[entry["heading"]] = headings.get(entry["heading"], false) or shown
+	for heading: Control in headings:
+		heading.visible = headings[heading]
+	var total := 0
+	for tab in TABS:
+		total += found.get(tab, 0)
+		_tab_buttons[tab].disabled = query != "" and not found.has(tab)
+		_tab_buttons[tab].tooltip_text = "" if query == "" else "%d found here" % found.get(tab, 0)
+	_no_match.visible = query != "" and total == 0
+	if query == "":
+		_search_count.text = ""
+	else:
+		_search_count.text = "Nothing found" if total == 0 else ("1 setting" if total == 1 else "%d settings" % total)
+	# Off a tab with nothing found to the first that has some.
+	if query != "" and not found.has(_current):
+		for tab in TABS:
+			if found.has(tab):
+				show_tab(tab, false)
+				break
+	for scroll in _scrolls:
+		scroll.scroll_vertical = 0

@@ -100,3 +100,42 @@ func test_shop_unit_price_and_duplicate_warning(t: TestContext) -> void:
 	menus.close()
 	npc.queue_free()
 	t.close_game()
+
+
+func test_settings_search_finds_and_hides_rows(t: TestContext) -> void:
+	var panel := SettingsPanel.new()
+	t.tree.root.add_child(panel)
+	await t.frames(2)
+	t.check(SettingsPanel.matches("graphics bloom glow", "glow bloom"), "every word of a search must match, in any order")
+	t.check(not SettingsPanel.matches("audio music", "music fog"), "a word that is nowhere fails the match")
+	panel._search.text = "minimap"
+	panel._apply_search()
+	var shown := 0
+	for entry: Dictionary in panel._entries:
+		if (entry["nodes"][0] as Control).visible:
+			shown += 1
+			t.equal(entry["tab"], "Interface", "the minimap row is on Interface")
+	t.equal(shown, 1, "only the minimap row shows")
+	t.equal(panel._current, "Interface", "the panel moves to the tab that has the result")
+	t.check(panel._tab_buttons["Audio"].disabled, "tabs with nothing found are greyed")
+	t.check(not panel._tab_buttons["Interface"].disabled, "the tab with the result is not")
+	panel._search.text = "dodge"
+	panel._apply_search()
+	t.equal(panel._current, "Controls", "a key binding is found by its action's name")
+	panel._search.text = "volume"
+	panel._apply_search()
+	t.equal(panel._current, "Audio", "a word in a setting's name finds it")
+	panel._search.text = "zzzz nothing"
+	panel._apply_search()
+	t.check(panel._no_match.visible, "a search with no result says so")
+	panel._search.text = ""
+	panel._apply_search()
+	for entry: Dictionary in panel._entries:
+		for node: Control in entry["nodes"]:
+			if not node.visible:
+				t.check(false, "clearing the search shows every row again")
+				break
+	for tab in SettingsPanel.TABS:
+		t.check(not panel._tab_buttons[tab].disabled, "and no tab stays greyed")
+	panel.queue_free()
+	await t.frames(1)
