@@ -455,13 +455,13 @@ func test_food_and_supply_slots(t: TestContext) -> void:
 	player.inventory.add(potion)
 	player.inventory.add(pie)
 	player.inventory.add(wall)
-	t.equal(player.hotbar.assign(7, potion), "", "a potion goes in a supply slot")
-	t.check(player.hotbar.assign(7, pie) != "", "food does not go in a supply slot")
+	t.equal(player.hotbar.assign(7, potion), "", "a potion goes in a potion slot")
+	t.check(player.hotbar.assign(7, pie) != "", "food does not go in a potion slot")
 	t.check(player.hotbar.assign(Hotbar.FOOD_SLOT, potion) != "", "a potion does not go in the food slot")
 	t.equal(player.hotbar.assign(Hotbar.FOOD_SLOT, pie), "", "food goes in the food slot")
 	t.check(player.hotbar.assign(Hotbar.FOOD_SLOT, wall) != "", "a wall is not food")
-	t.equal(player.hotbar.assign(8, wall), "", "but anything set down goes in a supply slot")
-	t.check(Hotbar.is_supply("torch"), "torches are supplies")
+	t.check(player.hotbar.assign(8, wall) != "", "nor does it go in a potion slot")
+	t.check(not Hotbar.is_supply("torch"), "torches are not potions")
 	t.check(Hotbar.is_food("wild_berries"), "berries are food")
 
 
