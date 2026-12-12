@@ -51,3 +51,41 @@ func test_sky_changes_smoothly(t: TestContext) -> void:
 	t.check(biggest < 0.03, "no sudden jumps in the sky's colour (largest step %.3f)" % biggest)
 	t.check(DayNight.sky_at(0.0).is_equal_approx(DayNight.sky_at(0.9999)), "midnight meets midnight")
 	t.check(DayNight.sky_at(0.5).r > 0.95 and DayNight.sky_at(0.0).r < 0.3, "bright noon, dark midnight")
+
+
+func test_blood_moon_holds_through_a_house(t: TestContext) -> void:
+	var main := await t.game()
+	var sky: DayNight = main.get_node("DayNight")
+	var day := 3
+	while not DayNight.blood_moon_on(day, 0.9) and day < 200:
+		day += 1
+	var told: Array[String] = []
+	var record := func(title: String, _detail: String) -> void: told.append(title)
+	var counted := [0]
+	var count := func(stat: String, amount: int) -> void:
+		if stat == "blood_moons":
+			counted[0] += amount
+	Events.announcement.connect(record)
+	Events.codex_event.connect(count)
+	sky.indoors = false
+	sky.day = day
+	sky.time = 0.9
+	sky._process(0.01)
+	t.check(DayNight.blood_moon, "the blood moon is up")
+	sky.indoors = true
+	sky._process(0.01)
+	t.check(not DayNight.blood_moon, "its effects rest while the player is inside")
+	sky.indoors = false
+	sky._process(0.01)
+	t.check(DayNight.blood_moon, "and it is still up on the way out")
+	t.equal(told.count("A BLOOD MOON RISES"), 1, "it rises once")
+	t.equal(told.count("THE BLOOD MOON SETS"), 0, "going indoors does not set it")
+	sky.day = day + 1
+	sky.time = 0.3
+	sky._process(0.01)
+	t.check(not DayNight.blood_moon, "it sets at dawn")
+	t.equal(told.count("THE BLOOD MOON SETS"), 1, "and says so once")
+	t.equal(counted[0], 1, "one blood moon lived through")
+	Events.announcement.disconnect(record)
+	Events.codex_event.disconnect(count)
+	t.close_game()

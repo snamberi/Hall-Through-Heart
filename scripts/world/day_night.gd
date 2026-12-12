@@ -29,7 +29,8 @@ const SKY: Array[Array] = [
 ]
 const PHASES: Array[Array] = [[NIGHT_END, "Night"], [0.32, "Dawn"], [0.45, "Morning"], [0.58, "Midday"], [0.7, "Afternoon"], [NIGHT_START, "Dusk"], [1.0, "Night"]]
 
-## True through a blood moon night: more monsters, more Elites, more loot.
+## True through a blood moon night while the player is out under it: more
+## monsters, more Elites, more loot.
 static var blood_moon := false
 ## One night in this many (after the third day) may be a blood moon.
 const BLOOD_MOON_ODDS := 5
@@ -75,6 +76,12 @@ var _lightning := 0.0
 ## How much of the blood moon's red is in the sky, 0 to 1. Eases in and
 ## out, so the sky turns red slowly rather than all at once.
 var _blood := 0.0
+## Whether tonight's blood moon is up outside, whether or not the player is
+## indoors: going into a house and out again does not end it or raise it
+## anew.
+var _blood_night := false
+## Whether the player has been told tonight's blood moon has risen.
+var _blood_told := false
 
 
 func setup(player: Player) -> void:
@@ -114,16 +121,28 @@ func _process(delta: float) -> void:
 			Events.announcement.emit("NIGHT FALLS", "Monsters grow bolder. Light a torch, or sleep in a bed till dawn")
 		else:
 			Events.announcement.emit("DAWN", "Day %d" % day)
-	if night and not was_night and not indoors:
-		blood_moon = blood_moon_tonight()
-		if blood_moon:
-			Events.announcement.emit("A BLOOD MOON RISES", "Monsters swarm in greater numbers, and drop richer spoils")
-			Audio.play("level_up", -4.0, 0.0)
-	elif not night and was_night and blood_moon:
-		blood_moon = false
-		Events.announcement.emit("THE BLOOD MOON SETS", "")
-		Events.codex_event.emit("blood_moons", 1)
+	_track_blood_moon()
 	_apply()
+
+
+## The blood moon rises at nightfall and sets at dawn, outside, whatever
+## the player is doing. Its effects hold while the player is out under it;
+## they are told once when it rises, and once when it sets.
+func _track_blood_moon() -> void:
+	var out := is_night_outside()
+	if out and not _blood_night and blood_moon_tonight():
+		_blood_night = true
+	elif not out and _blood_night:
+		_blood_night = false
+		if _blood_told:
+			_blood_told = false
+			Events.announcement.emit("THE BLOOD MOON SETS", "")
+			Events.codex_event.emit("blood_moons", 1)
+	blood_moon = _blood_night and not indoors
+	if blood_moon and not _blood_told:
+		_blood_told = true
+		Events.announcement.emit("A BLOOD MOON RISES", "Monsters swarm in greater numbers, and drop richer spoils")
+		Audio.play("level_up", -4.0, 0.0)
 
 
 ## Whether tonight is a blood moon: decided by the day number, so it is the
