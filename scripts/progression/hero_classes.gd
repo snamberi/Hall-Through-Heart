@@ -233,9 +233,11 @@ static func second_mods(id: String) -> Dictionary:
 	return out
 
 
-## Class experience needed to go from a class level to the next.
+## Class experience needed to go from a class level to the next: 70, 124,
+## 375 at 5, 988 at 10, 2,723 at 20, 3,567 at 24 (about 36,600 in all to
+## the top, some three times what it once took; the steepest at the end).
 static func xp_to_next(level: int) -> int:
-	return int(30.0 + 18.0 * pow(float(level), 1.25))
+	return int(40.0 + 30.0 * pow(float(level), 1.5))
 
 
 ## The class level an ability of a class opens at, or 0 if not in its tree.

@@ -158,3 +158,15 @@ func test_lower_level_foes_give_less_experience(t: TestContext) -> void:
 	t.check(is_equal_approx(Enemy.level_gap_factor(65, 100), 0.4), "the floor is reached 35 below")
 	t.check(Enemy.level_gap_factor(99, 100) < 1.0 and Enemy.level_gap_factor(99, 100) > Enemy.level_gap_factor(98, 100), "each level below is worth a little less")
 	t.check(is_equal_approx(Enemy.level_gap_factor(25, 20), 1.25), "foes above you still give a little more")
+
+
+func test_class_levels_take_real_effort(t: TestContext) -> void:
+	t.equal(HeroClasses.xp_to_next(1), 70, "class level 1 to 2 takes 70 class experience")
+	t.equal(HeroClasses.xp_to_next(10), 988, "10 to 11 takes 988")
+	t.equal(HeroClasses.xp_to_next(24), 3567, "the last class level takes 3,567")
+	var total := 0
+	for level in range(1, HeroClasses.MAX_CLASS_LEVEL):
+		if level > 1:
+			t.check(HeroClasses.xp_to_next(level) > HeroClasses.xp_to_next(level - 1), "class level %d asks more than the one before" % level)
+		total += HeroClasses.xp_to_next(level)
+	t.check(total > 35000 and total < 38000, "about 36,600 class experience to the top (%d)" % total)
