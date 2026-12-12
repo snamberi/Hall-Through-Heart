@@ -143,7 +143,7 @@ func test_a_second_class_at_its_level(t: TestContext) -> void:
 	var player: Player = main.get_node("Player")
 	var before_class := player.class_id
 	var before_second := player.second_class
-	var before_ranks := player.second_ranks.duplicate()
+	var before_ranks: Dictionary = player.second_ranks.duplicate()
 	player.class_id = "warrior"
 	player.class_level = maxi(player.class_level, 1)
 	player.second_class = ""
@@ -172,7 +172,7 @@ func test_a_second_class_grows_with_your_level(t: TestContext) -> void:
 	var player: Player = main.get_node("Player")
 	var before_class := player.class_id
 	var before_second := player.second_class
-	var before_ranks := player.second_ranks.duplicate()
+	var before_ranks: Dictionary = player.second_ranks.duplicate()
 	var level := player.leveling.level
 	player.class_id = "warrior"
 	player.class_level = maxi(player.class_level, 1)
