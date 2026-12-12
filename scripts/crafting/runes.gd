@@ -93,7 +93,7 @@ static func describe(word: String, at_level: int) -> String:
 
 ## What binding these runes to a piece costs: {"gold", "shards"}.
 static func cost(item: Item, runes: Array) -> Dictionary:
-	return {"gold": GOLD_PER_LEVEL * maxi(item.level, 1), "shards": runes.size()}
+	return {"gold": Crafting.scaled_gold(GOLD_PER_LEVEL * maxi(item.level, 1), item.level), "shards": Crafting.scaled_count(runes.size(), item.level)}
 
 
 ## Why these runes cannot be bound to the piece now, or "".

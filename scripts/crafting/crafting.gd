@@ -121,6 +121,24 @@ static func material_quality(recipe: Dictionary) -> float:
 	return total / maxf(count, 1.0)
 
 
+# --- how much gear work takes at each level
+
+## How many times the usual materials and gold work on gear of this level
+## takes (Leveling.BANDS: three times as much in the 301-600 grind).
+static func materials_scale(item_level: int) -> float:
+	return Leveling.pace(item_level, Leveling.Pace.MATERIALS)
+
+
+## A material count for gear of this level, never less than one.
+static func scaled_count(amount: int, item_level: int) -> int:
+	return maxi(ceili(amount * materials_scale(item_level) - 0.001), 1)
+
+
+## A gold price for gear of this level.
+static func scaled_gold(amount: int, item_level: int) -> int:
+	return roundi(amount * materials_scale(item_level))
+
+
 # --- upgrading (blacksmithing)
 
 ## {"ingot": id, "ingots": n, "gold": n, "level": smithing level needed}.
@@ -128,8 +146,8 @@ static func upgrade_cost(item: Item) -> Dictionary:
 	var tier := ItemDB.tier_start(item.tier_level())
 	return {
 		"ingot": ItemDB.tier_ingot(item.level),
-		"ingots": item.upgrade + 1,
-		"gold": 20 * item.level * (item.upgrade + 1),
+		"ingots": scaled_count(item.upgrade + 1, item.level),
+		"gold": scaled_gold(20 * item.level * (item.upgrade + 1), item.level),
 		"level": mini(tier, Professions.MAX_LEVEL),
 	}
 
@@ -157,9 +175,16 @@ static func upgrade(player: Player, item: Item) -> String:
 
 # --- levelling gear with gold
 
-## Gold to raise an item one level: about two fifths of what it is worth.
+## Gold to raise an item one level: about two fifths of what it is worth
+## (more in the bands that ask for more materials).
 static func level_up_cost(item: Item) -> int:
-	return maxi(10, roundi(item.value() * 0.4))
+	return maxi(10, scaled_gold(roundi(item.value() * 0.4), item.level + 1))
+
+
+## Ingots raising an item one level also takes: one of its metal for every
+## level inside the 301-600 grind, none elsewhere.
+static func level_up_ingots(item: Item) -> int:
+	return 1 if Leveling.band_of(item.level + 1) == Leveling.GRIND_BAND else 0
 
 
 ## Why the item can't be raised a level, or "".
@@ -172,6 +197,9 @@ static func level_up_problem(player: Player, item: Item) -> String:
 		return "It can't be raised above your own level (%d)." % player.leveling.level
 	if player.inventory.gold < level_up_cost(item):
 		return "Costs %d gold." % level_up_cost(item)
+	var ingots := level_up_ingots(item)
+	if ingots > 0 and player.inventory.count_of(ItemDB.tier_ingot(item.level)) < ingots:
+		return "Needs %d %s." % [ingots, ItemDB.ITEMS[ItemDB.tier_ingot(item.level)]["name"]]
 	return ""
 
 
@@ -182,6 +210,8 @@ static func level_up(player: Player, item: Item) -> String:
 	if problem != "":
 		return problem
 	var cost := level_up_cost(item)
+	var ingots := level_up_ingots(item)
+	var ingot := ItemDB.tier_ingot(item.level)
 	item.level += 1
 	# Don't leave the player wearing something they can no longer use.
 	if player.equipment.slot_of(item) != "":
@@ -190,6 +220,8 @@ static func level_up(player: Player, item: Item) -> String:
 			item.level -= 1
 			return "A level higher it would need more: " + refused.to_lower()
 	player.inventory.add_gold(-cost)
+	if ingots > 0:
+		player.inventory.take(ingot, ingots)
 	for mod: Dictionary in item.mods:
 		var affix := _affix_for(mod)
 		if affix.is_empty():
@@ -215,7 +247,7 @@ static func _affix_for(mod: Dictionary) -> Dictionary:
 
 ## {"dust": n, "essence": n, "level": enchanting level needed}.
 static func enchant_cost(item: Item) -> Dictionary:
-	return {"dust": 2 + item.rarity, "essence": 1, "level": mini(ItemDB.tier_start(item.level), Professions.MAX_LEVEL)}
+	return {"dust": scaled_count(2 + item.rarity, item.level), "essence": scaled_count(1, item.level), "level": mini(ItemDB.tier_start(item.level), Professions.MAX_LEVEL)}
 
 
 ## Puts a random enchantment on an item, replacing any it already has.

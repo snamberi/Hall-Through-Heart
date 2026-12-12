@@ -691,7 +691,9 @@ func _refresh_details() -> void:
 		if item.is_equipment():
 			var problem := Crafting.level_up_problem(player, item)
 			_secondary.text = "Level up to %d  ·  %d gold" % [item.level + 1, Crafting.level_up_cost(item)]
-			_secondary.disabled = problem != "" and not problem.begins_with("Costs")
+			if Crafting.level_up_ingots(item) > 0:
+				_secondary.text += ", %d %s" % [Crafting.level_up_ingots(item), ItemDB.ITEMS[ItemDB.tier_ingot(item.level)]["name"]]
+			_secondary.disabled = problem != "" and not problem.begins_with("Costs") and not problem.begins_with("Needs")
 			_secondary.tooltip_text = problem
 		else:
 			var spot := _hotbar_spot(item)

@@ -160,6 +160,25 @@ Step one is to measure the real time per level now (kills per level at
 each band, bosses, quests), then retune the curve (and kill XP) to meet
 the table, then measure again.
 
+### Feel by band (built, Leveling.BANDS)
+
+On top of the curve, each band has its own feel. The shares multiply the
+experience a level needs, the health and damage of foes of that level, and
+the materials and gold gear work of that level takes (upgrades, raising a
+level, enchanting, infusions, runes). The first 8 levels of a band ease in
+from the one before. Bosses, ancients and quests pay a share of a level, so
+they follow the band too; ordinary kills do not, which is what makes a band
+slow or fast.
+
+| Levels | Feel | Experience a level | Foe health / damage | Gear materials |
+|---|---|---:|---:|---:|
+| 1-40 | Hard | x1.35 | x1.25 / x1.15 | x1 |
+| 41-100 | Easy and fast | x0.55 | x0.85 / x0.85 | x1 |
+| 101-300 | Getting easier | x0.6 down to x0.45 | x0.85 down to x0.75 | x1 down to x0.8 |
+| 301-600 | The grind | x1.7 up to x2.2 | x1.3-1.45 / x1.25-1.35 | x3, and an ingot per gear level |
+| 601-900 | Normal | x1 | x1 | x1 |
+| 901-1200 | Hard | x1.15 up to x1.3 | x1.1-1.2 | x1.5 |
+
 ## 7. Saves
 
 The game is not released, so there is nothing to carry over: every

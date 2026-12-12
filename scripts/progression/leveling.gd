@@ -30,14 +30,62 @@ func _ready() -> void:
 	SaveGame.register("leveling", self)
 
 
-## Experience needed to go from `from_level` to the next: 29, 87, 167, 267, 388...
-## Levelling is a quarter slower than it was (PACE), for the 90-100 hour
-## road to 1200 (docs/PROGRESSION_PLAN.md).
+## Experience needed to go from `from_level` to the next: 49, 147, 281...
+## on the base curve times PACE, then times the band's share (BANDS).
 const PACE := 1.25
+
+## How each stretch of the climb should feel (docs/PROGRESSION_PLAN.md,
+## section 6). A band: [first level, then [start, end] for each Pace column].
+## A value moves in a straight line across its band, and the first
+## BAND_BLEND levels of a band ease in from the band before, so no single
+## level is a wall. Foe health and damage are read at the foe's own level,
+## materials at the gear's level.
+enum Pace { XP = 1, FOE_HEALTH, FOE_DAMAGE, MATERIALS }
+const BANDS: Array[Array] = [
+	# 1-40: hard. Tougher foes and more experience a level.
+	[1, [1.35, 1.35], [1.25, 1.25], [1.15, 1.15], [1.0, 1.0]],
+	# 41-100: easy, fast and fun.
+	[41, [0.55, 0.55], [0.85, 0.85], [0.85, 0.85], [1.0, 1.0]],
+	# 101-300: easing off as you go.
+	[101, [0.6, 0.45], [0.85, 0.75], [0.85, 0.75], [1.0, 0.8]],
+	# 301-600: the grind. Slow levels, hard foes, three times the materials,
+	# and raising gear a level also takes an ingot (Crafting.level_up_ingots).
+	[301, [1.7, 2.2], [1.3, 1.45], [1.25, 1.35], [3.0, 3.0]],
+	# 601-900: normal.
+	[601, [1.0, 1.0], [1.0, 1.0], [1.0, 1.0], [1.0, 1.0]],
+	# 901-1200: hard again.
+	[901, [1.15, 1.3], [1.1, 1.2], [1.1, 1.2], [1.5, 1.5]],
+]
+const BAND_BLEND := 8
+## The 301-600 band, where raising gear also takes metal.
+const GRIND_BAND := 3
+
+
+## The band's share at `level` for one Pace column.
+static func pace(level: int, column: int) -> float:
+	var index := BANDS.size() - 1
+	while index > 0 and level < int(BANDS[index][0]):
+		index -= 1
+	var first := int(BANDS[index][0])
+	var last: int = int(BANDS[index + 1][0]) - 1 if index + 1 < BANDS.size() else MAX_LEVEL
+	var span: Array = BANDS[index][column]
+	var value := lerpf(float(span[0]), float(span[1]), clampf(float(level - first) / maxf(float(last - first), 1.0), 0.0, 1.0))
+	if index > 0 and level - first < BAND_BLEND:
+		var before := float(BANDS[index - 1][column][1])
+		value = lerpf(before, value, float(level - first + 1) / float(BAND_BLEND + 1))
+	return value
+
+
+## The band at `level`, counted from 0 (0 is 1-40, 3 is the 301-600 grind).
+static func band_of(level: int) -> int:
+	var index := BANDS.size() - 1
+	while index > 0 and level < int(BANDS[index][0]):
+		index -= 1
+	return index
 
 
 static func xp_required(from_level: int) -> int:
-	return roundi((9 * from_level * from_level + 24 * from_level - 8) * 1.15 * PACE)
+	return maxi(roundi((9 * from_level * from_level + 24 * from_level - 8) * 1.15 * PACE * pace(from_level, Pace.XP)), 1)
 
 
 func xp_to_next() -> int:
