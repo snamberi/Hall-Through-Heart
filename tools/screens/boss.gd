@@ -88,10 +88,13 @@ func _run() -> void:
 			e.queue_free()
 	boss.health.take_damage(boss.health.max_health * 3.0)
 	await get_tree().create_timer(3.5).timeout
-	boss.global_position = arena.room.cell_position(Vector2i(0, -1))
-	player.global_position = arena.room.cell_position(Vector2i(0, 3))
-	boss.revive_shield = 0.0
-	boss.health.take_damage(boss.health.max_health * 3.0)
+	# A boss that rises again is struck down a second time; one without a
+	# second life is already gone.
+	if is_instance_valid(boss) and not boss.health.is_dead():
+		boss.global_position = arena.room.cell_position(Vector2i(0, -1))
+		player.global_position = arena.room.cell_position(Vector2i(0, 3))
+		boss.revive_shield = 0.0
+		boss.health.take_damage(boss.health.max_health * 3.0)
 	await get_tree().create_timer(0.7).timeout
 	await _shot("boss_death")
 	await get_tree().create_timer(3.0).timeout

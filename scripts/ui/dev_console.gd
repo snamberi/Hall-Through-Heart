@@ -624,8 +624,8 @@ func _unlock(args: PackedStringArray) -> bool:
 
 func _pos() -> bool:
 	var here := _here()
-	print_line("Tile %d, %d. Land level %d. %d tiles from the start. %s" % [here.x, here.y,
-		_world.generator.enemy_level_at(here), roundi(Vector2(here).length()), "Inside a place." if _player.indoors else ""])
+	print_line("Tile %d, %d. Land level %d (area %s). %d tiles from the start. %s" % [here.x, here.y,
+		_world.generator.enemy_level_at(here), WorldGenerator.range_text(_world.generator.enemy_range_at(here)), roundi(Vector2(here).length()), "Inside a place." if _player.indoors else ""])
 	return true
 
 

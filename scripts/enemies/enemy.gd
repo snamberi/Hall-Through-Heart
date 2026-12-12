@@ -409,7 +409,9 @@ func minion_cap() -> int:
 
 
 func living_adds() -> int:
-	_adds = _adds.filter(func(add: Enemy) -> bool: return is_instance_valid(add) and add.state != State.DEAD)
+	# filter() hands back an untyped Array, and a freed add cannot be passed
+	# as an Enemy: check it untyped and assign back.
+	_adds.assign(_adds.filter(func(add: Variant) -> bool: return is_instance_valid(add) and (add as Enemy).state != State.DEAD))
 	return _adds.size()
 
 
@@ -457,13 +459,21 @@ func _credit_damage(amount: float, peer: int) -> void:
 		SharedWorld.current.credit_enemy(self, peer, "damage", minf(amount, health.current) / maxf(health.max_health, 1.0))
 
 
-## Experience scaled by how far the foe's level is from yours: worth
-## less and less once it is more than three levels below you (down to a
-## tenth), a little more when it is above you (at most half again).
+## The least a foe far below the player is worth, as a share of its experience.
+const XP_GAP_FLOOR := 0.4
+
+
+## Experience scaled by how far the foe's level is from yours. Below you it
+## is worth 3% less for each of the first five levels (x0.85 at five below),
+## then 1.5% less for each level after (x0.55 at 25 below), and never less
+## than XP_GAP_FLOOR (reached at 35 below). Above you it is worth a little
+## more (5% a level, at most half again).
 static func level_gap_factor(foe_level: int, player_level: int) -> float:
 	var gap := foe_level - player_level
-	if gap < -3:
-		return maxf(0.1, 1.0 - 0.12 * (-gap - 3))
+	if gap < 0:
+		var below := -gap
+		var factor := 1.0 - 0.03 * below if below <= 5 else 0.85 - 0.015 * (below - 5)
+		return maxf(XP_GAP_FLOOR, factor)
 	return 1.0 + 0.05 * mini(gap, 10)
 
 

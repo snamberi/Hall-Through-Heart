@@ -123,7 +123,7 @@ func _try_spawn() -> void:
 	# Nothing appears in water or inside rock.
 	if not _world.generator.is_dry_land(cell):
 		return
-	var level := maxi(_world.generator.enemy_level_at(cell) + randi_range(-1, 1), 1)
+	var level := roll_level(_world.generator.enemy_level_at(cell))
 	var rank := Enemy.Rank.NORMAL
 	var roll := randf()
 	var elites: float = Difficulty.value("elites") * (3.0 if DayNight.blood_moon else 1.0)
@@ -152,6 +152,22 @@ func _try_spawn() -> void:
 	var memory: WorldMemory = get_parent().get_node_or_null("WorldMemory")
 	if memory and enemy:
 		enemy.senses = memory.harmonics(cell)
+
+
+## A level anywhere in the area's range (1-5 at the start), more often
+## near the land's own level at that spot: the deeper into an area, the
+## tougher its monsters tend to be, but the whole range turns up.
+static func roll_level(land_level: int, random: RandomNumberGenerator = null) -> int:
+	var levels := WorldGenerator.area_range_of_level(land_level)
+	var width := levels.y - levels.x
+	if width <= 0:
+		return levels.x
+	# A triangle from the area's lowest level to its highest, peaked at the
+	# land's own level.
+	var peak := float(land_level - levels.x) / width
+	var u := random.randf() if random else randf()
+	var t := sqrt(u * peak) if u < peak else 1.0 - sqrt((1.0 - u) * (1.0 - peak))
+	return clampi(levels.x + roundi(t * width), levels.x, levels.y)
 
 
 ## Wolves run in packs of three to six, led by a white or grey alpha;

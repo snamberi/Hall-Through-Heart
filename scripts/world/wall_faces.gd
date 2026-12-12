@@ -94,7 +94,9 @@ func _is_open(cell: Vector2i) -> bool:
 
 func _draw() -> void:
 	_faces.clear()
-	if room == null:
+	# "hidden": the walls only stop you; something else draws them (the
+	# colosseum's own stands and podium, BossArena.Stands).
+	if room == null or style == "hidden":
 		return
 	var colors: Dictionary = STYLES.get(style, STYLES["rock"])
 	var size := float(TerrainTiles.TILE_SIZE)

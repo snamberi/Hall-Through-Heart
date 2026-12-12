@@ -124,3 +124,37 @@ func test_general_merchant_rotates_finite_staples(t: TestContext) -> void:
 	t.check(not npc.stock.any(func(line: Dictionary) -> bool: return line["slot"] == Npc.STAPLE_SLOT), "reopening the shop keeps the bundle sold")
 	t.check(npc.staple_at(npc._period() + 1) != staple, "the next restock rotates the staple")
 	t.close_game()
+
+
+func test_areas_span_level_ranges(t: TestContext) -> void:
+	t.equal(WorldGenerator.area_range_of_level(1), Vector2i(1, 5), "the first area is levels 1-5")
+	t.equal(WorldGenerator.area_range_of_level(5), Vector2i(1, 5), "level 5 is still the first area")
+	t.equal(WorldGenerator.area_range_of_level(6), Vector2i(6, 10), "the next area starts at 6")
+	t.equal(WorldGenerator.area_range_of_level(112), Vector2i(111, 120), "past 100 areas are ten levels")
+	t.equal(WorldGenerator.area_range_of_level(305), Vector2i(301, 320), "past 300 they are twenty")
+	t.equal(WorldGenerator.area_range_of_level(1200), Vector2i(1176, 1200), "past 700 they are 25, ending on 1200")
+	# The distance to each level reads back as that level.
+	for level: int in [1, 5, 6, 100, 101, 300, 301, 700, 701, 1200]:
+		var distance := WorldGenerator.distance_for_level(level)
+		var back := floori(WorldGenerator.level_at_area_position((distance - WorldGenerator.SANCTUARY_OUTER) / WorldGenerator.AREA_TILES) + 0.0001)
+		t.equal(back, level, "the distance to level %d reads back" % level)
+	t.check(WorldGenerator.distance_for_level(1200) < 16500.0, "level 1200 land is about 16,000 tiles out, not 48,000")
+	t.check(absf(WorldGenerator.distance_for_level(50) - 1974.0) < 1.0, "the early levels keep their old pace")
+	var random := RandomNumberGenerator.new()
+	random.seed = 7
+	var seen := {}
+	for k in 400:
+		var level := EnemySpawner.roll_level(3, random)
+		t.check(level >= 1 and level <= 5, "a level-3 spot spawns levels 1-5 (%d)" % level)
+		seen[level] = true
+	t.equal(seen.size(), 5, "the whole range turns up")
+
+
+func test_lower_level_foes_give_less_experience(t: TestContext) -> void:
+	t.equal(Enemy.level_gap_factor(20, 20), 1.0, "an even fight is full experience")
+	t.check(is_equal_approx(Enemy.level_gap_factor(15, 20), 0.85), "five below is x0.85")
+	t.check(is_equal_approx(Enemy.level_gap_factor(995, 1020), 0.55), "25 below is x0.55")
+	t.check(is_equal_approx(Enemy.level_gap_factor(1, 1200), 0.4), "it never drops below x0.4")
+	t.check(is_equal_approx(Enemy.level_gap_factor(65, 100), 0.4), "the floor is reached 35 below")
+	t.check(Enemy.level_gap_factor(99, 100) < 1.0 and Enemy.level_gap_factor(99, 100) > Enemy.level_gap_factor(98, 100), "each level below is worth a little less")
+	t.check(is_equal_approx(Enemy.level_gap_factor(25, 20), 1.25), "foes above you still give a little more")

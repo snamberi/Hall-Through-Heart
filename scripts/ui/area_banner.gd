@@ -1,7 +1,7 @@
 class_name AreaBanner
 extends Control
 ## A quiet banner near the top of the screen naming the land underfoot and
-## how dangerous it is ("Withered Fields  ·  area level 12") when the player
+## how dangerous it is ("Withered Fields  ·  Lv 11-15") when the player
 ## walks into a different one. It waits until the new land has held for a
 ## moment, and the same land is not named again within a minute.
 
@@ -91,11 +91,12 @@ func _process(delta: float) -> void:
 	show_area(land, _world.generator.enemy_level_at(cell))
 
 
+## `level` is the land's own level there; the banner shows its area's range.
 func show_area(land: String, level: int) -> void:
 	_title.text = land
 	var gap := level - _player.leveling.level
 	var warning := "  ·  dangerous for your level" if gap >= 8 else ("  ·  a little above you" if gap >= 3 else "")
-	_detail.text = "Lv %d%s" % [level, warning]
+	_detail.text = "Lv %s%s" % [WorldGenerator.range_text(WorldGenerator.area_range_of_level(level)), warning]
 	_detail.add_theme_color_override("font_color", UITheme.ON_WORLD_BAD if gap >= 8 else (UITheme.ON_WORLD_GOLD if gap >= 3 else UITheme.HEADING))
 	queue_redraw()
 	if _tween:

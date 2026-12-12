@@ -12,7 +12,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from bosses import kit  # noqa: E402
 
-NAMES = ["hollow_king"]
+NAMES = ["hollow_king", "sword_keeper", "sunless_prophet", "pale_matron"]
 
 
 def load(name):
@@ -30,7 +30,7 @@ def main(argv):
         if argv and name not in argv:
             continue
         m = load(name)
-        print("drawn:", kit.save(name, m.draw, m.ANIMS, m.ROWS, m.SIZE))
+        print("drawn:", kit.save(name, m.draw, m.ANIMS, m.ROWS, m.SIZE, getattr(m, "BUDGET", kit.BUDGET)))
 
 
 if __name__ == "__main__":

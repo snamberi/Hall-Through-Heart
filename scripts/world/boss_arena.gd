@@ -11,8 +11,10 @@ extends Node2D
 ##            by the gate that raises it, and you may flee.
 ##   won      the master is dead; the gate rises for good.
 ##
-## The portcullis is drawn here in whole pixels; the stands beyond the
-## wall are drawn by Stands, below the room's floor.
+## The portcullis is drawn here in whole pixels. The podium wall round the
+## sand, the walkway on it and the tiers of seats are one picture
+## (tools/bosses/arena_inside.py) laid by Stands over the room's wall cells,
+## which only stop you and are not drawn.
 
 signal won
 
@@ -21,6 +23,8 @@ const TILE := float(TerrainTiles.TILE_SIZE)
 ## The sand's half-width and half-depth, in tiles.
 const RX := 11
 const RY := 8
+## Where the podium wall meets the sand, from the middle of the sand.
+const FOOT := Vector2((RX + 0.5) * TILE, (RY + 0.5) * TILE)
 const INTRO_SECONDS := 3.4
 const DROP_SECONDS := 0.22
 const RISE_SECONDS := 1.4
@@ -51,12 +55,15 @@ static func make(p_instances: Instances, boss_id: String, p_boss: Enemy, player:
 	var floor_type := int(theme.get("floor", T.SAND))
 	var ring_type := int(theme.get("ring", T.PATH))
 	var arena_room := Room.new()
-	arena_room.wall_style = str(theme.get("walls", "stone"))
+	arena_room.wall_style = "hidden"
 	arena_room.gloom = 0.35
 	arena_room.title = "%s's Arena" % str(data["name"])
 	for y in range(-RY - 4, RY + 6):
 		for x in range(-RX - 4, RX + 5):
-			var e := pow(x / float(RX), 2.0) + pow(y / float(RY), 2.0)
+			# Sand wherever a cell's middle is inside the podium's foot (the
+			# drawn wall stands on the ellipse through the outer edges of
+			# the middle row and column).
+			var e := pow(x * TILE / FOOT.x, 2.0) + pow(y * TILE / FOOT.y, 2.0)
 			var outer := pow(x / (RX + 2.6), 2.0) + pow(y / (RY + 2.6), 2.0)
 			if e <= 1.0:
 				arena_room.cells[Vector2i(x, y)] = floor_type
@@ -76,6 +83,17 @@ static func make(p_instances: Instances, boss_id: String, p_boss: Enemy, player:
 					arena.gate.append(cell)
 	arena_room.entry = Vector2i(0, RY + 2)
 	arena_room.build(tile_set)
+	# The wall cells only stop you; under the drawn podium they are sand, so
+	# none of their dark tops shows where they reach inside its foot.
+	var under := TileMapLayer.new()
+	under.tile_set = tile_set
+	under.material = TerrainTiles.ground_material()
+	under.collision_enabled = false
+	under.z_index = -10
+	for cell in arena_room.cells:
+		if arena_room.cells[cell] == T.WALL:
+			under.set_cell(cell, TerrainTiles.TERRAIN_SOURCE, TerrainTiles.atlas_coords(floor_type, TerrainTiles.pick_variant(hash(cell))))
+	arena_room.add_child(under)
 	arena.room = arena_room
 	arena.boss = p_boss
 	arena.instances = p_instances
@@ -106,8 +124,8 @@ static func make(p_instances: Instances, boss_id: String, p_boss: Enemy, player:
 	return arena
 
 
-## Braziers round the sand, statues flanking the master, banners on the far
-## wall, bones in the sand.
+## Braziers round the sand, statues flanking the master and bones in the
+## sand (the banners are part of the stands).
 func _dress(theme: Dictionary) -> void:
 	var light: Color = theme.get("light", Color(1.0, 0.8, 0.55))
 	for k in 10:
@@ -121,14 +139,6 @@ func _dress(theme: Dictionary) -> void:
 		room.add_prop(brazier)
 	for side: int in [-1, 1]:
 		room.add_prop(Prop.create_decor(Prop.Decor.STATUE, room.cell_position(Vector2i(side * 4, -RY + 2)), 12.0))
-	# Banners on the far wall's face, where it stands over the sand.
-	for x: int in [-6, -2, 2, 6]:
-		var top := _top_floor(x)
-		var banner := Prop.create_decor(Prop.Decor.BANNER, room.cell_position(Vector2i(x, top)) + Vector2(0, -24), 0.0)
-		banner.hits_left = 0
-		banner.remove_from_group("breakables")
-		banner.sprite().modulate = colour.lerp(Color.WHITE, 0.35)
-		room.add_prop(banner)
 	var random := RandomNumberGenerator.new()
 	random.seed = hash(room.title)
 	for i in 7:
@@ -148,13 +158,6 @@ func _dress(theme: Dictionary) -> void:
 	out.reach = 70.0
 	out.sprite().visible = false
 	room.add_prop(out)
-
-
-func _top_floor(x: int) -> int:
-	for y in range(-RY, RY):
-		if room.is_floor(Vector2i(x, y)):
-			return y
-	return -RY
 
 
 func _process(delta: float) -> void:
@@ -278,64 +281,34 @@ func _draw() -> void:
 	draw_rect(Rect2(-3, -tall - 14, 6, 8), Color(colour, pulse))
 
 
-## The stands beyond the wall: tiers of stone seats rising away from the
-## sand, banners of the master's colour along the top and, for the Hollow
-## King, his dead court watching from the seats.
+## The colosseum round the sand: the podium wall with its beast gates, the
+## walkway, the tiers of seats and the attic, drawn as one picture centred
+## on the middle of the sand; banners in the master's colour and, for the
+## Hollow King, his dead court watching from the seats.
 class Stands:
 	extends Node2D
 
-	const TIERS := 7
+	const ART := "res://assets/sprites/bosses/arena_%s.png"
+	## Where the middle of the sand is in those pictures
+	## (CX, CY in tools/bosses/arena_inside.py).
+	const CENTRE := Vector2(760, 860)
 	var room: Room
 	var colour := Color.WHITE
 	var ghosts := false
 
 	func _ready() -> void:
-		z_index = -11
+		# Over the room's floor and its (undrawn) wall cells, under everyone.
+		z_index = -9
 		position = room.cell_position(Vector2i.ZERO) - room.position
+		_layer("inside", Color.WHITE)
+		_layer("banners", colour.lerp(Color.WHITE, 0.35))
+		if ghosts:
+			_layer("court", Color.WHITE)
 
-	func _ellipse(radii: Vector2, lift: float) -> PackedVector2Array:
-		var points := PackedVector2Array()
-		for k in 72:
-			var at := Vector2.from_angle(TAU * k / 72.0) * radii + Vector2(0, -lift)
-			points.append(at.round())
-		return points
-
-	func _draw() -> void:
-		var wall := Vector2((BossArena.RX + 2.6) * TILE, (BossArena.RY + 2.6) * TILE)
-		var seat := [Color(0.62, 0.59, 0.6), Color(0.55, 0.52, 0.54)]
-		var riser := Color(0.3, 0.28, 0.32)
-		var lip := Color(0.76, 0.73, 0.72)
-		# Outermost (highest) first, each tier a seat and the riser below it.
-		for k in range(TIERS, -1, -1):
-			var radii := wall + Vector2(10 + k * 20, 8 + k * 14)
-			var lift := k * 16.0
-			draw_colored_polygon(_ellipse(radii, lift), riser)
-			draw_colored_polygon(_ellipse(radii - Vector2(0, 3), lift + 6.0), seat[k % 2])
-			draw_polyline(_ellipse(radii - Vector2(0, 3), lift + 6.0), lip, 1.0)
-		# The top wall of the stands, and banners hung from it.
-		var rim := wall + Vector2(10 + (TIERS + 1) * 20, 8 + (TIERS + 1) * 14)
-		draw_polyline(_ellipse(rim, (TIERS + 1) * 16.0), Color(0.16, 0.15, 0.18), 3.0)
-		for k in 9:
-			var angle := PI + PI * (k + 0.5) / 9.0
-			var at := (Vector2.from_angle(angle) * rim + Vector2(0, -(TIERS + 1) * 16.0)).round()
-			draw_rect(Rect2(at + Vector2(-5, -2), Vector2(10, 26)), Color(0.12, 0.1, 0.14))
-			draw_rect(Rect2(at + Vector2(-4, -1), Vector2(8, 24)), colour.darkened(0.35))
-			draw_rect(Rect2(at + Vector2(-4, -1), Vector2(3, 24)), colour.darkened(0.1))
-			draw_rect(Rect2(at + Vector2(-1, 18), Vector2(2, 5)), Color(0.12, 0.1, 0.14))
-		if not ghosts:
-			return
-		# The dead court: hooded shapes in the seats, eyes alight.
-		var random := RandomNumberGenerator.new()
-		random.seed = 7
-		for k in range(1, TIERS):
-			var radii := wall + Vector2(10 + k * 20, 8 + k * 14) - Vector2(0, 3)
-			var steps := 40 + k * 4
-			for i in steps:
-				if random.randf() > 0.42:
-					continue
-				var angle := PI + PI * (i + 0.5) / steps
-				var at := (Vector2.from_angle(angle) * radii + Vector2(0, -k * 16.0 - 6.0)).round()
-				draw_rect(Rect2(at + Vector2(-3, -9), Vector2(7, 10)), Color(0.11, 0.08, 0.15))
-				draw_rect(Rect2(at + Vector2(-2, -10), Vector2(5, 3)), Color(0.15, 0.11, 0.2))
-				draw_rect(Rect2(at + Vector2(-1, -7), Vector2(1, 1)), colour.lightened(0.2))
-				draw_rect(Rect2(at + Vector2(1, -7), Vector2(1, 1)), colour.lightened(0.2))
+	func _layer(part: String, tint: Color) -> void:
+		var sprite := Sprite2D.new()
+		sprite.texture = load(ART % part)
+		sprite.centered = false
+		sprite.offset = -CENTRE
+		sprite.modulate = tint
+		add_child(sprite)

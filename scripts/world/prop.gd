@@ -317,7 +317,11 @@ func _ready() -> void:
 	var flat: Array[int] = FLAT_DECOR if _sprite.texture == DECOR else FLAT_ART if _sprite.texture == SHEET else NOT_FLAT
 	if not _sprite.frame in flat:
 		SunShadow.cast(_sprite)
-		ContactShadow.under(_sprite)
+		if is_house() and has_meta("footprint"):
+			# A building stands on worn ground in its own shadow.
+			BuildingGround.under(self, get_meta("footprint"), float(get_meta("door", 0.0)))
+		else:
+			ContactShadow.under(_sprite)
 		# Snow settles on it (unless it was given its own, like a roof's).
 		if _sprite.material == null:
 			_sprite.material = Wind.still

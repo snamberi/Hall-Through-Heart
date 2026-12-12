@@ -11,11 +11,18 @@ extends RefCounted
 ##              where several bosses fit a place, the arena's seed picks one
 
 const T := TerrainTiles.Type
+## How the walking bosses drawn on the humanoid sheet (tools/bosses/humanoid.py)
+## play each attack: its four moves are cleave, slam, cast and charge.
+const HUMANOID_ROWS := {"cleave": "cleave", "fissure": "slam", "slam": "slam", "summon": "cast", "volley": "cast", "nova": "slam",
+	"charge": "charge", "teleport": "cast", "spiral": "cleave", "meteor": "cast", "pools": "cast"}
 const BOSSES := {
 	# Keeper of the Ninefold Blade's last piece, deep in the high, cold places.
-	"sword_keeper": {"name": "The Sword Keeper", "monster": "heartsworn_knight", "tint": Color(0.8, 0.88, 1.0), "size": 2.4, "health": 1.4,
+	"sword_keeper": {"name": "The Sword Keeper", "monster": "heartsworn_knight", "tint": Color.WHITE, "size": 2.4, "health": 1.4,
 		"attacks": ["charge", "slam", "volley"], "phase2": ["spiral"], "phase3": ["teleport"], "color": Color(0.85, 0.9, 1.0),
-		"tiles": [T.ROCK, T.PEAK, T.SNOW, T.ASH], "set": "gravewarden", "unique": "stormcaller", "min_level": 975},
+		"tiles": [T.ROCK, T.PEAK, T.SNOW, T.ASH], "set": "gravewarden", "unique": "stormcaller", "min_level": 975,
+		"art": "sword_keeper", "ground": 356, "radius": 34.0, "rows": HUMANOID_ROWS,
+		"pattern": ["charge", "slam", "+slam", "volley", "charge", "+slam"], "pattern2": ["spiral", "+slam"], "pattern3": ["teleport", "+slam"],
+		"epithet": "Nine blades behind him, and one through his heart; he keeps the last.", "arena": {"floor": T.SAND, "ring": T.TRACK, "light": Color(0.75, 0.85, 1.0)}},
 	# Rises in a graveyard once its dead have been put down (see Structures).
 	"corpse_of_roots": {"name": "The Corpse of Roots", "monster": "rotten_corpse", "tint": Color(0.85, 1.0, 0.75), "size": 2.8, "health": 1.1,
 		"attacks": ["slam", "summon", "pools"], "phase2": ["charge"], "phase3": ["nova"], "color": Color(0.55, 0.85, 0.35),
@@ -26,14 +33,14 @@ const BOSSES := {
 	# Drawn at his own size (tools/bosses/hollow_king.py), with his own moves
 	# and his own pattern; his arena has a way out (he is the first of them).
 	"hollow_king": {"name": "The Hollow King", "monster": "husk", "tint": Color.WHITE, "size": 2.6, "health": 1.0,
-		"attacks": ["cleave", "fissure", "charge", "summon"], "phase2": ["volley"], "phase3": ["nova"], "color": Color(0.75, 0.55, 1.0),
+		"attacks": ["cleave", "fissure", "charge", "summon"], "phase2": ["volley"], "phase3": ["nova"], "color": Color(0.51, 1.0, 0.69),
 		"tiles": [T.DEAD_GRASS, T.DARK_GRASS, T.MUD], "set": "gravewarden", "unique": "bloodthirst",
-		"art": "hollow_king", "ground": 258, "radius": 30.0,
+		"art": "hollow_king", "ground": 356, "radius": 36.0,
 		"rows": {"cleave": "cleave", "fissure": "slam", "slam": "slam", "summon": "cast", "volley": "cast", "nova": "slam", "charge": "charge", "teleport": "cast", "spiral": "cast", "meteor": "cast"},
 		"pattern": ["cleave", "+cleave", "fissure", "charge", "+cleave", "summon", "fissure", "cleave"],
 		"pattern2": ["volley", "+fissure"], "pattern3": ["nova", "+cleave", "+cleave"],
 		"epithet": "Crowned in the dark, he keeps his court of the dead.",
-		"escape": true, "arena": {"floor": T.DEAD_GRASS, "ring": T.TRACK, "walls": "stone", "light": Color(1.0, 0.78, 0.6)}},
+		"escape": true, "arena": {"floor": T.SAND, "ring": T.TRACK, "light": Color(1.0, 0.78, 0.6)}},
 	"rot_mother": {"name": "Mother of Rot", "monster": "bog_slime", "tint": Color(0.7, 1.0, 0.6), "size": 3.0, "health": 1.2,
 		"attacks": ["pools", "slam", "summon"], "phase2": ["nova"], "phase3": ["volley"], "color": Color(0.55, 0.95, 0.35),
 		"tiles": [T.BOG, T.FUNGAL, T.TAR], "set": "nightstalker", "unique": "voidwalker"},
@@ -43,12 +50,18 @@ const BOSSES := {
 	"frostwarden": {"name": "The Frostwarden", "monster": "crag_golem", "tint": Color(0.6, 0.85, 1.2), "size": 2.4, "health": 1.3,
 		"attacks": ["slam", "charge", "volley"], "phase2": ["meteor"], "phase3": ["nova"], "color": Color(0.6, 0.88, 1.0),
 		"tiles": [T.SNOW, T.FROSTPINE, T.PEAK], "set": "frostbound", "unique": "frostbite"},
-	"pale_matron": {"name": "The Pale Matron", "monster": "ash_wraith", "tint": Color(0.85, 0.8, 1.0), "size": 2.5, "health": 0.9,
+	"pale_matron": {"name": "The Pale Matron", "monster": "ash_wraith", "tint": Color.WHITE, "size": 2.5, "health": 0.9,
 		"attacks": ["teleport", "volley", "summon"], "phase2": ["spiral"], "phase3": ["meteor"], "color": Color(0.72, 0.5, 1.0),
-		"tiles": [T.VOIDSCAR, T.CRIMSON], "set": "archmage", "unique": "gravecaller"},
-	"sunless_prophet": {"name": "The Sunless Prophet", "monster": "rot_cultist", "tint": Color(1.0, 0.9, 0.7), "size": 2.4, "health": 1.0,
+		"tiles": [T.VOIDSCAR, T.CRIMSON], "set": "archmage", "unique": "gravecaller",
+		"art": "pale_matron", "ground": 356, "radius": 28.0, "rows": HUMANOID_ROWS,
+		"pattern": ["teleport", "volley", "+volley", "summon", "teleport", "volley"], "pattern2": ["spiral", "+volley"], "pattern3": ["meteor", "+teleport"],
+		"epithet": "Her children press their faces to the bars of her skirt.", "arena": {"floor": T.SAND, "ring": T.TRACK, "light": Color(0.82, 0.7, 1.0)}},
+	"sunless_prophet": {"name": "The Sunless Prophet", "monster": "rot_cultist", "tint": Color.WHITE, "size": 2.4, "health": 1.0,
 		"attacks": ["meteor", "volley", "summon"], "phase2": ["teleport"], "phase3": ["spiral"], "color": Color(1.0, 0.85, 0.45),
-		"tiles": [T.SAND, T.SALT, T.THORN], "set": "sunward", "unique": "sunfang"},
+		"tiles": [T.SAND, T.SALT, T.THORN], "set": "sunward", "unique": "sunfang",
+		"art": "sunless_prophet", "ground": 356, "radius": 32.0, "rows": HUMANOID_ROWS,
+		"pattern": ["meteor", "volley", "summon", "+volley", "meteor"], "pattern2": ["teleport", "+meteor"], "pattern3": ["spiral", "+volley"],
+		"epithet": "He preaches the sun that went out, and his god hangs black behind him.", "arena": {"floor": T.SAND, "ring": T.TRACK, "light": Color(1.0, 0.82, 0.5)}},
 	"briar_queen": {"name": "The Briar Queen", "monster": "thorn_stalker", "tint": Color(1.0, 0.75, 0.8), "size": 2.6, "health": 1.0,
 		"attacks": ["charge", "volley", "summon"], "phase2": ["pools"], "phase3": ["spiral"], "color": Color(0.95, 0.4, 0.5),
 		"tiles": [T.THORN, T.CRIMSON, T.DARK_GRASS], "set": "nightstalker", "unique": "bloodthirst", "min_level": 12},
@@ -74,9 +87,10 @@ const BOSSES := {
 ## The rows a boss drawn at its own size has after the shared ones, in the
 ## sheet's order (tools/bosses/kit.py: intro, then each move's wind-up and
 ## move).
+const HUMANOID_SHEET := [["intro", 8], ["cleave_windup", 6], ["cleave", 6], ["slam_windup", 6], ["slam", 6], ["cast_windup", 4],
+	["cast", 6], ["charge_windup", 4], ["charge", 6]]
 const DRAWN_ROWS := {
-	"hollow_king": [["intro", 8], ["cleave_windup", 6], ["cleave", 6], ["slam_windup", 6], ["slam", 6], ["cast_windup", 4], ["cast", 6],
-		["charge_windup", 4], ["charge", 6]],
+	"hollow_king": HUMANOID_SHEET, "sword_keeper": HUMANOID_SHEET, "sunless_prophet": HUMANOID_SHEET, "pale_matron": HUMANOID_SHEET,
 }
 ## Boss health and damage on top of a Mini-boss's.
 const HEALTH := 3.5

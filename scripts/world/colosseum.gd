@@ -32,6 +32,7 @@ static func create(at: Vector2, prompt: String, action: Callable) -> Colosseum:
 	shape.polygon = points
 	body.add_child(shape)
 	building.add_child(body)
+	BuildingGround.under(building, Rect2(-RADII, RADII * 2.0), 0.0, true)
 	building.gate = Prop.create(Prop.Art.DOOR, at + Vector2(0, RADII.y + 10), 0.0, prompt, action)
 	building.gate.reach = 100.0
 	building.gate.sprite().visible = false

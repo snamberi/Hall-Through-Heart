@@ -94,23 +94,23 @@ def rows_for(moves):
 BUDGET = 32
 
 
-def sheet(draw, anims, rows, size):
+def sheet(draw, anims, rows, size, budget=BUDGET):
     import animals_own
     cells, frames = [], []
     for r, (name, count) in enumerate(rows):
         for c in range(count):
             cells.append((c * size, r * size))
             frames.append(draw(anims[name][c % len(anims[name])]))
-    frames = animals_own.reduce_sheet(frames, BUDGET)
+    frames = animals_own.reduce_sheet(frames, budget)
     img = Image.new("RGBA", (8 * size, len(rows) * size), (0, 0, 0, 0))
     for at, fr in zip(cells, frames):
         img.paste(fr, at)
     return img
 
 
-def save(name, draw, anims, rows, size):
+def save(name, draw, anims, rows, size, budget=BUDGET):
     os.makedirs(OUT, exist_ok=True)
-    img = sheet(draw, anims, rows, size)
+    img = sheet(draw, anims, rows, size, budget)
     path = os.path.join(OUT, name + ".png")
     img.save(path)
     return path
