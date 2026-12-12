@@ -1269,7 +1269,7 @@ func _use(player: Player, record: Dictionary) -> void:
 	_forfeit_undo(record)
 	match record["kind"]:
 		"table":
-			Events.screen_requested.emit("professions")
+			Events.screen_requested.emit("crafting_table")
 		"chest":
 			Events.storage_opened.emit(record)
 		"house":

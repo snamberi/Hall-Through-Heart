@@ -139,3 +139,40 @@ func test_settings_search_finds_and_hides_rows(t: TestContext) -> void:
 		t.check(not panel._tab_buttons[tab].disabled, "and no tab stays greyed")
 	panel.queue_free()
 	await t.frames(1)
+
+
+func test_crafting_table_opens_its_own_screen(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var buildings: Buildings = main.get_node("Buildings")
+	var menus := main.get_node("Menus")
+	buildings.place("table", player.global_position + Vector2(50, 40), "crafting_table")
+	var record: Dictionary = buildings.records.back()
+	await t.frames(2)
+	buildings._use(player, record)
+	t.equal(menus.open_id(), "crafting_table", "using a crafting table opens its own screen, not Professions")
+	var bench: CraftingTableMenu = menus.get_menu("crafting_table")
+	player.inventory.items.clear()
+	player.inventory.materials = {}
+	player.inventory.add(Item.create("oak_wood", 2), false)
+	var torches := player.inventory.count_of("torch")
+	bench._search.text = "torch"
+	bench._open_category("all")
+	t.check(not bench._shown.is_empty() and bench._shown[0]["id"] == "torch", "the bench search finds the torch")
+	t.equal(bench._recipe.get("id", ""), "torch", "the first match is laid on the bench")
+	t.equal(bench._parts.get_child_count(), 1, "the torch's one ingredient is laid out")
+	bench._step(1)
+	t.equal(bench._quantity, 2, "two batches can be chosen with two oak wood")
+	bench._craft.pressed.emit()
+	t.equal(player.inventory.count_of("torch") - torches, 6, "crafting two batches makes six torches")
+	bench._ready_box.button_pressed = true
+	t.check(bench._shown.is_empty(), "with no wood left, only-what-I-can-make hides the torch")
+	bench._ready_box.button_pressed = false
+	bench._search.text = ""
+	bench._open_category("cooking")
+	t.check(bench._shown.all(func(r: Dictionary) -> bool: return r["profession"] == "cooking"), "a trade lists only its own recipes")
+	menus.close()
+	menus.open("professions")
+	t.equal(menus.open_id(), "professions", "the Professions screen still opens by itself")
+	menus.close()
+	buildings.take_down(record)

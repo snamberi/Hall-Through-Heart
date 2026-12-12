@@ -63,6 +63,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - Junk marking, locking, bulk sell and delete, sorting, loadouts.
   - Chests with 250 slots.
 - **Crafting and cooking:**
+  - A crafting table with its own screen: recipes by trade, a bench showing each ingredient held and needed, and batches.
   - A furnace with coal, smelting, and crafted gear made at your level.
   - Cooking with food buffs and potions.
 
