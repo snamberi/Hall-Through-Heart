@@ -49,8 +49,9 @@ const BASE_MOVE_SPEED := 200.0
 const BASE_CRITICAL_CHANCE := 0.05
 ## No one crits more than half the time, whatever they stack.
 const CRIT_CAP := 0.5
-## From luck alone: one percent for every two points, up to a quarter.
-const LUCK_CRIT_PER_POINT := 0.005
+## From luck alone: a twentieth of a percent a point (+5% at 100 luck),
+## up to a quarter, which takes 500 luck.
+const LUCK_CRIT_PER_POINT := 0.0005
 const LUCK_CRIT_MOST := 0.25
 ## Stats whose summed percent bonus softens past +100%: it can climb to
 ## +100% + SOFT_ROOM at most, half of that room used at SOFT_ROOM over.

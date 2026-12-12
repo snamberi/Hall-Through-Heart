@@ -170,3 +170,21 @@ func test_class_levels_take_real_effort(t: TestContext) -> void:
 			t.check(HeroClasses.xp_to_next(level) > HeroClasses.xp_to_next(level - 1), "class level %d asks more than the one before" % level)
 		total += HeroClasses.xp_to_next(level)
 	t.check(total > 35000 and total < 38000, "about 36,600 class experience to the top (%d)" % total)
+
+
+func test_luck_adds_crit_slowly(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var stats := player.stats
+	var had: int = player.attributes.points["luck"]
+	var crit_at := func(luck: int) -> float:
+		player.attributes.points["luck"] = luck
+		return stats._base("critical_chance")
+	var base: float = crit_at.call(0)
+	t.check(is_equal_approx(base, CharacterStats.BASE_CRITICAL_CHANCE), "no luck leaves the base 5% crit")
+	t.check(is_equal_approx(crit_at.call(1) - base, 0.0005), "one luck point adds 0.05% crit")
+	t.check(is_equal_approx(crit_at.call(100) - base, 0.05), "100 luck adds 5% crit")
+	t.check(is_equal_approx(crit_at.call(500) - base, CharacterStats.LUCK_CRIT_MOST), "500 luck reaches luck's 25% ceiling")
+	t.check(is_equal_approx(crit_at.call(1200) - base, CharacterStats.LUCK_CRIT_MOST), "more luck past 500 adds no more crit")
+	player.attributes.points["luck"] = had
+	t.close_game()

@@ -34,7 +34,7 @@ outline pass and the lighting direction, so the style stays one style.
 ## Phase 2: balance — done
 
 - **Attributes**: 5 points per level (was 3); older characters get the 2 extra per level they already reached. Each attribute caps at 1200, gear bonuses included; points over the cap in old saves come back to spend.
-- **Critical chance**: hard cap 50%. Luck gives 1% per 2 points (at most 25% from luck; it used to reach 50% at 33 points). Hunter's Mark 20% -> 8%, Shadow Dance and Perfect Dodge 30% -> 10%, Eclipse 25% -> 10%; the crit gear roll grows a quarter as fast with level.
+- **Critical chance**: hard cap 50%. Luck gives 0.05% per point (+5% at 100 luck, at most 25% from luck at 500; it was 1% per 2 points, and before that reached 50% at 33 points). Hunter's Mark 20% -> 8%, Shadow Dance and Perfect Dodge 30% -> 10%, Eclipse 25% -> 10%; the crit gear roll grows a quarter as fast with level.
 - **Boss XP**: a boss is worth half a level at its own level, an ancient 15% (before: 6 levels at level 5, a third of one at 400). Champions 9 -> 6 kills' worth, elites 3.75 -> 3. Every kill is scaled by the level gap: from 4 levels below you it drops 12% a level (to a tenth); above you +5% a level (to +50%). A boss's adds give a quarter.
 - **Boss fights**: boss health halved. A player with no talents and a rare sword of their level now needs about 130 s at any level (it was 260 s); with abilities, talents and buffs that lands near 45-90 s.
 - **Gates**: at most 2 open, about one every 3 days, red gates half as common. A hunter rank: gates never open above it, and they are more often one or two ranks below it; clear 3 gates of your rank (and be of the level) to rise. Gold about a third less, fewer items, keys half as often.
