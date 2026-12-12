@@ -478,7 +478,7 @@ func _fill_second(box: VBoxContainer, popup: PopupPanel) -> void:
 			var open := level >= opens
 			box.add_child(_second_row(AbilityDB.icon(ability), AbilityDB.ABILITIES[ability]["name"],
 				"Lent at your class tier." if open else "Opens at level %d." % opens, UITheme.INFO if open else UITheme.DIM, AbilityDB.ABILITIES[ability]["text"]))
-		var free := player.second_points_free()
+		var free: int = player.second_points_free()
 		box.add_child(UITheme.rule())
 		box.add_child(UITheme.label("Its path, at half strength", 15, UITheme.HEADING))
 		var next := HeroClasses.next_second_point_level(level)
@@ -495,7 +495,7 @@ func _fill_second(box: VBoxContainer, popup: PopupPanel) -> void:
 			if entry.size() > 5:
 				words += "  " + str(entry[5])
 			var row := _second_row(ItemDB.icon(entry[4]), "%s  %d / %d" % [entry[1], rank, entry[2]], words, UITheme.GOLD if rank > 0 else UITheme.TEXT)
-			var problem := player.second_node_problem(passive)
+			var problem: String = player.second_node_problem(passive)
 			var learn := UITheme.button("Fully learned" if rank >= int(entry[2]) else "Learn", func() -> void:
 				player.learn_second_node(passive)
 				_fill_second(box, popup)
