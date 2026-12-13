@@ -250,6 +250,60 @@ const HAND_WRITTEN: Array[Dictionary] = [
 	{"id": "lore_sunroot_elixir", "profession": "alchemy", "level": 15, "inputs": {"healing_herb": 4, "mana_flower": 2}, "item": "sunroot_elixir", "count": 1, "xp": 50.0, "power": "deep_lore"},
 	{"id": "masterwork_chestplate", "profession": "blacksmithing", "level": 10, "inputs": {"iron_ingot": 6, "leather": 2}, "equipment": "chestplate", "item_level": 20, "xp": 70.0, "power": "masterwork", "quality_bonus": 0.25},
 	{"id": "masterwork_sword", "profession": "blacksmithing", "level": 10, "inputs": {"iron_ingot": 5, "leather": 1}, "equipment": "sword", "item_level": 20, "xp": 70.0, "power": "masterwork", "quality_bonus": 0.25},
+	# --- alchemy past level 30 (more potions, up to the mastery band)
+	{"id": "swiftness_draught", "profession": "alchemy", "level": 30, "inputs": {"frost_lily": 2, "feather": 1}, "item": "swiftness_draught", "count": 1, "xp": 55.0},
+	{"id": "fireward_potion", "profession": "alchemy", "level": 35, "inputs": {"ember_core": 1, "frost_lily": 1}, "item": "fireward_potion", "count": 2, "xp": 60.0},
+	{"id": "frostward_potion", "profession": "alchemy", "level": 35, "inputs": {"desert_aloe": 1, "sunroot": 1}, "item": "frostward_potion", "count": 2, "xp": 60.0},
+	{"id": "greater_health_potion", "profession": "alchemy", "level": 45, "inputs": {"healing_herb": 3, "bloodcap": 1}, "item": "greater_health_potion", "count": 1, "xp": 75.0},
+	{"id": "greater_mana_potion", "profession": "alchemy", "level": 50, "inputs": {"mana_flower": 3, "glowshroom": 1}, "item": "greater_mana_potion", "count": 1, "xp": 80.0},
+	{"id": "stoneskin_potion", "profession": "alchemy", "level": 55, "inputs": {"stone_heart": 1, "healing_herb": 2}, "item": "stoneskin_potion", "count": 2, "xp": 95.0},
+	{"id": "hunters_draught", "profession": "alchemy", "level": 65, "inputs": {"claw": 2, "venom_sac": 1, "rare_root": 1}, "item": "hunters_draught", "count": 1, "xp": 115.0},
+	{"id": "clarity_elixir", "profession": "alchemy", "level": 80, "inputs": {"void_bloom": 1, "mana_flower": 3, "essence": 1}, "item": "clarity_elixir", "count": 1, "xp": 145.0},
+	{"id": "giants_draught", "profession": "alchemy", "level": 110, "inputs": {"troll_hide": 1, "bloodcap": 3, "heartblood": 1}, "item": "giants_draught", "count": 1, "xp": 220.0},
+	{"id": "elixir_of_fortune", "profession": "alchemy", "level": 130, "inputs": {"sunroot": 2, "gold_ingot": 1, "essence": 2}, "item": "elixir_of_fortune", "count": 1, "xp": 270.0},
+	{"id": "phoenix_potion", "profession": "alchemy", "level": 160, "inputs": {"ember_core": 2, "heartblood": 2, "sunroot": 1}, "item": "phoenix_potion", "count": 1, "xp": 340.0},
+	{"id": "titans_tonic", "profession": "alchemy", "level": 200, "inputs": {"heart_shard": 1, "stone_heart": 2, "bloodcap": 3}, "item": "titans_tonic", "count": 1, "xp": 460.0},
+	# --- enchanting: runes, charms and essence (runes used to come only from the land)
+	{"id": "essence_from_void", "profession": "enchanting", "level": 40, "inputs": {"void_shard": 1}, "item": "essence", "count": 2, "xp": 55.0},
+	{"id": "rune_ember", "profession": "enchanting", "level": 45, "inputs": {"ember_core": 1, "essence": 2, "stone": 3}, "item": "rune_ember", "count": 1, "xp": 90.0},
+	{"id": "rune_rime", "profession": "enchanting", "level": 45, "inputs": {"frost_lily": 3, "essence": 2, "stone": 3}, "item": "rune_rime", "count": 1, "xp": 90.0},
+	{"id": "rune_venom", "profession": "enchanting", "level": 50, "inputs": {"venom_sac": 2, "essence": 2, "stone": 3}, "item": "rune_venom", "count": 1, "xp": 100.0},
+	{"id": "rune_gale", "profession": "enchanting", "level": 55, "inputs": {"feather": 4, "essence": 2, "stone": 3}, "item": "rune_gale", "count": 1, "xp": 110.0},
+	{"id": "warding_charm", "profession": "enchanting", "level": 60, "inputs": {"troll_hide": 1, "mithril_ingot": 2}, "item": "warding_charm", "count": 1, "xp": 130.0},
+	{"id": "rune_stone", "profession": "enchanting", "level": 60, "inputs": {"stone_heart": 1, "essence": 2}, "item": "rune_stone", "count": 1, "xp": 120.0},
+	{"id": "rune_gloom", "profession": "enchanting", "level": 70, "inputs": {"void_shard": 2, "essence": 2}, "item": "rune_gloom", "count": 1, "xp": 140.0},
+	{"id": "rune_dawn", "profession": "enchanting", "level": 80, "inputs": {"sunroot": 2, "essence": 3}, "item": "rune_dawn", "count": 1, "xp": 160.0},
+	{"id": "gale_charm", "profession": "enchanting", "level": 90, "inputs": {"feather": 6, "void_crystal": 1, "silver_ingot": 2}, "item": "gale_charm", "count": 1, "xp": 190.0},
+	{"id": "rune_blood", "profession": "enchanting", "level": 100, "inputs": {"heartblood": 2, "essence": 3}, "item": "rune_blood", "count": 1, "xp": 200.0},
+	{"id": "bulk_enchanted_dust", "profession": "enchanting", "level": 120, "inputs": {"essence": 3}, "item": "enchanted_dust", "count": 8, "xp": 150.0},
+	# --- salvaging: more of what monsters leave behind breaks down into use
+	{"id": "leather_from_fox", "profession": "salvaging", "level": 5, "inputs": {"fox_pelt": 2}, "item": "leather", "count": 1, "xp": 9.0},
+	{"id": "bone_from_tusk", "profession": "salvaging", "level": 8, "inputs": {"boar_tusk": 1}, "item": "bone", "count": 2, "xp": 10.0},
+	{"id": "leather_from_hound", "profession": "salvaging", "level": 10, "inputs": {"hound_pelt": 2}, "item": "leather", "count": 2, "xp": 14.0},
+	{"id": "leather_from_troll", "profession": "salvaging", "level": 15, "inputs": {"troll_hide": 1}, "item": "leather", "count": 4, "xp": 24.0},
+	{"id": "wool_from_wraith", "profession": "salvaging", "level": 20, "inputs": {"wraith_cloth": 2}, "item": "wool", "count": 1, "xp": 26.0},
+	{"id": "dust_from_bone", "profession": "salvaging", "level": 25, "inputs": {"bone": 5}, "item": "enchanted_dust", "count": 1, "xp": 30.0},
+	{"id": "essence_from_husk", "profession": "salvaging", "level": 30, "inputs": {"husk_fragment": 6}, "item": "essence", "count": 1, "xp": 36.0},
+	{"id": "gold_from_sigil", "profession": "salvaging", "level": 35, "inputs": {"cultist_sigil": 3}, "item": "gold_ingot", "count": 1, "xp": 42.0},
+	{"id": "dust_from_stone_heart", "profession": "salvaging", "level": 45, "inputs": {"stone_heart": 1}, "item": "enchanted_dust", "count": 3, "xp": 55.0},
+	{"id": "essence_from_horn", "profession": "salvaging", "level": 50, "inputs": {"fiend_horn": 1}, "item": "essence", "count": 2, "xp": 60.0},
+	{"id": "void_crystal_from_shards", "profession": "salvaging", "level": 70, "inputs": {"void_shard": 4}, "item": "void_crystal", "count": 1, "xp": 90.0},
+	{"id": "void_shards_from_rift", "profession": "salvaging", "level": 90, "inputs": {"rift_shard": 1}, "item": "void_shard", "count": 2, "xp": 115.0},
+	{"id": "heartstone_from_shard", "profession": "salvaging", "level": 120, "inputs": {"heart_shard": 1}, "item": "heartstone", "count": 3, "xp": 170.0},
+	# --- master crafts: only a profession followed that far can make these
+	{"id": "philosophers_draught", "profession": "alchemy", "level": 150, "trade": "alchemist", "trade_level": 50, "inputs": {"void_crystal": 1, "sunroot": 2, "essence": 3, "heartblood": 1}, "item": "philosophers_draught", "count": 1, "xp": 320.0},
+	{"id": "star_charm", "profession": "enchanting", "level": 175, "trade": "alchemist", "trade_level": 60, "inputs": {"heart_shard": 1, "void_crystal": 2, "gold_ingot": 3}, "item": "star_charm", "count": 1, "xp": 400.0},
+	{"id": "elixir_of_life", "profession": "alchemy", "level": 225, "trade": "alchemist", "trade_level": 75, "inputs": {"heart_shard": 2, "heartblood": 3, "sunroot": 2, "void_bloom": 2}, "item": "elixir_of_life", "count": 1, "xp": 600.0},
+	{"id": "ironhide_tonic", "profession": "alchemy", "level": 100, "trade": "guard", "trade_level": 50, "inputs": {"troll_hide": 1, "stone_heart": 1, "bloodcap": 2}, "item": "ironhide_tonic", "count": 1, "xp": 200.0},
+	{"id": "verdant_elixir", "profession": "alchemy", "level": 120, "trade": "herbalist", "trade_level": 50, "inputs": {"healing_herb": 6, "sunroot": 1, "frost_lily": 2}, "item": "verdant_elixir", "count": 1, "xp": 230.0},
+	{"id": "heroes_banquet", "profession": "cooking", "level": 150, "trade": "cook", "trade_level": 50, "inputs": {"eel": 2, "salmon": 2, "bread": 2, "pumpkin": 1}, "item": "heroes_banquet", "count": 1, "xp": 300.0},
+	{"id": "anglers_feast", "profession": "cooking", "level": 120, "trade": "fisher", "trade_level": 50, "inputs": {"pike": 2, "eel": 2, "salmon": 2}, "item": "anglers_feast", "count": 1, "xp": 240.0},
+	{"id": "farmers_feast", "profession": "cooking", "level": 100, "trade": "farmer", "trade_level": 50, "inputs": {"wheat": 4, "pumpkin": 2, "carrot": 2, "potato": 2}, "item": "farmers_feast", "count": 1, "xp": 210.0},
+	{"id": "trophy_charm", "profession": "enchanting", "level": 90, "trade": "hunter", "trade_level": 50, "inputs": {"claw": 5, "boar_tusk": 3, "gold_ingot": 2}, "item": "trophy_charm", "count": 1, "xp": 200.0},
+	{"id": "miners_smelt", "profession": "blacksmithing", "level": 100, "trade": "miner", "trade_level": 50, "inputs": {"heartstone": 1}, "item": "heartstone_ingot", "count": 2, "xp": 120.0},
+	{"id": "spiritwood_from_heartwood", "profession": "building", "level": 80, "trade": "woodcutter", "trade_level": 50, "inputs": {"heartwood": 1}, "item": "spiritwood", "count": 4, "xp": 110.0},
+	{"id": "fine_goods", "profession": "building", "level": 100, "trade": "merchant", "trade_level": 50, "inputs": {"gold_ingot": 1, "silver_ingot": 2, "spider_silk": 3, "wool": 3}, "item": "fine_goods", "count": 1, "xp": 200.0},
+	{"id": "craftsmans_reclamation", "profession": "salvaging", "level": 150, "trade": "craftsman", "trade_level": 50, "inputs": {"rift_shard": 3, "enchanted_dust": 10}, "item": "heart_shard", "count": 1, "xp": 260.0},
 ]
 
 static var _recipes: Array[Dictionary] = []
@@ -279,6 +333,10 @@ static func find(id: String) -> Dictionary:
 
 ## Name shown for a recipe: what it makes.
 static func display_name(recipe: Dictionary) -> String:
+	if recipe.has("prefix"):
+		var plain := recipe.duplicate()
+		plain.erase("prefix")
+		return "%s %s" % [recipe["prefix"], display_name(plain)]
 	if recipe.has("equipment"):
 		var def: Dictionary = ItemDB.ITEMS[recipe["equipment"]]
 		if def.has("set"):
@@ -303,6 +361,23 @@ static func _build() -> void:
 				gear_inputs[TIER_WOOD[tier_level]] = cost[1]
 			_recipes.append({"id": "%s_%d" % [base, tier_level], "profession": "blacksmithing", "level": tier_level,
 				"inputs": gear_inputs, "equipment": base, "item_level": tier_level, "xp": (20.0 + tier_level * 3.0) * cost[0] / 3.0})
+	# Past level 100 a smith forges finer heartstone (anyone), and a master
+	# Smith signs work of their own: the finest gear made by hand.
+	for base: String in FORGEABLE:
+		var cost: Array = FORGEABLE[base]
+		var finest := {"heartstone_ingot": cost[0] + 1}
+		if cost[1] > 0:
+			finest["spiritwood"] = cost[1]
+		var exquisite := finest.duplicate()
+		exquisite["void_crystal"] = 1
+		_recipes.append({"id": "fine_%s" % base, "profession": "blacksmithing", "level": 125, "inputs": finest,
+			"equipment": base, "item_level": 100, "xp": (330.0 + 90.0) * cost[0] / 3.0, "quality_bonus": 0.1, "prefix": "Fine"})
+		_recipes.append({"id": "exquisite_%s" % base, "profession": "blacksmithing", "level": 200, "inputs": exquisite,
+			"equipment": base, "item_level": 100, "xp": (330.0 + 250.0) * cost[0] / 3.0, "quality_bonus": 0.2, "prefix": "Exquisite"})
+		var signed := exquisite.duplicate()
+		signed["heart_shard"] = 1
+		_recipes.append({"id": "signed_%s" % base, "profession": "blacksmithing", "level": 160, "trade": "smith", "trade_level": 50,
+			"inputs": signed, "equipment": base, "item_level": 100, "xp": (330.0 + 200.0) * cost[0] / 3.0, "quality_bonus": 0.35, "signed": true, "prefix": "Signed"})
 	for tool: Array in TOOL_TIERS:
 		for kind: String in ["pickaxe", "hatchet"]:
 			var id := "%s_%s" % [tool[0], kind]

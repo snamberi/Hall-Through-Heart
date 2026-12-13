@@ -31,12 +31,9 @@ static func blocked_reason(player: Player, recipe: Dictionary) -> String:
 		return "A milestone reward: opens at level %d." % int(recipe["milestone"])
 	if recipe.has("power") and (player.trinkets == null or not player.trinkets.has_power(str(recipe["power"]))):
 		return "Only a trinket's %s teaches this." % ("Deep Lore" if recipe["power"] == "deep_lore" else "Masterwork")
-	# A master's craft is for those who follow that profession that far.
-	if recipe.has("trade"):
-		var trade_id := str(recipe["trade"])
-		var trade_level := int(recipe.get("trade_level", 50))
-		if player.trades == null or not trade_id in player.trades.chosen() or player.trades.level(trade_id) < trade_level:
-			return "Only a %s of level %d can make this." % [player.trades.LIST[trade_id]["name"] if player.trades else trade_id.capitalize(), trade_level]
+	var gate := trade_gate(player, recipe)
+	if gate != "":
+		return gate
 	if not recipe["id"] in RecipeDB.NO_TABLE and not player.near_crafting_table() and not _needs_no_table(player, recipe):
 		return "Stand next to a crafting table."
 	if player.professions.level(recipe["profession"]) < recipe["level"]:
@@ -53,6 +50,19 @@ static func blocked_reason(player: Player, recipe: Dictionary) -> String:
 	if player.inventory.free_slots() <= 0:
 		return "Inventory is full."
 	return ""
+
+
+## A master's craft is for those who follow that profession that far: why
+## this player can't make it, or "".
+static func trade_gate(player: Player, recipe: Dictionary) -> String:
+	if not recipe.has("trade"):
+		return ""
+	var trade_id := str(recipe["trade"])
+	var trade_level := int(recipe.get("trade_level", 50))
+	if player.trades != null and trade_id in player.trades.chosen() and player.trades.level(trade_id) >= trade_level:
+		return ""
+	var trade_name: String = str(player.trades.LIST[trade_id]["name"]) if player.trades else trade_id.capitalize()
+	return "A master craft: only a %s of level %d can make this." % [trade_name, trade_level]
 
 
 ## Field Workshop crafts anything away from a table; Camp Cook cooks.

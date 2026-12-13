@@ -57,9 +57,12 @@ static func all_ids() -> Array[String]:
 
 
 ## Experience from one level to the next. The early levels are much as
-## they were; it steepens with every level, so the last ones take many
-## times what level 100 did (about 25 times the old road to 100 in all).
+## they were and it steepens on the way to 100 (about 1.7 times the old road
+## there). Past 100 each level asks a little more again than the one before:
+## the road from 100 to 250 is about five times the road to 100.
 static func xp_required(from_level: int) -> float:
+	if from_level >= MASTERY_START:
+		return roundf(xp_required(MASTERY_START - 1) * (1.0 + (from_level - MASTERY_START + 1) / 300.0))
 	return roundf(40.0 * pow(from_level, 1.4) * (1.0 + from_level / 100.0))
 
 

@@ -938,7 +938,7 @@ func use_item(item: Item) -> String:
 		# The Alchemist's Bandolier, grown, has the next ready sooner.
 		var wait := 5.0 if trades and trades.has_power("quick_draught") else 8.0
 		potion_cooldown_left = wait * (0.67 if trinkets and trinkets.has_gift("alchemists_bandolier") else 1.0)
-	var remedy := item.id.contains("potion") or item.id.contains("salve") or item.id.contains("bandage") or item.id.contains("elixir")
+	var remedy := _is_potion(item.id) or item.id.contains("salve") or item.id.contains("bandage")
 	if use.has("heal"):
 		var heal_share := float(use["heal"]) * (1.25 if remedy and trades and trades.has_power("living_remedy") else 1.0)
 		health.heal(health.max_health * heal_share)
@@ -992,7 +992,7 @@ func use_item(item: Item) -> String:
 	var spared := false
 	if trades and ItemDB.course_of(item.id) != "" and trades.has_power("leftovers") and randf() < 0.2:
 		spared = true
-	elif trades and ItemDB.uses_potion_cooldown(item.id) and trades.has_power("double_dose") and randf() < 1.0 / 6.0:
+	elif trades and ItemDB.course_of(item.id) == "" and _is_potion(item.id) and trades.has_power("double_dose") and randf() < 1.0 / 6.0:
 		spared = true
 	if spared:
 		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -40), "Not used up", UITheme.GOOD, 12)
@@ -1000,6 +1000,14 @@ func use_item(item: Item) -> String:
 		inventory.take(item.id, 1)
 	RingBurst.spawn(get_parent(), global_position + Vector2(0, -14), item.tint(), 50.0)
 	return ""
+
+
+## Potions, draughts, tonics and elixirs (for an Alchemist's Double Dose).
+static func _is_potion(item_id: String) -> bool:
+	for word: String in ["potion", "draught", "tonic", "elixir"]:
+		if item_id.contains(word):
+			return true
+	return false
 
 
 ## How much more a meal does in this player's hands: +0.4% per level of

@@ -219,7 +219,7 @@ func recipes_in(category: String) -> Array[Dictionary]:
 
 ## Whether a recipe can be made now: "ready", "missing" or "locked".
 func state_of(recipe: Dictionary) -> String:
-	if player.professions.level(recipe["profession"]) < recipe["level"]:
+	if player.professions.level(recipe["profession"]) < recipe["level"] or Crafting.trade_gate(player, recipe) != "":
 		return "locked"
 	var inputs := Crafting.inputs_for(player, recipe)
 	for item_id: String in inputs:
