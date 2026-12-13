@@ -169,6 +169,30 @@ const ENEMIES := {
 		"radius": 16.0, "size": 1.3, "tiles": [T.DARK_GRASS, T.FROSTPINE, T.ROCK, T.THORN], "min_level": 4, "weight": 2.5,
 		"attack": {"kind": "swipe", "range": 74.0, "windup": 0.55, "arc": 130.0, "recover": 0.9, "knockback": 380.0, "color": Color(1.0, 0.9, 0.75)}, "traits": ["enrage"],
 	},
+	# --- wild herds of the mounts you ride, bare of tack (tools/mounts_own.py
+	# --wild). They shy from anyone who comes at them fast and bolt when hurt.
+	# "tames" is the mount (Mount.MOUNTS) they become; "treats" how many
+	# taming treats win one over (scripts/player/wild_mounts.gd).
+	"wild_pony": {
+		"active": "day", "wild": "flee", "name": "Wild Pony", "sheet": "res://assets/sprites/mounts/pony_wild.png", "health": 34.0, "damage": 0.0, "speed": 165.0, "xp": 5,
+		"radius": 13.0, "size": 1.0, "tiles": [T.DARK_GRASS, T.DEAD_GRASS], "min_level": 1, "weight": 1.6, "tames": "pony", "treats": 2,
+		"attack": {"kind": "lunge", "range": 0.0, "windup": 0.5, "speed": 0.0, "time": 0.2, "recover": 0.5}, "traits": [],
+	},
+	"wild_horse": {
+		"active": "day", "wild": "flee", "name": "Wild Horse", "sheet": "res://assets/sprites/mounts/horse_wild.png", "health": 48.0, "damage": 0.0, "speed": 200.0, "xp": 8,
+		"radius": 14.0, "size": 1.0, "tiles": [T.DARK_GRASS, T.DEAD_GRASS], "min_level": 3, "weight": 1.2, "tames": "horse", "treats": 3,
+		"attack": {"kind": "lunge", "range": 0.0, "windup": 0.5, "speed": 0.0, "time": 0.2, "recover": 0.5}, "traits": [],
+	},
+	"wild_sand_strider": {
+		"active": "day", "wild": "flee", "name": "Wild Sand Strider", "sheet": "res://assets/sprites/mounts/sand_strider_wild.png", "health": 50.0, "damage": 0.0, "speed": 210.0, "xp": 9,
+		"radius": 14.0, "size": 1.0, "tiles": [T.SAND, T.SALT], "min_level": 5, "weight": 1.0, "tames": "sand_strider", "treats": 4,
+		"attack": {"kind": "lunge", "range": 0.0, "windup": 0.5, "speed": 0.0, "time": 0.2, "recover": 0.5}, "traits": [],
+	},
+	"wild_frost_elk": {
+		"active": "always", "wild": "flee", "name": "Wild Frost Elk", "sheet": "res://assets/sprites/mounts/frost_elk_wild.png", "health": 52.0, "damage": 0.0, "speed": 200.0, "xp": 9,
+		"radius": 14.0, "size": 1.0, "tiles": [T.SNOW, T.FROSTPINE], "min_level": 5, "weight": 1.0, "tames": "frost_elk", "treats": 4,
+		"attack": {"kind": "lunge", "range": 0.0, "windup": 0.5, "speed": 0.0, "time": 0.2, "recover": 0.5}, "traits": [],
+	},
 	# --- goblins (tools/generate_goblins.py). Camp goblins and their chief
 	# live in the tent camps (GoblinCamps) and leave travellers be until one
 	# of them is struck; raiders roam the wilds and attack on sight.

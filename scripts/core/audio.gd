@@ -9,6 +9,8 @@ const VOICES := 12
 ## Voices for sounds that come from a place in the world (creatures).
 const PLACED_VOICES := 16
 const CREATURE_SOUNDS := "res://assets/audio/creatures/%s_%s.wav"
+## Creatures that sound like a kin of theirs: the wild herds of the mounts.
+const BORROWED_VOICES := {"wild_pony": "dawn_unicorn", "wild_horse": "dawn_unicorn", "wild_sand_strider": "salt_antelope", "wild_frost_elk": "elk"}
 
 var _streams: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
@@ -48,6 +50,7 @@ func _ready() -> void:
 
 ## A creature's own sound ("idle", "hurt", "death" or "step"), or null.
 func creature_stream(creature: String, kind: String) -> AudioStream:
+	creature = str(BORROWED_VOICES.get(creature, creature))
 	var key := creature + "_" + kind
 	if not _creature_streams.has(key):
 		var path := CREATURE_SOUNDS % [creature, kind]

@@ -162,3 +162,49 @@ func test_new_beasts_and_wolf_packs(t: TestContext) -> void:
 	var wolves := main.get_tree().get_nodes_in_group("enemies").filter(func(e: Node) -> bool: return (e as Enemy).enemy_id in ["grey_wolf", "alpha_wolf"])
 	t.check(wolves.size() >= 2 and wolves.size() <= 6, "wolves come as a pack of up to six (%d)" % wolves.size())
 	t.check(wolves.any(func(e: Node) -> bool: return (e as Enemy).enemy_id == "alpha_wolf"), "led by an alpha")
+
+
+func test_wild_mounts_are_tamed_with_treats(t: TestContext) -> void:
+	for id: String in ["wild_pony", "wild_horse", "wild_sand_strider", "wild_frost_elk"]:
+		t.check(EnemyDB.ENEMIES.has(id), "%s runs in the wild" % id)
+		var mount := WildMounts.mount_of(id)
+		t.check(Mount.MOUNTS.has(mount), "%s becomes a mount" % id)
+		t.check(ItemDB.ITEMS.has(mount + "_whistle"), "%s is called with a whistle once tamed" % id)
+		t.check(ResourceLoader.exists(EnemyDB.ENEMIES[id]["sheet"]), "%s is drawn bare of tack" % id)
+		t.check(WildMounts.treats_needed(id) >= 2, "%s takes more than one treat" % id)
+	t.check(not EnemyDB.ENEMIES.has("wild_nightmare"), "the nightmare never runs wild")
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var spawner = main.get_node("Enemies")
+	player.inventory.add(Item.create("taming_treat", 6), false)
+	var pony: Enemy = spawner.spawn_at(player.global_position + Vector2(70, 0), 1, Enemy.Rank.NORMAL, "wild_pony")
+	await main.get_tree().physics_frame
+	player.leveling.level = Unlocks.level_of("mounts") - 1
+	t.check(player.offer_treat(pony) != "", "before riding opens, a wild pony shies away")
+	t.equal(player.inventory.count_of("taming_treat"), 6, "and the treat is kept")
+	player.leveling.level = Unlocks.level_of("mounts")
+	t.equal(WildMounts.nearest(player), pony, "the pony is within reach")
+	t.equal(player.offer_treat(pony), "", "it eats the first treat")
+	t.equal(pony.trust, 1, "one treat builds a little trust")
+	t.check(pony.calm_left > 0.0, "it stands still to eat")
+	t.equal(player.inventory.count_of("taming_treat"), 5, "the treat is eaten")
+	t.check(player.inventory.count_of("pony_whistle") == 0, "one treat is not enough")
+	t.equal(player.offer_treat(pony), "", "it eats the second")
+	t.equal(player.inventory.count_of("pony_whistle"), 1, "won over: its whistle is yours")
+	await main.get_tree().process_frame
+	t.check(not is_instance_valid(pony) or not pony.is_in_group("enemies"), "the wild pony leaves the herd")
+	# A second pony: already owning one, it is left to run free.
+	var other: Enemy = spawner.spawn_at(player.global_position + Vector2(70, 0), 1, Enemy.Rank.NORMAL, "wild_pony")
+	await main.get_tree().physics_frame
+	t.check(player.offer_treat(other) != "", "one pony is enough")
+	# A blow undoes the trust won.
+	var horse: Enemy = spawner.spawn_at(player.global_position + Vector2(-70, 0), 3, Enemy.Rank.NORMAL, "wild_horse")
+	await main.get_tree().physics_frame
+	t.equal(player.offer_treat(horse), "", "the horse eats a treat")
+	horse.take_damage(1.0, Vector2.ZERO)
+	await main.get_tree().physics_frame
+	t.check(player.offer_treat(horse) != "", "struck, it will not come near for a while")
+	t.equal(horse.trust, 0, "and it forgets the treats")
+	t.check(player.ride("pony") == "", "the tamed pony can be ridden")
+	t.check(player.offer_treat(horse) != "", "it will not come near a rider")
+	player.dismount()

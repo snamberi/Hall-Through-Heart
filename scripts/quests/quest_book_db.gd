@@ -250,7 +250,7 @@ static func _lessons() -> void:
 		["dungeons", "Below the Seal", "Find a sealed crypt and clear it to its boss door.", "Crypts stand out where the land is around level 225.", [_stat("dungeons", 1, "Clear a crypt")], 8.0, "dungeon"],
 		["magic", "The Violet Fire", "Find the Altar of Magic, take up a school and cast its spells.", "The altar burns violet far out, where the land is around level 250. Its light shows from afar.", [_o("mastery", {"weapon": "staves", "level": 1}), _stat("spells_cast", 5, "Cast spells")], 9.0, "altar"],
 		["gems", "Set in Stone", "Set a gem into a socket.", "Socketed gear shows its empty sockets in the item card.", [_stat("gems_socketed", 1, "Socket a gem")], 9.0, ""],
-		["mounts", "Hooves on the Road", "Call a mount with its whistle and ride.", "Whistles are sold by merchants now and then. Use one, then press H.", [_stat("mounts", 1, "Ride a mount")], 9.5, ""],
+		["mounts", "Hooves on the Road", "Call a mount with its whistle and ride.", "Whistles are sold by merchants now and then, or tame a wild pony with treats. Use the whistle, then press H.", [_stat("mounts", 1, "Ride a mount")], 9.5, ""],
 		["boats", "Black Water", "Launch a boat and set foot on an island.", "Rowboats are crafted or bought. Use one by deep water.", [_stat("boats", 1, "Launch a boat"), _stat("islands", 1, "Reach an island")], 10.0, ""],
 		["animal_farming", "The Herd", "Pen animals by your farmhouse and raise a young one.", "Lure animals with their food; build a farmhouse and pens.", [_stat("animals_bred", 1, "Breed animals")], 10.0, ""],
 		["ego", "Pride", "Fight well until your ego swells to Proud.", "Ego grows from kills (stronger foes count more), kill streaks and perfect dodges; heavy blows, dying and long rests lower it.", [_o("ego", {"value": 25})], 11.0, ""],
@@ -812,7 +812,7 @@ static func _hunting() -> void:
 		["hunting_pet_25", "Loyal Companion", "Raise a pet to level 25.", {"atlas": 39}, [_o("pet_level", {"count": 25})], 8.0],
 		["hunting_pets_4", "Menagerie", "Tame 4 pets.", {"atlas": 39}, [_stat("pets", 4, "Tame pets")], 7.0],
 	])
-	var ride := _q("hunting_ride", "In the Saddle", "Ride a mount. Whistles are sold by village merchants.", {"item": "horse_whistle"}, [root], [_stat("mounts", 1, "Ride a mount")], 4.0)
+	var ride := _q("hunting_ride", "In the Saddle", "Ride a mount. Whistles are sold by village merchants, or tame a wild one with treats.", {"item": "horse_whistle"}, [root], [_stat("mounts", 1, "Ride a mount")], 4.0)
 	for mount: String in Mount.MOUNTS:
 		var item := mount + "_whistle"
 		_q("hunting_mount_" + mount, Mount.MOUNTS[mount]["name"], "Own a %s whistle." % Mount.MOUNTS[mount]["name"].to_lower(), {"item": item}, [ride], [_o("own", {"item": item})], 3.0 + Mount.MOUNTS[mount]["speed"] * 2.0)

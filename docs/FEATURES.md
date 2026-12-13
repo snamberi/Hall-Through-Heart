@@ -87,7 +87,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - Goblin camps, ruins, shrines, caves, lairs, void portals, sealed crypts and dungeons (225), boss arenas.
   - Watchtowers, graveyards, standing stones, farmsteads, libraries, dojos, shipwrecks.
   - Fallen colossi, broken arches, the Altar of Magic, the Sky Shrine, and Saint Lull's House (625).
-- **Travel:** roads with signposts, waystones (125), boats and islands (325), mounts (275).
+- **Travel:** roads with signposts, waystones (125), boats and islands (325), mounts (275: whistles, or wild ponies, horses, sand striders and frost elk tamed with treats).
 - **Living world:**
   - Treasure maps (125), bounties and named marks (175), festivals and the blood-moon bazaar (375).
   - Caravans to escort (775), Heartroots to wake and bind (875), oaths at village stones (875).

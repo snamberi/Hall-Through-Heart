@@ -778,7 +778,8 @@ static func safe_color() -> Color:
 const DRAWN_SIZES := preload("res://scripts/enemies/drawn_sizes.gd")
 const NATIVE_SIZE: Array[String] = ["deer", "wild_hare", "wild_pig", "mountain_goat", "pheasant", "desert_lizard", "snow_fox",
 	"shore_crab", "marsh_toad", "sheep", "cow", "chicken", "lamb", "calf", "chick", "bear", "grey_wolf", "giant_spider", "web_spider",
-	"elk", "badger", "hedgehog", "moonstag", "snow_leopard", "musk_ox", "ice_bear", "frostmane", "camel", "sand_cat", "jackal", "sunscale_basilisk", "river_otter", "moss_tortoise", "swamp_boar", "sporeback_deer", "cinder_hound", "ember_salamander", "thornback_boar", "crimson_lynx", "void_prowler", "void_hare", "salt_antelope", "mountain_ram", "dawn_unicorn", "alpha_wolf"]
+	"elk", "badger", "hedgehog", "moonstag", "snow_leopard", "musk_ox", "ice_bear", "frostmane", "camel", "sand_cat", "jackal", "sunscale_basilisk", "river_otter", "moss_tortoise", "swamp_boar", "sporeback_deer", "cinder_hound", "ember_salamander", "thornback_boar", "crimson_lynx", "void_prowler", "void_hare", "salt_antelope", "mountain_ram", "dawn_unicorn", "alpha_wolf",
+	"wild_pony", "wild_horse", "wild_sand_strider", "wild_frost_elk"]
 
 
 func _draw_telegraph() -> void:
@@ -1169,6 +1170,10 @@ func _update_nameplate() -> void:
 var camp := ""
 var home_spot := Vector2.ZERO
 var angered := false
+## A wild mount being won over (WildMounts): treats it has eaten, and how
+## long it stands eating the last one, unafraid.
+var trust := 0
+var calm_left := 0.0
 
 
 ## A wild animal rather than a monster.
@@ -1176,11 +1181,37 @@ func is_wild() -> bool:
 	return _data.get("wild", "") != ""
 
 
+## Struck in the last few seconds: a wild animal will not come near.
+func frightened() -> bool:
+	return _since_hurt < 5.0
+
+
+## Stands still for a while, unafraid, facing `toward` (a treat being eaten).
+func calm(seconds: float, toward: Vector2) -> void:
+	calm_left = seconds
+	_pick_wander()
+	_direction = Vector2.ZERO
+	velocity = Vector2.ZERO
+	if absf(toward.x - global_position.x) > 4.0:
+		_visual.scale.x = absf(_visual.scale.x) * signf(toward.x - global_position.x)
+
+
 ## Wild animals graze and wander, start at anything that comes close, and
 ## bolt when hurt; those that "defend" turn and fight once struck. Returns
 ## true when it has decided the animal's move this frame.
 func _wild_turn(delta: float, has_target: bool, to_target: Vector2, distance: float) -> bool:
 	var hurt := _since_hurt < 5.0
+	if hurt:
+		# A blow undoes any trust won with treats.
+		trust = 0
+		calm_left = 0.0
+	elif calm_left > 0.0:
+		# Eating a treat: it stands where it is, whoever comes near.
+		calm_left -= delta
+		velocity = Vector2.ZERO
+		if has_target and absf(to_target.x) > 4.0:
+			_visual.scale.x = absf(_visual.scale.x) * signf(to_target.x)
+		return true
 	if _data["wild"] == "defend" and hurt:
 		return false
 	# Goblins of a camp: at peace until one of them is struck, then the
@@ -1205,7 +1236,8 @@ func _wild_turn(delta: float, has_target: bool, to_target: Vector2, distance: fl
 		return true
 	if state in [State.STAGGER, State.DEAD]:
 		return false
-	var scared := has_target and (hurt or (distance < 90.0 and target.velocity.length() > 160.0))
+	# Each treat a wild mount has eaten lets you come that much closer at speed.
+	var scared := has_target and (hurt or (distance < 90.0 / (1.0 + trust) and target.velocity.length() > 160.0))
 	if scared:
 		state = State.CHASE
 		velocity = -to_target.normalized() * _speed * (1.25 if hurt else 0.9) * _ground_speed

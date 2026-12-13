@@ -113,7 +113,7 @@ func tame(player: Player) -> String:
 			return _adopt(species, "critter", species.capitalize())
 	for node in get_tree().get_nodes_in_group("enemies"):
 		var enemy := node as Enemy
-		if enemy and enemy.rank == Enemy.Rank.NORMAL and not enemy.health.is_dead() and enemy.boss_id == "" \
+		if enemy and enemy.rank == Enemy.Rank.NORMAL and not enemy.health.is_dead() and enemy.boss_id == "" and WildMounts.mount_of(enemy.enemy_id) == "" \
 				and enemy.global_position.distance_to(player.global_position) < 100.0 and enemy.health.current <= enemy.health.max_health * TAME_HEALTH:
 			var species := enemy.enemy_id
 			RingBurst.spawn(enemy.get_parent(), enemy.global_position + Vector2(0, -14), Color(0.6, 1.0, 0.6), 50.0)

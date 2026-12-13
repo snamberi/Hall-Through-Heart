@@ -17,10 +17,15 @@ Two sheets per mount (scripts/player/mount.gd):
                     "ride" row sits them in the saddle, near leg in the
                     stirrup (generate_people.RIDE_LEG), over the whole beast.
 
+A third, <name>_wild.png, is the same beast bare, with no tack: the wild
+herds the player can tame with treats (scripts/player/wild_mounts.gd). The
+nightmare has none; it never runs wild.
+
 Seven rows: idle, walk, windup, lunge, hurt, death, gallop.
 SEAT (below) is how high the rider sits on each, for mount.gd.
 
 Run from the project folder:  python3 tools/mounts_own.py [--preview OUT.png]
+                              python3 tools/mounts_own.py --wild   (the bare sheets only)
 """
 import math
 import os
@@ -350,6 +355,49 @@ def sheets(name):
     return base, near
 
 
+# The mounts that run wild (scripts/enemies/enemy_db.gd "wild_<name>").
+WILD = ["pony", "horse", "sand_strider", "frost_elk"]
+
+
+def wild_sheet(name):
+    """The beast with nothing on it, in the same seven rows and the same
+    place in each cell as its saddled sheet, its eyes set again after the
+    palette is merged, as sheets() does."""
+    spec = MOUNTS[name]["spec"]
+    frames, poses = [], []
+    for _row, row_poses in ROWS:
+        for p in row_poses:
+            q = placed(p)
+            frames.append(lifted(AO.draw(spec, q), LIFT))
+            poses.append(q)
+    frames = AO.reduce_sheet(frames, limit=20)
+    for f, q in zip(frames, poses):
+        if q["lying"] or q["eye"] != "open":
+            continue
+        g = geometry(spec, q)
+        ex = g["hx"] - g["hw"] // 2 + g["hw"] // 2 + 1
+        ey = g["hy"] - g["hh"] // 2 + g["hh"] // 2 - 1 - LIFT
+        eye = spec["eye"]
+        shine = (255, 255, 255, 255) if eye[0] < 120 else _mix(eye, (255, 255, 255), 0.6)
+        if f.getpixel((ex, ey))[3] >= 200:
+            f.putpixel((ex, ey), shine)
+            f.putpixel((ex, ey + 1), eye)
+    out = Image.new("RGBA", (8 * F, len(ROWS) * F), (0, 0, 0, 0))
+    i = 0
+    for row, (_n, row_poses) in enumerate(ROWS):
+        for col in range(len(row_poses)):
+            out.paste(frames[i], (col * F, row * F))
+            i += 1
+    return out
+
+
+def main_wild():
+    os.makedirs(ROOT, exist_ok=True)
+    for name in WILD:
+        wild_sheet(name).save(os.path.join(ROOT, name + "_wild.png"))
+    print("wild mounts drawn:", ", ".join(WILD))
+
+
 def main(only=None):
     os.makedirs(ROOT, exist_ok=True)
     for name in MOUNTS:
@@ -384,7 +432,9 @@ def preview(out, zoom=4):
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    if args and args[0] == "--preview":
+    if args and args[0] == "--wild":
+        main_wild()
+    elif args and args[0] == "--preview":
         preview(args[1])
     else:
         main(args or None)

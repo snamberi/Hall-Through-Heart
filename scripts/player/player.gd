@@ -880,6 +880,9 @@ func use_item(item: Item) -> String:
 			dismount()
 			return ""
 		return ride(item.definition()["mount"])
+	if item.id == "taming_treat" and item in inventory.items and WildMounts.nearest(self):
+		# A wild pony, horse, strider or elk close by: won over a treat at a time.
+		return offer_treat(WildMounts.nearest(self))
 	if item.id == "taming_treat" and item in inventory.items and pets:
 		var problem := pets.tame(self)
 		if problem == "":
@@ -2385,6 +2388,17 @@ func nearest_farm_animal() -> Node2D:
 	return best
 
 
+## Holds out a taming treat to a wild mount (WildMounts). Returns "" when it
+## ate one, or why not.
+func offer_treat(steed: Enemy) -> String:
+	if inventory.count_of("taming_treat") <= 0:
+		return "You have no taming treats."
+	var refused := WildMounts.offer(self, steed)
+	if refused == "":
+		inventory.take("taming_treat", 1)
+	return refused
+
+
 ## Feeds a farm animal; a wild one is won over and becomes livestock.
 func feed_animal(animal: Node2D) -> String:
 	var tame := animal as Livestock
@@ -2611,6 +2625,16 @@ func _try_interact(by_key: bool) -> bool:
 		animal = null
 	if animal and (by_key or (animal.global_position + Vector2(0, -16)).distance_to(pointer()) < 40.0):
 		DamageNumber.spawn_text(get_parent(), animal.global_position + Vector2(0, -56), feed_animal(animal), Color(1.0, 0.85, 0.9), 12)
+		return true
+	# A wild mount, with a taming treat in the bag: hold one out to it.
+	var steed: Enemy = WildMounts.nearest(self) if inventory.count_of("taming_treat") > 0 and Unlocks.is_open(self, "pets") else null
+	if steed and prop and prop.global_position.distance_to(global_position) < steed.global_position.distance_to(global_position):
+		steed = null
+	if steed and (by_key or (steed.global_position + Vector2(0, -20)).distance_to(pointer()) < 46.0):
+		var at := steed.global_position + Vector2(0, -56)
+		var refused := offer_treat(steed)
+		if refused != "":
+			DamageNumber.spawn_text(get_parent(), at, refused, Color(1.0, 0.85, 0.9), 12)
 		return true
 	if prop:
 		velocity = Vector2.ZERO

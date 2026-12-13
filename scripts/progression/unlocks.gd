@@ -44,7 +44,7 @@ const FEATURES := [
 	{"id": "gems", "level": 275, "name": "Gems and sockets", "icon": ["item", "ruby_2"],
 		"text": "Set gems into socketed gear; gems start to drop."},
 	{"id": "mounts", "level": 275, "name": "Mounts", "icon": ["item", "horse_whistle"],
-		"text": "Whistles call ponies, horses and stranger steeds to ride."},
+		"text": "Whistles call ponies, horses and stranger steeds to ride. Tame wild ones with treats."},
 	{"id": "boats", "level": 325, "name": "Boats and islands", "icon": ["item", "rowboat"],
 		"text": "Row out to the islands and their richer land."},
 	{"id": "animal_farming", "level": 325, "name": "Animal farming", "icon": ["item", "egg"],
