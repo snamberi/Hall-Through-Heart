@@ -431,6 +431,8 @@ func placement_problem(kind: String, at: Vector2, moving: Dictionary = {}) -> St
 		if not _instances.room.is_floor(_room_cell(at)):
 			return "Needs open floor"
 		if kind == "floor":
+			if at.distance_to(_player.global_position) > 5.0 * TerrainTiles.TILE_SIZE:
+				return "Too far away"
 			var cell := _room_cell(at)
 			for old in records:
 				if old["kind"] == "floor" and old["where"] == place_id and int(old["x"]) == cell.x and int(old["y"]) == cell.y and str(old.get("item", "")) == _held_item():

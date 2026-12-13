@@ -351,3 +351,15 @@ func test_interface_style(t: TestContext) -> void:
 	UITheme.dress(window, "Paused")
 	t.check(window.has_meta("ui_dressed") and window.get_meta("ui_title") == "Paused", "a window can wear the plaque with its title")
 	window.free()
+
+
+func test_player_keeps_what_other_scripts_ask_of_it(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	# The animator asks whether a line is out; the class menu and the menu
+	# badge count second class points; summons read second class ranks.
+	t.check(not player.is_fishing(), "standing about, no line is out")
+	t.check(player.has_method("second_points_free") and player.has_method("learn_second_node"), "the second class tree can be read and learned")
+	t.check(player.second_ranks is Dictionary, "second class ranks are kept")
+	t.check(player.has_method("refresh_nameplate") and player.get_node_or_null("Titleplate") != null, "the worn title has its place over the head")
+	t.close_game()
