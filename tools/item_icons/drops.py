@@ -625,6 +625,20 @@ def heart_shard():
     return icon
 
 
+@item("moonblood_shard")
+def moonblood_shard():
+    # A splinter of the blood moon itself: a dark red crystal with a pale
+    # moon-white seam and a red glow round it.
+    icon = Icon()
+    _shard_planes(icon, [(10, 27), (7, 15), (14, 6), (19, 2), (24, 9), (22, 21)],
+                  [([(7, 15), (14, 6), (19, 2), (15, 16), (10, 27)], "e8505a"), ([(19, 2), (24, 9), (15, 16)], "b82a40")],
+                  "7a1630", "7a1630")
+    paint(icon, line((17, 5), (13, 20)), lambda x, y: "fff0ec" if 9 <= y <= 13 else "ffb0aa")
+    paint(icon, [(18, 17), (20, 14), (15, 23)], "4a0c20")
+    _halo(icon, [(5, 15), (25, 4), (25, 20), (8, 28), (13, 2)], "ff5a5a")
+    return icon
+
+
 @item("rift_shard")
 def rift_shard():
     # A shard from a rift gate: a cracked black-blue crystal with a blue

@@ -627,7 +627,7 @@ func _start_wave() -> void:
 ## The last wave of a void portal is led by one of the world's bosses,
 ## pulled through the tear. Its treasure joins the arena's chest.
 func _spawn_wave_boss() -> void:
-	var ids: Array = BossDB.BOSSES.keys()
+	var ids: Array = BossDB.summonable()
 	var boss_id: String = ids[randi() % ids.size()]
 	var data: Dictionary = BossDB.BOSSES[boss_id]
 	var boss: Enemy = _spawner.enemy_scene.instantiate()

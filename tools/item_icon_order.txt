@@ -435,3 +435,5 @@ wooden_buckler
 garden_hoe
 grinders_feast
 wardens_draught
+moonblood_shard
+red_eclipse

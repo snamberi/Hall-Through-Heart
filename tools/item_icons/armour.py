@@ -605,6 +605,32 @@ def phoenix_ring():
     return icon
 
 
+@item("red_eclipse")
+def red_eclipse():
+    # A blackened silver band holding a blood-red moon, a dark crescent of
+    # eclipse eating into it and a red glow bleeding off its rim.
+    icon = Icon()
+    band = ("d8c8dc", "9a8aa8", "6a5a7c", "443652")
+    _band(icon, 15.5, 21.5, 10, 8, 3.2, band, band[2])
+    claws = {(11, 13): band[0], (12, 14): band[1], (20, 13): band[1], (19, 14): band[2]}
+    part(icon, set(claws), band[2], claws)
+    moon = ell(15.5, 9, 5.6, 5.6)
+    shadow = ell(18.2, 7.6, 4.4, 4.4)
+
+    def tone(x, y):
+        if (x, y) in shadow:
+            return "4a1424"
+        v = lit(x, y, 15.5, 9, 5.6, 5.6)
+        return "ff8a84" if v > 0.55 else "e03a46" if v > -0.1 else "a81e34"
+    part(icon, moon, "e03a46", tone)
+    icon.dots([(12, 7)], H("ffd8d0"))
+    for (x, y) in [(9, 6), (9, 11), (12, 2), (21, 13), (8, 9)]:
+        if (x, y) not in icon.colour:
+            icon.put(x, y, H("ff5a5a"), part=False)
+            icon.no_outline.add((x, y))
+    return icon
+
+
 @item("necklace")
 def necklace():
     # A fine gold chain of links hanging to a sapphire drop in a gold

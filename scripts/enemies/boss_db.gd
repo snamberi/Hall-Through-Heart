@@ -9,6 +9,8 @@ extends RefCounted
 ##   "tiles"    where its arena may stand      "set"  the set it always drops
 ##   "min_level" the area level it needs before its arena appears (default 1);
 ##              where several bosses fit a place, the arena's seed picks one
+##   "blood_moon" true for a boss that only comes with the blood moon
+##              (BloodHunt): it has no arena, and portals and gates leave it be
 
 const T := TerrainTiles.Type
 ## How the walking bosses drawn on the humanoid sheet (tools/bosses/humanoid.py)
@@ -80,6 +82,12 @@ const BOSSES := {
 	"elder_grove": {"name": "The Elder Grove", "monster": "treant", "tint": Color(0.85, 1.0, 0.8), "size": 2.5, "health": 1.5,
 		"attacks": ["slam", "summon", "pools"], "phase2": ["volley"], "phase3": ["nova"], "color": Color(0.45, 0.85, 0.35),
 		"tiles": [T.DARK_GRASS, T.FUNGAL, T.DEAD_GRASS], "set": "gravewarden", "unique": "wispkeeper", "min_level": 18},
+	# Comes only on a blood moon night, at the head of its Crimson Host
+	# (BloodHunt), wherever the player is; it is as strong as the land there.
+	"blood_herald": {"name": "The Red Herald", "monster": "crimson_fiend", "tint": Color(1.15, 0.62, 0.62), "size": 2.6, "health": 1.15,
+		"attacks": ["charge", "summon", "pools"], "phase2": ["spiral"], "phase3": ["nova", "meteor"], "color": Color(0.95, 0.22, 0.26),
+		"tiles": [], "set": "nightstalker", "unique": "red_eclipse", "blood_moon": true,
+		"epithet": "It walks before the red moon, and the moon follows where it walks."},
 	"unblinking_eye": {"name": "The Unblinking Eye", "monster": "void_eye", "tint": Color(1.0, 0.85, 1.15), "size": 3.0, "health": 1.1,
 		"attacks": ["teleport", "spiral", "volley"], "phase2": ["summon"], "phase3": ["nova"], "color": Color(0.8, 0.5, 1.0),
 		"tiles": [T.VOIDSCAR, T.ASH], "set": "archmage", "unique": "stormcaller", "min_level": 30},
@@ -115,6 +123,12 @@ const PIECES := {
 	"briar_queen": "wrap_briar", "dune_tyrant": "fuller_dune", "molten_heart": "core_molten", "unblinking_eye": "gem_eye",
 	"sword_keeper": "heart_blade",
 }
+
+
+## Bosses that may be pulled into a portal or a gate: any but those that
+## only come with the blood moon.
+static func summonable() -> Array:
+	return BOSSES.keys().filter(func(id: String) -> bool: return not BOSSES[id].get("blood_moon", false))
 
 
 static func for_tile(tile: int) -> String:

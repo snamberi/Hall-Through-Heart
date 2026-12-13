@@ -66,7 +66,7 @@ const FEATURES := [
 	{"id": "root_tech", "level": 525, "name": "Root tech", "icon": ["item", "heartstone"],
 		"text": "Root machines that cut, delve and tend for you."},
 	{"id": "world_bosses", "level": 575, "name": "World bosses", "icon": ["map", "boss"],
-		"text": "World boss arenas stir, and named minibosses roam."},
+		"text": "World boss arenas stir, named minibosses roam, and the Red Herald answers the blood moon."},
 	{"id": "graveyard_rite", "level": 575, "name": "The graveyard rite", "icon": ["map", "graveyard"],
 		"text": "Rotten corpses, the Corpse of Roots and the ghosts of old graves."},
 	{"id": "saint_lull", "level": 625, "name": "Saint Lull's House", "icon": ["map", "orphanage"],

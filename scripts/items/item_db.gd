@@ -265,6 +265,10 @@ const ITEMS := {
 		"implicit": [{"stat": "fire_resist", "kind": "flat", "base": 0.15, "per_level": 0.0}]},
 	"phoenix_ring": {"name": "Phoenix Ring", "icon": 11, "tint": Color("ffb060"), "slot": "ring", "unique": "phoenix", "min_rarity": 4, "drop_weight": 0.0,
 		"implicit": [{"stat": "health_regen", "kind": "flat", "base": 0.5, "per_level": 0.05}]},
+	# Left by the Red Herald, who comes with the blood moon (BloodHunt), or
+	# set from its shards with an enchanter's skill.
+	"red_eclipse": {"name": "Red Eclipse", "icon": 11, "tint": Color("e03a46"), "slot": "ring", "unique": "moon_hunger", "min_rarity": 4, "drop_weight": 0.0,
+		"implicit": [{"stat": "life_steal", "kind": "flat", "base": 0.02, "per_level": 0.0}]},
 	# --- the Heartsworn: forged from what heart monsters leave behind (see
 	# RecipeDB), worn as a set. Each piece carries a heart of its own.
 	"heartsworn_helm": {"name": "Helm", "icon": 117, "slot": "helmet", "set": "heartsworn", "drop_weight": 0.0, "min_rarity": 2, "armor": 5.0,
@@ -722,6 +726,8 @@ const ITEMS := {
 		"text": "Stamped with the year's sign. The Festival Keeper takes them for festival goods."},
 	"blood_token": {"name": "Blood Token", "icon": 155, "tint": Color("e05060"), "material_rarity": 2, "value": 60,
 		"text": "Warm, and it should not be. The Hooded Trader of the Blood Moon Bazaar takes them."},
+	"moonblood_shard": {"name": "Moonblood Shard", "icon": 154, "tint": Color("e8505a"), "material_rarity": 3, "value": 150,
+		"text": "A splinter of the blood moon, left by its Crimson Host and its Herald. An enchanter can set fifteen into the Red Eclipse ring."},
 	"harvest_pie": {"name": "Harvest Pie", "icon": 70, "tint": Color("e8a050"), "material_rarity": 2, "use": {"buff": "food", "name": "Harvest Cheer", "duration": 600.0, "mods": {"max_health": {"percent": 0.08}, "health_regen": {"flat": 1.0}}},
 		"value": 40, "text": "Baked for the Harvest Fair. +8% maximum health and +1 health a second for 10 minutes."},
 	"mulled_cider": {"name": "Mulled Cider", "icon": 69, "tint": Color("d08040"), "material_rarity": 2, "use": {"buff": "food", "name": "Warmed Through", "duration": 600.0, "mods": {"frost_resist": {"flat": 0.3}, "stamina_regen": {"percent": 0.25}}},

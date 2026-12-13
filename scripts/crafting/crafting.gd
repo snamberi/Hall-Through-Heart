@@ -30,6 +30,9 @@ static func blocked_reason(player: Player, recipe: Dictionary) -> String:
 		return "Stand next to a crafting table."
 	if player.professions.level(recipe["profession"]) < recipe["level"]:
 		return "Requires %s %d." % [Professions.NAMES[recipe["profession"]], recipe["level"]]
+	# A legendary cannot be made before legendaries are found at all.
+	if ItemDB.ITEMS.get(str(recipe.get("equipment", "")), {}).has("unique") and not Unlocks.is_open(player, "legendaries"):
+		return "Opens with Legendary hunts (level %d)." % Unlocks.level_of("legendaries")
 	# The bag, the satchel and the player's own chests nearby all count.
 	var inputs := inputs_for(player, recipe)
 	for item_id: String in inputs:

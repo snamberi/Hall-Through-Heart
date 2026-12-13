@@ -15,9 +15,15 @@ const TEXT := {
 	"phoenix": "A killing blow instead leaves you at 40% health, once every 10 minutes.",
 	"void_rift": "Dodging tears a rift that damages foes where you started and stopped.",
 	"spirit_bolt": "Kills have a 30% chance to loose a spirit bolt at the nearest foe and return 5 mana.",
+	"moon_hunger": "Kills heal 3% of your health. Under a blood moon, each kill also adds 6% damage for 8 seconds, up to 30%.",
 }
 const STORM := Color(0.6, 0.85, 1.0)
 const PHOENIX_COOLDOWN := 600.0
+## Moon Hunger (the Red Eclipse): damage each kill adds under a blood moon,
+## how many kills it counts at most, and how long it lasts after the last.
+const MOON_HUNGER_STEP := 0.06
+const MOON_HUNGER_STACKS := 5
+const MOON_HUNGER_SECONDS := 8.0
 
 static var _busy := false
 
@@ -107,6 +113,17 @@ static func on_kill(player: Player, at: Vector2) -> void:
 	if "bloodthirst" in effects:
 		player.health.heal(player.health.max_health * 0.04)
 		player.buffs.add("bloodthirst", "Bloodthirst", 4.0, {"attack_speed": {"percent": 0.2}})
+	if "moon_hunger" in effects:
+		player.health.heal(player.health.max_health * 0.03)
+		if DayNight.blood_moon:
+			var now := Time.get_ticks_msec() / 1000.0
+			# The hunger fades if the kills stop: a new run starts from one.
+			var stacks := int(player.get_meta("moon_hunger", 0)) if now < float(player.get_meta("moon_hunger_until", 0.0)) else 0
+			stacks = mini(stacks + 1, MOON_HUNGER_STACKS)
+			player.set_meta("moon_hunger", stacks)
+			player.set_meta("moon_hunger_until", now + MOON_HUNGER_SECONDS)
+			var share := MOON_HUNGER_STEP * stacks
+			player.buffs.add("moon_hunger", "Moon Hunger", MOON_HUNGER_SECONDS, {"physical_damage": {"percent": share}, "magic_power": {"percent": share}})
 	if "spirit_bolt" in effects and randf() < 0.3:
 		player.mana.current = minf(player.mana.current + 5.0, player.mana.max_value)
 		var target := _nearest(player, at, 400.0, [])

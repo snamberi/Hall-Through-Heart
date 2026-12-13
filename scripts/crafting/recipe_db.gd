@@ -74,6 +74,8 @@ const HAND_WRITTEN: Array[Dictionary] = [
 	{"id": "lucky_charm", "profession": "enchanting", "level": 10, "inputs": {"mana_flower": 3, "gold_ingot": 1}, "item": "lucky_charm", "count": 1, "xp": 40.0},
 	{"id": "swift_charm", "profession": "enchanting", "level": 15, "inputs": {"frost_lily": 3, "silver_ingot": 1}, "item": "swift_charm", "count": 1, "xp": 50.0},
 	{"id": "heart_charm", "profession": "enchanting", "level": 30, "inputs": {"bloodcap": 4, "gold_ingot": 2}, "item": "heart_charm", "count": 1, "xp": 80.0},
+	# The blood moon's ring, for those who keep its shards (BloodHunt).
+	{"id": "red_eclipse", "profession": "enchanting", "level": 30, "inputs": {"moonblood_shard": 15, "gold_ingot": 3}, "equipment": "red_eclipse", "item_level": 30, "xp": 400.0},
 	{"id": "riding_saddle", "profession": "building", "level": 5, "inputs": {"leather": 4, "oak_wood": 4}, "item": "riding_saddle", "count": 1, "xp": 20.0},
 	{"id": "racing_saddle", "profession": "building", "level": 20, "inputs": {"leather": 6, "pine_wood": 4, "silver_ingot": 2}, "item": "racing_saddle", "count": 1, "xp": 55.0},
 	{"id": "heartwood_saddle", "profession": "building", "level": 45, "inputs": {"leather": 8, "ancient_wood": 6, "mithril_ingot": 3}, "item": "heartwood_saddle", "count": 1, "xp": 120.0},

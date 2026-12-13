@@ -359,7 +359,7 @@ func _spawn_master(room: Room, rank: String, at: Vector2, level: int, kinds: Arr
 	if rank == "S":
 		master = _spawn_monarch(at, level + 4, room)
 	elif int(data["leader"]) >= Enemy.Rank.BOSS:
-		var ids: Array = BossDB.BOSSES.keys()
+		var ids: Array = BossDB.summonable()
 		var boss_id: String = ids[randi() % ids.size()]
 		master = _spawner.enemy_scene.instantiate()
 		master.boss_id = boss_id

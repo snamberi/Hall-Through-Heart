@@ -43,12 +43,13 @@ func alive_count() -> int:
 
 func spawn_at(
 	world_position: Vector2, level: int = 1, rank: Enemy.Rank = Enemy.Rank.NORMAL,
-	enemy_id: String = "husk", fragment: bool = false
+	enemy_id: String = "husk", fragment: bool = false, p_custom_name: String = ""
 ) -> Enemy:
 	var enemy: Enemy = enemy_scene.instantiate()
 	enemy.position = world_position
 	enemy.target = _player
 	enemy.is_fragment = fragment
+	enemy.custom_name = p_custom_name
 	enemy.extra_modifiers = forced_modifiers.duplicate()
 	enemy.configure(level, rank, enemy_id)
 	if Enemy.summoning != null and is_instance_valid(Enemy.summoning):

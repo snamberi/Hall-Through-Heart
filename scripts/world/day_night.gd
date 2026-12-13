@@ -141,8 +141,14 @@ func _track_blood_moon() -> void:
 	blood_moon = _blood_night and not indoors
 	if blood_moon and not _blood_told:
 		_blood_told = true
-		Events.announcement.emit("A BLOOD MOON RISES", "Monsters swarm in greater numbers, and drop richer spoils")
+		Events.announcement.emit("A BLOOD MOON RISES", "Monsters swarm and drop richer spoils, and a Crimson Host gathers in the dark")
 		Audio.play("level_up", -4.0, 0.0)
+
+
+## Whether tonight's blood moon is up outside, even while the player is
+## indoors (where its effects rest): from nightfall until it sets at dawn.
+func blood_night() -> bool:
+	return _blood_night
 
 
 ## Whether tonight is a blood moon: decided by the day number, so it is the

@@ -80,6 +80,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - Generated land with biomes, raised ground, cliffs, rivers, lakes and islands.
   - Weather fronts: rain, thunder, snow, blizzards, sandstorms, ash.
   - A day and night cycle (twelve real minutes of daylight, twelve of night, twenty-four for a blood moon) with smooth dawns and dusks, and seasons that turn the leaves.
+  - Blood moon hunts: a while after the red moon rises, the Crimson Host comes in three waves of Moon-Mad Elites (the last led by a Champion), dropping Moonblood Shards; once world bosses open, the Red Herald follows, a boss found nowhere else, whose first fall always leaves the Red Eclipse ring. Fifteen shards set the ring too.
 - **Land level:** monsters get stronger the further out you go (distance by level).
 - **Places:**
   - Villages: human, elf and dwarf, with 15 house types each, plus castles with kings, guards and capitals.

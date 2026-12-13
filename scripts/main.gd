@@ -163,6 +163,11 @@ func _ready() -> void:
 	festivals.name = "Festivals"
 	add_child(festivals)
 	festivals.setup(_player, _day_night)
+	# The blood moon's own hunt: the Crimson Host, and its Herald.
+	var blood_hunt := BloodHunt.new()
+	blood_hunt.name = "BloodHunt"
+	add_child(blood_hunt)
+	blood_hunt.setup(_player, _spawner, _world, _day_night, raids, _loot)
 	var rifts := HeartRift.new()
 	rifts.name = "HeartRift"
 	add_child(rifts)
