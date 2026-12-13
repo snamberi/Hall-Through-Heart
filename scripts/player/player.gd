@@ -1074,8 +1074,11 @@ func _unstick(delta: float) -> void:
 func nearest_resource() -> ResourceNode:
 	var best: ResourceNode = null
 	var best_distance := ResourceNode.REACH
-	for node: ResourceNode in get_tree().get_nodes_in_group("resource_nodes"):
-		if node.kind() == "fish" or node.is_queued_for_deletion():
+	for found: Variant in Nearby.around(get_tree(), &"resource_nodes", global_position, HOVER_GATHER):
+		if not is_instance_valid(found):
+			continue
+		var node := found as ResourceNode
+		if node == null or node.kind() == "fish" or node.is_queued_for_deletion():
 			continue
 		var distance: float = node.global_position.distance_to(global_position)
 		if distance < best_distance:
@@ -2269,7 +2272,9 @@ func near_crafting_table() -> bool:
 func nearest_prop() -> Prop:
 	var best: Prop = null
 	var best_distance := INF
-	for node in get_tree().get_nodes_in_group("props"):
+	for node: Variant in Nearby.around(get_tree(), &"props", global_position, 0.0, &"reach"):
+		if not is_instance_valid(node) or not (node as Node).is_in_group(&"props"):
+			continue
 		var distance: float = node.global_position.distance_to(global_position)
 		if distance < node.reach and distance < best_distance:
 			best_distance = distance
@@ -2279,6 +2284,10 @@ func nearest_prop() -> Prop:
 
 ## How near the mouse must be to a thing to count as pointing at it.
 const POINT_RADIUS := 30.0
+## How far round the player gatherable nodes are looked for: further than
+## any of the hover and reach checks below ever look (reach, plus the 14
+## for a pointer and the 10 a touch gives for facing it).
+const HOVER_GATHER := ResourceNode.REACH + 24.0
 const CAST_REACH := 112.0
 const SHOAL_REACH := 22.0
 
@@ -2323,8 +2332,11 @@ func _update_hover() -> void:
 	var mouse := pointer()
 	var found: ResourceNode = null
 	var best := POINT_RADIUS
-	for node: ResourceNode in get_tree().get_nodes_in_group("resource_nodes"):
-		if node.global_position.distance_to(global_position) > ResourceNode.REACH + 14.0:
+	for candidate: Variant in Nearby.around(get_tree(), &"resource_nodes", global_position, HOVER_GATHER):
+		if not is_instance_valid(candidate):
+			continue
+		var node := candidate as ResourceNode
+		if node == null or node.global_position.distance_to(global_position) > ResourceNode.REACH + 14.0:
 			continue
 		# Trees are tall: point anywhere on the trunk or crown.
 		var distance := minf(node.global_position.distance_to(mouse), (node.global_position + Vector2(0, -36)).distance_to(mouse) if node.is_tall() else INF)
@@ -2355,8 +2367,11 @@ func _update_touch_hover() -> void:
 			break
 	if not foe_near:
 		var best := ResourceNode.REACH + 14.0
-		for node: ResourceNode in get_tree().get_nodes_in_group("resource_nodes"):
-			if node.kind() == "fish":
+		for candidate: Variant in Nearby.around(get_tree(), &"resource_nodes", global_position, HOVER_GATHER):
+			if not is_instance_valid(candidate):
+				continue
+			var node := candidate as ResourceNode
+			if node == null or node.kind() == "fish":
 				continue
 			# Nearer counts for more, and more again in front.
 			var offset := node.global_position - global_position

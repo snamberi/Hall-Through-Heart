@@ -64,6 +64,12 @@ void fragment() {
 
 ## Groups whose members may stand at the water's edge.
 const GROUPS: Array[String] = ["player", "remote_players", "npcs", "enemies", "critters", "livestock", "summons", "resource_nodes", "reflects", "props", "occluders"]
+## Groups of things that stand still and come in thousands (every tree and
+## prop): only those near the player are gathered (Nearby), not all of them.
+const STILL_GROUPS: Array[String] = ["resource_nodes", "props", "occluders"]
+## An occluder is a picture a little above its owner's feet: looked for this
+## much further out, so no owner in reach is missed.
+const PICTURE_PAD := 120.0
 
 var _player: Player
 var _world: World
@@ -118,6 +124,7 @@ func _process(delta: float) -> void:
 	if not on:
 		if not _mirrored.is_empty():
 			_clear()
+		_set_rendering(false)
 		return
 	_wave_time = fmod(_wave_time + delta, 600.0)
 	_material.set_shader_parameter("wave_time", _wave_time)
@@ -144,7 +151,16 @@ func _process(delta: float) -> void:
 		_look_left = 0.3
 		_look()
 	_follow()
+	_set_rendering(not _mirrored.is_empty())
 	queue_redraw()
+
+
+## The mirror view is a whole screen drawn again: it is drawn only while
+## something is reflected, not every frame of a walk far from any water.
+func _set_rendering(on: bool) -> void:
+	var mode := SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	if _view.render_target_update_mode != mode:
+		_view.render_target_update_mode = mode
 
 
 func _draw() -> void:
@@ -158,7 +174,14 @@ func _look() -> void:
 	var wanted: Array = []
 	var seen := {}
 	for group in GROUPS:
-		for node in get_tree().get_nodes_in_group(group):
+		var members: Array = []
+		if group in STILL_GROUPS:
+			members = Nearby.around(get_tree(), StringName(group), _player.global_position, REACH + PICTURE_PAD)
+		else:
+			members.assign(get_tree().get_nodes_in_group(group))
+		for node: Variant in members:
+			if not is_instance_valid(node):
+				continue
 			# Occluders are the pictures of props and trees: reflect their owner.
 			var thing := (node.get_parent() if group == "occluders" else node) as Node2D
 			if thing == null or seen.has(thing) or not thing.is_visible_in_tree():

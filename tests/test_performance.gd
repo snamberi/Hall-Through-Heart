@@ -1,0 +1,95 @@
+extends RefCounted
+## The game doing less work for the same result: lookups near the player,
+## villages worked out once, the sleeping check and old chunks spread over
+## frames.
+
+
+func test_nearby_lists_only_what_is_close_and_keeps_up(t: TestContext) -> void:
+	Nearby.clear()
+	var near := Node2D.new()
+	var far := Node2D.new()
+	t.tree.root.add_child(near)
+	t.tree.root.add_child(far)
+	near.global_position = Vector2(40, 0)
+	far.global_position = Vector2(5000, 0)
+	near.add_to_group(&"test_nearby")
+	far.add_to_group(&"test_nearby")
+	var found := Nearby.around(t.tree, &"test_nearby", Vector2.ZERO, 60.0)
+	t.check(near in found, "a thing in reach is listed")
+	t.check(not far in found, "a thing far away is not")
+	# Walking on past the spare distance gathers the list again.
+	far.global_position = Vector2(1000, 0)
+	found = Nearby.around(t.tree, &"test_nearby", Vector2(980, 0), 60.0)
+	t.check(far in found and not near in found, "moving far gathers afresh round the new spot")
+	# After a moment, something new nearby is listed too.
+	var late := Node2D.new()
+	t.tree.root.add_child(late)
+	late.global_position = Vector2(990, 10)
+	late.add_to_group(&"test_nearby")
+	await t.tree.create_timer(float(Nearby.MAX_AGE_MS) / 1000.0 + 0.1).timeout
+	found = Nearby.around(t.tree, &"test_nearby", Vector2(980, 0), 60.0)
+	t.check(late in found, "a newcomer is listed once the list is renewed")
+	for node: Node in [near, far, late]:
+		node.queue_free()
+	Nearby.clear()
+
+
+func test_villages_are_worked_out_once_and_the_same(t: TestContext) -> void:
+	var generator := WorldGenerator.new(12345)
+	for ry in range(-4, 5):
+		for rx in range(-4, 5):
+			var region := Vector2i(rx, ry)
+			var first: Variant = generator.village_center(region)
+			t.equal(first, generator._find_village_center(region), "region %s keeps its village" % region)
+			t.equal(generator.village_center(region), first, "asking again gives the same answer")
+			if first != null:
+				var center: Vector2i = first
+				var radius := WorldGenerator.CAPITAL_RADIUS if generator.is_capital(center) or generator.has_castle(center) else WorldGenerator.VILLAGE_RADIUS
+				t.equal(generator.village_radius(center), radius, "a village keeps its size")
+
+
+func test_the_sleeping_check_goes_one_group_at_a_time(t: TestContext) -> void:
+	var area := ActiveArea.new()
+	var player := Node2D.new()
+	var far_critter := Node2D.new()
+	var far_prop := Node2D.new()
+	for node: Node in [player, far_critter, far_prop, area]:
+		t.tree.root.add_child(node)
+	far_critter.add_to_group(&"critters")
+	far_prop.add_to_group(&"props")
+	far_critter.global_position = Vector2(99000, 0)
+	far_prop.global_position = Vector2(99000, 0)
+	area.setup(player)
+	area.set_process(false)
+	# One step looks at one group only.
+	area._process(1.0)
+	var asleep := int(far_critter.process_mode == Node.PROCESS_MODE_DISABLED) + int(far_prop.process_mode == Node.PROCESS_MODE_DISABLED)
+	t.check(asleep <= 1, "one step does not go through every group")
+	for k in ActiveArea.GROUPS.size():
+		area._process(1.0)
+	t.equal(far_critter.process_mode, Node.PROCESS_MODE_DISABLED, "every group is reached in turn: creatures")
+	t.equal(far_prop.process_mode, Node.PROCESS_MODE_DISABLED, "every group is reached in turn: props")
+	for node: Node in [area, player, far_critter, far_prop]:
+		node.queue_free()
+
+
+func test_chunks_left_behind_are_freed_a_few_at_a_time(t: TestContext) -> void:
+	var main := await t.game()
+	var world: World = main.get_node("World")
+	var player: Player = main.get_node("Player")
+	var home := player.global_position
+	world.load_around_now(home)
+	await t.frames(2)
+	var before := world.loaded_chunk_count()
+	# Walk (not teleport) a few chunks east: the ones behind wait their turn.
+	var step := float(World.CHUNK_SIZE * TerrainTiles.TILE_SIZE)
+	world._recenter(world.cell_to_chunk(world.world_to_cell(home + Vector2(step * (world.load_radius + 3), 0))))
+	t.check(not world._to_free.is_empty(), "chunks left behind are queued, not all freed in one frame")
+	t.equal(world.loaded_chunk_count(), before, "nothing is freed in the same frame")
+	player.global_position = home + Vector2(step * (world.load_radius + 3), 0)
+	await t.frames(world._to_free.size() + 4)
+	t.check(world._to_free.is_empty(), "the queue empties a chunk a frame")
+	player.global_position = home
+	world.load_around_now(home)
+	t.check(world._to_free.is_empty(), "a teleport frees what is behind at once")
+	await t.frames(3)

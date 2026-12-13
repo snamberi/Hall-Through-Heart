@@ -43,6 +43,11 @@ var _to_announce: Array[Vector2i] = []
 ## While streaming in _process; teleports (load_around_now) fill at once.
 var _streaming := false
 var _center := Vector2i.MAX
+## Chunks left behind, to be freed one a frame while walking: freeing a
+## whole row at once (each with its trees, rocks, grass and creatures, a
+## few thousand nodes in all) was a hitch every time a chunk border was
+## crossed. One the player comes back to before its turn is kept.
+var _to_free: Array[Vector2i] = []
 
 
 func _ready() -> void:
@@ -138,7 +143,7 @@ func loaded_chunk_count() -> int:
 ## so the target never stands on missing ground.
 func load_around_now(world_position: Vector2) -> void:
 	var center := cell_to_chunk(world_to_cell(world_position))
-	_recenter(center)
+	_recenter(center, true)
 	# The near ones now; any further out (long view distances) over the
 	# next frames.
 	var later: Array[Vector2i] = []
@@ -156,6 +161,10 @@ func _process(_delta: float) -> void:
 	var center := cell_to_chunk(world_to_cell(target.global_position))
 	if center != _center:
 		_recenter(center)
+	if not _to_free.is_empty():
+		var behind: Vector2i = _to_free.pop_front()
+		if _chunk_distance(behind, _center) > load_radius + 1:
+			_free_chunk(behind)
 	# One step a frame: spawn what stands on the last chunk laid, or lay
 	# the next one's ground.
 	if not _to_announce.is_empty():
@@ -171,16 +180,21 @@ func _process(_delta: float) -> void:
 	_streaming = false
 
 
-func _recenter(center: Vector2i) -> void:
+## `at_once` frees what is left behind now (after a teleport), not a
+## chunk a frame.
+func _recenter(center: Vector2i, at_once := false) -> void:
 	_center = center
 
 	# Free chunks one ring beyond the load radius, so walking back and forth
 	# over a chunk border does not rebuild the same chunks repeatedly.
 	for chunk: Vector2i in _chunks.keys():
 		if _chunk_distance(chunk, center) > load_radius + 1:
-			_chunks[chunk].queue_free()
-			_chunks.erase(chunk)
-			chunk_freed.emit(chunk)
+			if at_once:
+				_free_chunk(chunk)
+			elif not chunk in _to_free:
+				_to_free.append(chunk)
+	if at_once:
+		_to_free.clear()
 
 	_queue.clear()
 	for y in range(-load_radius, load_radius + 1):
@@ -191,6 +205,14 @@ func _recenter(center: Vector2i) -> void:
 	_queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		return (a - center).length_squared() < (b - center).length_squared()
 	)
+
+
+func _free_chunk(chunk: Vector2i) -> void:
+	if not _chunks.has(chunk):
+		return
+	_chunks[chunk].queue_free()
+	_chunks.erase(chunk)
+	chunk_freed.emit(chunk)
 
 
 func _chunk_distance(a: Vector2i, b: Vector2i) -> int:

@@ -424,8 +424,25 @@ func find_walkable_near(cell: Vector2i, max_radius: int = 64) -> Vector2i:
 	return cell
 
 
+## Each region's village middle (or null), worked out once: the answer
+## never changes for a world, and it is asked for every tile of every chunk
+## as it loads (each time it made a random number generator and read the
+## noise twice).
+var _village_centers: Dictionary = {}
+## Each village's radius, worked out once for the same reason.
+var _village_radii: Dictionary = {}
+
+
 ## The middle of the village in a region, or null if it has none.
 func village_center(region: Vector2i) -> Variant:
+	if _village_centers.has(region):
+		return _village_centers[region]
+	var center: Variant = _find_village_center(region)
+	_village_centers[region] = center
+	return center
+
+
+func _find_village_center(region: Vector2i) -> Variant:
 	var first := first_village()
 	if Vector2i((Vector2(first) / VILLAGE_REGION).floor()) == region:
 		return first
@@ -511,7 +528,12 @@ func village_plan(center: Vector2i) -> String:
 
 
 func village_radius(center: Vector2i) -> float:
-	return CAPITAL_RADIUS if is_capital(center) or has_castle(center) else VILLAGE_RADIUS
+	var known: Variant = _village_radii.get(center)
+	if known != null:
+		return known
+	var radius := CAPITAL_RADIUS if is_capital(center) or has_castle(center) else VILLAGE_RADIUS
+	_village_radii[center] = radius
+	return radius
 
 
 const NAME_PARTS := {
