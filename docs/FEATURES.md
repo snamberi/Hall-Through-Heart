@@ -99,7 +99,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 - **Build mode (10):** walls, floors and furniture, beds and a home to recall to, chests, enterable houses and manors.
 - **Farming (75):** plots, seeds and scarecrows. Animal farming (325): lures, pens, breeding and young.
 - **Settlements:**
-  - Settlers recruited to your base, with raids against it (475). Each lives in a house you built (with a bed inside); newcomers move into empty houses by themselves each morning. Trades: blacksmith, alchemist, trader, farmer, guard, trainer (a daily drill) and elder (a quest line for growing a village).
+  - Settlers recruited to your base, with raids against it (400). Each lives in a house you built (with a bed inside); newcomers move into empty houses by themselves each morning. Trades: blacksmith, alchemist, trader, farmer, guard, trainer (a daily drill) and elder (a quest line for growing a village).
   - Village projects (525) and root-tech machines (525).
 - **Pets** that level and fight beside you (225); a monster town for named monsters (825).
 

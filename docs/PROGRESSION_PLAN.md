@@ -79,13 +79,14 @@ Each milestone pairs two features that fit together.
 | 275 | Gems and sockets; Mounts | Socketing gems; gem drops. Horse whistles and riding. |
 | 325 | Boats and islands; Animal farming | Building boats; islands and their richer land. Lures, pens, farmhouse, breeding. |
 | 375 | Ego; Festivals | The ego gauge, crown and dread aura. Festival games, the blood-moon bazaar. |
+| 400 | Settlers | Villagers move into the houses you build (shops, a trainer, an elder's quest line); base raids begin. A milestone of its own, 25 levels from those either side. |
 | 425 | Second class; Relics and belts | A second class and its tree. The relic bag and belt slots. |
 
 ### Act III: Warden (levels 475-675). Hold what you built.
 
 | Level | Features | What opens |
 |---:|---|---|
-| 475 | Legendary hunts; Settlers | Legendary items and full sets drop. Recruiting villagers to your base (base raids begin). |
+| 475 | Legendary hunts | Legendary items and full sets drop. |
 | 525 | Village projects; Root tech | Helping villages build. Root machines and automation. |
 | 575 | World bosses; The graveyard rite | World boss arenas appear; minibosses roam. Rotten corpses, the Corpse of Roots, ghosts. |
 | 625 | Saint Lull's House; Race evolution | The orphanage story arc. Evolution paths, first stage. |

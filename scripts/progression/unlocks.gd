@@ -3,8 +3,8 @@ extends RefCounted
 ## What opens at which level: one table for the whole game (see
 ## docs/PROGRESSION_PLAN.md). Features open in pairs at milestones 50
 ## levels apart (25, 75 ... 1025); Building comes early on its own at 10,
-## Talents on their own at 50, Magic alone at 250 and the Heart Chamber
-## at 1075. Every system asks `allow(player, id)` (or `is_open`)
+## Talents on their own at 50, Magic alone at 250, Settlers alone at 400
+## and the Heart Chamber at 1075. Every system asks `allow(player, id)` (or `is_open`)
 ## before letting the player in.
 ##
 ## "icon" is [kind, key]: "menu" a menu screen's icon, "map" a map icon,
@@ -53,14 +53,14 @@ const FEATURES := [
 		"text": "The ego gauge fills as you fight well: more damage, speed and crits at every fifth of the bar, and a cost for each."},
 	{"id": "festivals", "level": 375, "name": "Festivals", "icon": ["item", "festival_token"],
 		"text": "Festival games and the blood-moon bazaar."},
+	{"id": "settlers", "level": 400, "name": "Settlers", "icon": ["map", "village"],
+		"text": "Villagers move into the houses you build, each bringing a shop, a trainer or a quest line. Raiders will come for it."},
 	{"id": "second_class", "level": 425, "name": "Second class", "icon": ["menu", "class"],
 		"text": "Choose a second class and climb its tree."},
 	{"id": "relics", "level": 425, "name": "Relics and belts", "icon": ["menu", "relics"],
 		"text": "The relic bag and its powers; belt slots.", "screen": "relics"},
 	{"id": "legendaries", "level": 475, "name": "Legendary hunts", "icon": ["item", "phoenix_ring"],
 		"text": "Legendary items and whole item sets start to drop."},
-	{"id": "settlers", "level": 475, "name": "Settlers", "icon": ["map", "village"],
-		"text": "Villagers move into the houses you build, each bringing a shop, a trainer or a quest line. Raiders will come for it."},
 	{"id": "village_projects", "level": 525, "name": "Village projects", "icon": ["map", "building"],
 		"text": "Help villages build: wells, walls, markets and more."},
 	{"id": "root_tech", "level": 525, "name": "Root tech", "icon": ["item", "heartstone"],

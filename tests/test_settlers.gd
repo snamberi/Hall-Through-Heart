@@ -105,3 +105,11 @@ func test_villages_offer_every_trade(t: TestContext) -> void:
 		t.equal(Settlers.offer_for(Vector2i(x * 40, 17), 12345), offer, "the same person each time")
 	t.check(seen.has("trainer") or seen.has("elder"), "some villages offer the new trades")
 	t.check(seen.has("blacksmith") or seen.has("guard"), "and the old ones still")
+
+
+func test_settlers_open_at_400(t: TestContext) -> void:
+	t.equal(Unlocks.level_of("settlers"), 400, "settlers open at 400")
+	Unlocks.everything_open = false
+	t.check(not Unlocks.is_open_at("settlers", 399) and Unlocks.is_open_at("settlers", 400), "at 400, not 399")
+	t.check(int(QuestBookDB.find("raids_settler_elder")["level"]) >= 400, "the settler quests wait for settlers to open")
+	Unlocks.everything_open = true
