@@ -967,7 +967,13 @@ func enter_house(record: Dictionary) -> void:
 	_instances.prepare_room()
 	var house := Room.new()
 	house.wall_style = "wood"
-	house.title = "Home  -  %s" % ["Cottage", "House", "Manor"][tier - 1]
+	var size_name: String = ["Cottage", "House", "Manor"][tier - 1]
+	house.title = "Home  -  %s" % size_name
+	# A settler's house bears their name.
+	var settlers: Settlers = get_parent().get_node_or_null("Settlers")
+	var resident: Dictionary = settlers.resident_of(int(record["id"])) if settlers else {}
+	if not resident.is_empty():
+		house.title = "%s's %s" % [resident["name"], size_name]
 	house.set_meta("house", record["id"])
 	var house_id := "house:%d" % record["id"]
 	for y in range(-1, size.y + 1):

@@ -60,7 +60,7 @@ const FEATURES := [
 	{"id": "legendaries", "level": 475, "name": "Legendary hunts", "icon": ["item", "phoenix_ring"],
 		"text": "Legendary items and whole item sets start to drop."},
 	{"id": "settlers", "level": 475, "name": "Settlers", "icon": ["map", "village"],
-		"text": "Recruit villagers to live at your base. Raiders will come for it."},
+		"text": "Villagers move into the houses you build, each bringing a shop, a trainer or a quest line. Raiders will come for it."},
 	{"id": "village_projects", "level": 525, "name": "Village projects", "icon": ["map", "building"],
 		"text": "Help villages build: wells, walls, markets and more."},
 	{"id": "root_tech", "level": 525, "name": "Root tech", "icon": ["item", "heartstone"],

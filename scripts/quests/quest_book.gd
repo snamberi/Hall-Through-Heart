@@ -407,6 +407,8 @@ func _raw(objective: Dictionary) -> int:
 		"settler":
 			var settlers: Settlers = parent.get_node("Settlers")
 			return 1 if settlers.settlers.any(func(s: Dictionary) -> bool: return s["role"] == objective["role"]) else 0
+		"settlers_housed":
+			return (parent.get_node("Settlers") as Settlers).housed()
 		"pet_level":
 			var best := 0
 			for pet: Dictionary in _player.pets.pets:
@@ -528,6 +530,8 @@ func describe(objective: Dictionary) -> String:
 			return "Sleep in a bed to make a home"
 		"settler":
 			return "%s at home" % Settlers.ROLES[objective["role"]]["title"]
+		"settlers_housed":
+			return "Settlers in houses of their own"
 		"pet_level":
 			return "Pet level"
 		"gold":

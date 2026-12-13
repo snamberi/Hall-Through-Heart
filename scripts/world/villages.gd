@@ -481,6 +481,10 @@ func _build(center: Vector2i) -> Array:
 	# Someone here would move to the player's home, given a bed.
 	var recruit := Npc.create("recruit", _at(center + (L["recruit"] as Vector2i)))
 	recruit.offer = Settlers.offer_for(center, _world.generator.world_seed)
+	# Someone who already came keeps the name and trade they came with.
+	var settlers: Settlers = get_parent().get_node_or_null("Settlers")
+	if settlers and settlers.has_settler(recruit.offer["id"]):
+		recruit.offer = settlers.settler(recruit.offer["id"]).duplicate()
 	recruit.title_text = "%s the %s" % [recruit.offer["name"], Settlers.ROLES[recruit.offer["role"]]["title"]]
 	recruit.prompt_text = "Talk to %s" % recruit.offer["name"]
 	recruit.tint = Settlers.ROLES[recruit.offer["role"]]["tint"]

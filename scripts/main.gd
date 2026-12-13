@@ -141,6 +141,7 @@ func _ready() -> void:
 	_day_night.day_changed.connect(func(day: int) -> void:
 		buildings.dry_plots(day)
 		settlers.morning()
+		settlers.welcome_newcomer(day)
 	)
 	Events.recall_requested.connect(func() -> void:
 		var problem := buildings.recall_problem()

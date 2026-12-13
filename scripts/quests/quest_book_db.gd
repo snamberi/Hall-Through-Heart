@@ -55,6 +55,8 @@ const OPENING_REWARDS := {
 	"main_elite": [410, 160, [["torch", 8], ["health_potion", 4]]],
 	"main_cave": [490, 200, [["copper_ingot", 3], ["bandage", 4]]],
 }
+## The elder settler's quest line, in order (see Settlers.elder_advice).
+const VILLAGE_LINE: Array[String] = ["village_street", "village_full_houses", "village_square", "village_manor", "village_own"]
 const ROMAN: Array[String] = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"]
 
 
@@ -305,7 +307,7 @@ const STAT_FEATURES := {
 ## Objective types that need a feature.
 const TYPE_FEATURES := {
 	"home": "building", "house_tier": "building", "styles": "combat_styles", "style": "combat_styles", "pet_level": "pets",
-	"settler": "settlers", "talents": "talents", "own_set": "dungeons", "set_worn": "dungeons", "second_class": "second_class",
+	"settler": "settlers", "settlers_housed": "settlers", "talents": "talents", "own_set": "dungeons", "set_worn": "dungeons", "second_class": "second_class",
 	"ego": "ego", "pact": "pact", "flight": "flight", "trinket": "trinkets", "side_trade": "side_professions",
 	"mastery_any": "weapon_awakening",
 }
@@ -863,6 +865,15 @@ static func _raids() -> void:
 	var settlers := _q("raids_settlers", "Neighbours", "Have a settler move to your home.", {"atlas": 56}, [root], [_stat("settlers", 1, "Settlers")], 4.0)
 	for role: String in Settlers.ROLES:
 		_q("raids_settler_" + role, Settlers.ROLES[role]["title"], "Have a %s settle at your home." % Settlers.ROLES[role]["title"].to_lower(), {"atlas": 56}, [settlers], [_o("settler", {"role": role})], 5.0)
+	# The elder's quest line: growing your home into a village.
+	_chain("raids_settler_elder", [
+		[VILLAGE_LINE[0], "A Proper Street", "Build three houses.", {"item": "house_kit"}, [_o("place", {"kind": "house", "count": 3})], 6.0],
+		[VILLAGE_LINE[1], "Full Houses", "Have four settlers, each in a house of their own.", {"atlas": 56}, [_o("settlers_housed", {"count": 4})], 7.0],
+		[VILLAGE_LINE[2], "The Square", "Build a fountain and light the lanes with four lantern posts.", {"item": "fountain"},
+			[_o("place", {"kind": "fountain", "count": 1}), _o("place", {"kind": "lantern_post", "count": 4})], 8.0],
+		[VILLAGE_LINE[3], "The Big House", "Raise a house to a manor.", {"item": "house_kit"}, [_o("house_tier", {"count": 3})], 9.0],
+		[VILLAGE_LINE[4], "A Village of Your Own", "Have eight settlers, each in a house of their own.", {"atlas": 56}, [_o("settlers_housed", {"count": 8})], 12.0],
+	])
 	_chain(root, [
 		["raids_bounty_1", "Wanted", "Collect a bounty.", {"atlas": 53}, [_stat("bounties", 1, "Collect bounties")], 4.0],
 		["raids_bounty_10", "Bounty Hunter", "Collect 10 bounties.", {"atlas": 53}, [_stat("bounties", 10, "Collect bounties")], 8.0],

@@ -57,8 +57,8 @@ func refresh() -> void:
 		_terms.text = ""
 		_button.disabled = true
 		return
-	_text.text = "\"This village is no place for a %s. If you have a roof and a spare bed, I'd come and work for you.\"\n\n%s" % [role["title"].to_lower(), role["text"]]
-	_terms.text = "Cost to move: %d gold.   Beds needed: one for you and one for each settler (you have %d).   Settlers so far: %d." % [settlers.cost(), settlers.beds(), settlers.settlers.size()]
+	_text.text = "\"This village is no place for a %s. Build me a house with a bed in it, and I'd come and work for you.\"\n\n%s" % [role["title"].to_lower(), role["text"]]
+	_terms.text = "Cost to move: %d gold.   Every settler needs a house of their own with a bed inside, apart from yours (empty ones ready: %d).   Settlers so far: %d." % [settlers.cost(), settlers.free_houses(), settlers.settlers.size()]
 	var problem := settlers.recruit_problem(offer["id"])
 	_button.disabled = problem != ""
 	if problem != "" and _message.text == "":
