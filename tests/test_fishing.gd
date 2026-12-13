@@ -33,6 +33,7 @@ func test_open_water_waits_for_a_bite_and_can_be_fished_again(t: TestContext) ->
 	t.check(player._try_work(), "the normal gather input casts into open water")
 	t.equal(player.state, Player.State.GATHER, "fishing holds the player in the gather state")
 	t.check(is_instance_valid(player.fishing_cast), "open water creates a bobber")
+	t.check(player.is_fishing(), "the animator sees a line out and holds the rod still")
 	if not is_instance_valid(player.fishing_cast):
 		GameSettings.using_pad = used_pad
 		t.close_game()
@@ -104,3 +105,17 @@ func test_open_water_waits_for_a_bite_and_can_be_fished_again(t: TestContext) ->
 	player._stop_gathering()
 	GameSettings.using_pad = used_pad
 	t.close_game()
+
+
+func test_the_float_nibbles_before_a_bite_and_goes_under_on_it(t: TestContext) -> void:
+	var cast := FishingCast.new()
+	cast.setup(Vector2(-30, -20), 3.0)
+	for at: float in cast._nibbles:
+		t.check(at > FishingCast.CAST_TIME and at < cast._bite_at - 0.3, "a nibble comes during the wait, never on the bite")
+	cast.advance(FishingCast.CAST_TIME * 0.5)
+	t.check(cast._float_at().y < -5.0, "mid-cast the float is up in the air")
+	cast.advance(cast._bite_at)
+	t.check(cast._float_at().y > 1.0, "on a bite the float is dragged under")
+	t.check(not cast._drops.is_empty(), "and the water splashes")
+	t.check(cast.perfect(), "the first moments of a bite are a perfect hook")
+	cast.free()

@@ -826,7 +826,7 @@ func _list_knowledge() -> void:
 		lines.append("")
 		lines.append("Point at a %s and left click; the right tool comes to hand." % {"mining": "rock", "woodcutting": "tree", "herbalism": "plant", "fishing": "fishing spot"}.get(_selected, "node"))
 		if _selected == "fishing":
-			lines.append("Wait for the float to go under, then click. Hold to reel and keep the line in the green; ease off when the fish runs. Fish bite best about dawn and dusk.")
+			lines.append("Cast into any water in reach; a shoal gives better odds. Wait for the float to go under, then press: while the \"!\" is gold it is a perfect hook. Press too soon and the fish swims off.")
 	else:
 		var recipes := RecipeDB.for_profession(_selected)
 		var known := recipes.filter(func(r: Dictionary) -> bool: return r["level"] <= level)

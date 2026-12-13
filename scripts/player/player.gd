@@ -2651,8 +2651,15 @@ func _try_cast(at: Vector2) -> bool:
 	add_child(fishing_cast)
 	fishing_cast.global_position = at
 	fishing_cast.setup(global_position + Vector2(0, -22) + direction * 15.0, gather_seconds * randf_range(0.65, 1.05))
-	_animator.play_attack(FishingCast.CAST_TIME, false)
+	# One flick of the rod; the animator then holds it still at the line.
+	_animator.play_flick(FishingCast.CAST_TIME)
+	Audio.play("swing", -12.0, 0.15)
 	return true
+
+
+## Whether a line is out in the water.
+func is_fishing() -> bool:
+	return is_instance_valid(fishing_cast)
 
 
 func _start_gathering(node: ResourceNode) -> void:
@@ -2744,16 +2751,21 @@ func _process_fishing(delta: float) -> void:
 		var landed := spot.harvest(self, perfects) if spot else FishingCast.land_catch(self, at, GatherDB.FishingWater.OPEN, perfects)
 		if landed:
 			Audio.play("step_water", -5.0, 0.1)
+			# A yank of the rod, and the catch leaps out to the player.
+			_animator.play_flick(0.3)
+			FishLeap.leap(get_parent(), at, global_position, FishingCast.last_catch)
 			if perfect_hook:
 				DamageNumber.spawn_text(get_parent(), at + Vector2(0, -28), "Perfect catch!", UITheme.ON_WORLD_GOLD, 14)
 		return
 	if reel and not fishing_cast.casting():
 		_stop_gathering()
+		FishLeap.escape(get_parent(), at)
 		DamageNumber.spawn_text(get_parent(), at + Vector2(0, -28), "Too early", UITheme.ON_WORLD_DIM, 13)
 		return
 	fishing_cast.advance(delta)
 	if fishing_cast.escaped():
 		_stop_gathering()
+		FishLeap.escape(get_parent(), at)
 		DamageNumber.spawn_text(get_parent(), at + Vector2(0, -28), "The fish got away", UITheme.ON_WORLD_DIM, 13)
 
 
