@@ -643,6 +643,19 @@ const ITEMS := {
 	"catfish": {"name": "Catfish", "icon": 45, "tint": Color("8a7a6a"), "material_rarity": 1, "value": 24, "text": "Whiskered bottom-dweller."},
 	"glowfin": {"name": "Glowfin", "icon": 45, "tint": Color("8ff0e0"), "material_rarity": 2, "value": 45, "text": "It lights up the bucket."},
 	"golden_carp": {"name": "Golden Carp", "icon": 45, "tint": Color("f0c840"), "material_rarity": 3, "value": 120, "text": "A fish of legend. Lucky, they say."},
+	# The rare fish of the Fishing Journal, each with its own weather, hour or water.
+	"rain_loach": {"name": "Rain Loach", "icon": 45, "tint": Color("8aa8b8"), "material_rarity": 1, "value": 30, "fish": true, "text": "A slippery little thing that only comes up when it rains."},
+	"rimefin": {"name": "Rimefin", "icon": 45, "tint": Color("cfe8f4"), "material_rarity": 2, "value": 55, "fish": true, "text": "Its fins are edged with frost, even in the bucket."},
+	"stormscale": {"name": "Stormscale", "icon": 45, "tint": Color("5a70c8"), "material_rarity": 2, "value": 70, "fish": true, "text": "Blue as a storm cloud, with a crackle of yellow down its side."},
+	"cinder_gar": {"name": "Cinder Gar", "icon": 45, "tint": Color("c8603a"), "material_rarity": 2, "value": 75, "fish": true, "text": "A long, toothy fish that is warm to the touch."},
+	"dawn_dace": {"name": "Dawn Dace", "icon": 45, "tint": Color("f0b0a0"), "material_rarity": 1, "value": 32, "fish": true, "text": "Pink as the first light. It feeds for an hour, then hides."},
+	"sunfish": {"name": "Sunfish", "icon": 45, "tint": Color("f8d050"), "material_rarity": 1, "value": 40, "fish": true, "text": "A round, bright fish that loves the noon sun."},
+	"moonfish": {"name": "Moonfish", "icon": 45, "tint": Color("c8d0f0"), "material_rarity": 2, "value": 65, "fish": true, "text": "Pale and silver, with a glow like the moon on water."},
+	"blood_koi": {"name": "Blood Koi", "icon": 45, "tint": Color("d03848"), "material_rarity": 3, "value": 160, "fish": true, "text": "Red as the blood moon it rises under."},
+	"riverrunner": {"name": "Riverrunner", "icon": 45, "tint": Color("7a9ab0"), "material_rarity": 1, "value": 36, "fish": true, "text": "A sleek fish built to swim against the current."},
+	"bog_gulper": {"name": "Bog Gulper", "icon": 45, "tint": Color("6a7a3a"), "material_rarity": 2, "value": 50, "fish": true, "text": "Mostly mouth. It swallows anything that falls into the bog."},
+	"blindfish": {"name": "Blindfish", "icon": 45, "tint": Color("e8dcd8"), "material_rarity": 2, "value": 80, "fish": true, "text": "It has never seen the sun, and has no eyes to see it with."},
+	"abyssal_angler": {"name": "Abyssal Angler", "icon": 45, "tint": Color("3a3a6a"), "material_rarity": 3, "value": 180, "fish": true, "text": "It hangs a little light in the deep to lure in its supper."},
 	"salmon_steak": {"name": "Salmon Steak", "icon": 72, "tint": Color("f08a6a"), "material_rarity": 1, "use": {"buff": "food", "name": "Well Fed", "duration": 420.0, "mods": {"max_health": {"flat": 40.0}, "mana_regen": {"percent": 0.25}}}, "value": 40, "text": "+40 maximum HP and mana returns 25% faster for 7 minutes."},
 	"pike_chowder": {"name": "Pike Chowder", "icon": 69, "tint": Color("e8d8b0"), "material_rarity": 1, "use": {"buff": "food", "name": "Well Fed", "duration": 420.0, "mods": {"frost_resist": {"flat": 0.2}, "health_regen": {"flat": 1.0}}}, "value": 36, "text": "+20% frost resistance and +1 HP per second for 7 minutes."},
 	"glowfin_soup": {"name": "Glowfin Soup", "icon": 69, "tint": Color("8fe8d8"), "material_rarity": 2, "use": {"buff": "food", "name": "Glowing", "duration": 480.0, "mods": {"shadow_resist": {"flat": 0.25}, "magic_find": {"flat": 0.1}}}, "value": 70, "text": "+25% shadow resistance and +10% magic find for 8 minutes."},
@@ -818,6 +831,8 @@ const ITEMS := {
 	"backpack": {"name": "Backpack", "icon": 93, "tint": Color("8a6a48"), "material_rarity": 2, "backpack": 220, "value": 220, "text": "A sturdy framed pack that holds more than the bag itself. Wear it for 220 more bag slots."},
 	"explorers_pack": {"name": "Explorer's Pack", "icon": 93, "tint": Color("6a8ab0"), "material_rarity": 3, "backpack": 320, "value": 700, "text": "Pockets on its pockets, and room for far more than the bag itself. Wear it for 320 more bag slots."},
 	"fishing_rod": {"name": "Fishing Rod", "icon": 51, "material_rarity": 0, "tool": {"kind": "rod", "tier": 1, "speed": 1.0}, "text": "For the patient."},
+	"anglers_rod": {"name": "Angler's Rod", "icon": 51, "tint": Color("c8a878"), "material_rarity": 2, "tool": {"kind": "rod", "tier": 2, "speed": 1.15}, "text": "A gift for filling the Prized Catches page. Fish bite sooner, and now and then two come up at once."},
+	"moonlit_rod": {"name": "Moonlit Rod", "icon": 51, "tint": Color("b8c8f0"), "material_rarity": 3, "tool": {"kind": "rod", "tier": 3, "speed": 1.3}, "text": "A gift for filling the By the Hour page. Silver from tip to grip."},
 }
 
 ## Metal for each equipment tier, by the item level the tier starts at.

@@ -96,22 +96,29 @@ static func land_catch(player: Player, at: Vector2, water: GatherDB.FishingWater
 	return land_hooked(player, at, water, roll_catch(player, water, perfects), perfects)
 
 
-## What takes the hook: "treasure" now and then, or a fish for the player's
+## What takes the hook: "treasure" now and then, a rare fish of the journal
+## where its weather, hour or water is right, or a fish for the player's
 ## skill, finer for a perfect hook (more so on a teeming spot) and in rain.
 static func roll_catch(player: Player, water: GatherDB.FishingWater, perfects: int) -> String:
 	if randf() < float(GatherDB.FISH_TREASURE_CHANCE[water]):
 		return "treasure"
 	var teeming := water == GatherDB.FishingWater.TEEMING
+	# The rare fish of the journal keep to their own weather, hour and water.
+	var at := player.fishing_cast.global_position if is_instance_valid(player.fishing_cast) else player.global_position
+	var rare := FishJournal.roll_rare(FishJournal.place_at(player, at), player.professions.level("fishing"), perfects, teeming)
+	if rare != "":
+		return rare
 	var rain := Atmosphere.weather in ["Rain", "Thunderstorm"]
 	var skill := player.professions.level("fishing") + perfects * (12 if teeming else 5) + (10 if rain else 0)
 	return GatherDB.roll_fish(skill, water)
 
 
-## How hard a catch fights, 0 to 1, by the fishing level it needs.
+## How hard a catch fights, 0 to 1, by the fishing level it needs; the
+## rare fish of the journal fight harder than their level.
 static func difficulty_of(id: String) -> float:
 	if id == "treasure":
 		return 0.5
-	return clampf(GatherDB.fish_level(id) / 55.0, 0.0, 1.0)
+	return clampf(FishJournal.level_of(id) / 55.0 + (0.2 if FishJournal.is_rare(id) else 0.0), 0.0, 1.0)
 
 
 ## Lands what was hooked. A clean reel brings a better roll and half as

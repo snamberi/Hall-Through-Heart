@@ -437,3 +437,17 @@ grinders_feast
 wardens_draught
 moonblood_shard
 red_eclipse
+abyssal_angler
+anglers_rod
+blindfish
+blood_koi
+bog_gulper
+cinder_gar
+dawn_dace
+moonfish
+moonlit_rod
+rain_loach
+rimefin
+riverrunner
+stormscale
+sunfish

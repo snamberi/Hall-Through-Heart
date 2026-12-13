@@ -35,14 +35,14 @@ func _build() -> void:
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("separation", 8)
 	content.add_child(tabs)
-	for tab: Array in [["lore", "The Telling"], ["bestiary", "Bestiary"], ["factions", "Factions"], ["achievements", "Achievements"], ["collection", "Collection"]]:
+	for tab: Array in [["lore", "The Telling"], ["bestiary", "Bestiary"], ["factions", "Factions"], ["journal", "Fishing Journal"], ["achievements", "Achievements"], ["collection", "Collection"]]:
 		var button := UITheme.tab(tab[1], func() -> void:
 			_tab = tab[0]
 			_picked = ""
 			_filter = "all"
 			_search.text = ""
 			refresh()
-		, 160.0)
+		, 148.0)
 		button.toggle_mode = true
 		tabs.add_child(button)
 		_tabs[tab[0]] = button
@@ -119,6 +119,8 @@ func refresh() -> void:
 			_factions(codex)
 		"lore":
 			_lore(codex)
+		"journal":
+			_journal(codex)
 		_:
 			_collection(codex)
 
@@ -563,6 +565,8 @@ func _achievements(codex: Codex) -> void:
 				rewards.append("title")
 			if achievement.has("skin"):
 				rewards.append("look")
+			if achievement.has("item"):
+				rewards.append("item")
 			card.draw_string(font, Vector2(card.size.x - 160.0, 20), ", ".join(rewards), HORIZONTAL_ALIGNMENT_RIGHT, 150.0, 12, UITheme.GOLD if done else UITheme.DIM)
 			var track := Rect2(58, 44, card.size.x - 190.0, 7)
 			card.draw_rect(track, Color(UITheme.WELL))
@@ -690,8 +694,8 @@ func _collection(codex: Codex) -> void:
 			gathered.append([data["item"], int(codex.gathered.get(id, 0))])
 	_collection_grid("Gathered", gathered)
 	var fish: Array = []
-	for entry in GatherDB.FISH:
-		fish.append([entry[0], int(codex.caught.get(entry[0], 0))])
+	for id: String in FishJournal.all_fish():
+		fish.append([id, int(codex.caught.get(id, 0))])
 	_collection_grid("Caught", fish)
 	var stats := codex.stats
 	var lines: PackedStringArray = ["[font_size=20][color=#%s]Your deeds[/color][/font_size]" % UITheme.HEADING.to_html(false), ""]
@@ -716,3 +720,121 @@ func _collection_grid(title: String, entries: Array) -> void:
 	_left.add_child(grid)
 	for entry: Array in entries:
 		grid.add_child(_item_chip(entry[0], "x%d" % entry[1] if entry[1] > 0 else "?", entry[1] == 0))
+
+
+## The Fishing Journal: every fish on its page, a shadow until caught, with
+## where to look for each; a finished page pays its reward (see FishJournal).
+func _journal(codex: Codex) -> void:
+	var total := FishJournal.all_fish().size()
+	var found := 0
+	for id: String in FishJournal.all_fish():
+		if int(codex.caught.get(id, 0)) > 0:
+			found += 1
+	_left.add_child(UITheme.label("%d of %d fish caught  ·  fishing level %d" % [found, total, player.professions.level("fishing")], 15, UITheme.TEXT))
+	for page: Dictionary in FishJournal.PAGES:
+		var have := FishJournal.caught_on(page["id"], codex.caught)
+		var page_size := (page["fish"] as Array).size()
+		var full := codex.is_done(FishJournal.achievement_id(page["id"]))
+		_left.add_child(UITheme.heading("%s  (%d of %d)%s" % [page["name"], have, page_size, "  ·  filled" if full else ""], 16))
+		var grid := HFlowContainer.new()
+		grid.add_theme_constant_override("h_separation", 5)
+		grid.add_theme_constant_override("v_separation", 5)
+		grid.custom_minimum_size.x = 520.0
+		for id: String in page["fish"]:
+			grid.add_child(_fish_tile(codex, id))
+		_left.add_child(grid)
+		var reward := UITheme.label("Reward: " + _page_reward(page["id"]), 13, UITheme.GOOD if full else UITheme.DIM)
+		_left.add_child(reward)
+	if _picked != "" and FishJournal.page_of(_picked) != "":
+		_fish_page(codex, _picked)
+		return
+	_right.add_child(UITheme.heading("The Fishing Journal", 20))
+	_say("Every fish you catch goes in here. The common ones bite anywhere once you are skilled enough; the rare ones only come up in their own [color=#%s]weather[/color], at their own [color=#%s]hour[/color], or in their own kind of [color=#%s]water[/color]." % [
+		UITheme.GOLD.to_html(false), UITheme.GOLD.to_html(false), UITheme.GOLD.to_html(false)])
+	_say("Pick a fish to see where to look for it. Perfect hooks and teeming shoals make a rare fish more likely.")
+	_say("Catch every fish on a page for its reward. Fill every page and you are a [color=#%s]Master Angler[/color]." % UITheme.GOLD.to_html(false))
+
+
+## What finishing a page gives, in words.
+func _page_reward(page_id: String) -> String:
+	for achievement: Dictionary in Codex.ACHIEVEMENTS:
+		if achievement["id"] != FishJournal.achievement_id(page_id):
+			continue
+		var parts: PackedStringArray = ["%d gold" % achievement.get("gold", 0)]
+		if achievement.has("fishing_xp"):
+			parts.append("%d fishing experience" % achievement["fishing_xp"])
+		if achievement.has("item"):
+			parts.append(ItemDB.ITEMS[achievement["item"]]["name"])
+		if achievement.has("title"):
+			parts.append("the title \"%s\"" % achievement["title"])
+		return ", ".join(parts)
+	return ""
+
+
+## One fish on a page: its picture (a shadow until caught) and its count.
+func _fish_tile(codex: Codex, id: String) -> Button:
+	var count := int(codex.caught.get(id, 0))
+	var item := Item.create(id)
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(98, 72)
+	var style := UITheme.card("card_selected" if id == _picked else ("card" if count > 0 else "card_dim"), 4)
+	for state: String in ["normal", "pressed"]:
+		button.add_theme_stylebox_override(state, style)
+	button.add_theme_stylebox_override("hover", UITheme.card("card_selected" if id == _picked else "card_hover", 4))
+	var picture := TextureRect.new()
+	picture.texture = item.icon()
+	picture.modulate = item.icon_tint() if count > 0 else Color(0.16, 0.14, 0.3)
+	picture.position = Vector2(33, 6)
+	picture.size = Vector2(32, 32)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(picture)
+	if count == 0:
+		var ask := UITheme.label("?", 22, Color(UITheme.GOLD, 0.6))
+		ask.add_theme_font_override("font", UITheme.bold())
+		ask.position = Vector2(0, 6)
+		ask.size = Vector2(98, 32)
+		ask.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ask.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(ask)
+	var label := UITheme.label(("x%d" % count) if count > 0 else "not caught", 13, UITheme.TEXT if count > 0 else UITheme.DIM)
+	label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	label.offset_top = -26.0
+	label.offset_bottom = -6.0
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(label)
+	button.tooltip_text = item.display_name() if count > 0 else "Not yet caught"
+	button.pressed.connect(func() -> void:
+		_picked = id
+		refresh()
+	)
+	UITheme.sounds(button)
+	return button
+
+
+## Everything the journal knows of one fish.
+func _fish_page(codex: Codex, id: String) -> void:
+	var count := int(codex.caught.get(id, 0))
+	var item := Item.create(id)
+	var picture := TextureRect.new()
+	picture.texture = item.icon()
+	picture.modulate = item.icon_tint() if count > 0 else Color(0.16, 0.14, 0.3)
+	picture.custom_minimum_size = Vector2(96, 96)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_right.add_child(picture)
+	_right.add_child(UITheme.heading(item.display_name() if count > 0 else "An unknown fish", 20))
+	var page := FishJournal.page(FishJournal.page_of(id))
+	var level := FishJournal.level_of(id)
+	var skilled := player.professions.level("fishing") >= level
+	_say("[color=#%s]%s  ·  %s[/color]" % [UITheme.DIM.to_html(false), page.get("name", ""), "rare" if FishJournal.is_rare(id) else "common"])
+	_say("[color=#%s]Where to look:[/color] %s" % [UITheme.GOLD.to_html(false), FishJournal.hint(id)])
+	_say("[color=#%s]Needs fishing level %d[/color]" % [(UITheme.GOOD if skilled else UITheme.DIM).to_html(false), level])
+	if count > 0:
+		_say("Caught %d." % count)
+		_say("[color=#%s]%s[/color]" % [UITheme.DIM.to_html(false), item.definition().get("text", "")])
+	else:
+		_say("[color=#%s]Not caught yet.[/color]" % UITheme.DIM.to_html(false))

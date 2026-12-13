@@ -356,6 +356,179 @@ def golden_carp():
     return icon
 
 
+# ------------------------------------------------- rare fish of the journal
+
+@item("rain_loach")
+def rain_loach():
+    # A long, slim grey-blue loach with a dark dotted line and little
+    # whiskers, a raindrop beside it.
+    icon = Icon()
+
+    def dots(x, y, v, c):
+        if abs(v) < 0.2 and x % 3 == 0:
+            return "3a4a5a"
+    _fish(icon, 5, 27, 17, 3.6, ("4a5e70", "c8dce8", "8aa8b8", "dce8f0", "7a90a0"), ("a8c0d0", "6a8294"),
+          front=0.7, dorsal=(0.45, 0.6, 2), pattern=dots)
+    part(icon, set(line((27, 18), (29, 20))), "4a5e70", lambda x, y: "6a8294")
+    drop = {(22, 3), (22, 4), (21, 5), (22, 5), (23, 5), (21, 6), (22, 6), (23, 6)}
+    part(icon, drop, "5a8ab8", lambda x, y: "dcefff" if x == 21 else "8ab8e8")
+    return icon
+
+
+@item("rimefin")
+def rimefin():
+    # A pale ice-blue fish whose fins are white spikes of frost.
+    icon = Icon()
+
+    def frost(x, y, v, c):
+        if v < -0.4 and (x + y) % 3 == 0:
+            return "ffffff"
+    _fish(icon, 6, 27, 16, 6.5, ("5a7a98", "e8f6fc", "b8d8ec", "f6fcff", "98b8d0"), ("ffffff", "a8d0e8"),
+          dorsal=(0.2, 0.7, 5), lower=(0.4, 0.7, 3), tail=5, pattern=frost)
+    return icon
+
+
+@item("stormscale")
+def stormscale():
+    # A storm-blue fish with a zigzag of yellow lightning down its side.
+    icon = Icon()
+
+    def bolt(x, y, v, c):
+        if abs(v - (0.25 if (x // 3) % 2 else -0.25)) < 0.2:
+            return "ffe060"
+    _fish(icon, 6, 27, 16, 7, ("1e2a5a", "7a90e0", "4a5ab8", "8a9ae8", "2e3a80"), ("a8b8f0", "4a5ab8"),
+          dorsal=(0.3, 0.6, 4), lower=(0.5, 0.7, 2), pattern=bolt)
+    return icon
+
+
+@item("cinder_gar")
+def cinder_gar():
+    # A long gar with a toothy beak, ember red with glowing orange flecks.
+    icon = Icon()
+
+    def embers(x, y, v, c):
+        if abs(v) < 0.5 and (((x * 73856093) ^ (y * 19349663)) >> 3) % 5 == 0:
+            return "ffb040"
+    _fish(icon, 3, 25, 16, 4.4, ("5a2014", "e87a48", "b8482a", "f0a070", "8a3420"), ("f08a40", "a83a20"),
+          front=0.5, dorsal=(0.12, 0.25, 3), lower=(0.12, 0.22, 2), pattern=embers)
+    beak = set(line((26, 16), (30, 16))) | set(line((26, 17), (29, 17)))
+    part(icon, beak, "5a2014", lambda x, y: "e87a48" if y == 16 else "8a3420")
+    return icon
+
+
+@item("dawn_dace")
+def dawn_dace():
+    # A small dace, rosy pink above fading to gold beneath, like a sunrise.
+    icon = Icon()
+    _fish(icon, 8, 26, 16, 5, ("8a4a5a", "ffd0c8", "f0a0a0", "ffe8a8", "e0b070"), ("ffc0b0", "d08080"),
+          dorsal=(0.4, 0.6, 3), lower=(0.55, 0.7, 2))
+    for p in ((4, 6), (5, 5), (6, 6)):
+        icon.put(*p, H("ffd8a0"), part=False)
+        icon.no_outline.add(p)
+    return icon
+
+
+@item("sunfish")
+def sunfish():
+    # A round, deep-bodied sunfish: sea-green back and wavy blue cheek
+    # lines, a bright orange breast and a dark spot behind the gill.
+    icon = Icon()
+
+    def spot(x, y, v, c):
+        if 18 <= x <= 19 and -0.45 < v < -0.05:
+            return "3a2a10"
+        if v < 0.1 and x >= 20 and (x + y) % 3 == 0:
+            return "7ae0f0"
+    _fish(icon, 8, 25, 16, 9, ("2a5a5a", "8ad0a8", "4aa080", "f8a040", "c86a20"), ("a8e0b0", "3a8068"),
+          front=0.5, tail=5, dorsal=(0.2, 0.75, 3), lower=(0.4, 0.75, 3), pattern=spot)
+    return icon
+
+
+@item("moonfish")
+def moonfish():
+    # A pale silver fish with a round glowing moon spot on its side.
+    icon = Icon()
+
+    def moon(x, y, v, c):
+        if (x - 15) ** 2 + (y - 16) ** 2 <= 5:
+            return "fffff0"
+    _fish(icon, 6, 27, 16, 7, ("4a4e7a", "e8ecfa", "b8c0e0", "f4f6ff", "8890b8"), ("d8e0ff", "8890c8"),
+          dorsal=(0.3, 0.6, 3), lower=(0.5, 0.7, 2), pattern=moon)
+    for p in ((3, 5), (28, 4), (24, 28)):
+        icon.put(*p, H("e8ecff"), part=False)
+        icon.no_outline.add(p)
+    return icon
+
+
+@item("blood_koi")
+def blood_koi():
+    # A koi in deep red and white patches, long trailing fins.
+    icon = Icon()
+
+    def patches(x, y, v, c):
+        if v < 0.6 and (x // 5 + (y + 1) // 5) % 2 == 0:
+            return "f4ece8" if v < 0.2 else "d8ccc8"
+    _fish(icon, 9, 27, 15, 6.5, ("7a1420", "f05060", "c82838", "f08890", "a01c2c"), ("f06070", "a01c2c"),
+          tail=7, dorsal=(0.3, 0.7, 3), lower=(0.55, 0.75, 4), pattern=patches)
+    return icon
+
+
+@item("riverrunner")
+def riverrunner():
+    # A sleek, torpedo-shaped fish, blue-grey with a bright silver stripe.
+    icon = Icon()
+    _fish(icon, 4, 28, 16, 5, ("2e4a62", "b8d0e0", "7a9ab0", "e8f0f4", "8aa0b0"), ("8aa8c0", "4a6880"),
+          front=0.55, dorsal=(0.4, 0.55, 3), lower=(0.6, 0.7, 2),
+          pattern=lambda x, y, v, c: "f4fbff" if -0.1 < v < 0.12 else None)
+    for x0 in (1, 3):
+        icon.put(x0, 10 + x0, H("a8c8e0"), part=False)
+        icon.no_outline.add((x0, 10 + x0))
+    return icon
+
+
+@item("bog_gulper")
+def bog_gulper():
+    # A muddy green fish that is mostly a huge open mouth.
+    icon = Icon()
+
+    def warts(x, y, v, c):
+        if v < -0.2 and (x * 5 + y * 3) % 7 == 0:
+            return "3a4420"
+    _fish(icon, 6, 26, 16, 8, ("3a4420", "a8b060", "6a7a3a", "c8c890", "8a8a58"), ("8a9a4a", "4a5428"),
+          front=0.8, tail=4, dorsal=(0.3, 0.55, 2), pattern=warts, eye=False)
+    mouth = {(x, y) for x in range(23, 28) for y in range(15, 19) if (x - 27) ** 2 + (y - 16.5) ** 2 <= 6}
+    part(icon, mouth, "3a1a14", lambda x, y: "6a2a20" if y < 17 else "3a1a14")
+    icon.colour[(22, 11)] = H("f4f4c0")
+    icon.colour[(23, 11)] = H("1a1a10")
+    return icon
+
+
+@item("blindfish")
+def blindfish():
+    # A ghost-pale cave fish, pinkish white, with no eyes at all.
+    icon = Icon()
+    _fish(icon, 6, 27, 16, 5.6, ("a89090", "fff8f6", "f0dcd8", "fffcfa", "d4bcb8"), ("f8e8e4", "c8aca8"),
+          dorsal=(0.35, 0.6, 2), lower=(0.5, 0.7, 2), eye=False,
+          pattern=lambda x, y, v, c: "e8a8a8" if 21 <= x <= 22 and abs(v) < 0.4 else None)
+    return icon
+
+
+@item("abyssal_angler")
+def abyssal_angler():
+    # A dark, toothy anglerfish with a little glowing lure on a stalk.
+    icon = Icon()
+    _fish(icon, 6, 25, 18, 7, ("12122a", "4a4a80", "2a2a58", "5a5a90", "1c1c3e"), ("4a4a80", "1c1c3e"),
+          front=0.75, tail=4, dorsal=(0.5, 0.65, 2), lower=(0.5, 0.65, 2))
+    stalk = set(line((22, 11), (24, 7))) | set(line((24, 7), (27, 6)))
+    part(icon, stalk, "12122a", lambda x, y: "4a4a80")
+    lure = {(28, 6), (29, 6), (28, 7), (29, 7)}
+    part(icon, lure, "c8a020", lambda x, y: "fff8a0" if y == 6 else "f0d050")
+    teeth = {(25, 19), (24, 20), (26, 20)}
+    for t in teeth:
+        part(icon, {t}, "e8e8e0", "f4f4ec")
+    return icon
+
+
 # ================================================================ dairy
 
 @item("egg")

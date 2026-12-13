@@ -69,6 +69,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 
 ## Professions and skills
 - **10 skills to level 100:** mining, woodcutting, herbalism, fishing, building, blacksmithing, alchemy, cooking, enchanting, salvaging.
+- **Fishing Journal** (in the Codex): 21 fish on 5 pages. 12 rare fish bite only in their own weather (rain, snow, storm, ash), at their own hour (dawn, midday, night, blood moon) or in their own water (rivers, bogs, caves, deep lakes and sea). A full page pays gold, fishing experience, a better rod or a title; all five make you a Master Angler.
 - **12 professions:** Miner, Woodcutter, Herbalist, Fisher, Cook, Smith, Craftsman, Alchemist, Guard, Hunter, Merchant, Farmer.
   - One main profession (to level 30) and two side professions (to level 20; sides wake at 175).
   - Each levels by doing its work and gives bonuses every level.

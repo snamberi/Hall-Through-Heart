@@ -643,29 +643,54 @@ def splitshot():
     return icon
 
 
-@item("fishing_rod")
-def fishing_rod():
-    # A bent cane rod with a reel near the grip, a line hanging from the
-    # tip to a red and white float.
+def _rod(lit_wood, dark_wood, edge, rings, grip, grip_edge, wrap, reel_cols, float_cols=("b8404a", "ffffff", "f07070"), gem=None):
+    """A bent rod with a reel near the grip and a line hanging from the
+    tip to a float. reel_cols = (lit, mid, shade, edge)."""
     icon = Icon()
     rod = {}
     for y in range(4, 30):
         bend = round(3 * ((29 - y) / 25.0) ** 2)
         x = 31 - y - bend
-        rod[(x, y)] = "f0e2b8"
+        rod[(x, y)] = lit_wood
         if y > 14:
-            rod[(x + 1, y)] = "c8b282"
-    part(icon, set(rod), "d8c8a0", rod)
+            rod[(x + 1, y)] = dark_wood
+    part(icon, set(rod), edge, rod)
     for y in (10, 16, 22):
-        paint(icon, [p for p in rod if p[1] == y], "9a7a50")
-    _grip(icon, 24, 29, ("5e3a20", "8a5a32", "4a2e1a", "3a2416"), "5a3a26", wrap="b07a4a")
+        paint(icon, [p for p in rod if p[1] == y], rings)
+    _grip(icon, 24, 29, grip, grip_edge, wrap=wrap)
     reel = ell(8.5, 20.5, 2.0, 2.0)
-    part(icon, reel, "8e96a4", lambda x, y: "dce2ea" if lit(x, y, 8.5, 20.5, 2, 2) > 0.2 else "7a8292" if lit(x, y, 8.5, 20.5, 2, 2) > -0.4 else "525a6a")
+    part(icon, reel, reel_cols[3], lambda x, y: reel_cols[0] if lit(x, y, 8.5, 20.5, 2, 2) > 0.2 else reel_cols[1] if lit(x, y, 8.5, 20.5, 2, 2) > -0.4 else reel_cols[2])
     tip = min(rod, key=lambda p: p[1])
     for yy in range(tip[1] + 1, tip[1] + 15):
         icon.put(tip[0] + 1, yy, H("e8e4d8"), part=False)
         icon.no_outline.add((tip[0] + 1, yy))
     fx, fy = tip[0] + 1, tip[1] + 17
     flo = ell(fx, fy, 2.1, 2.4)
-    part(icon, flo, "b8404a", lambda x, y: "ffffff" if y > fy else "f07070" if x < fx else "b8404a")
+    part(icon, flo, float_cols[0], lambda x, y: float_cols[1] if y > fy else float_cols[2] if x < fx else float_cols[0])
+    if gem:
+        icon.sparkle(*gem)
     return icon
+
+
+@item("fishing_rod")
+def fishing_rod():
+    # A bent cane rod with a reel near the grip, a line hanging from the
+    # tip to a red and white float.
+    return _rod("f0e2b8", "c8b282", "d8c8a0", "9a7a50", ("5e3a20", "8a5a32", "4a2e1a", "3a2416"), "5a3a26", "b07a4a",
+                ("dce2ea", "8e96a4", "7a8292", "525a6a"))
+
+
+@item("anglers_rod")
+def anglers_rod():
+    # A finer rod of dark lacquered wood with brass rings, a brass reel and
+    # a green float.
+    return _rod("b07a48", "7a4e2a", "6a4024", "e0b050", ("2e3a4a", "4a5a6e", "222a36", "161c26"), "1e2630", "c89a48",
+                ("ffe08a", "d0a040", "a07828", "6a4a18"), ("2e7a48", "f4f0e0", "5ab070"))
+
+
+@item("moonlit_rod")
+def moonlit_rod():
+    # A silver rod with pale blue bands, a silver reel and a moon-white
+    # float; a glint at the tip.
+    return _rod("eef2fa", "a8b4cc", "8a96b0", "7a9ae0", ("3a3a6a", "5a5a9a", "2a2a50", "1c1c38"), "22224a", "b8c8f0",
+                ("ffffff", "c8d0e0", "9aa4b8", "5a6478"), ("5a6aa8", "ffffff", "c8d4ff"), gem=(4, 3))

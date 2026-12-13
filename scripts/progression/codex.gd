@@ -63,6 +63,13 @@ const ACHIEVEMENTS: Array[Dictionary] = [
 	{"id": "stonewalker", "name": "Stonewalker", "text": "Wake 5 waystones.", "stat": "waystones", "goal": 5, "gold": 150},
 	{"id": "gatherer", "name": "Gatherer", "text": "Gather 100 times.", "stat": "gathered", "goal": 100, "gold": 100},
 	{"id": "angler", "name": "Angler", "text": "Catch 25 fish.", "stat": "fish", "goal": 25, "gold": 150, "title": "Angler"},
+	# The pages of the Fishing Journal (see FishJournal): each goal is the page's size.
+	{"id": "journal_common", "name": "Common Catches", "text": "Fill the Common Catches page of the Fishing Journal.", "stat": "journal_common", "goal": 5, "gold": 150, "fishing_xp": 250},
+	{"id": "journal_prized", "name": "Prized Catches", "text": "Fill the Prized Catches page of the Fishing Journal.", "stat": "journal_prized", "goal": 4, "gold": 400, "item": "anglers_rod"},
+	{"id": "journal_weather", "name": "Fair and Foul", "text": "Fill the Fair and Foul page of the Fishing Journal.", "stat": "journal_weather", "goal": 4, "gold": 600, "fishing_xp": 800, "title": "Stormchaser"},
+	{"id": "journal_hours", "name": "By the Hour", "text": "Fill the By the Hour page of the Fishing Journal.", "stat": "journal_hours", "goal": 4, "gold": 600, "item": "moonlit_rod"},
+	{"id": "journal_waters", "name": "Strange Waters", "text": "Fill the Strange Waters page of the Fishing Journal.", "stat": "journal_waters", "goal": 4, "gold": 800, "fishing_xp": 1200, "title": "Deepwater"},
+	{"id": "journal_complete", "name": "Master Angler", "text": "Fill every page of the Fishing Journal.", "stat": "journal_pages", "goal": 5, "gold": 2000, "title": "Master Angler"},
 	{"id": "artisan", "name": "Artisan", "text": "Craft 50 things.", "stat": "crafted", "goal": 50, "gold": 200, "title": "Artisan"},
 	{"id": "homeowner", "name": "Homeowner", "text": "Build a house.", "stat": "houses", "goal": 1, "gold": 100},
 	{"id": "lord_of_the_manor", "name": "Lord of the Manor", "text": "Enlarge a house into a manor.", "stat": "manors", "goal": 1, "gold": 500, "title": "Lord of the Manor"},
@@ -196,8 +203,12 @@ func setup(player: Player) -> void:
 		gathered[info["resource"]] = gathered.get(info["resource"], 0) + 1
 		count("gathered")
 		if GatherDB.RESOURCES.get(info["resource"], {}).get("kind", "") == "fish":
-			count("fish")
+			var first := int(caught.get(info["item"], 0)) == 0
 			caught[info["item"]] = caught.get(info["item"], 0) + int(info.get("count", 1))
+			if first:
+				_new_in_journal(info["item"])
+			_update_journal()
+			count("fish")
 	)
 	Events.biome_discovered.connect(func(biome: String, _xp: int) -> void:
 		if not biome in biomes:
@@ -232,6 +243,29 @@ func count(stat: String, amount: int = 1) -> void:
 	stats[stat] = stats.get(stat, 0) + amount
 	_check()
 	changed.emit()
+
+
+## Counts each page of the Fishing Journal from what has been caught (so a
+## save from before the journal catches up on its next catch).
+func _update_journal() -> void:
+	var full := 0
+	for page: Dictionary in FishJournal.PAGES:
+		var have := FishJournal.caught_on(page["id"], caught)
+		stats["journal_" + page["id"]] = maxi(int(stats.get("journal_" + page["id"], 0)), have)
+		if have >= (page["fish"] as Array).size():
+			full += 1
+	stats["journal_pages"] = maxi(int(stats.get("journal_pages", 0)), full)
+
+
+## A fish caught for the first time: a rare one is told to all.
+func _new_in_journal(id: String) -> void:
+	if not ItemDB.ITEMS.has(id) or FishJournal.page_of(id) == "":
+		return
+	var fish_name: String = ItemDB.ITEMS[id]["name"]
+	if FishJournal.is_rare(id):
+		Events.announcement.emit("NEW FISH: %s" % fish_name.to_upper(), "Added to your Fishing Journal, in the Codex")
+	elif _player:
+		DamageNumber.spawn_text(_player.get_parent(), _player.global_position + Vector2(0, -46), "New in your Fishing Journal: %s" % fish_name, UITheme.ON_WORLD_GOLD, 13)
 
 
 func set_stat(stat: String, value: int) -> void:
@@ -297,6 +331,16 @@ func _check() -> void:
 			if _player:
 				_player.inventory.add_gold(achievement.get("gold", 0))
 			var reward := "+%d gold" % achievement.get("gold", 0)
+			if achievement.has("fishing_xp"):
+				if _player:
+					_player.professions.add_xp("fishing", float(achievement["fishing_xp"]))
+				reward += ", %d fishing experience" % achievement["fishing_xp"]
+			if achievement.has("item"):
+				if _player:
+					var gift := Item.create(achievement["item"])
+					if not _player.inventory.add(gift):
+						_player.get_parent().get_node("Loot").drop_item(gift, _player.global_position)
+				reward += ", %s" % ItemDB.ITEMS[achievement["item"]]["name"]
 			if achievement.has("title"):
 				reward += ", title \"%s\"" % achievement["title"]
 			if achievement.has("skin"):

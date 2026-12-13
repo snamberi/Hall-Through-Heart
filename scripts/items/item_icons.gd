@@ -456,6 +456,20 @@ const INDEX := {
 	"wardens_draught": 436,
 	"moonblood_shard": 437,
 	"red_eclipse": 438,
+	"abyssal_angler": 439,
+	"anglers_rod": 440,
+	"blindfish": 441,
+	"blood_koi": 442,
+	"bog_gulper": 443,
+	"cinder_gar": 444,
+	"dawn_dace": 445,
+	"moonfish": 446,
+	"moonlit_rod": 447,
+	"rain_loach": 448,
+	"rimefin": 449,
+	"riverrunner": 450,
+	"stormscale": 451,
+	"sunfish": 452,
 }
 
 static func has(id: String) -> bool:

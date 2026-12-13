@@ -34,7 +34,7 @@ const SCREENS: Array[Dictionary] = [
 	{"id": "titles", "title": "Titles", "icon": 0, "text": "Titles you have earned", "side": true, "group": "Character"},
 	{"id": "clans", "title": "Clan", "icon": 0, "text": "Your clan and the rankings", "side": true, "group": "Character"},
 	{"id": "party", "title": "Party", "icon": 0, "text": "Who you fight beside", "side": true, "group": "Character"},
-	{"id": "codex", "title": "Codex", "icon": 53, "text": "Bestiary and feats", "side": true, "group": "Collection"},
+	{"id": "codex", "title": "Codex", "icon": 53, "text": "Bestiary, fish and feats", "side": true, "group": "Collection"},
 	{"id": "pets", "title": "Pets", "icon": 95, "text": "Companions, mounts", "side": true, "group": "Collection"},
 	{"id": "town", "title": "Town", "icon": 56, "text": "Your monster citizens", "side": true, "group": "Collection"},
 	{"id": "relics", "title": "Relics", "icon": 102, "text": "Boss relics and powers", "side": true, "group": "Collection"},

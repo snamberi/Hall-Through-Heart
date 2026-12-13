@@ -92,6 +92,8 @@ static func type_name(item: Item) -> String:
 		if def.has("flora"):
 			return "Plant"
 		return "Furniture" if def.has("decor") else "Building"
+	if def.get("fish", false):
+		return "Raw food"
 	if id.ends_with("_ore") or id == "stone" or id.contains("ore"):
 		return "Ore"
 	if id.ends_with("_ingot"):
