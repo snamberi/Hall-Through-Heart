@@ -2657,11 +2657,6 @@ func _try_cast(at: Vector2) -> bool:
 	return true
 
 
-## Whether a line is out in the water.
-func is_fishing() -> bool:
-	return is_instance_valid(fishing_cast)
-
-
 func _start_gathering(node: ResourceNode) -> void:
 	var reason := node.blocked_reason(self)
 	if reason != "":
