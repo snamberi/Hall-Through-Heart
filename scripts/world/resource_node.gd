@@ -281,21 +281,31 @@ func harvest(player: Player, perfects := 0) -> bool:
 		player.remember_recipe_source(item_id, "Gather in %s" % TerrainTiles.display_name(land.tile_type_at_position(global_position)))
 	Events.resource_gathered.emit({"resource": resource_id, "item": item_id, "count": count, "kind": kind()})
 	# Herbs and grasses sometimes shed seeds.
-	if kind() == "herb" and randf() < 0.12:
+	var seedkeeper := player.trades != null and player.trades.has_power("seedkeeper")
+	if kind() == "herb" and randf() < (0.36 if seedkeeper else 0.12):
 		var world_node := get_tree().get_first_node_in_group("world") as World
 		var tile: int = world_node.tile_type_at_position(global_position) if world_node else -1
 		var seeds: String = "frostberry_seeds" if tile in [TerrainTiles.Type.SNOW, TerrainTiles.Type.FROSTPINE] else ["wheat_seeds", "carrot_seeds", "potato_seeds", "pumpkin_seeds"][randi() % 4]
-		if randf() < 0.05:
+		if randf() < (0.1 if seedkeeper else 0.05):
 			seeds = "sunroot_seeds"
 		if player.inventory.add(Item.create(seeds)):
 			Events.pickup_noted.emit(ItemDB.ITEMS[seeds]["name"], 1, UITheme.GOOD)
 	# Ore veins sometimes hold a gem.
-	if kind() == "ore" and randf() < (0.04 + skill * 0.0008 + 0.01 * surplus) * (2.0 if rich else 1.0):
+	# Past level 100 each level of the skill counts for less.
+	var gem_eye := 2.0 if player.trades != null and player.trades.has_power("gem_eye") else 1.0
+	if kind() == "ore" and randf() < (0.04 + Professions.effective(skill) * 0.0008 + 0.01 * surplus) * (2.0 if rich else 1.0) * gem_eye:
 		var gem := Item.create(Gems.random_gem(maxi(_data["level"], skill)))
 		Events.codex_event.emit("gems_found", 1)
 		if player.inventory.add(gem):
 			Events.pickup_noted.emit(gem.display_name(), 1, gem.tint())
 	player.professions.add_xp(profession(), (10.0 + _data["level"] * 2.0) * (2.5 if rich else 1.0))
+	# Motherlode, Clear-Cut and Evergreen now and then leave it standing.
+	if player.trades != null and player.trades.gathered(kind()) and not rich:
+		worked = 0.0
+		if _marks:
+			_marks.queue_redraw()
+		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -30), "Still standing", UITheme.GOOD, 12)
+		return true
 	_finish_harvest()
 	return true
 

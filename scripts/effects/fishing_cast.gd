@@ -100,12 +100,18 @@ static func land_catch(player: Player, at: Vector2, water: GatherDB.FishingWater
 ## where its weather, hour or water is right, or a fish for the player's
 ## skill, finer for a perfect hook (more so on a teeming spot) and in rain.
 static func roll_catch(player: Player, water: GatherDB.FishingWater, perfects: int) -> String:
-	if randf() < float(GatherDB.FISH_TREASURE_CHANCE[water]):
+	var trades: Node = player.trades
+	var treasure := float(GatherDB.FISH_TREASURE_CHANCE[water]) * (2.0 if trades and trades.has_power("treasure_sense") else 1.0)
+	if randf() < treasure:
 		return "treasure"
 	var teeming := water == GatherDB.FishingWater.TEEMING
 	# The rare fish of the journal keep to their own weather, hour and water.
 	var at := player.fishing_cast.global_position if is_instance_valid(player.fishing_cast) else player.global_position
-	var rare := FishJournal.roll_rare(FishJournal.place_at(player, at), player.professions.level("fishing"), perfects, teeming)
+	var place := FishJournal.place_at(player, at)
+	var rare := FishJournal.roll_rare(place, player.professions.level("fishing"), perfects, teeming)
+	# A Tide-Caller gets a second chance at the rare ones.
+	if rare == "" and trades and trades.has_power("tide_caller"):
+		rare = FishJournal.roll_rare(place, player.professions.level("fishing"), perfects, teeming)
 	if rare != "":
 		return rare
 	var rain := Atmosphere.weather in ["Rain", "Thunderstorm"]

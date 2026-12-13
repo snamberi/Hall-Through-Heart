@@ -197,6 +197,8 @@ static func describe(item: Item, player: Player, bare: bool = false) -> String:
 	if item.forged_tier > 0 or not is_equal_approx(item.quality, 1.0):
 		var metal := ItemDB.tier_name(item.forged_tier) if item.forged_tier > 0 else "fine materials"
 		lines.append("[color=#%s]Forged from %s  -  %d%% strength[/color]" % [dim, metal, roundi(item.quality * 100.0)])
+	if item.maker != "":
+		lines.append("[color=#%s]Signed by %s, master smith[/color]" % [dim, item.maker])
 	var level_ok := player.leveling.level >= item.level
 	lines.append("[i][color=#%s]Requires level %d[/color][/i]" % [UITheme.HEADING.to_html(false) if level_ok else UITheme.BAD.to_html(false), item.level])
 	var requirements := item.attribute_requirements()

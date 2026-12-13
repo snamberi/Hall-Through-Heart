@@ -32,6 +32,9 @@ const STAT_KINDS := {
 }
 const LEVELS := [[50, "the Blooded", 0], [100, "the Seasoned", 1], [250, "the Tested", 1], [475, "the Warden", 2],
 	[725, "the Awakened", 3], [975, "the Heartbound", 4], [1200, "the Last Beat", 5]]
+## The "Master Miner"-style title comes at this profession level (the old
+## cap); the "of Renown" one at the profession's own cap.
+const TRADE_MASTER := 30
 const POWERS := [[1000, "the Mighty", 1], [3000, "the Formidable", 2], [8000, "the Heroic", 3], [20000, "the Legendary", 4], [50000, "the Mythic", 5]]
 
 static var _all: Array = []
@@ -64,10 +67,14 @@ static func all() -> Array:
 	var trades: Dictionary = load("res://scripts/progression/trades.gd").LIST
 	for id: String in trades:
 		_all.append({"id": "tr_" + id, "title": "Master " + str(trades[id]["name"]), "source": "Profession",
-			"text": "Master the %s profession (as your main one)." % trades[id]["name"], "tier": 3, "kind": "craft", "check": ["trade", id]})
+			"text": "Raise the %s profession to level %d (as your main one)." % [trades[id]["name"], TRADE_MASTER], "tier": 3, "kind": "craft", "check": ["trade", id, TRADE_MASTER]})
+		_all.append({"id": "trg_" + id, "title": "%s of Renown" % trades[id]["name"], "source": "Profession",
+			"text": "Master the %s profession (as your main one)." % trades[id]["name"], "tier": 5, "kind": "craft", "check": ["trade", id]})
 	for id: String in Professions.TITLES:
 		_all.append({"id": "sk_" + id, "title": Professions.TITLES[id], "source": "Skill",
-			"text": "Raise %s to level %d." % [Professions.NAMES[id], Professions.MAX_LEVEL], "tier": 4, "kind": "craft", "check": ["skill", id]})
+			"text": "Raise %s to level %d." % [Professions.NAMES[id], Professions.MASTERY_START], "tier": 4, "kind": "craft", "check": ["skill", id, Professions.MASTERY_START]})
+		_all.append({"id": "skg_" + id, "title": Professions.GRAND_TITLES[id], "source": "Skill",
+			"text": "Raise %s to level %d." % [Professions.NAMES[id], Professions.MAX_LEVEL], "tier": 5, "kind": "craft", "check": ["skill", id, Professions.MAX_LEVEL]})
 	_all.append({"id": "clan_founder", "title": "Clan Founder", "source": "Clan", "text": "Found a clan.", "tier": 1, "kind": "guard", "check": ["clan_founder"]})
 	_all.append({"id": "clan_sworn", "title": "Sworn of the Clan", "source": "Clan", "text": "Belong to a clan of level 10 or more.", "tier": 2, "kind": "guard", "check": ["clan_level", 10]})
 	_all.append({"id": "clan_pillar", "title": "Pillar of the Clan", "source": "Clan", "text": "Give your clan 5,000 experience.", "tier": 3, "kind": "guard", "check": ["clan_given", 5000]})
@@ -103,10 +110,12 @@ static func progress(entry: Dictionary, player: Node) -> Array:
 			var trades: Node = player.get("trades")
 			if trades == null or trades.main != check[1]:
 				return [0, 1]
-			return [int(trades.level(check[1])), int(trades.max_level(check[1]))]
+			var goal := int(check[2]) if check.size() > 2 else int(trades.max_level(check[1]))
+			return [mini(int(trades.level(check[1])), goal), goal]
 		"skill":
 			var professions: Professions = player.get("professions")
-			return [professions.level(check[1]) if professions else 0, Professions.MAX_LEVEL]
+			var need := int(check[2]) if check.size() > 2 else Professions.MAX_LEVEL
+			return [mini(professions.level(check[1]), need) if professions else 0, need]
 		"clan_founder", "clan_level", "clan_given":
 			var clans: Node = main.get_node_or_null("Clans") if main else null
 			if clans == null:

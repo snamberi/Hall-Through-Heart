@@ -469,8 +469,14 @@ func _fill_trade_page(trades: Node) -> void:
 	var perks := VBoxContainer.new()
 	perks.add_theme_constant_override("separation", 6)
 	perks.custom_minimum_size.x = 600.0
-	perks_panel.add_child(perks)
-	perks.add_child(_page_head(41, "Perks", "Each profession learns a perk at levels 10, 20 and 30 (side professions stop at 20)."))
+	perks.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Seven perks a profession: the list scrolls.
+	var perks_scroll := ScrollContainer.new()
+	perks_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	perks_scroll.custom_minimum_size = Vector2(620.0, 460.0)
+	perks_panel.add_child(perks_scroll)
+	perks_scroll.add_child(perks)
+	perks.add_child(_page_head(41, "Perks", "Each profession learns a perk at levels 10, 20, 30, 40, 50, 60 and 75 (side professions stop at %d)." % TRADES.SIDE_MAX))
 	for id: String in trades.chosen():
 		var top: int = trades.max_level(id)
 		perks.add_child(UITheme.rule())
@@ -530,7 +536,7 @@ func _fill_trade_page(trades: Node) -> void:
 		var have := player.inventory.gold if gold_order else player.inventory.count_of(order["item"])
 		var what := "Invest %d gold" % int(order["count"]) if gold_order else "%d %s" % [int(order["count"]), ItemDB.ITEMS[order["item"]]["name"]]
 		words.add_child(UITheme.strong("%s  ·  %s" % [TRADES.LIST[order["trade"]]["name"], what], 15))
-		words.add_child(UITheme.label("Done" if order["done"] else "You have %d  ·  pays %d XP%s" % [have, int(trades.order_xp(order)), ("" if gold_order else ", %d gold" % int(order["gold"])) + ("  ·  First-order bonus" if trades.first_order(order["trade"]) else "")], 13, UITheme.DIM))
+		words.add_child(UITheme.label("Done" if order["done"] else "You have %d  ·  pays %d XP%s" % [have, int(trades.order_xp(order)), ("" if gold_order else ", %d gold" % trades.order_gold(order)) + ("  ·  First-order bonus" if trades.first_order(order["trade"]) else "")], 13, UITheme.DIM))
 		if not order["done"]:
 			var hand := UITheme.button("Hand in", func() -> void:
 				if trades.fill(index):
@@ -844,9 +850,12 @@ func _list_knowledge() -> void:
 		if _selected in ["blacksmithing", "enchanting", "salvaging"]:
 			lines.append("")
 			lines.append("[color=#%s]Upgrade, Enchant and Salvage are on the Inventory screen: select a piece of equipment there.[/color]" % UITheme.DIM.to_html(false))
-	var title := professions.title(_selected)
 	lines.append("")
-	lines.append("[color=#%s]Title at level %d: %s%s[/color]" % [UITheme.GOLD.to_html(false), Professions.MAX_LEVEL, Professions.TITLES[_selected], "  (earned)" if title != "" else ""])
+	var level_now := professions.level(_selected)
+	lines.append("[color=#%s]Title at level %d: %s%s[/color]" % [UITheme.GOLD.to_html(false), Professions.MASTERY_START, Professions.TITLES[_selected], "  (earned)" if level_now >= Professions.MASTERY_START else ""])
+	lines.append("[color=#%s]Title at level %d: %s%s[/color]" % [UITheme.GOLD.to_html(false), Professions.MAX_LEVEL, Professions.GRAND_TITLES[_selected], "  (earned)" if level_now >= Professions.MAX_LEVEL else ""])
+	if level_now >= Professions.MASTERY_START and level_now < Professions.MAX_LEVEL:
+		lines.append("[color=#%s]Past level %d each level adds less to speed and doubles, but opens master recipes.[/color]" % [UITheme.DIM.to_html(false), Professions.MASTERY_START])
 	var text := RichTextLabel.new()
 	text.bbcode_enabled = true
 	text.fit_content = true

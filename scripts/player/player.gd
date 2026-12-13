@@ -732,7 +732,11 @@ func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2, projectile: 
 		damage *= 1.4
 	var type := str(projectile.get("weapon_type", weapon_type))
 	var origin := global_position if projectile.is_empty() else Vector2.INF
-	var dealt := enemy.take_damage(damage, knockback, critical, type, "", 0, origin, float(projectile.get("armor_pierce", 0.0)))
+	var pierce := float(projectile.get("armor_pierce", 0.0))
+	if trades:
+		damage *= trades.damage_against(enemy, type)
+		pierce = maxf(pierce, trades.armor_pierce())
+	var dealt := enemy.take_damage(damage, knockback, critical, type, "", 0, origin, pierce)
 	if dealt <= 0.0:
 		return
 	if not enemy.practice_dummy:
@@ -932,9 +936,12 @@ func use_item(item: Item) -> String:
 		if potion_cooldown_left > 0.0:
 			return "Wait %.0fs before another potion." % ceilf(potion_cooldown_left)
 		# The Alchemist's Bandolier, grown, has the next ready sooner.
-		potion_cooldown_left = 8.0 * (0.67 if trinkets and trinkets.has_gift("alchemists_bandolier") else 1.0)
+		var wait := 5.0 if trades and trades.has_power("quick_draught") else 8.0
+		potion_cooldown_left = wait * (0.67 if trinkets and trinkets.has_gift("alchemists_bandolier") else 1.0)
+	var remedy := item.id.contains("potion") or item.id.contains("salve") or item.id.contains("bandage") or item.id.contains("elixir")
 	if use.has("heal"):
-		health.heal(health.max_health * use["heal"])
+		var heal_share := float(use["heal"]) * (1.25 if remedy and trades and trades.has_power("living_remedy") else 1.0)
+		health.heal(health.max_health * heal_share)
 	if use.has("mana"):
 		mana.current = minf(mana.current + mana.max_value * use["mana"], mana.max_value)
 		mana.changed.emit(mana.current, mana.max_value)
@@ -958,9 +965,18 @@ func use_item(item: Item) -> String:
 				for kind: String in mods[stat]:
 					scaled[stat][kind] = float(mods[stat][kind]) * skill
 			mods = scaled
+			if trades and trades.has_power("feast_of_heroes"):
+				duration *= 2.0
 		if course == "" and trades:
-			# An Alchemist's potions last longer.
+			# An Alchemist's potions last longer, and a master's hit harder.
 			duration *= 1.0 + trades.bonus("potion")
+			if trades.has_power("elixir_mastery"):
+				var stronger := {}
+				for stat: String in mods:
+					stronger[stat] = {}
+					for kind: String in mods[stat]:
+						stronger[stat][kind] = float(mods[stat][kind]) * 1.25
+				mods = stronger
 		buffs.add(buff_id, use["name"], duration, mods, item.icon(), course if course != "" else "potion")
 		if course != "":
 			buffs.active[buff_id]["item"] = item.id
@@ -972,15 +988,24 @@ func use_item(item: Item) -> String:
 		elif use.has("heal") and not item.id.contains("potion") and not item.id.contains("elixir"):
 			hunger.eat(0.2)
 	Events.codex_event.emit("meals" if int(item.definition().get("icon", 0)) == 48 else "potions", 1)
-	inventory.take(item.id, 1)
+	# Leftovers and Double Dose now and then leave it in the bag.
+	var spared := false
+	if trades and ItemDB.course_of(item.id) != "" and trades.has_power("leftovers") and randf() < 0.2:
+		spared = true
+	elif trades and ItemDB.uses_potion_cooldown(item.id) and trades.has_power("double_dose") and randf() < 1.0 / 6.0:
+		spared = true
+	if spared:
+		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -40), "Not used up", UITheme.GOOD, 12)
+	else:
+		inventory.take(item.id, 1)
 	RingBurst.spawn(get_parent(), global_position + Vector2(0, -14), item.tint(), 50.0)
 	return ""
 
 
 ## How much more a meal does in this player's hands: +0.4% per level of
-## cooking (up to +40%).
+## cooking up to 100 (+40%), and less for each level past it (+64% at 250).
 func food_potency() -> float:
-	return 1.0 + professions.level("cooking") * 0.004 + (trades.bonus("potency") if trades else 0.0)
+	return 1.0 + Professions.effective(professions.level("cooking")) * 0.004 + (trades.bonus("potency") if trades else 0.0)
 
 
 ## Drinks a health potion if there is one (the quick-use key).
@@ -1353,6 +1378,9 @@ func take_damage(amount: float, source_position: Vector2, attacker_level: int = 
 		amount = health.current - 1.0
 		_invulnerable_left = 2.0
 		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -40), "Unbreakable", UITheme.GOLD, 14)
+	if trades:
+		amount = trades.on_hurt(amount)
+	var health_before := health.current
 	HitSpark.spawn(get_parent(), global_position + Vector2(0, -16), Color(0.95, 0.3, 0.3))
 	last_harm = element if element != "" else "blow"
 	_log_harm(source_position, amount, element)
@@ -1361,6 +1389,8 @@ func take_damage(amount: float, source_position: Vector2, attacker_level: int = 
 	if health.is_dead():
 		_die()
 		return true
+	if trades:
+		trades.after_hurt(health_before)
 	if harmed > 0.0:
 		cancel_bow_draw()
 		abilities.interrupt_windup()
@@ -2812,6 +2842,8 @@ func _process_fishing(delta: float) -> void:
 		var perfects := (2 if spot and spot.rich else 1) if perfect_hook else 0
 		var caught := spot.roll_catch(self, perfects) if spot else FishingCast.roll_catch(self, GatherDB.FishingWater.OPEN, perfects)
 		fishing_cast.hook(caught, perfects)
+		if trades and trades.has_power("steady_reel"):
+			fishing_cast.difficulty *= 0.7
 		Audio.play("step_water", -5.0, 0.1)
 		_animator.play_flick(0.2)
 		DamageNumber.spawn_text(get_parent(), at + Vector2(0, -28), "Perfect hook! Hold to reel" if perfect_hook else "Hooked! Hold to reel", UITheme.ON_WORLD_GOLD if perfect_hook else UITheme.ON_WORLD_DIM, 13)

@@ -6,7 +6,12 @@ signal changed
 ## Experience gained in a skill, for the professions that practise it.
 signal practised(id: String, amount: float)
 
-const MAX_LEVEL := 100
+const MAX_LEVEL := 250
+## The old cap. Levels past it are the mastery levels: slower to earn, and
+## each one adds less to speed, doubles and the like (see effective()).
+const MASTERY_START := 100
+## Past MASTERY_START a level counts for this much of an ordinary one.
+const MASTERY_WEIGHT := 0.4
 const GATHERING: Array[String] = ["mining", "woodcutting", "herbalism", "fishing"]
 const CRAFTING: Array[String] = ["building", "blacksmithing", "alchemy", "cooking", "enchanting", "salvaging"]
 const NAMES := {
@@ -22,6 +27,12 @@ const TITLES := {
 	"mining": "Master Miner", "woodcutting": "Master Woodcutter", "herbalism": "Master Herbalist",
 	"fishing": "Master Angler", "blacksmithing": "Master Smith", "alchemy": "Master Alchemist",
 	"cooking": "Master Cook", "building": "Master Builder", "enchanting": "Master Enchanter", "salvaging": "Master Salvager",
+}
+## The title for reaching MAX_LEVEL itself.
+const GRAND_TITLES := {
+	"mining": "Grandmaster Miner", "woodcutting": "Grandmaster Woodcutter", "herbalism": "Grandmaster Herbalist",
+	"fishing": "Grandmaster Angler", "blacksmithing": "Grandmaster Smith", "alchemy": "Grandmaster Alchemist",
+	"cooking": "Grandmaster Cook", "building": "Grandmaster Builder", "enchanting": "Grandmaster Enchanter", "salvaging": "Grandmaster Salvager",
 }
 ## Gathering is this much faster per level, and this likely per level to yield double.
 const SPEED_PER_LEVEL := 0.01
@@ -45,8 +56,23 @@ static func all_ids() -> Array[String]:
 	return GATHERING + CRAFTING
 
 
+## Experience from one level to the next. The early levels are much as
+## they were; it steepens with every level, so the last ones take many
+## times what level 100 did (about 25 times the old road to 100 in all).
 static func xp_required(from_level: int) -> float:
-	return roundf(40.0 * pow(from_level, 1.4))
+	return roundf(40.0 * pow(from_level, 1.4) * (1.0 + from_level / 100.0))
+
+
+## A level as the bonuses count it: in full up to MASTERY_START, then a
+## share of each mastery level. Level 250 counts as 160.
+static func effective(skill_level: int) -> float:
+	var capped := mini(skill_level, MASTERY_START)
+	return capped + maxi(skill_level - MASTERY_START, 0) * MASTERY_WEIGHT
+
+
+## A level as a share of the old cap: 1.0 at 100, 1.6 at 250.
+static func mastery_scale(skill_level: int) -> float:
+	return effective(skill_level) / float(MASTERY_START)
 
 
 func level(id: String) -> int:
@@ -76,11 +102,11 @@ func add_xp(id: String, amount: float) -> void:
 
 
 func speed_multiplier(id: String) -> float:
-	return 1.0 + SPEED_PER_LEVEL * (level(id) - 1) + _trade(id, "speed")
+	return 1.0 + SPEED_PER_LEVEL * (effective(level(id)) - 1.0) + _trade(id, "speed")
 
 
 func double_chance(id: String) -> float:
-	return DOUBLE_PER_LEVEL * (level(id) - 1) + _trade(id, "double")
+	return DOUBLE_PER_LEVEL * (effective(level(id)) - 1.0) + _trade(id, "double")
 
 
 ## What the character's professions add to a skill's work.
@@ -89,9 +115,12 @@ func _trade(id: String, key: String) -> float:
 	return holder.trades.skill_bonus(id, key) if holder and holder.trades else 0.0
 
 
-## "Master Miner" and so on at the level cap, otherwise "".
+## "Grandmaster Miner" at the level cap, "Master Miner" from level 100
+## (where the cap once was), otherwise "".
 func title(id: String) -> String:
-	return TITLES[id] if level(id) >= MAX_LEVEL else ""
+	if level(id) >= MAX_LEVEL:
+		return GRAND_TITLES[id]
+	return TITLES[id] if level(id) >= MASTERY_START else ""
 
 
 func save_data() -> Dictionary:

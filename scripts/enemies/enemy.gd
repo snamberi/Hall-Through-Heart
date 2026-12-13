@@ -291,6 +291,11 @@ func _kept_out() -> bool:
 	return rank < Rank.MINIBOSS and duel != self and _born < _duel_began and in_duel()
 
 
+## A prime beast a Hunter's Quarry drew out: a wild animal that comes as an
+## Elite, which animals otherwise never are.
+var prime := false
+
+
 func configure(p_level: int, p_rank: Rank = Rank.NORMAL, p_id: String = "husk") -> void:
 	level = maxi(p_level, 1)
 	rank = p_rank
@@ -307,8 +312,9 @@ func _ready() -> void:
 		brain = BossBrain.new(self, boss_id)
 		enemy_id = BossDB.BOSSES[boss_id]["monster"]
 	if EnemyDB.ENEMIES.get(enemy_id, {}).has("wild"):
-		# Animals are just animals: never Elites, never bosses.
-		rank = Rank.NORMAL
+		# Animals are just animals: never Elites, never bosses (save the prime
+		# beasts a Hunter draws out).
+		rank = Rank.ELITE if prime else Rank.NORMAL
 		modifiers.clear()
 	if rank >= Rank.MINIBOSS:
 		add_to_group("bosses")

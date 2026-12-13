@@ -4,6 +4,11 @@ extends RefCounted
 ## (upgrading, enchanting, salvaging). Every function returns "" on success
 ## or the reason it could not be done.
 
+## Upgrading and enchanting ask for the skill level of the gear's tier, but
+## never more than this, so the old gates stay where they were when skills
+## went past 100.
+const GATE_CAP := Professions.MASTERY_START
+
 const ENCHANT_SLOTS: Array[String] = ["main_hand", "off_hand", "helmet", "chest", "legs", "boots", "necklace", "ring", "artifact"]
 
 
@@ -26,7 +31,13 @@ static func blocked_reason(player: Player, recipe: Dictionary) -> String:
 		return "A milestone reward: opens at level %d." % int(recipe["milestone"])
 	if recipe.has("power") and (player.trinkets == null or not player.trinkets.has_power(str(recipe["power"]))):
 		return "Only a trinket's %s teaches this." % ("Deep Lore" if recipe["power"] == "deep_lore" else "Masterwork")
-	if not recipe["id"] in RecipeDB.NO_TABLE and not player.near_crafting_table():
+	# A master's craft is for those who follow that profession that far.
+	if recipe.has("trade"):
+		var trade_id := str(recipe["trade"])
+		var trade_level := int(recipe.get("trade_level", 50))
+		if player.trades == null or not trade_id in player.trades.chosen() or player.trades.level(trade_id) < trade_level:
+			return "Only a %s of level %d can make this." % [player.trades.LIST[trade_id]["name"] if player.trades else trade_id.capitalize(), trade_level]
+	if not recipe["id"] in RecipeDB.NO_TABLE and not player.near_crafting_table() and not _needs_no_table(player, recipe):
 		return "Stand next to a crafting table."
 	if player.professions.level(recipe["profession"]) < recipe["level"]:
 		return "Requires %s %d." % [Professions.NAMES[recipe["profession"]], recipe["level"]]
@@ -44,9 +55,19 @@ static func blocked_reason(player: Player, recipe: Dictionary) -> String:
 	return ""
 
 
-## How likely a cook of this level makes a spare serving.
+## Field Workshop crafts anything away from a table; Camp Cook cooks.
+static func _needs_no_table(player: Player, recipe: Dictionary) -> bool:
+	if player.trades == null:
+		return false
+	if player.trades.has_power("field_workshop"):
+		return true
+	return recipe["profession"] == "cooking" and player.trades.has_power("camp_cook")
+
+
+## How likely a cook of this level makes a spare serving: 0.6% a level to
+## 100, less for each level past it.
 static func extra_serving_chance(cooking_level: int) -> float:
-	return clampf(cooking_level * 0.006, 0.0, 0.6)
+	return clampf(Professions.effective(cooking_level) * 0.006, 0.0, 0.75)
 
 
 ## The recipe made last, for the craft-again key.
@@ -74,8 +95,11 @@ static func craft(player: Player, recipe: Dictionary) -> String:
 		# Gear comes out at the smith's own level. The metal sets how strong
 		# it is (copper is weak, heartstone mighty) and finer materials make
 		# it stronger still and likelier to be rare.
-		var rarity := LootGenerator.roll_rarity(player.stats.get_stat("magic_find"), skill / 20.0 + material_rarity * 1.5)
-		made = LootGenerator.make_equipment(player.leveling.level, rarity, recipe["equipment"], skill / 100.0)
+		# Past level 100 each level of the skill counts for less.
+		var craft_skill := Professions.effective(skill)
+		var sure := player.trades != null and player.trades.has_power("sure_hammer")
+		var rarity := LootGenerator.roll_rarity(player.stats.get_stat("magic_find"), craft_skill / 20.0 + material_rarity * 1.5 + (1.0 if sure else 0.0))
+		made = LootGenerator.make_equipment(player.leveling.level, rarity, recipe["equipment"], craft_skill / 100.0)
 		if ItemDB.ITEMS[recipe["equipment"]].get("tiered", false):
 			made.forged_tier = recipe["item_level"]
 		var def: Dictionary = ItemDB.ITEMS[recipe["equipment"]]
@@ -86,12 +110,21 @@ static func craft(player: Player, recipe: Dictionary) -> String:
 			Events.announcement.emit("THE %s IS FORGED" % str(def["name"]).to_upper(), "Nine bosses' worth of power in one blade")
 		# A Masterwork recipe makes finer gear than the common one.
 		made.quality *= 1.0 + float(recipe.get("quality_bonus", 0.0))
+		if sure:
+			made.quality *= 1.1
+		# A master smith's own work carries their name.
+		if recipe.get("signed", false):
+			made.maker = player.hero_name if player.hero_name != "" else "a master smith"
+			Events.announcement.emit("SIGNED BY YOUR HAND", made.display_name())
 	else:
 		made = Item.create(recipe["item"], recipe["count"])
 		# A practised cook stretches a pot further: a chance of a spare serving.
 		if recipe["profession"] == "cooking" and randf() < extra_serving_chance(skill):
 			made.count += recipe["count"]
 			DamageNumber.spawn_text(player.get_parent(), player.global_position + Vector2(0, -56), "An extra serving!", UITheme.GOOD, 13)
+		elif recipe["profession"] == "building" and player.trades and player.trades.has_power("measure_twice") and randf() < 1.0 / 6.0:
+			made.count += recipe["count"]
+			DamageNumber.spawn_text(player.get_parent(), player.global_position + Vector2(0, -56), "Measure twice: twice as much!", UITheme.GOOD, 13)
 	player.inventory.add(made)
 	player.remember_recipe_source(made.id, "Recipe · " + RecipeDB.display_name(recipe))
 	player.professions.add_xp(recipe["profession"], recipe["xp"])
@@ -153,7 +186,7 @@ static func upgrade_cost(item: Item) -> Dictionary:
 		"ingot": ItemDB.tier_ingot(item.level),
 		"ingots": scaled_count(item.upgrade + 1, item.level),
 		"gold": scaled_gold(20 * item.level * (item.upgrade + 1), item.level),
-		"level": mini(tier, Professions.MAX_LEVEL),
+		"level": mini(tier, GATE_CAP),
 	}
 
 
@@ -171,7 +204,12 @@ static func upgrade(player: Player, item: Item) -> String:
 		return "Needs %d %s." % [cost["ingots"], ItemDB.ITEMS[cost["ingot"]]["name"]]
 	player.inventory.add_gold(-cost["gold"])
 	item.upgrade_metals = _upgrade_metals(item)
-	item.upgrade_metals[cost["ingot"]] = int(item.upgrade_metals.get(cost["ingot"], 0)) + int(cost["ingots"])
+	# Thrifty Forge: now and then the ingots come back.
+	if player.trades and player.trades.has_power("thrifty_forge") and randf() < 0.25:
+		player.inventory.add(Item.create(cost["ingot"], cost["ingots"]))
+		DamageNumber.spawn_text(player.get_parent(), player.global_position + Vector2(0, -56), "Thrifty forge: ingots kept", UITheme.GOOD, 13)
+	else:
+		item.upgrade_metals[cost["ingot"]] = int(item.upgrade_metals.get(cost["ingot"], 0)) + int(cost["ingots"])
 	item.upgrade += 1
 	player.professions.add_xp("blacksmithing", 15.0 + item.level * 2.0)
 	_item_changed(player)
@@ -252,7 +290,7 @@ static func _affix_for(mod: Dictionary) -> Dictionary:
 
 ## {"dust": n, "essence": n, "level": enchanting level needed}.
 static func enchant_cost(item: Item) -> Dictionary:
-	return {"dust": scaled_count(2 + item.rarity, item.level), "essence": scaled_count(1, item.level), "level": mini(ItemDB.tier_start(item.level), Professions.MAX_LEVEL)}
+	return {"dust": scaled_count(2 + item.rarity, item.level), "essence": scaled_count(1, item.level), "level": mini(ItemDB.tier_start(item.level), GATE_CAP)}
 
 
 ## Puts a random enchantment on an item, replacing any it already has.
@@ -272,8 +310,9 @@ static func enchant(player: Player, item: Item) -> String:
 			pool.append(affix)
 	var affix: Dictionary = pool.pick_random()
 	# Skill narrows the roll toward the top of the range.
-	var skill := player.professions.level("enchanting") / float(Professions.MAX_LEVEL)
-	var value: float = (affix["base"] + affix["per_level"] * item.level) * randf_range(0.7 + 0.3 * skill, 1.2)
+	# 1.0 at level 100; a grandmaster's rolls bunch near the top.
+	var skill := Professions.mastery_scale(player.professions.level("enchanting"))
+	var value: float = (affix["base"] + affix["per_level"] * item.level) * randf_range(minf(0.7 + 0.3 * skill, 1.15), 1.2)
 	value = maxf(roundf(value), 1.0) if affix["kind"] == "flat" and affix["base"] >= 1.0 else snappedf(value, 0.001)
 	item.enchant = {"stat": affix["stat"], "kind": affix["kind"], "value": value}
 	player.professions.add_xp("enchanting", 20.0 + item.level * 2.0)
@@ -324,6 +363,9 @@ static func salvage_yield(player: Player, item: Item) -> Dictionary:
 		# Skilled salvagers recover more metal.
 		if player.professions.level("salvaging") >= 50:
 			ingots += 1
+		# A Scrapper now and then saves one more.
+		if player.trades and player.trades.has_power("scrapper") and randf() < 0.25:
+			ingots += 1
 		result[ItemDB.tier_ingot(item.level)] = ingots
 	var invested := _upgrade_metals(item)
 	for ingot: String in invested:
@@ -333,6 +375,14 @@ static func salvage_yield(player: Player, item: Item) -> Dictionary:
 			result[ingot] = int(result.get(ingot, 0)) + recovered
 	if item.rarity > 0 or not item.definition().get("tiered", false):
 		result["enchanted_dust"] = maxi(item.rarity, 1)
+		# Masters of salvaging get more dust from every piece.
+		var salvaging := player.professions.level("salvaging")
+		result["enchanted_dust"] += (1 if salvaging >= 150 else 0) + (1 if salvaging >= 250 else 0)
+		if player.trades and player.trades.has_power("scrapper"):
+			result["enchanted_dust"] += 1
+	# A grandmaster of salvaging finds a little Essence in rare gear.
+	if item.rarity >= 3 and player.professions.level("salvaging") >= 200:
+		result["essence"] = 1
 	return result
 
 

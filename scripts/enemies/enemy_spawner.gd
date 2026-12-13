@@ -29,6 +29,8 @@ var forced_modifiers: Array[String] = []
 
 var _world: World
 var _player: Player
+## The next one spawned is a prime beast (a Hunter's Quarry).
+var _next_prime := false
 var _time_left := 0.0
 
 
@@ -51,6 +53,8 @@ func spawn_at(
 	enemy.is_fragment = fragment
 	enemy.custom_name = p_custom_name
 	enemy.extra_modifiers = forced_modifiers.duplicate()
+	enemy.prime = _next_prime
+	_next_prime = false
 	enemy.configure(level, rank, enemy_id)
 	if Enemy.summoning != null and is_instance_valid(Enemy.summoning):
 		Enemy.summoning.adopt_add(enemy)
@@ -139,6 +143,8 @@ func _try_spawn() -> void:
 		return
 	if EnemyDB.ENEMIES[enemy_id].get("wild", "") != "":
 		rank = Enemy.Rank.NORMAL
+		# A Hunter's Quarry: one wild beast in ten comes prime.
+		_next_prime = _player != null and _player.trades != null and _player.trades.has_power("quarry") and randf() < 0.1
 	# Now and then a named miniboss of these lands turns up instead.
 	if randf() < MinibossDB.CHANCE * (2.0 if DayNight.blood_moon else 1.0) and not _named_about():
 		var named := MinibossDB.pick(_world.generator.tile_type_at(cell), area_level)

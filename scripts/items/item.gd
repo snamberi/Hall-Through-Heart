@@ -28,6 +28,8 @@ var runeword := ""
 ## rarity made it (1.0 is ordinary).
 var forged_tier := 0
 var quality := 1.0
+## Who forged and signed it: a master smith's work carries their name.
+var maker := ""
 ## A keeper: the player has locked this piece so that bulk selling, marking,
 ## salvaging and discarding leave it alone. Gear only.
 var locked := false
@@ -100,6 +102,7 @@ static func from_dict(data: Dictionary) -> Item:
 	item.set_id = str(data.get("set", "")) if ItemDB.ITEM_SETS.has(str(data.get("set", ""))) else ""
 	item.forged_tier = maxi(int(data.get("forged", 0)), 0)
 	item.quality = clampf(float(data.get("quality", 1.0)), 0.3, 3.0)
+	item.maker = str(data.get("maker", "")).left(24)
 	item.locked = bool(data.get("locked", false))
 	item.junk = bool(data.get("junk", false)) and not item.locked
 	item.runeword = str(data.get("runeword", "")) if Runes.WORDS.has(str(data.get("runeword", ""))) else ""
@@ -153,6 +156,8 @@ func to_dict() -> Dictionary:
 		data["forged"] = forged_tier
 	if not is_equal_approx(quality, 1.0):
 		data["quality"] = snappedf(quality, 0.001)
+	if maker != "":
+		data["maker"] = maker
 	if locked:
 		data["locked"] = true
 	if junk:
@@ -255,6 +260,8 @@ func display_name() -> String:
 		text = "%s %s" % [ItemDB.ITEM_SETS[set_id]["name"], text]
 	elif def.get("tiered", false):
 		text = "%s %s" % [ItemDB.tier_name(tier_level()), text]
+	if maker != "":
+		text = "Signed " + text
 	return "%s +%d" % [text, upgrade] if upgrade > 0 else text
 
 

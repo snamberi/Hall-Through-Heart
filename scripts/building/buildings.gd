@@ -154,6 +154,9 @@ func _grow_crops(seconds: float) -> void:
 			rate *= Crops.SCARECROW
 		if roots and roots.holds(at):
 			rate *= 1.5
+		# A Farmer's Green Thumb.
+		if _player and _player.trades and _player.trades.has_power("green_thumb"):
+			rate *= 1.25
 		record["growth"] = minf(float(record.get("growth", 0.0)) + seconds / DayNight.DAY_SECONDS * rate, 1.0)
 		var prop: Variant = _props.get(record["id"])
 		if is_instance_valid(prop):
@@ -256,8 +259,17 @@ func tend_plot(player: Player, record: Dictionary, seed_id: String = "", replant
 		if player.trades:
 			var extra: float = player.trades.bonus("harvest") * count
 			count += int(extra) + (1 if randf() < extra - int(extra) else 0)
+			# Seed Saver: one harvest in four brings in a second crop.
+			if player.trades.has_power("seed_saver") and randf() < 0.25:
+				count *= 2
 		var harvest := Item.create(data["item"], count)
-		if replant:
+		# Everbearing: a ripe crop in season replants itself, no seeds needed.
+		var everbearing := player.trades != null and player.trades.has_power("everbearing") and Crops.in_season(crop, _day())
+		if everbearing:
+			replant = true
+			if not player.inventory.has_room_for(harvest):
+				return "Make room in your bag for the harvest."
+		elif replant:
 			if not Crops.in_season(crop, _day()):
 				return "Harvest it by hand. It is out of season for replanting."
 			var replant_seed: String = data["seed"]
@@ -270,7 +282,8 @@ func tend_plot(player: Player, record: Dictionary, seed_id: String = "", replant
 		elif not player.inventory.has_room_for(harvest):
 			return "Make room in your bag for the harvest."
 		player.inventory.add(harvest)
-		if randf() < 0.6:
+		var saver := player.trades != null and player.trades.has_power("seed_saver")
+		if saver or randf() < 0.6:
 			player.inventory.add(Item.create(data["seed"], randi_range(1, 2)))
 		DamageNumber.spawn_text(get_parent(), player.global_position + Vector2(0, -36), "%s x%d" % [ItemDB.ITEMS[data["item"]]["name"], count], Color(0.9, 0.85, 0.5), 13)
 		record["crop"] = crop if replant else ""
