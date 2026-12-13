@@ -74,7 +74,10 @@ func test_open_water_waits_for_a_bite_and_can_be_fished_again(t: TestContext) ->
 	Input.action_press("interact")
 	player._process_gather(0.0)
 	Input.action_release("interact")
-	t.equal(practiced.size(), 1, "reeling during the bite awards fishing experience exactly once")
+	t.check(is_instance_valid(player.fishing_cast) and player.fishing_cast.reeling(), "pulling on the bite hooks the fish")
+	t.check(practiced.is_empty(), "hooking alone gives no catch experience")
+	_reel_in(player)
+	t.equal(practiced.size(), 1, "reeling in a hooked fish awards fishing experience exactly once")
 	t.equal(player.state, Player.State.MOVE, "success ends fishing")
 	t.check(player.fishing_cast == null and player.equipment.working_tool == null, "success clears the bobber and rod")
 	t.check(player._try_work(), "the same open water can be fished again after a catch")
@@ -100,6 +103,8 @@ func test_open_water_waits_for_a_bite_and_can_be_fished_again(t: TestContext) ->
 		Input.action_press("interact")
 		player._process_gather(0.0)
 		Input.action_release("interact")
+		t.check(not spot.is_queued_for_deletion(), "a hooked shoal fish is not landed until reeled in")
+		_reel_in(player)
 	t.check(spot.is_queued_for_deletion(), "landing a shoal catch uses up the local bonus")
 	t.check(player._try_work() and player.gather_target == null, "water stays fishable after a shoal is used")
 	player._stop_gathering()
@@ -118,4 +123,55 @@ func test_the_float_nibbles_before_a_bite_and_goes_under_on_it(t: TestContext) -
 	t.check(cast._float_at().y > 1.0, "on a bite the float is dragged under")
 	t.check(not cast._drops.is_empty(), "and the water splashes")
 	t.check(cast.perfect(), "the first moments of a bite are a perfect hook")
+	cast.free()
+
+
+## Reels in a hooked fish the careful way: holding while the line is loose
+## and letting go before it gets tight.
+func _reel_in(player: Player) -> void:
+	for step in 2000:
+		if not is_instance_valid(player.fishing_cast):
+			break
+		var hold := player.fishing_cast.tension < 0.5
+		if hold:
+			Input.action_press("interact")
+		player._process_gather(0.05)
+		Input.action_release("interact")
+
+
+func test_the_reel_lands_snaps_or_slips(t: TestContext) -> void:
+	var cast := FishingCast.new()
+	cast.setup(Vector2(-30, -20), 1.0)
+	cast.hook("treasure", 0)
+	t.check(cast.reeling() and not cast.escaped() and cast.bite_left() == 0.0, "a hooked fish stays on and the bite no longer runs out")
+	var result := ""
+	for step in 2000:
+		result = cast.reel_step(0.05, cast.tension < 0.5)
+		if result != "":
+			break
+	t.equal(result, "caught", "keeping the line in the green brings the catch in")
+	t.check(cast.clean, "a reel that never went into the red is clean")
+
+	cast.hook("treasure", 0)
+	result = ""
+	for step in 400:
+		result = cast.reel_step(0.05, true)
+		if result != "":
+			break
+	t.equal(result, "snapped", "holding on and on snaps the line")
+	t.check(not cast.clean, "and that reel went into the red")
+
+	cast.hook("treasure", 0)
+	result = ""
+	for step in 400:
+		result = cast.reel_step(0.05, false)
+		if result != "":
+			break
+	t.equal(result, "slipped", "a line left slack lets the fish slip the hook")
+
+	cast.hook("treasure", 1)
+	var perfect_start := cast.progress
+	cast.hook("treasure", 0)
+	t.check(perfect_start > cast.progress, "a perfect hook starts the reel further along")
+	t.check(FishingCast.difficulty_of("treasure") > 0.0 and FishingCast.difficulty_of("treasure") < 1.0, "treasure fights middling hard")
 	cast.free()

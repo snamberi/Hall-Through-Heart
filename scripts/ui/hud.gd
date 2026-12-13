@@ -391,6 +391,9 @@ func _draw_fishing(font: Font, width: float) -> void:
 	var left := cast.bite_left()
 	var text := "Casting…" if cast.casting() else "Wait for a bite…"
 	var color := UITheme.ON_WORLD
+	if cast.reeling():
+		_draw_reel(cast, font, width)
+		return
 	if left > 0.0:
 		text = "Bite!  [%s] Reel in" % _fishing_control(true)
 		color = UITheme.ON_WORLD_GOLD if cast.perfect() else UITheme.ON_WORLD
@@ -398,6 +401,28 @@ func _draw_fishing(font: Font, width: float) -> void:
 		_gather.draw_rect(meter, Color(0.071, 0.054, 0.040, 0.94))
 		_gather.draw_rect(Rect2(meter.position + Vector2(2, 2), Vector2(100.0 * left, 4.0)), color)
 		_gather.draw_rect(meter, UITheme.METAL, false, 1.0)
+	_gather.draw_string_outline(font, Vector2(0, -5), text, HORIZONTAL_ALIGNMENT_CENTER, width, 16, 4, Color.BLACK)
+	_gather.draw_string(font, Vector2(0, -5), text, HORIZONTAL_ALIGNMENT_CENTER, width, 16, color)
+
+
+## The reel: the line's tension, with its green band and red end, and
+## under it how far the catch has come in.
+func _draw_reel(cast: FishingCast, font: Font, width: float) -> void:
+	var running := cast.running()
+	var text := "It's running! Ease off" if running else "Hold [%s] to reel, keep it in the green" % _fishing_control(true)
+	var color := UITheme.ON_WORLD_GOLD if running else UITheme.ON_WORLD
+	var meter := Rect2((width - 124.0) * 0.5, 1.0, 124.0, 8.0)
+	var inner := Rect2(meter.position + Vector2(2, 2), Vector2(120.0, 4.0))
+	_gather.draw_rect(meter, Color(0.071, 0.054, 0.040, 0.94))
+	_gather.draw_rect(Rect2(inner.position + Vector2(inner.size.x * FishingCast.ZONE_LOW, 0), Vector2(inner.size.x * (FishingCast.ZONE_HIGH - FishingCast.ZONE_LOW), 4.0)), Color(0.32, 0.62, 0.3, 0.85))
+	_gather.draw_rect(Rect2(inner.position + Vector2(inner.size.x * FishingCast.RED, 0), Vector2(inner.size.x * (1.0 - FishingCast.RED), 4.0)), Color(0.72, 0.2, 0.16, 0.9))
+	var mark := roundf(inner.position.x + inner.size.x * cast.tension)
+	_gather.draw_rect(Rect2(mark - 1.0, meter.position.y - 1.0, 2.0, meter.size.y + 2.0), Color.WHITE)
+	_gather.draw_rect(meter, UITheme.METAL, false, 1.0)
+	var catch_bar := Rect2(meter.position + Vector2(0, 10), Vector2(meter.size.x, 6.0))
+	_gather.draw_rect(catch_bar, Color(0.071, 0.054, 0.040, 0.94))
+	_gather.draw_rect(Rect2(catch_bar.position + Vector2(2, 2), Vector2(120.0 * clampf(cast.progress, 0.0, 1.0), 2.0)), UITheme.ON_WORLD_GOLD)
+	_gather.draw_rect(catch_bar, UITheme.METAL, false, 1.0)
 	_gather.draw_string_outline(font, Vector2(0, -5), text, HORIZONTAL_ALIGNMENT_CENTER, width, 16, 4, Color.BLACK)
 	_gather.draw_string(font, Vector2(0, -5), text, HORIZONTAL_ALIGNMENT_CENTER, width, 16, color)
 

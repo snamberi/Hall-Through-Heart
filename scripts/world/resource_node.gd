@@ -234,6 +234,19 @@ func fishing_water() -> GatherDB.FishingWater:
 
 ## Gives the player what this yields, then disappears until it regrows.
 ## Returns false if the catch or materials would not fit in the bag.
+## What takes the hook on this spot, for a reel that follows.
+func roll_catch(player: Player, perfects := 0) -> String:
+	return FishingCast.roll_catch(player, fishing_water(), perfects)
+
+
+## Lands a reeled-in catch from this spot, which uses up the shoal.
+func catch_fish(player: Player, catch_id: String, perfects := 0, clean := false) -> bool:
+	if not FishingCast.land_hooked(player, global_position, fishing_water(), catch_id, perfects, clean):
+		return false
+	_finish_harvest()
+	return true
+
+
 func harvest(player: Player, perfects := 0) -> bool:
 	if kind() == "fish":
 		if not FishingCast.land_catch(player, global_position, fishing_water(), perfects):

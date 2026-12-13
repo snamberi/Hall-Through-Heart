@@ -2777,20 +2777,20 @@ func _process_gather(delta: float) -> void:
 func _process_fishing(delta: float) -> void:
 	var reel := Input.is_action_just_pressed("interact") or (Input.is_action_just_pressed("attack") and (TouchControls.active or not HudMenuButton.hovered))
 	var at := fishing_cast.global_position
-	# Resolve input against the cue the player has already seen.
+	var spot := gather_target if is_instance_valid(gather_target) and not gather_target.is_queued_for_deletion() else null
+	if fishing_cast.reeling():
+		_process_reel(delta, at, spot)
+		return
+	# Resolve input against the cue the player has already seen: pulling on
+	# the bite hooks the fish, and the reel begins.
 	if reel and fishing_cast.bite_left() > 0.0:
-		var spot := gather_target if is_instance_valid(gather_target) and not gather_target.is_queued_for_deletion() else null
 		var perfect_hook := fishing_cast.perfect()
 		var perfects := (2 if spot and spot.rich else 1) if perfect_hook else 0
-		_stop_gathering()
-		var landed := spot.harvest(self, perfects) if spot else FishingCast.land_catch(self, at, GatherDB.FishingWater.OPEN, perfects)
-		if landed:
-			Audio.play("step_water", -5.0, 0.1)
-			# A yank of the rod, and the catch leaps out to the player.
-			_animator.play_flick(0.3)
-			FishLeap.leap(get_parent(), at, global_position, FishingCast.last_catch)
-			if perfect_hook:
-				DamageNumber.spawn_text(get_parent(), at + Vector2(0, -28), "Perfect catch!", UITheme.ON_WORLD_GOLD, 14)
+		var caught := spot.roll_catch(self, perfects) if spot else FishingCast.roll_catch(self, GatherDB.FishingWater.OPEN, perfects)
+		fishing_cast.hook(caught, perfects)
+		Audio.play("step_water", -5.0, 0.1)
+		_animator.play_flick(0.2)
+		DamageNumber.spawn_text(get_parent(), at + Vector2(0, -28), "Perfect hook! Hold to reel" if perfect_hook else "Hooked! Hold to reel", UITheme.ON_WORLD_GOLD if perfect_hook else UITheme.ON_WORLD_DIM, 13)
 		return
 	if reel and not fishing_cast.casting():
 		_stop_gathering()
@@ -2802,6 +2802,38 @@ func _process_fishing(delta: float) -> void:
 		_stop_gathering()
 		FishLeap.escape(get_parent(), at)
 		DamageNumber.spawn_text(get_parent(), at + Vector2(0, -28), "The fish got away", UITheme.ON_WORLD_DIM, 13)
+
+
+## Reeling in a hooked fish: hold to reel, let go to ease the line.
+func _process_reel(delta: float, at: Vector2, spot: ResourceNode) -> void:
+	var holding := Input.is_action_pressed("interact") or (Input.is_action_pressed("attack") and (TouchControls.active or not HudMenuButton.hovered))
+	var result := fishing_cast.reel_step(delta, holding)
+	fishing_cast.advance(delta)
+	match result:
+		"caught":
+			var caught := fishing_cast.catch
+			var perfects := fishing_cast.perfects
+			var clean := fishing_cast.clean
+			_stop_gathering()
+			var landed := spot.catch_fish(self, caught, perfects, clean) if spot else FishingCast.land_hooked(self, at, GatherDB.FishingWater.OPEN, caught, perfects, clean)
+			if landed:
+				Audio.play("step_water", -5.0, 0.1)
+				# A yank of the rod, and the catch leaps out to the player.
+				_animator.play_flick(0.3)
+				FishLeap.leap(get_parent(), at, global_position, FishingCast.last_catch)
+				if clean:
+					DamageNumber.spawn_text(get_parent(), at + Vector2(0, -28), "Clean catch!", UITheme.ON_WORLD_GOLD, 14)
+				elif perfects > 0:
+					DamageNumber.spawn_text(get_parent(), at + Vector2(0, -28), "Perfect catch!", UITheme.ON_WORLD_GOLD, 14)
+		"snapped":
+			_stop_gathering()
+			Audio.play("step_water", -4.0, 0.2)
+			FishLeap.escape(get_parent(), at)
+			DamageNumber.spawn_text(get_parent(), at + Vector2(0, -28), "The line snapped!", UITheme.ON_WORLD_DIM, 13)
+		"slipped":
+			_stop_gathering()
+			FishLeap.escape(get_parent(), at)
+			DamageNumber.spawn_text(get_parent(), at + Vector2(0, -28), "It slipped the hook", UITheme.ON_WORLD_DIM, 13)
 
 
 ## One blow of the tool landing on what is being worked.

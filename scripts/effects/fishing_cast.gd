@@ -8,10 +8,35 @@ const PX := preload("res://scripts/effects/pixel_draw.gd")
 ## early pull), and is dragged under when a fish bites. The "!" over it is
 ## gold while a hook would be perfect and pales after. The line sags while
 ## slack and pulls tight on a bite, bending the rod's tip toward it.
+##
+## Pulling on the bite hooks the fish, and then it is reeled in: hold to
+## reel, which raises the line's tension, and let go to ease it. The catch
+## fills while the tension sits in the green band. Now and then the fish
+## runs and pulls the tension up: ease off or the line snaps. Left slack
+## too long, it slips the hook. Finer fish run harder and take longer; a
+## perfect hook gives a head start, and a reel that never went into the red
+## is a clean catch: a better roll and more fishing experience.
 
 const CAST_TIME := 0.45
 const BITE_TIME := 1.65
 const PERFECT_TIME := 0.45
+
+## The reel: the green band of the tension bar, and where the red starts.
+const ZONE_LOW := 0.3
+const ZONE_HIGH := 0.75
+const RED := 0.88
+## Tension gained a second while holding, and lost while letting go.
+const RISE := 0.95
+const FALL := 0.8
+## Tension a running fish adds a second, for the easiest fish.
+const RUN_PULL := 0.3
+## Catch gained a second in the green band, for the easiest fish, and lost
+## a second with the line too slack.
+const FILL := 0.32
+const DRAIN := 0.08
+## Below this tension the line is slack; this long slack, it gets free.
+const SLACK_LOW := 0.12
+const SLACK_SECONDS := 2.2
 
 ## What the last landed catch was (an item id, or "treasure"), for the
 ## leap out of the water.
@@ -37,6 +62,23 @@ var _nibble_left := 0.0
 ## Spray in the air: [position, velocity, seconds left].
 var _drops: Array = []
 
+## What is on the line once hooked (an item id, or "treasure"), and how
+## hard it fights, 0 (minnow) to 1 (the finest fish).
+var catch := ""
+var difficulty := 0.0
+## Perfect blows the hook earned (see land_hooked), and whether the reel
+## stayed out of the red.
+var perfects := 0
+var clean := true
+var tension := 0.4
+## The catch bar, 0 to 1: full and it is landed.
+var progress := 0.15
+var _hooked := false
+var _slack := 0.0
+var _run_left := 0.0
+var _calm_left := 1.2
+var _splash_left := 0.0
+
 
 static func wait_seconds(player: Player, water: GatherDB.FishingWater) -> float:
 	var rod := player.equipment.tool("rod")
@@ -48,18 +90,42 @@ static func wait_seconds(player: Player, water: GatherDB.FishingWater) -> float:
 	return (float(GatherDB.KINDS["fish"]["seconds"]) + 0.02) * rich_work / speed
 
 
-## A full bag leaves the water available and gives no experience for the attempt.
+## Rolls and lands a catch at once (no reel). A full bag leaves the water
+## available and gives no experience for the attempt.
 static func land_catch(player: Player, at: Vector2, water: GatherDB.FishingWater, perfects: int) -> bool:
-	var teeming := water == GatherDB.FishingWater.TEEMING
+	return land_hooked(player, at, water, roll_catch(player, water, perfects), perfects)
+
+
+## What takes the hook: "treasure" now and then, or a fish for the player's
+## skill, finer for a perfect hook (more so on a teeming spot) and in rain.
+static func roll_catch(player: Player, water: GatherDB.FishingWater, perfects: int) -> String:
 	if randf() < float(GatherDB.FISH_TREASURE_CHANCE[water]):
+		return "treasure"
+	var teeming := water == GatherDB.FishingWater.TEEMING
+	var rain := Atmosphere.weather in ["Rain", "Thunderstorm"]
+	var skill := player.professions.level("fishing") + perfects * (12 if teeming else 5) + (10 if rain else 0)
+	return GatherDB.roll_fish(skill, water)
+
+
+## How hard a catch fights, 0 to 1, by the fishing level it needs.
+static func difficulty_of(id: String) -> float:
+	if id == "treasure":
+		return 0.5
+	return clampf(GatherDB.fish_level(id) / 55.0, 0.0, 1.0)
+
+
+## Lands what was hooked. A clean reel brings a better roll and half as
+## much fishing experience again. Returns false if the bag was full.
+static func land_hooked(player: Player, at: Vector2, water: GatherDB.FishingWater, catch_id: String, perfects: int, clean := false) -> bool:
+	var teeming := water == GatherDB.FishingWater.TEEMING
+	if catch_id == "treasure":
 		last_catch = "treasure"
 		var gold := randi_range(15, 40) * player.leveling.level
 		player.inventory.add_gold(gold)
 		DamageNumber.spawn_text(player.get_parent(), player.global_position + Vector2(0, -30), "Sunken treasure: +%d gold" % gold, UITheme.GOLD, 13)
 	else:
 		var rain := Atmosphere.weather in ["Rain", "Thunderstorm"]
-		var skill := player.professions.level("fishing") + perfects * (12 if teeming else 5) + (10 if rain else 0)
-		var id := GatherDB.roll_fish(skill, water)
+		var id := catch_id
 		var surplus := _rod_surplus(player.equipment.tool("rod"))
 		var count := 1
 		for tier in surplus:
@@ -71,7 +137,7 @@ static func land_catch(player: Player, at: Vector2, water: GatherDB.FishingWater
 			count += 1
 		if randf() < player.professions.double_chance("fishing"):
 			count *= 2
-		var luck := 0.25 * surplus + (0.5 + 0.35 * perfects if teeming else 0.0)
+		var luck := 0.25 * surplus + (0.5 + 0.35 * perfects if teeming else 0.0) + (0.6 if clean else 0.0)
 		var item := Item.create_rolled(id, count, luck)
 		if not player.inventory.add(item):
 			player.pickup_full_feedback()
@@ -83,7 +149,7 @@ static func land_catch(player: Player, at: Vector2, water: GatherDB.FishingWater
 			player.remember_recipe_source(id, "Fish in %s" % TerrainTiles.display_name(terrain))
 		Events.resource_gathered.emit({"resource": "fishing_spot", "item": id, "count": count, "kind": "fish"})
 		last_catch = id
-	player.professions.add_xp("fishing", 30.0 if teeming else 12.0)
+	player.professions.add_xp("fishing", (30.0 if teeming else 12.0) * (1.5 if clean else 1.0))
 	return true
 
 
@@ -114,7 +180,7 @@ func advance(delta: float) -> void:
 			Audio.play("drip", -16.0, 0.2)
 			_splash(1, 20.0)
 	_nibble_left = maxf(_nibble_left - delta, 0.0)
-	if previous < _bite_at and _elapsed >= _bite_at:
+	if not _hooked and previous < _bite_at and _elapsed >= _bite_at:
 		Audio.play("step_water", -2.0, 0.05)
 		_splash(9, 70.0)
 	# The fish thrashes while it is on, throwing up a little more spray.
@@ -132,16 +198,80 @@ func casting() -> bool:
 	return _elapsed < CAST_TIME
 
 
+## Hooks what bit: the reel begins. A perfect hook starts it further along.
+func hook(catch_id: String, hook_perfects: int) -> void:
+	_hooked = true
+	catch = catch_id
+	difficulty = difficulty_of(catch_id)
+	perfects = hook_perfects
+	clean = true
+	tension = 0.4
+	progress = 0.35 if hook_perfects > 0 else 0.15
+	_slack = 0.0
+	_run_left = 0.0
+	_calm_left = randf_range(0.8, 1.6)
+	_splash(6, 60.0)
+
+
+func reeling() -> bool:
+	return _hooked
+
+
+## Whether the fish is running just now (pulling the tension up).
+func running() -> bool:
+	return _hooked and _run_left > 0.0
+
+
+## Moves the reel on by `delta` seconds, with the reel button held or not.
+## Returns "caught", "snapped" or "slipped" when it ends, or "".
+func reel_step(delta: float, holding: bool) -> String:
+	# The fish runs now and then, harder and more often the finer it is.
+	if _run_left > 0.0:
+		_run_left -= delta
+	else:
+		_calm_left -= delta
+		if _calm_left <= 0.0:
+			_run_left = randf_range(0.5, 0.9 + difficulty * 0.8)
+			_calm_left = randf_range(1.6 - difficulty, 2.8 - difficulty * 1.2)
+	var runs := _run_left > 0.0
+	tension += (RISE if holding else -FALL) * delta
+	if runs:
+		tension += RUN_PULL * (1.0 + 1.7 * difficulty) * delta
+		_splash_left -= delta
+		if _splash_left <= 0.0:
+			_splash_left = 0.45
+			_splash(3, 50.0)
+			if is_inside_tree():
+				Audio.play("step_water", -9.0, 0.15)
+	tension = clampf(tension, 0.0, 1.0)
+	if tension > RED:
+		clean = false
+	if tension >= 1.0:
+		return "snapped"
+	if tension >= ZONE_LOW and tension <= ZONE_HIGH:
+		progress += FILL * (1.0 - 0.45 * difficulty) * (0.5 if runs else 1.0) * delta
+	elif tension < ZONE_LOW:
+		progress = maxf(progress - DRAIN * delta, 0.0)
+	_slack = _slack + delta if tension < SLACK_LOW else maxf(_slack - delta * 2.0, 0.0)
+	if _slack >= SLACK_SECONDS:
+		return "slipped"
+	if progress >= 1.0:
+		return "caught"
+	return ""
+
+
 func bite_left() -> float:
+	if _hooked:
+		return 0.0
 	return clampf(1.0 - (_elapsed - _bite_at) / BITE_TIME, 0.0, 1.0) if _elapsed >= _bite_at else 0.0
 
 
 func perfect() -> bool:
-	return _elapsed >= _bite_at and _elapsed - _bite_at <= PERFECT_TIME
+	return not _hooked and _elapsed >= _bite_at and _elapsed - _bite_at <= PERFECT_TIME
 
 
 func escaped() -> bool:
-	return _elapsed >= _bite_at + BITE_TIME
+	return not _hooked and _elapsed >= _bite_at + BITE_TIME
 
 
 ## Throws `count` drops up from the float.
@@ -157,6 +287,10 @@ func _float_at() -> Vector2:
 		var flight := _elapsed / CAST_TIME
 		return _rod_tip.lerp(Vector2.ZERO, flight) + Vector2(0.0, -sin(flight * PI) * 22.0)
 	var since := _elapsed - CAST_TIME
+	if _hooked:
+		# Drawn in toward the bank as the catch fills; thrashing on a run.
+		var toward := _rod_tip * 0.5 * progress
+		return toward + Vector2(sin(_elapsed * (30.0 if running() else 9.0)) * (2.5 if running() else 1.0), 2.0)
 	if bite_left() > 0.0:
 		# Yanked under, then dragged about.
 		var under := clampf((_elapsed - _bite_at) / 0.12, 0.0, 1.0)
@@ -167,11 +301,14 @@ func _float_at() -> Vector2:
 
 
 func _draw() -> void:
-	var biting := bite_left() > 0.0
+	# A hooked fish pulls the float under and the line as tight as the reel.
+	var biting := bite_left() > 0.0 or _hooked
 	var at := _float_at().round()
 	# The line: slack and sagging while it waits, pulled tight on a bite,
 	# and trailing behind the float while it flies.
 	var sag := 2.0 if casting() else (1.0 if biting else 7.0)
+	if _hooked:
+		sag = roundf(8.0 * (1.0 - tension))
 	var tip := _rod_tip
 	if biting:
 		# The rod's tip bends toward the fish.
@@ -206,7 +343,7 @@ func _draw() -> void:
 	for drop: Array in _drops:
 		var spot: Vector2 = (drop[0] as Vector2).round()
 		draw_rect(Rect2(spot + Vector2(0, -2), Vector2(1, 1)), Color(SPRAY, clampf(drop[2] * 3.0, 0.0, 1.0)))
-	if biting:
+	if biting and not _hooked:
 		# The "!": pops up, gold while a hook would be perfect, pale after.
 		var pop := clampf((_elapsed - _bite_at) / 0.1, 0.0, 1.0)
 		var mark := (at - Vector2(0, 12.0 + 4.0 * pop + roundf(sin(_elapsed * 12.0)))).round()
