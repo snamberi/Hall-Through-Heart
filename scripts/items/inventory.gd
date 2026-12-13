@@ -7,6 +7,9 @@ signal item_added(item: Item)
 
 ## Slots in the bag itself; a backpack adds more.
 const BASE := 200
+## The most a save may hold beyond the bag: the biggest pack and belt,
+## a race's extra room and some spare, so a full pack is never cut on load.
+const MAX_EXTRA := 400
 ## Extra slots from the backpack worn (kept up to date by Equipment).
 var bonus_slots := 0
 ## Slots a race carries more (an orc) or fewer (a fairy) than others.
@@ -378,7 +381,7 @@ func load_data(data: Dictionary) -> void:
 	if saved is Array:
 		for entry: Variant in saved:
 			var item := Item.from_dict(entry) if entry is Dictionary else null
-			if item and items.size() < BASE + 60:
+			if item and items.size() < BASE + MAX_EXTRA:
 				items.append(item)
 
 

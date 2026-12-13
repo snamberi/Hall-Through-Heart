@@ -805,10 +805,10 @@ const ITEMS := {
 	"rope_belt": {"name": "Rope Belt", "icon": 114, "belt": {"bag": 8, "relics": 0}, "material_rarity": 0, "value": 15, "text": "A length of rope knotted round the waist. Wear it for 8 more bag slots."},
 	"leather_belt": {"name": "Leather Belt", "icon": 115, "belt": {"bag": 15, "relics": 1}, "material_rarity": 1, "value": 90, "text": "A good leather belt with a relic loop. Wear it for 15 more bag slots and room for a second relic."},
 	"reliquary_belt": {"name": "Reliquary Belt", "icon": 116, "belt": {"bag": 20, "relics": 2}, "material_rarity": 3, "value": 900, "text": "A belt of gold-set leather with two relic cases. Wear it for 20 more bag slots and three relics at once."},
-	"bindle": {"name": "Bindle", "icon": 93, "tint": Color("c8b48a"), "material_rarity": 0, "backpack": 12, "value": 12, "text": "A stick over the shoulder and a bundle of woven herb stalks tied to it. Wear it for 12 more bag slots. Anyone can make one by hand."},
-	"satchel": {"name": "Satchel", "icon": 93, "tint": Color("b08a5a"), "material_rarity": 1, "backpack": 20, "value": 60, "text": "A small leather pack. Wear it for 20 more bag slots."},
-	"backpack": {"name": "Backpack", "icon": 93, "tint": Color("8a6a48"), "material_rarity": 2, "backpack": 35, "value": 220, "text": "A sturdy framed pack. Wear it for 35 more bag slots."},
-	"explorers_pack": {"name": "Explorer's Pack", "icon": 93, "tint": Color("6a8ab0"), "material_rarity": 3, "backpack": 50, "value": 700, "text": "Pockets on its pockets. Wear it for 50 more bag slots."},
+	"bindle": {"name": "Bindle", "icon": 93, "tint": Color("c8b48a"), "material_rarity": 0, "backpack": 50, "value": 12, "text": "A stick over the shoulder and a bundle of woven herb stalks tied to it. Wear it for 50 more bag slots. Anyone can make one by hand."},
+	"satchel": {"name": "Satchel", "icon": 93, "tint": Color("b08a5a"), "material_rarity": 1, "backpack": 120, "value": 60, "text": "A small leather pack. Wear it for 120 more bag slots."},
+	"backpack": {"name": "Backpack", "icon": 93, "tint": Color("8a6a48"), "material_rarity": 2, "backpack": 220, "value": 220, "text": "A sturdy framed pack that holds more than the bag itself. Wear it for 220 more bag slots."},
+	"explorers_pack": {"name": "Explorer's Pack", "icon": 93, "tint": Color("6a8ab0"), "material_rarity": 3, "backpack": 320, "value": 700, "text": "Pockets on its pockets, and room for far more than the bag itself. Wear it for 320 more bag slots."},
 	"fishing_rod": {"name": "Fishing Rod", "icon": 51, "material_rarity": 0, "tool": {"kind": "rod", "tier": 1, "speed": 1.0}, "text": "For the patient."},
 }
 
