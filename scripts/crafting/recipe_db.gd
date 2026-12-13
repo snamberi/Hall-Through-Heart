@@ -4,7 +4,9 @@ extends RefCounted
 ## a tier or a craftable base adds its recipes automatically.
 ##
 ## A recipe: {"id", "name", "profession", "level", "inputs": {item: count},
-##   "xp", and either "item"/"count" or "equipment"/"item_level"}.
+##   "xp", and either "item"/"count" or "equipment"/"item_level"}. A
+##   "milestone" level keeps it hidden until the player reaches that level
+##   (MilestoneRewards).
 
 ## Equipment a smith can forge: base id -> [ingots, wood].
 const FORGEABLE := {
@@ -48,6 +50,11 @@ const HAND_WRITTEN: Array[Dictionary] = [
 	{"id": "sages_infusion", "profession": "cooking", "level": 22, "inputs": {"mana_flower": 2, "glowshroom": 1}, "item": "sages_infusion", "count": 1, "xp": 38.0},
 	{"id": "ember_ale", "profession": "cooking", "level": 28, "inputs": {"emberbloom": 1, "wheat": 2}, "item": "ember_ale", "count": 1, "xp": 48.0},
 	{"id": "sunroot_cordial", "profession": "cooking", "level": 35, "inputs": {"sunroot": 1, "wild_berries": 2}, "item": "sunroot_cordial", "count": 1, "xp": 60.0},
+	# Milestone rewards (MilestoneRewards): hidden until the player reaches the level.
+	{"id": "grinders_feast", "profession": "cooking", "level": 30, "milestone": 400, "inputs": {"trout": 2, "pumpkin": 1, "wheat": 2, "sunroot": 1},
+		"item": "grinders_feast", "count": 1, "xp": 90.0},
+	{"id": "wardens_draught", "profession": "alchemy", "level": 35, "milestone": 500, "inputs": {"bloodcap": 2, "void_bloom": 1, "essence": 2},
+		"item": "wardens_draught", "count": 1, "xp": 110.0},
 	{"id": "aloe_salve", "profession": "alchemy", "level": 12, "inputs": {"desert_aloe": 2}, "item": "aloe_salve", "count": 1, "xp": 22.0},
 	{"id": "bloodcap_draught", "profession": "alchemy", "level": 25, "inputs": {"bloodcap": 2, "venom_sac": 1}, "item": "bloodcap_draught", "count": 1, "xp": 44.0},
 	{"id": "void_tonic", "profession": "alchemy", "level": 40, "inputs": {"void_bloom": 1, "essence": 1}, "item": "void_tonic", "count": 1, "xp": 70.0},

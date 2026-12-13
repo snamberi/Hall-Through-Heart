@@ -211,6 +211,24 @@ def void_tonic():
     return icon
 
 
+@item("wardens_draught")
+def wardens_draught():
+    # A square steel-blue flask bound in iron bands, an iron stopper and a
+    # small shield stamped on its front.
+    icon = Icon()
+    blob(icon, IRON4[2], 16, 5, 2.4, IRON4)
+    neck = {(x, y) for y in range(7, 11) for x in range(14, 19)}
+    body = neck | {(x, y) for y in range(10, 29) for x in range(8, 25) if not (y in (10, 28) and x in (8, 24))}
+    _glass(icon, body, ("c8dcff", "6a8ad0", "4a68b0", "34508a", "203462"), 14, 13, 20, 8, 9)
+    for y in (12, 26):
+        paint(icon, [(x, y) for x in range(8, 25) if (x, y) in body], lambda x, yy: IRON4[0] if x < 14 else IRON4[2])
+    shield = {(x, y) for y in range(16, 23) for x in range(13, 20) if abs(x + 0.5 - 16.5) <= 3.5 - max(0, y - 19) * 1.1}
+    part(icon, shield, GOLD4[2], lambda x, y: GOLD4[1] if x < 16 else GOLD4[2])
+    paint(icon, [(16, y) for y in range(17, 22)], GOLD4[3])
+    _shine(icon, [(10, 14), (10, 15), (10, 16)])
+    return icon
+
+
 # ================================================================== drinks
 
 @item("ember_ale")

@@ -1,10 +1,11 @@
 class_name WardrobeMenu
 extends GameMenu
 ## Changing how the character looks: every part of their appearance except
-## their race, and whole looks earned through achievements. The figure sits
-## in the middle of its niche with Turn and Show helmet beside it; Revert
-## puts back how you looked when the screen opened. Each look is a card
-## with a picture of you wearing it, and what earns it if it is locked.
+## their race, and whole looks earned through achievements and the grind's
+## milestones. The figure sits in the middle of its niche with Turn and
+## Show helmet beside it; Revert puts back how you looked when the screen
+## opened. Each look is a card with a picture of you wearing it, and what
+## earns it if it is locked.
 
 var _preview: CharacterPreview
 var _editor: AppearanceEditor
@@ -147,6 +148,13 @@ func _look_card(id: String, worn: bool, open: bool) -> Control:
 				player.set_appearance({"look": id})
 				refresh()
 			, 100.0))
+	elif MilestoneRewards.look_level(id) > 0:
+		# A milestone of the grind gives it: say which level.
+		var needed := MilestoneRewards.look_level(id)
+		words.add_child(UITheme.paragraph("Reach level %d. A milestone reward, %d levels to go." % [needed, maxi(needed - player.leveling.level, 0)], 200.0, 14, UITheme.DIM))
+		words.add_child(UITheme.button("See milestones", func() -> void:
+			Events.screen_requested.emit("progression")
+		, 130.0))
 	else:
 		var achievement := _achievement_for(id)
 		words.add_child(UITheme.paragraph("Earn %s: %s" % [achievement.get("name", "an achievement"), achievement.get("text", "")], 200.0, 14, UITheme.DIM))
@@ -167,4 +175,6 @@ static func _achievement_for(look_id: String) -> Dictionary:
 ## A look's text without the "From the achievement ..." part.
 static func _short(text: String) -> String:
 	var cut := text.find(" From the achievement")
+	if cut < 0:
+		cut = text.find(" A reward for reaching")
 	return text if cut < 0 else text.substr(0, cut)

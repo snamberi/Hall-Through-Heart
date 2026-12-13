@@ -22,6 +22,8 @@ static func inputs_for(player: Player, recipe: Dictionary) -> Dictionary:
 
 ## Why a recipe cannot be made right now, or "".
 static func blocked_reason(player: Player, recipe: Dictionary) -> String:
+	if not MilestoneRewards.recipe_open(player, recipe):
+		return "A milestone reward: opens at level %d." % int(recipe["milestone"])
 	if recipe.has("power") and (player.trinkets == null or not player.trinkets.has_power(str(recipe["power"]))):
 		return "Only a trinket's %s teaches this." % ("Deep Lore" if recipe["power"] == "deep_lore" else "Masterwork")
 	if not recipe["id"] in RecipeDB.NO_TABLE and not player.near_crafting_table():

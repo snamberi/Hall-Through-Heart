@@ -369,6 +369,25 @@ def ember_stew():
     return icon
 
 
+@item("grinders_feast")
+def grinders_feast():
+    # A whole pumpkin baked hollow, trout and sunroot in its golden broth,
+    # ribs down its orange sides, its green stem cap propped on the rim.
+    icon = Icon()
+    pumpkin = ("ffc070", "f08a2e", "c0601c", "7e3a12")
+    soup = _bowl(icon, pumpkin, ("fff0a0", "f8c850", "c89028"), top=15, depth=12)
+    for x in (9, 16, 23):
+        paint(icon, [(x, y) for y in range(19, 27) if (x, y) in icon.colour and (x, y) not in soup], pumpkin[3])
+    _bits(icon, soup, [(10, 15), (17, 16), (22, 14)], ("ffd0c8", "f0a098", "c07068"), 1.4)
+    paint(icon, [(13, 14), (14, 14), (20, 16)], "fff070")
+    cap = ell(25, 10, 4, 2.2)
+    part(icon, cap, pumpkin[2], lambda x, y: pumpkin[1] if x < 25 else pumpkin[2])
+    stem = {(25, 7), (25, 8), (26, 6)}
+    part(icon, stem, "448a2c", lambda x, y: "6ab040" if y < 7 else "448a2c")
+    _steam(icon, (11, 17), 3, 6)
+    return icon
+
+
 @item("pike_chowder")
 def pike_chowder():
     # A bread bowl of thick white chowder with fish and potato.

@@ -433,3 +433,5 @@ waygate
 clan_banner
 wooden_buckler
 garden_hoe
+grinders_feast
+wardens_draught

@@ -243,3 +243,9 @@ Still to do: measure the real pace in play and tune it to the table.
 - Combat styles at 25, talents at 75, ego at 375, legendary drops at 475.
 - Not released yet: no old saves to keep.
 - 90-100 hours to level 1200.
+- The 301-600 grind pays a milestone reward every 50 levels, between the
+  feature milestones (MilestoneRewards): titles at 300 (the Grindstone),
+  450 (the Unbroken) and 600 (the Unyielding); Wardrobe looks at 350
+  (Ironbound), 550 (Grave Warden) and 600 (Heartforged); recipes at 400
+  (Grinder's Feast) and 500 (Warden's Draught). They change nothing about
+  the band's pace. Each is earned by level alone, so nothing new is saved.

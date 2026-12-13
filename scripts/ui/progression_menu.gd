@@ -4,6 +4,8 @@ extends GameMenu
 ## a track of milestones running down the page, a medallion for each
 ## level with the features it opens beside it as cards. Those already
 ## open are lit, the next milestone glows, the rest wait under a lock.
+## The grind's milestone rewards (MilestoneRewards, 300-600) have rows of
+## their own on the same track, between the features.
 
 const CARD_WIDTH := 330.0
 
@@ -145,10 +147,16 @@ func _build_track(level: int) -> void:
 	_track.add_child(gap)
 	var levels: Array = Unlocks.milestones().filter(func(l: int) -> bool: return l >= int(act["from"]) and l <= int(act["to"]))
 	var next := Unlocks.next_milestone(level)
+	var next_reward := MilestoneRewards.next_after(level)
+	var reward_levels: Array = MilestoneRewards.levels().filter(func(l: int) -> bool: return _act_index(l) == _act)
 	var rows: Array = []
 	if _act == 0:
 		rows.append(1)
 	rows.append_array(levels)
+	for reward_level: int in reward_levels:
+		if not reward_level in rows:
+			rows.append(reward_level)
+	rows.sort()
 	for index in rows.size():
 		var milestone: int = rows[index]
 		var row := HBoxContainer.new()
@@ -156,7 +164,7 @@ func _build_track(level: int) -> void:
 		_track.add_child(row)
 		var medal := Medallion.new()
 		medal.level = milestone
-		medal.state = 2 if milestone <= level else 1 if milestone == next else 0
+		medal.state = 2 if milestone <= level else 1 if milestone == next or milestone == next_reward else 0
 		medal.first = index == 0
 		medal.last = index == rows.size() - 1
 		medal.reached_next = rows[mini(index + 1, rows.size() - 1)] <= level
@@ -174,6 +182,8 @@ func _build_track(level: int) -> void:
 			cards.add_child(card)
 			if feature["id"] == focus_id:
 				_focus_card = card
+		for reward: Dictionary in MilestoneRewards.at(milestone):
+			cards.add_child(_reward_card(reward, level, milestone == next_reward))
 
 
 ## The basics open from the first step.
@@ -244,6 +254,49 @@ func _card(feature: Dictionary, level: int, is_next: bool) -> Control:
 				var menus: Node = player.get_parent().get_node_or_null("Menus")
 				if menus:
 					menus.open(screen))
+	return panel
+
+
+## A milestone reward of the grind: a title, a look or a recipe.
+func _reward_card(reward: Dictionary, level: int, is_next: bool) -> Control:
+	var earned := int(reward["level"]) <= level
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", UITheme.card("card_selected" if earned else "card" if is_next else "card_dim"))
+	panel.custom_minimum_size = Vector2(CARD_WIDTH, 96)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	panel.add_child(row)
+	var picture := TextureRect.new()
+	picture.texture = MilestoneRewards.icon(reward)
+	picture.custom_minimum_size = Vector2(44, 44)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	picture.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	if not earned:
+		picture.modulate = Color(0.55, 0.55, 0.6, 0.85)
+	row.add_child(picture)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 2)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(words)
+	words.add_child(UITheme.label("MILESTONE REWARD", 12, UITheme.GOLD if earned or is_next else UITheme.DIM))
+	words.add_child(UITheme.strong(reward["name"], 17, UITheme.HEADING if earned or is_next else UITheme.DIM))
+	words.add_child(UITheme.paragraph(reward["text"], CARD_WIDTH - 80.0, 14, UITheme.TEXT if earned or is_next else UITheme.DIM))
+	var status := HBoxContainer.new()
+	status.add_theme_constant_override("separation", 6)
+	words.add_child(status)
+	var mark := TextureRect.new()
+	mark.texture = UITheme.tick_texture() if earned else UITheme.lock_texture()
+	mark.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	status.add_child(mark)
+	var where := {"title": "  ·  wear it under Titles", "look": "  ·  in the Wardrobe", "recipe": "  ·  at a crafting table"}
+	if earned:
+		status.add_child(UITheme.label("Earned" + str(where.get(reward["kind"], "")), 14, UITheme.GOOD))
+	elif is_next:
+		status.add_child(UITheme.label("Next  ·  %d levels to go" % (int(reward["level"]) - level), 14, UITheme.GOLD))
+	else:
+		status.add_child(UITheme.label("At level %d" % int(reward["level"]), 14, UITheme.DIM))
 	return panel
 
 

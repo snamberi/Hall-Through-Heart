@@ -277,7 +277,7 @@ const OPTIONS: Array[Array] = [
 	["hat", "Hat", "HATS", "shape"], ["accessory", "Accessory", "ACCESSORIES", "shape"], ["neck", "Neck", "NECKWEAR", "shape"],
 	["cape", "Cape", "CAPES", "shape"], ["dye", "Dye", "DYES", "colour"],
 ]
-## Looks unlocked by achievements. Each fixes the colours ("skin", "hair",
+## Looks unlocked by achievements and the grind's milestones. Each fixes the colours ("skin", "hair",
 ## "clothes", "trousers" as option indices) and may add a hood.
 const LOOKS := {
 	"wanderer": {"name": "Wanderer", "text": "Your own colours."},
@@ -289,6 +289,14 @@ const LOOKS := {
 		"hair": 3, "clothes": 2, "trousers": 1},
 	"dawn_knight": {"name": "Knight of Dawn", "text": "White and gold. From the achievement Dawnbringer.",
 		"hair": 2, "clothes": 6, "trousers": 4},
+	# Rewards for the grind's milestones (MilestoneRewards): no skin of
+	# their own, so the race shows through.
+	"ironbound": {"name": "Ironbound", "text": "Ash and charcoal under a steel hood. A reward for reaching level 350.",
+		"hair": 13, "clothes": 15, "trousers": 11, "hood": Color(0.36, 0.38, 0.43)},
+	"grave_warden": {"name": "Grave Warden", "text": "Plum and black under a dusk-violet hood. A reward for reaching level 550.",
+		"hair": 1, "clothes": 14, "trousers": 2, "hood": Color(0.24, 0.16, 0.3)},
+	"heartforged": {"name": "Heartforged", "text": "Crimson and maroon under a deep red hood. A reward for reaching level 600.",
+		"hair": 15, "clothes": 1, "trousers": 10, "hood": Color(0.42, 0.08, 0.1)},
 }
 const DEFAULT := {"race": "human", "skin": 0, "hair": 0, "hair_style": 0, "beard": 0, "eyes": 0, "ears": 0, "horns": 0, "tail": 0, "wings": 0, "mark": 0,
 	"height": 2, "build": 1, "clothes": 0, "trousers": 0, "look": "wanderer", "hat": 0, "accessory": 0, "neck": 0, "cape": 0, "dye": 0, "outfit": 0}

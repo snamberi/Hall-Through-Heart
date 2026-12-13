@@ -452,6 +452,8 @@ const INDEX := {
 	"clan_banner": 432,
 	"wooden_buckler": 433,
 	"garden_hoe": 434,
+	"grinders_feast": 435,
+	"wardens_draught": 436,
 }
 
 static func has(id: String) -> bool:

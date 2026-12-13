@@ -3,7 +3,9 @@ extends CanvasLayer
 ## When a level opens new features (Unlocks), a card rises at the top of
 ## the screen: "NEW AT LEVEL 25", each feature with its picture, name and
 ## what it does. It stays a few seconds; clicking it opens the Progression
-## page at those features.
+## page at those features. The grind's milestone rewards (MilestoneRewards,
+## every 50 levels from 300 to 600) rise the same way: "MILESTONE REWARD
+## AT LEVEL 300".
 
 const SHOW_FOR := 8.0
 
@@ -11,6 +13,8 @@ var _player: Player
 var _panel: PanelContainer
 var _list: VBoxContainer
 var _title: Label
+var _hint: Label
+## Cards waiting: [level, true for milestone rewards, false for features].
 var _queue: Array = []
 var _left := 0.0
 var _focus := ""
@@ -37,9 +41,9 @@ func setup(player: Player) -> void:
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 8)
 	box.add_child(_list)
-	var hint := UITheme.label("Click to see it on the Progression page", 13, UITheme.DIM)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(hint)
+	_hint = UITheme.label("Click to see it on the Progression page", 13, UITheme.DIM)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_hint)
 	Events.level_up.connect(_on_level_up)
 
 
@@ -51,9 +55,15 @@ func _on_level_up(level: int) -> void:
 	# when a lot of experience comes in together).
 	var from := _last_level if _last_level >= 0 else level - 1
 	_last_level = level
+	var passed: Array = []
 	for milestone: int in Unlocks.milestones():
 		if milestone > from and milestone <= level:
-			_queue.append(milestone)
+			passed.append([milestone, false])
+	for milestone: int in MilestoneRewards.levels():
+		if milestone > from and milestone <= level:
+			passed.append([milestone, true])
+	passed.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) < int(b[0]) if a[0] != b[0] else (not a[1]) and b[1])
+	_queue.append_array(passed)
 	if not _panel.visible and not _queue.is_empty():
 		_show_next.call_deferred()
 
@@ -61,11 +71,17 @@ func _on_level_up(level: int) -> void:
 func _show_next() -> void:
 	if _queue.is_empty():
 		return
-	var milestone: int = _queue.pop_front()
-	var features := Unlocks.opening_at(milestone)
-	_title.text = "NEW AT LEVEL %d" % milestone
+	var next: Array = _queue.pop_front()
+	var milestone: int = next[0]
+	var rewards: bool = next[1]
 	for child in _list.get_children():
 		child.queue_free()
+	if rewards:
+		_show_rewards(milestone)
+		return
+	var features := Unlocks.opening_at(milestone)
+	_title.text = "NEW AT LEVEL %d" % milestone
+	_hint.text = "Click to see it on the Progression page"
 	_focus = str(features[0]["id"]) if not features.is_empty() else ""
 	for feature: Dictionary in features:
 		var row := HBoxContainer.new()
@@ -83,6 +99,34 @@ func _show_next() -> void:
 		row.add_child(words)
 		words.add_child(UITheme.strong(feature["name"], 18, UITheme.HEADING))
 		words.add_child(UITheme.paragraph(feature["text"], 380.0, 14, UITheme.TEXT))
+	_rise()
+
+
+## The grind's reward for a milestone: each with its picture and words.
+func _show_rewards(milestone: int) -> void:
+	_title.text = "MILESTONE REWARD AT LEVEL %d" % milestone
+	_hint.text = "Click to see what the grind still holds"
+	_focus = ""
+	for reward: Dictionary in MilestoneRewards.at(milestone):
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		_list.add_child(row)
+		var picture := TextureRect.new()
+		picture.texture = MilestoneRewards.icon(reward)
+		picture.custom_minimum_size = Vector2(48, 48)
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		row.add_child(picture)
+		var words := VBoxContainer.new()
+		words.add_theme_constant_override("separation", 0)
+		row.add_child(words)
+		words.add_child(UITheme.strong(reward["name"], 18, UITheme.GOLD))
+		words.add_child(UITheme.paragraph(reward["text"], 380.0, 14, UITheme.TEXT))
+	_rise()
+
+
+func _rise() -> void:
 	_panel.visible = true
 	_panel.reset_size()
 	var view := _panel.get_viewport_rect().size

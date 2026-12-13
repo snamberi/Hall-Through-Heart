@@ -250,6 +250,9 @@ func refresh() -> void:
 	for recipe in recipes_in(_category):
 		if recipe.has("power") and (player.trinkets == null or not player.trinkets.has_power(str(recipe["power"]))):
 			continue
+		# A milestone recipe stays out of sight until its level.
+		if not MilestoneRewards.recipe_open(player, recipe):
+			continue
 		if words != "" and not RecipeDB.display_name(recipe).to_lower().contains(words):
 			continue
 		var state := state_of(recipe)

@@ -1,12 +1,12 @@
 class_name TitleBook
 extends RefCounted
 ## Every title a character can earn and wear: the ones achievements give
-## (Codex), and titles for levels, power, mastering a profession or a
-## skill, founding or raising a clan, and fighting beside a party. Each has
-## a tier (common .. mythic, by how hard it is to earn) and a small bonus
-## while it is worn, of a kind that fits how it was won. One is worn at a
-## time (Codex.title); it shows beside the name on the hub and the HUD, and
-## over the player's head.
+## (Codex), and titles for levels and the grind's milestones, power,
+## mastering a profession or a skill, founding or raising a clan, and
+## fighting beside a party. Each has a tier (common .. mythic, by how hard
+## it is to earn) and a small bonus while it is worn, of a kind that fits
+## how it was won. One is worn at a time (Codex.title); it shows beside the
+## name on the hub and the HUD, and over the player's head.
 
 ## The bonus each kind of title gives per tier (tier 0 gives 1x, 5 gives 6x).
 const BONUS := {
@@ -54,6 +54,10 @@ static func all() -> Array:
 	for entry: Array in LEVELS:
 		_all.append({"id": "lv_%d" % entry[0], "title": entry[1], "source": "Level", "text": "Reach level %d." % entry[0],
 			"tier": entry[2], "kind": "hardy", "check": ["level", entry[0]]})
+	# A title at each of the grind's milestones (MilestoneRewards, 300-600).
+	for reward: Dictionary in MilestoneRewards.of_kind("title"):
+		_all.append({"id": "ms_%d" % int(reward["level"]), "title": reward["key"], "source": "Milestone",
+			"text": "Reach level %d." % int(reward["level"]), "tier": int(reward["tier"]), "kind": reward["bonus"], "check": ["level", int(reward["level"])]})
 	for entry: Array in POWERS:
 		_all.append({"id": "pw_%d" % entry[0], "title": entry[1], "source": "Power", "text": "Reach a power rating of %s." % _thousands(entry[0]),
 			"tier": entry[2], "kind": "sharp", "check": ["power", entry[0]]})

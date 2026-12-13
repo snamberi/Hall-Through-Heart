@@ -279,6 +279,8 @@ func skins() -> Array[String]:
 	for achievement in ACHIEVEMENTS:
 		if done.has(achievement["id"]) and achievement.has("skin"):
 			result.append(achievement["skin"])
+	# And those the grind's milestones give, by the highest level reached.
+	result.append_array(MilestoneRewards.looks_at(int(stats.get("level", 0))))
 	return result
 
 
