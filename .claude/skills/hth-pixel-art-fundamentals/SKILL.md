@@ -45,11 +45,13 @@ no matter how many colours it has.
    ≥ 2–3 px with a readable shape. No single stray pixels except eyes, glints,
    sparks. No 2-px-wide parallel bands ("banding"); no checkerboard dither on
    small sprites unless STYLE.md allows it.
-8. **Selective outline (selout).** Outline in the darkest step of each local
-   material's own ramp, lighter on the lit side, broken where light hits hard.
+8. **Outline by kind.** Characters, creatures and items: the one plum-navy
+   OUTLINE (`#2a2140`). World art: the darkest step of each local material's
+   own ramp.
    Interior lines only where forms overlap (T-junctions, never crossings).
-9. **No colour cap, but no waste.** Use the tones the form needs; reuse ramps
-   across materials (skin shadow = leather mid, etc.).
+9. **Few tones, flat clusters.** 3 tones per material (up to 4–5 on large
+   things and monsters); reuse ramps across materials (skin shadow = leather
+   mid, etc.). See `docs/STYLE_GUIDE.md` (the cute restyle).
 10. **Readability at 1x.** Judge at 1x and 2x, not only zoomed. If a detail
     doesn't read at 1x, remove it or exaggerate it.
 

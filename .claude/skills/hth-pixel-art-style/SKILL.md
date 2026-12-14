@@ -1,6 +1,6 @@
 ---
 name: hth-pixel-art-style
-description: Hall Through Heart's pixel-art rules - true pixel grid, the fantasy look (rich hue-shifted ramps, no colour cap), coloured outlines (never pure black), hue-shifted ramps - plus a standard-library checker script. Load first before designing, specifying, reviewing or checking any Hall Through Heart sprite, tile, building, prop, boss or effect, and whenever an asset looks off-style.
+description: Hall Through Heart's pixel-art rules - true pixel grid, the cute restyle (chibi bright world, threatening monsters, flat 2-3 tone shading), the plum outline on characters and items (never pure black), hue-shifted ramps - plus a standard-library checker script. Load first before designing, specifying, reviewing or checking any Hall Through Heart sprite, tile, building, prop, boss or effect, and whenever an asset looks off-style.
 ---
 
 # Hall Through Heart: pixel-art style foundation
@@ -33,17 +33,17 @@ Look in the project, in this order, and note what you found and what was missing
 - No anti-aliased edges into transparency, no soft brushes, no partial alpha. Alpha is fully on or fully off. (Translucency for things like glass, ghosts, shadows is done with an opaque palette colour or dithering, or a separate overlay asset the project already uses.)
 - New assets match the established pixel density: a building, a chair and a boss share the same pixel size as the player. Never draw an asset at higher resolution and downscale it into the game.
 
-### 2. The fantasy look, no colour cap
-- **There is no colour limit** (the user removed the 8-colour rule in December 2026). Use as many colours as the drawing needs, in clean hue-shifted ramps: 5-6 tones for the main body, 3-4 per part, 2-3 for tiny pieces. No near-duplicates, no soft gradients, no noise.
-- Follow `references/fantasy-look.md` (the user's reference): every creature tells a story with its kit (capes, fur, straps, charms, mushrooms, runes), has rich materials (mottled skin, clumped fur, glossy slime, worn leather), glowing accents (eyes, runes, spirit flames) and a jagged, interesting silhouette that fills its tile.
+### 2. The cute restyle (December 2026)
+- The user's current target is `docs/STYLE_GUIDE.md` and the reference images in `docs/style/references/`: a bright, soft, chibi world and cast; flat shading in 2-3 tones per material (up to 4-5 on large things and monsters) with one glossy highlight; middle detail; no near-duplicates, no soft gradients, no noise. There is no hard colour cap, but few tones is the look.
+- **Monsters stay threatening** and keep the richer kit of `references/fantasy-look.md`, now with the plum OUTLINE and flatter shading: every creature tells a story with its kit (capes, fur, straps, charms, mushrooms, runes), has rich materials (mottled skin, clumped fur, glossy slime, worn leather), glowing accents (eyes, runes, spirit flames) and a jagged, interesting silhouette that fills its tile.
 - Plan ramps before drawing (`references/palette-budget.md`).
 - Effects, telegraphs and UI are still separate assets, not baked into an actor's sheet.
 
-### 3. Coloured outlines, never pure black
+### 3. Outlines by kind, never pure black
 - `#000000` is not used anywhere, outline or fill.
-- The outline is a dark, saturated, hue-shifted colour tied to the object's material or to the game's shared outline colour (whichever the reference assets show). Near-black that is just black in disguise also fails review.
-- Selective outlining (lighter outline on the lit side, darker on the shadow side) is allowed only if the reference assets already do it.
-- Outlines are 1 art pixel thick unless the references say otherwise. Interior lines use a mid-dark from the material ramp, not the outer outline colour.
+- Characters, creatures, items and pickups: one shared OUTLINE colour, `#2a2140` (plum-navy, `OUTLINE` in `tools/style/palette.py`), 1 px round the silhouette; it also draws eyes and the few interior lines between overlapping parts.
+- World art (ground, trees, bushes, rocks, houses, props): no shared outline; each part is edged in the deep tone of its own ramp.
+- Outlines are 1 art pixel thick.
 
 ### 4. Light, shading and ramps
 - Use the light direction of the reference assets for everything, including buildings and bosses. Write it down at the top of every spec.

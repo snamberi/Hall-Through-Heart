@@ -8,15 +8,27 @@ this guide fixes the numbers. The palette is `tools/style/palette.py`
 measures a sheet against these rules and `tools/style/preview.py` shows art
 the way it is seen in play.
 
+**The cute restyle (December 2026).** The user chose a new look from twelve
+reference images, kept in `docs/style/references/` (look at them before
+drawing). Their decisions: a cute, bright, chibi world and cast; **monsters
+stay threatening**; world art at a middle level of detail (like
+`01_forest_log.jpg`); the strong dark outline on characters and items only.
+We take the references' traits (proportions, outline, shading, mood), never
+their characters or designs.
+
 ## 1. The look in one paragraph
 
-A cosy, slightly dark fantasy world in clean, chunky pixel art, seen from a
-three-quarter top-down camera. Shapes are read first, detail second: every
-object has a clear silhouette in one ink outline, is shaded in a few flat
-clusters lit from the upper left, and sits on calm, low-contrast ground
-that lets characters, pickups and danger stand out. Colour carries place
-(each biome has its own hue family) and meaning (rarity, danger, magic);
-it is never noise.
+A cosy, bright, cute fantasy world in clean, chunky pixel art, seen from a
+three-quarter top-down camera. Ground is light and soft (mint grass,
+scattered tufts and tiny flowers); trees are puffy, scalloped crowns;
+houses and props are rounded and friendly. People and animals are chibi:
+big heads, big simple eyes, small bodies, each wrapped in one plum-navy
+outline so they pop off the ground. Shading is flat, two or three tones a
+material, with a single glossy highlight. Monsters are the exception the
+eye is drawn to: deeper, more saturated colours, glowing eyes, teeth and
+spikes, so danger reads at a glance against the soft world. Colour carries
+place (each biome has its own hue family) and meaning (rarity, danger,
+magic); it is never noise.
 
 ## 2. Pixels and scale
 
@@ -59,96 +71,113 @@ it is never noise.
 | Item in the world / held | 12-16 px | 16 x 16 |
 | Ability and status icons | fills 20-22 of 24 px | 24 x 24 |
 
-## 3. Viewpoint
+## 3. Viewpoint and proportions
 
 * **Three-quarter top-down** for the world: ground is seen from above;
   buildings, props, furniture, trees and rocks show their front face and
   their top (a roof's slopes, a table's top, a crate's lid).
-* **Actors** (player, people, monsters, animals, mounts) are drawn in
-  profile facing right with a slight three-quarter turn (the far limbs a
-  shade darker); the game mirrors them to face left. Spiders, crabs and
-  other flat crawlers are drawn from above, since in profile they read as
-  ants.
-* Items and icons are drawn flat-on, at a slight angle, centred.
+* **Actors** (player, people, monsters, animals, mounts) are drawn facing
+  right with a three-quarter turn toward the camera, so both eyes show (the
+  far limbs a shade darker); the game mirrors them to face left. Spiders,
+  crabs and other flat crawlers are drawn from above.
+* **Chibi people and animals**: about 2 to 2.5 heads tall. On the 32 px
+  player the head is 13-15 px tall and as wide as the body or wider; the
+  body is a soft rounded block; arms and legs are short and simple (hands
+  are 2-3 px mitts, feet 3-4 px nubs). Animals are round: a head and a
+  bean body, ears and tails carry the species.
+* **Faces**: eyes are the face. 2 px wide by 2-3 px tall in OUTLINE plum,
+  with one 1 px white glint on the lit (upper-left) side for open eyes; arcs
+  (^ ^) for happy or asleep; a 1-2 px mouth; a 1-2 px blush on the cheeks
+  (`blush` ramp) for people and friendly animals.
+* **Monsters** keep their own anatomy and may be lean, hunched, spiky or
+  huge. They can borrow the big head, but never the friendly face: brows
+  slant inward, eyes glow (`menace` ramp, yellow to red), mouths show teeth.
+  Bosses follow `tools/bosses/` and the boss skills.
+* Items and icons are drawn flat-on, at a slight angle, centred, chunky and
+  slightly rounded.
 
 ## 4. Light and shadow
 
 * One sun, from the **upper left**. Lit planes face up and left; shade is
   on the right and underneath. No rim lights from other directions except
-  a thing's own glow (fire, magic).
+  a thing's own glow (fire, magic, fireflies).
 * Shadows are explained by shape: under a roof's eave, under a canopy,
   under a ledge, at the foot of a wall. No airbrushed fades, no
   corner-to-corner gradients.
-* Ground contact: a soft ellipse of black at about 30 % (alpha 70-90),
-  flat, under the thing's foot, wider than tall. The game adds the long
-  sun shadow itself; do not paint one.
-* Glow is concentrated round its source: a pixel or two of the brightest
-  tone, then one ring of the next. The engine adds the light.
+* Ground contact: a flat, soft ellipse of black at about 30 % (alpha 70-90),
+  under the thing's foot, wider than tall. The game adds the long sun
+  shadow itself; do not paint one.
+* Glow is a soft round halo: a pixel or two of the brightest tone, one ring
+  of the next, then (for wisps, fireflies, lanterns) a separate
+  translucent disc drawn by the effect, not baked into the sprite.
 
 ## 5. Outline
 
-* **Coloured, 1 px, never black** (the reference pack,
-  `.claude/skills/hth-dimraeth-reference`). Each part's silhouette is edged
-  in a darkened deep tone of **its own material**: leaves in their darkest
-  green, bark and wood in dark brown, stone in dark grey-violet, skin in
-  dark umber, cloth in its own darkest shade. Near-black (`#0c0a10`, the
-  palette's INK) only edges materials that are themselves near-black.
+* **Characters, creatures, items and pickups: one OUTLINE colour**,
+  `#2a2140` (deep plum-navy, `OUTLINE` in the palette), 1 px, all the way
+  round the silhouette. Never pure black. The same colour draws the eyes
+  and the few interior lines that separate parts (an arm over the body, a
+  hat brim over the face); keep interior lines few.
+* **World art (ground, trees, bushes, rocks, houses, props, decor): no
+  shared outline.** Each part is edged in the deep tone of **its own
+  ramp**: leaves in their darkest green, bark in deep bark, stone in deep
+  stone, a roof in its deep clay. This keeps the world soft and lets the
+  cast stand out (references 01, 02, 11).
 * One pixel, once: never an old outline plus a new one.
-* Inside the silhouette, overlapping parts are separated by the darker
-  material's deep tone (a sleeve over a body, a roof over a wall); group the
-  outline around overlapping parts instead of outlining each.
 * Ground tiles, ground cover, effects, glows and the UI's inner fills have
-  no outline.
-* Lit edges against open air may fall back to the material's deep tone; the
-  shadow side keeps its darkest edge.
-* Older sprites edged in black are migrated to this rule family by family
-  (the checker reports them as `black-edge`).
+  no outline. `INK` (`#0c0a10`) is only for materials that are themselves
+  near-black (tar, void, an open maw).
+* `check_style.py` checks both rules by kind (`creature`, `big`, `boss`,
+  `critter`, `item`, `item16`, `icon` need OUTLINE; the rest their own deep
+  tone).
 
 ## 6. Colour
 
 * Take colours from the palette's ramps (`tools/style/palette.py`): each
   material has five tones, deep / shade / base / light / shine,
-  hue-shifted (cool shadows, warm lights). Do not invent a near-duplicate
-  of a palette colour.
-* Use 3 tones per material in small things and up to 5 in large ones. The
-  shine tone is a few pixels, never a band.
-* **No colour cap.** The user removed the colour budgets in December 2026
-  for a richer fantasy look (`.claude/skills/hth-pixel-art-style/references/fantasy-look.md`):
-  5-6 tones for a body, 3-4 per part, glowing accents for magic. Still no
-  near-duplicates, no soft gradients, no per-pixel noise.
-
+  hue-shifted (cool shadows toward teal or plum, warm lights toward
+  yellow). Do not invent a near-duplicate of a palette colour.
+* **Flat and few tones.** Use 3 tones per material (shade, base, light) in
+  small things and characters, at most 4-5 in large things (trees, houses,
+  bosses). The shine tone is a glossy highlight of a few pixels (a slime's
+  wet spot, an eye glint, a metal edge), never a band.
+* The world is bright and soft; saturation is moderate and values are
+  light. **The strongest saturation and darkest values are reserved** for
+  monsters, pickups and gameplay cues, so they read against the world.
 * **Protected colours** (`SEMANTIC` in the palette): rarity (grey, green,
   blue, purple, orange, red), interface text, gold, good green, danger red,
   info blue. Decoration does not use them at full strength.
-* **Strongest contrast is reserved** for characters, pickups and gameplay
-  cues. Ground and big buildings stay quieter than the things on them.
 
 ## 7. Shading and texture
 
-* Shade in **clusters**: flat areas of one tone, at least 2 x 2 px, shaped by
-  the form. No pillow shading (darkening all edges evenly), no banding
-  (stripes following the outline), no gradients.
-* Texture is drawn as **features**, not noise: a crack, a knot, a tuft, a
-  shingle course, a leaf scale. A lone pixel unlike all its neighbours is
-  noise and is removed unless it is a deliberate glint or a seed.
-* Dither only in an ordered 2x2 or 4x4 pattern, only where two large areas
-  meet (snow fading to rock, foam on water), at most 2-3 px wide.
+* Shade in **clusters**: big flat areas of one tone, at least 2 x 2 px,
+  shaped by the form. Round things get a crescent of shade on the lower
+  right and one highlight on the upper left. No pillow shading (darkening
+  all edges evenly), no banding, no gradients.
+* Texture is drawn as **features**, sparingly: a grass tuft (a 3-5 px "v"),
+  a tiny four-petal flower, a shingle course, a moss patch, a knot. Middle
+  detail: enough that a log has moss and flowers on it, never so much that
+  the surface turns busy. A lone pixel unlike all its neighbours is noise
+  and is removed unless it is a glint or a seed.
+* Dither only in an ordered 2x2 pattern, only where two large areas meet,
+  at most 2 px wide. Most edges between areas are hard and scalloped.
 * Hard rule for ground tiles: seamless against every variant of their own
-  terrain; big shapes (pools, plates, drifts) stay inside a tile; no motif
-  that stamps the same in every tile of a 4 x 4 patch.
+  terrain; big shapes (pools, patches) stay inside a tile; no motif that
+  stamps the same in every tile of a 4 x 4 patch.
 
 ## 8. Per kind
 
 | Kind | Rules beyond the above | Owning tool |
 | --- | --- | --- |
-| Ground | 12 variants per terrain (6 plain, 6 with one feature); quiet midtone; 4-7 colours; features rare. | `tools/generate_ground.py`, `tools/ground_v2.py` |
-| Trees, bushes | Crowns of overlapping leaf clusters lit on their upper left, thin blue-green hollows, the crown's underside in shade, earthy greens, coloured outlines, thick trunks with roots; 4 sway frames moving the whole crown (`hth-dimraeth-reference`). | `tools/trees_own.py` (last step of `generate_flora.write_flora_sheets()` and `generate_trees.main()`) |
-| Houses, structures | Front wall square to the camera, roof slopes seen from above, eave shadow on the wall, door and windows readable over a quiet roof. | `tools/houses_topdown.py`, `tools/generate_structures.py` |
-| Actors | Silhouette first; eyes 1-2 px, hands and held items legible; ground line on the frame's row 72 (row 88 in 128 frames). | `tools/monsters/`, `tools/generate_animals.py`, `tools/generate_people.py`, `tools/mounts_own.py` |
-| Items | Centred, filling 26-30 of 32 px; the brightest pixels on a blade's working edge; one item, no background. | `tools/generate_item_icons.py`, `tools/item_icons/` |
-| Props, decor | Sized by the scale table, front and top visible, standing on the frame's bottom. | `tools/props_topdown.py`, `tools/generate_props*.py` |
-| Effects | Frame animations, no outline, transparency kept, brightest at the source. | `tools/generate_fx.py`, `tools/generate_fire*.py` |
-| Interface | One style, after the player's own design (dark carved-wood pages, gold frame and studs, vines, title plaque under a gold crest, red ribbon); normal / hover / pressed / disabled checked side by side. | `tools/ui_own.py`, `tools/generate_ui.py` and `assets/ui/` |
+| Ground | Light, low-contrast base of 2-3 tones; 12 variants per terrain (6 plain, 6 with one feature: a few tufts, a flower or two, a pebble); patches (pink grass, sand) have soft scalloped edges; 3-6 colours. | `tools/generate_ground.py`, `tools/ground_v2.py` |
+| Trees, bushes | Puffy crowns built of stacked round scallops (broadleaf: a cloud of 4-7 lobes; pines: 3-4 tiers of scalloped skirts), each lobe lit on its upper left with a light rim, the underside in shade; short thick warm-brown trunks with a root flare; edged in their own deep tones; 4 sway frames moving the whole crown. | `tools/trees_own.py` (last step of `generate_flora.write_flora_sheets()` and `generate_trees.main()`) |
+| Houses, structures | Rounded, friendly shapes: soft roof edges, chunky tiles or thatch, a big readable door, warm-lit windows; front wall square to the camera, roof seen from above, eave shadow on the wall; edged in their own deep tones. | `tools/houses_topdown.py`, `tools/generate_structures.py` |
+| People, animals | Chibi (section 3), OUTLINE edge, 3 tones per part, faces as in section 3; ground line on the frame's row 72 (row 88 in 128 frames). | `tools/generate_people.py`, `tools/generate_animals.py`, `tools/mounts_own.py` |
+| Monsters | OUTLINE edge, deeper and more saturated ramps (`hide_*`, `menace`), glowing eyes, teeth, spikes, a jagged silhouette; up to 4-5 tones for the main body. | `tools/monsters/`, `tools/bosses/` |
+| Items | Centred, filling 26-30 of 32 px, chunky and slightly rounded, OUTLINE edge, 3 tones per part, one glint. One item, no background. | `tools/generate_item_icons.py`, `tools/item_icons/` |
+| Props, decor | Sized by the scale table, rounded and friendly, front and top visible, standing on the frame's bottom, edged in their own deep tones. | `tools/props_topdown.py`, `tools/generate_props*.py` |
+| Effects | Frame animations, no outline, transparency kept, soft round glows, brightest at the source. | `tools/generate_fx.py`, `tools/generate_fire*.py` |
+| Interface | One style; to be restyled after the world (section 12). Normal / hover / pressed / disabled checked side by side. | `tools/ui_own.py`, `tools/generate_ui.py` and `assets/ui/` |
 
 ## 9. Animation
 
@@ -163,55 +192,75 @@ it is never noise.
 ## 10. Biomes
 
 Each biome has one hue family, carried into its ground, its trees and its
-props (one local hue at least). See `BIOMES` in the palette:
+props (one local hue at least). See `BIOMES` in the palette for each
+biome's ground base:
 
 | Biome | Family |
 | --- | --- |
-| Withered Fields | olive and straw |
-| Gloomwood | forest green, blue-green hollows |
-| Rotmire | moss and black water |
-| Mudflats | wet umber |
+| Withered Fields | warm olive and straw |
+| Gloomwood | teal forest, mint clearings |
+| Rotmire | moss and murky green water |
+| Mudflats | wet umber, puddles |
 | Ashen Waste | warm ash grey, ember orange |
 | Cinderlands | burnt brown, glowing orange |
-| Mountains | violet-grey stone, lichen yellow-green |
-| High Peaks | cold grey, snow white |
+| Mountains | lilac-grey stone, lichen yellow-green |
+| High Peaks | cool grey, snow white |
 | Frostfields | snow white, ice-blue shadow |
 | Frostpine | teal pine, rust needles |
 | Pale Flats | salt white, cream |
 | Thornheath | brown heath, berry red |
-| Crimson Moor | heather magenta, peat |
-| Sporewood | plum, small lilac accent |
+| Crimson Moor | heather pink, peat |
+| Sporewood | plum and lilac, pastel caps |
 | Tar Mire | black pitch, oily sheen |
 | Bone Desert | sand ochre, bleached bone |
 | Voidscar | black violet, void glow |
 
-Snow stays light and tar stays dark, but both get visible internal shapes.
+The dark biomes stay darker than the rest but are never black, and still
+get visible shapes inside them.
 
-## 11. What is wrong today (measured)
+## 11. References
 
-Measured with `check_style.py` on 2 December 2026; fix in this order.
+`docs/style/references/` (not imported by Godot):
 
-1. **Scale.** The player is 31 px tall. Since 2 December every prop is at
-   most one tile wide, but many are still large next to the player (a
-   crate 41 x 43): redraw props and furniture toward the scale table.
-2. **Outline.** Nine different near-blacks are used as outlines
-   (`0c0a10`, `1a1420`, `140406`, `16120e`, `1d120b`, `08080c`, `1e1a20`,
-   `120e18`, `0c0805`); items, icons, monsters and the UI each have their
-   own. Recolour every silhouette outline to ink (a mechanical pass).
-3. **Colour budget.** Houses use 306-362 colours, mounts and procedurally
-   drawn animals over 120: per-pixel noise and soft gradients. Cluster
-   them down to the budget.
-4. **Two generations of animals.** Rig-drawn animals (`tools/generate_animals.py`)
-   and hand-drawn monsters (`tools/monsters/`) differ in outline, colour
-   count and ground line (row 71 against 72). Bring the rig animals to the
-   hand-drawn standard.
-5. **Item outline**: done. Item icons (32 and 16) are edged in a dark tone of
-   each part's own material by `tools/icon_kit.py` and kept to their colour
-   budget. Ability icons still use `120e18` and wait for the interface pass.
-6. Interface themes: seven themes of 43 pieces each; only Heartwood is the
-   reference. The others follow it in shape and differ only in colour.
+| File | What to take from it |
+| --- | --- |
+| `01_forest_log.jpg` | The target detail level; teal pines in scalloped tiers, mint ground, moss and flowers on wood, firefly glows |
+| `02_village_farm.jpg` | Houses: chunky roof tiles and thatch, warm windows, fences, crops in rows (we stay a little simpler) |
+| `03_blossom_pastel.jpg` | Cloud-shaped crowns, scalloped ground patches, a soft pastel palette |
+| `04_slimes.jpg` | Glossy flat shading, the plum outline, minimal faces |
+| `05_creature_sheet.jpg`, `07_cute_meadow_monsters.jpg` | Faces and expressions; chunky readable silhouettes |
+| `06_animal_turnarounds.jpg`, `08_costume_animals.jpg` | Chibi animal proportions and turnarounds |
+| `09_mushrooms.jpg` | Round cute bodies; how a cute shape is made menacing with brows, spikes and colour |
+| `10_handheld_town.jpg` | Bright ground with flowers and clean paths; flat shadows under actors |
+| `11_witch_meadow.jpg` | Light ground, tufts and flowers, a small chibi player in the world |
+| `12_goblin.jpg` | A chibi goblin that is still mean: proportions, outline, 3-tone shading |
 
-## 12. How to check a picture
+## 12. The restyle: order of work
+
+The restyle replaces the older "slightly dark fantasy" look. Work goes by
+how much of the screen each group covers, so the game looks consistent as
+early as possible. Each group: draw one, show it, then the rest the same
+way.
+
+1. **Test screen** (one Gloomwood or Withered Fields view): one terrain's
+   ground tiles, the player, a tree and a bush, one house, a few props and
+   a goblin. The look is settled here before anything else.
+2. Ground tiles and terrain edges, all biomes.
+3. Trees, bushes and flora.
+4. The player and people (all layers and looks).
+5. Houses and structures.
+6. Props and decoration.
+7. Animals and mounts.
+8. Monsters, then bosses (they keep their menace; mainly outline, ramps
+   and shading).
+9. Item and ability icons.
+10. Interface themes.
+11. Effects.
+
+Art from before the restyle is still in the game until its group is done;
+`check_style.py` reports its outlines as off.
+
+## 13. How to check a picture
 
 1. `python3 tools/style/preview.py context SHEET --frame WxH out.png`: it
    beside the ground, the player and a crate, at 1x and 3x.

@@ -6,9 +6,10 @@
     python3 tools/style/check_style.py SHEET.png --frame 64x96 --budget 16
 
 Per frame it reports:
-  outline   the share of silhouette-edge pixels that break the outline rule:
-            not darker than the material inside, or near-black round a light
-            material (docs/STYLE_GUIDE.md, section 5)
+  outline   the share of silhouette-edge pixels that break the outline rule
+            (docs/STYLE_GUIDE.md, section 5): for characters, creatures and
+            items, not the OUTLINE colour; for world art, not darker than the
+            material inside, or near-black round a light material
   colours   opaque colours used, against the kind's budget
   noise     lone pixels unlike all eight neighbours (speckle, the "mess")
   clipped   solid pixels on the frame's sides or top (cut off)
@@ -23,11 +24,15 @@ import sys
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from palette import INK, rgb  # noqa: E402,F401
+from palette import INK, OUTLINE, rgb  # noqa: E402,F401
 
 # kind: (frame w, frame h, colour budget, outline required, ground row or None)
 # Kinds that must be at most one 44 px tile wide (docs/STYLE_GUIDE.md, section 2).
 ONE_TILE = {"decor", "critter", "item", "item16", "icon"}
+# Kinds edged in the one OUTLINE colour (characters, creatures, items); the
+# rest (world art) are edged in a darker tone of their own material.
+CHAR_OUTLINE = {"item", "item16", "icon", "creature", "big", "boss", "critter"}
+_OUT = rgb(OUTLINE)
 KINDS = {
     "item":     (32, 32, 16, True, None),
     "item16":   (16, 16, 10, True, None),
@@ -51,7 +56,7 @@ def frames(img, fw, fh):
             yield left // fw, top // fh, img.crop((left, top, left + fw, top + fh))
 
 
-def check(frame, budget, need_outline, ground, one_tile=False):
+def check(frame, budget, need_outline, ground, one_tile=False, char_outline=False, fills_frame=False):
     px = frame.load()
     w, h = frame.size
     solid = lambda x, y: 0 <= x < w and 0 <= y < h and px[x, y][3] >= 200
@@ -73,10 +78,16 @@ def check(frame, budget, need_outline, ground, one_tile=False):
                 foot = y
             if any(not solid(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
                 edge += 1
-                # The outline should be a darker tone of the material just
+                if char_outline:
+                    # Characters and items: the silhouette is the OUTLINE colour.
+                    if sum(abs(a - b) for a, b in zip(p[:3], _OUT)) > 24:
+                        edge_off += 1
+                inner = []
+                # World art: the outline should be a darker tone of the material just
                 # inside it, never black round a light material (guide 5).
-                inner = [px[x + dx, y + dy][:3] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
-                         if solid(x + dx, y + dy) and solid(x + 2 * dx, y + 2 * dy)]
+                if not char_outline:
+                    inner = [px[x + dx, y + dy][:3] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                             if solid(x + dx, y + dy) and solid(x + 2 * dx, y + 2 * dy)]
                 if inner:
                     li = max(lum(c) for c in inner)
                     if lum(p) > li * 0.92 + 4:
@@ -91,7 +102,7 @@ def check(frame, budget, need_outline, ground, one_tile=False):
         return None
     off = edge_off / edge if edge else 0.0
     hard = []
-    if clipped:
+    if clipped and not fills_frame:
         hard.append("clipped")
     if need_outline and off > 0.1:
         hard.append("outline")
@@ -127,7 +138,8 @@ def main():
     for n, (col, row, fr) in enumerate(frames(img, fw, fh)):
         if args.first and n >= args.first:
             break
-        r = check(fr, budget, need_outline, ground, (args.kind or "decor") in ONE_TILE)
+        r = check(fr, budget, need_outline, ground, (args.kind or "decor") in ONE_TILE,
+                  (args.kind or "decor") in CHAR_OUTLINE, args.kind == "tile")
         if r is None:
             continue
         checked += 1

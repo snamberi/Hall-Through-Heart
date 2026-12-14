@@ -20,15 +20,18 @@ and from the user's standing rules.
   stretch at 1280×720.
 
 ## Palette
-- No master palette file; each asset's ramps are hue-shifted by hand.
-- **No colour cap** (removed by the user, December 2026). Use the colours the
-  drawing needs in clean ramps; effects and telegraphs are separate assets.
-- Ramps: 5–6 steps for the main body, 3–4 per part, shadows cooler (toward
-  blue/violet), lights warmer.
+- The master palette is `tools/style/palette.py` (swatches in
+  `docs/style/palette.png`); `docs/STYLE_GUIDE.md` is the truth.
+- The cute restyle (December 2026, references in `docs/style/references/`):
+  flat shading, 3 tones per material (shade, base, light), up to 4–5 on large
+  things and monsters, one glossy highlight. Shadows cooler (toward teal or
+  plum), lights warmer. Effects and telegraphs are separate assets.
 
-## The fantasy look
-- Follow `hth-pixel-art-style/references/fantasy-look.md` (the user's
-  reference): kit that tells a story (capes, fur, straps, charms, mushrooms,
+## Proportions
+- People and animals are chibi: 2–2.5 heads tall, big simple eyes (2 px wide,
+  2–3 tall, a 1 px glint), a tiny mouth, blush (guide section 3).
+- Monsters stay threatening and follow
+  `hth-pixel-art-style/references/fantasy-look.md`: kit that tells a story (capes, fur, straps, charms, mushrooms,
   runes), rich materials (mottled skin, clumped fur, glossy slime), glowing
   accents (eyes, runes, spirit flames), a jagged silhouette filling the tile.
 - Never `#000000`; pure white only for a 1 px glint.
@@ -38,9 +41,9 @@ and from the user's standing rules.
 - Emissive parts (eyes, magic, embers) may light their surroundings locally.
 
 ## Line and finish
-- Outline: 1 px, **coloured, never black**: a dark, saturated, hue-shifted
-  colour of the material it edges; it may be lighter or broken on the lit
-  side. No black-in-disguise.
+- Outline: 1 px, never black. Characters, creatures and items: the one
+  OUTLINE colour `#2a2140` (plum-navy). World art: the deep tone of each
+  part's own ramp.
 - No partial alpha anywhere; contact shadows under actors are drawn by the
   game, not baked into sheets.
 - No dithering on actors; texture is drawn as clusters (spots, fur clumps).
