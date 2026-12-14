@@ -6,8 +6,8 @@ box. A creature is a set of such parts; a frame is a list of stamps (part,
 x, y, mirrored) laid in order on a frame, then a 1 px coloured outline is
 grown round the whole silhouette in the sheet's outline slot.
 
-A sheet has at most 8 colours: a palette maps each character to one colour,
-and `check` refuses anything else. Light is top-left (STYLE.md).
+A palette maps each character to one colour (no colour cap since the user
+removed it; `paint.Look` builds big palettes). Light is top-left (STYLE.md).
 """
 import os
 
@@ -109,7 +109,6 @@ def rgba(h):
 
 def check_palette(palette):
     cols = set(v.lower() for v in palette.values())
-    assert len(cols) <= 8, "%d colours, the budget is 8" % len(cols)
     assert "#000000" not in cols and "000000" not in cols, "pure black"
 
 
@@ -125,9 +124,6 @@ def sheet(draw, size=96):
 def save(name, draw, palette, size=96):
     check_palette(palette)
     img = sheet(lambda a, i: draw(a, i).image(palette), size)
-    a = np.array(img)
-    cols = {tuple(c) for c in a[a[:, :, 3] > 0][:, :3]}
-    assert len(cols) <= 8, "%s: %d colours" % (name, len(cols))
     path = os.path.join(OUT, name + ".png")
     img.save(path)
     return path
