@@ -111,13 +111,17 @@ def cone(b, base, tip, w, m):
     b.facet([mid, tip, right], m, normal=(1, 0.4), ao=0, sep=False)
 
 
-def reach(b, g, d, longest, side=11.0, past=7.0, shortest=40):
-    """A weapon's length, shortened only where it would leave the frame."""
+def reach(b, g, d, longest, side=11.0, past=7.0, shortest=40, floor=None, extra=()):
+    """A weapon's length, shortened only where it would leave the frame (or,
+    given `floor`, sink more than that far into the ground). `extra` lists
+    more (along, across) points of the head, measured from the length."""
+    low = b.P((0, G + floor))[1] if floor is not None else SIZE
+    pts = [(past, -side), (past, side)] + list(extra)
     for L in range(int(longest), shortest, -1):
         ok = True
-        for s in (-side, side):
-            x, y = b.P((g[0] + d[0] * (L + past) - d[1] * s, g[1] + d[1] * (L + past) + d[0] * s))
-            if x < 4 or x > SIZE - 4 or y < 4:
+        for a, s in pts:
+            x, y = b.P((g[0] + d[0] * (L + a) - d[1] * s, g[1] + d[1] * (L + a) + d[0] * s))
+            if x < 4 or x > SIZE - 4 or y < 4 or y > low:
                 ok = False
         if ok:
             return float(L)
