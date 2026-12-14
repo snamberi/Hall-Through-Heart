@@ -142,6 +142,8 @@ var boss_id := ""
 ## Set before adding to the tree, with boss_id: a stronger, paler echo of
 ## that boss (EightEchoes), its harder moves from the start.
 var echo := false
+## A boss that does not rise for a second life (the Heart's echoes).
+var no_revive := false
 ## A named miniboss (MinibossDB), or "".
 var named_id := ""
 ## A name of its own (bounty marks), shown instead of its kind's.

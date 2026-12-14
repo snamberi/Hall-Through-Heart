@@ -135,7 +135,7 @@ var revived := false
 
 
 func can_revive() -> bool:
-	return not revived and not echo and BossDB.REVIVES.has(boss_id)
+	return not revived and not echo and not _enemy.no_revive and BossDB.REVIVES.has(boss_id)
 
 
 ## An echo of this boss (EightEchoes): it starts with its second phase's
@@ -211,7 +211,9 @@ func _check_phase() -> void:
 		_enemy.velocity = Vector2.ZERO
 		_enemy._visual.modulate = _enemy._tint
 		_finish(0.65 * speed_scale())
-		Events.announcement.emit(_enemy.display_name.to_upper(), "grows furious" if phase == 2 else "is desperate")
+		# The Heart's chamber tells its own phases.
+		if not data.get("finale", false):
+			Events.announcement.emit(_enemy.display_name.to_upper(), "grows furious" if phase == 2 else "is desperate")
 		RingBurst.spawn(_enemy.get_parent(), _enemy.global_position + Vector2(0, -20), data["color"], 160.0)
 		if is_instance_valid(_enemy.target):
 			_enemy.target.shake_camera(8.0)

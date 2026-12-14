@@ -39,7 +39,7 @@ const STORY: Array[Array] = [
 	["Beyond the Black Water", ["main_voidscar", "main_islands", "main_level425"]],
 	["The Six Thrones", ["main_settled", "main_kingslayer", "main_six", "main_level675"]],
 	["The Heart Stirs", ["main_pact", "main_gate", "main_level875", "main_wings"]],
-	["Heartbound", ["main_keeper", "main_level1100", "main_echoes", "main_last_beat"]],
+	["Heartbound", ["main_keeper", "main_level1100", "main_echoes", "main_last_beat", "main_heart"]],
 ]
 const OPENING_REWARDS := {
 	"main_first_step": [65, 25, [["health_potion", 3], ["bandage", 3]]],
@@ -451,8 +451,10 @@ static func _main() -> void:
 		["main_level1100", "Heartbound", "Reach level 1100.", {"atlas": 35}, [_o("level", {"level": 1100})], 23.0],
 		["main_echoes", "The Eight Echoes", "The eight great bosses left echoes of themselves, each in its own land. Stand there a while and the echo rises. Beat all eight and take their keys to the Heart's chamber.", {"item": "echo_key_hollow"}, [_o("echo_keys", {"count": 8})], 24.0, [["heart_shard", 10]]],
 		["main_last_beat", "The Last Beat", "Reach level 1200, the end of the road.", {"atlas": 35}, [_o("level", {"level": 1200})], 25.0],
+		["main_heart", "The Heart", "Far out, where the land is around level 1200, the way down to the Heart opens. Go down, and end it.", {"monster": "veinheart"}, [_o("boss", {"boss": "the_heart", "count": 1})], 26.0, [["heart_shard", 12]]],
 	])
-	for id: String in ["main_first_step", "main_class", "main_roof", "main_level175", "main_crypt", "main_level425", "main_six", "main_level675", "main_wings", "main_echoes", "main_last_beat"]:
+	_by_id["main_heart"]["place"] = "heart_chamber"
+	for id: String in ["main_first_step", "main_class", "main_roof", "main_level175", "main_crypt", "main_level425", "main_six", "main_level675", "main_wings", "main_echoes", "main_last_beat", "main_heart"]:
 		_by_id[id]["big"] = true
 
 
@@ -882,7 +884,7 @@ static func _raids() -> void:
 		["raids_bounty_30", "Headsman", "Collect 30 bounties.", {"atlas": 53}, [_stat("bounties", 30, "Collect bounties")], 12.0],
 	])
 	var bosses := _q("raids_boss_root", "Thrones of the World", "Defeat a world boss.", {"monster": "ash_wraith"}, [root], [_stat("bosses", 1, "Defeat world bosses")], 9.0, [], true)
-	for boss: String in BossDB.BOSSES:
+	for boss: String in BossDB.world_bosses():
 		var data: Dictionary = BossDB.BOSSES[boss]
 		var first := _q("raids_boss_" + boss, data["name"], "Defeat %s." % data["name"], {"monster": data["monster"]}, [bosses], [_o("boss", {"boss": boss, "count": 1})], 10.0)
 		_q("raids_boss_%s_5" % boss, data["name"] + ", Again", "Defeat %s five times." % data["name"], {"monster": data["monster"]}, [first], [_o("boss", {"boss": boss, "count": 5})], 13.0)

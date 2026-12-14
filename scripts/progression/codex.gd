@@ -32,6 +32,9 @@ const ACHIEVEMENTS: Array[Dictionary] = [
 	{"id": "first_change", "name": "First Change", "text": "Take the first stage of a race evolution.", "stat": "evolutions", "goal": 1, "gold": 200},
 	{"id": "fully_grown", "name": "Fully Grown", "text": "Reach the fourth stage of a race evolution.", "stat": "evolutions", "goal": 4, "gold": 2000, "title": "the Evolved"},
 	{"id": "legend_hunter", "name": "Legend Hunter", "text": "Slay 5 named monsters roaming the wilds.", "stat": "named", "goal": 5, "gold": 400, "title": "Legend Hunter"},
+	{"id": "heart_still", "name": "The Last Beat", "text": "Go down to the Heart and still it.", "stat": "heart_fallen", "goal": 1, "gold": 5000, "title": "Heartbreaker"},
+	{"id": "heart_restarted", "name": "The Heart Restarted", "text": "Restart the Heart, and give the world its old warmth.", "stat": "ending_restart", "goal": 1, "gold": 2000, "title": "the Restorer"},
+	{"id": "heart_taken", "name": "The New Heart", "text": "Take the Heart's place, and beat for the world.", "stat": "ending_take", "goal": 1, "gold": 2000, "title": "the New Heart"},
 	{"id": "deaths_hand", "name": "Death's Hand", "text": "Defeat all thirteen world bosses.", "stat": "boss_kinds", "goal": 13, "gold": 3000, "title": "Death's Hand", "skin": "reaper"},
 	{"id": "unbroken", "name": "Unbroken", "text": "Parry 50 blows.", "stat": "parries", "goal": 50, "gold": 200, "title": "the Unbroken"},
 	{"id": "executioner", "name": "Executioner", "text": "Land 25 finishers.", "stat": "finishers", "goal": 25, "gold": 200},
@@ -200,7 +203,8 @@ func setup(player: Player) -> void:
 	Events.boss_defeated.connect(func(id: String) -> void:
 		boss_kills[id] = boss_kills.get(id, 0) + 1
 		count("bosses")
-		stats["boss_kinds"] = boss_kills.size()
+		# The Heart is the finale, not one of the world bosses.
+		stats["boss_kinds"] = boss_kills.keys().filter(func(boss: String) -> bool: return not BossDB.BOSSES.get(boss, {}).get("finale", false)).size()
 		_check()
 	)
 	Events.resource_gathered.connect(func(info: Dictionary) -> void:

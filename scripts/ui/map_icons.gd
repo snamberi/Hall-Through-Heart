@@ -19,7 +19,9 @@ static func texture(kind: String) -> Texture2D:
 	if not _textures.has(kind):
 		var atlas := AtlasTexture.new()
 		atlas.atlas = SHEET
-		atlas.region = Rect2(maxi(KINDS.find(kind), 0) * CELL, 0, CELL, CELL)
+		# The Heart Chamber has no picture of its own yet: a portal's.
+		var drawn := "portal" if kind == "heart_chamber" else kind
+		atlas.region = Rect2(maxi(KINDS.find(drawn), 0) * CELL, 0, CELL, CELL)
 		_textures[kind] = atlas
 	return _textures[kind]
 

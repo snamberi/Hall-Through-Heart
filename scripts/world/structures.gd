@@ -139,6 +139,12 @@ func site_for(chunk: Vector2i) -> Dictionary:
 		site = {"kind": "sky_shrine", "cell": shrine, "key": "sky_shrine", "level": _world.generator.enemy_level_at(shrine), "seed": 9091}
 		_sites[chunk] = site
 		return site
+	# And the Heart Chamber, where the story ends.
+	var heart := _world.generator.heart_chamber_cell()
+	if Vector2i((Vector2(heart) / World.CHUNK_SIZE).floor()) == chunk:
+		site = {"kind": "heart_chamber", "cell": heart, "key": "heart_chamber", "level": 1200, "seed": 1200}
+		_sites[chunk] = site
+		return site
 	# And the places of stories.
 	var story := _story_site(chunk)
 	if not story.is_empty():
@@ -305,7 +311,8 @@ const SITE_NAMES := {"battlefield": "Old Battlefield", "hunters_lodge": "Hunter'
 	"boss": "Boss Arena", "camp": "Abandoned Camp", "waystone": "Waystone", "obelisk": "Obelisk", "merchant": "Merchant's Camp",
 	"watchtower": "Watchtower", "graveyard": "Graveyard", "henge": "Standing Stones", "farmstead": "Farmstead", "library": "Library",
 	"dojo": "Dojo", "shipwreck": "Shipwreck", "altar": "Altar of Magic", "village": "Village", "orphanage": "Saint Lull's House",
-	"bunker": "Grassy Hatch", "promise_stone": "Promise Stone", "colossus": "Fallen Colossus", "arches": "Broken Arches"}
+	"bunker": "Grassy Hatch", "promise_stone": "Promise Stone", "colossus": "Fallen Colossus", "arches": "Broken Arches",
+	"heart_chamber": "The Heart Chamber"}
 
 
 ## A nearby discovered site for the HUD. Read the cache without generating land.
@@ -436,7 +443,7 @@ var _layout := 0
 var _mirror := false
 var _mirror_x := 0
 ## Kinds always built as drawn (their places are told in stories).
-const NEVER_MIRRORED: Array[String] = ["altar", "sky_shrine", "orphanage", "bunker", "promise_stone", "dojo", "library"]
+const NEVER_MIRRORED: Array[String] = ["altar", "sky_shrine", "heart_chamber", "orphanage", "bunker", "promise_stone", "dojo", "library"]
 
 
 func _at(cell: Vector2i, offset: Vector2 = Vector2.ZERO) -> Vector2:
@@ -708,6 +715,31 @@ func _build_sky_shrine(cell: Vector2i, _key: String, _level: int, random: Random
 	arch.sprite().modulate = Color(0.75, 0.9, 1.0)
 	arch.add_light(1.0, 2.2, Color(0.7, 0.85, 1.0))
 	placed.append(arch)
+
+
+## The way down to the Heart: a ring of red stones round a pulsing door
+## in the ground. It opens at level 1200 and when every door check passes
+## (HeartChamber.door_problem).
+func _build_heart_chamber(cell: Vector2i, _key: String, _level: int, random: RandomNumberGenerator, placed: Array) -> void:
+	_floor(placed, cell, 4, "shrine")
+	for index in 8:
+		var spot := cell + Vector2i(Vector2.from_angle(TAU * index / 8.0 + 0.2) * 4.2)
+		var stone := Prop.create_decor(Prop.Decor.STANDING_STONE, _at(spot), 10.0)
+		stone.sprite().modulate = Color(1.0, 0.55, 0.55)
+		stone.add_light(0.5, 1.0, Color(1.0, 0.3, 0.3))
+		placed.append(stone)
+	for i in 4:
+		_decor(placed, Prop.Decor.BONES, cell + Vector2i(random.randi_range(-3, 3), random.randi_range(2, 4)))
+	var door := Prop.create(Prop.Art.PORTAL, _at(cell), 0.0, "Go down to the Heart", func(player: Player) -> void:
+		var problem := HeartChamber.door_problem(player)
+		if problem != "":
+			Events.announcement.emit("THE WAY IS SHUT", problem)
+			return
+		_instances.enter_heart_chamber(player)
+	)
+	door.sprite().modulate = Color(1.0, 0.45, 0.45)
+	door.add_light(1.2, 2.6, Color(1.0, 0.25, 0.3))
+	placed.append(door)
 
 
 ## A standing stone ringed with candles. Praying there blesses the player

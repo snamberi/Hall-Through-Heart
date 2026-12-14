@@ -840,6 +840,46 @@ func enter_boss_arena(boss_id: String, level: int, on_won: Callable) -> BossAren
 	return arena
 
 
+## Down to the Heart: its chamber (a BossArena built for it) and the last
+## fight, run by HeartChamber.
+func enter_heart_chamber(player: Player) -> HeartChamber:
+	_choose_origin()
+	var level := maxi(player.leveling.level, HeartChamber.LEVEL) + 3
+	var heart: Enemy = _spawner.enemy_scene.instantiate()
+	heart.boss_id = "the_heart"
+	heart.target = _player
+	heart.configure(level, Enemy.Rank.BOSS, BossDB.BOSSES["the_heart"]["monster"])
+	var arena := BossArena.make(self, "the_heart", heart, _player, _world.tile_set())
+	arena.room.title = "The Heart Chamber"
+	enter(arena.room)
+	_spawner.add_child(heart)
+	room.enemies.append(heart)
+	var fight := HeartChamber.new()
+	fight.setup(self, arena, heart, _player, level)
+	arena.room.add_child(fight)
+	return fight
+
+
+## A fresh enemy, not yet in the world: set it up, then add_room_enemy.
+func make_enemy() -> Enemy:
+	return _spawner.enemy_scene.instantiate()
+
+
+## Puts a made enemy into the room the player is in.
+func add_room_enemy(enemy: Enemy) -> void:
+	_spawner.add_child(enemy)
+	if room:
+		room.enemies.append(enemy)
+
+
+## Spawns an ordinary enemy in the room the player is in.
+func spawn_in_room(at: Vector2, level: int, rank: Enemy.Rank, enemy_id: String, fragment := false, custom_name := "") -> Enemy:
+	var enemy := _spawner.spawn_at(at, level, rank, enemy_id, fragment, custom_name)
+	if enemy and room:
+		room.enemies.append(enemy)
+	return enemy
+
+
 # --- dwellings
 
 ## Steps into a small furnished interior: a "tent" (canvas walls, a

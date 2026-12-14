@@ -4,8 +4,9 @@ extends RefCounted
 ## docs/PROGRESSION_PLAN.md). Features open in pairs at milestones 50
 ## levels apart (25, 75 ... 1025); Building comes early on its own at 10,
 ## Talents on their own at 50, Magic alone at 250, Settlers alone at 400,
-## the Heart Chamber at 1075, the Heartdeep at 1125 and the Eight Echoes at 1175. Every system asks `allow(player, id)` (or `is_open`)
-## before letting the player in.
+## the Heartdeep at 1125 and the Eight Echoes at 1175. The story ends at
+## 1200, where the Heart Chamber opens with the last beat. Every system asks
+## `allow(player, id)` (or `is_open`) before letting the player in.
 ##
 ## "icon" is [kind, key]: "menu" a menu screen's icon, "map" a map icon,
 ## "item" an item's own icon.
@@ -110,12 +111,12 @@ const FEATURES := [
 		"text": "The awakening quest for a weapon mastered to 400."},
 	{"id": "mythic", "level": 1025, "name": "Mythic gear", "icon": ["item", "orb_of_awakening"],
 		"text": "Mythic items drop and can be crafted."},
-	{"id": "heart_chamber", "level": 1075, "name": "The Heart Chamber", "icon": ["item", "heart_shard"],
-		"text": "Where the heart still beats.", "coming": true},
 	{"id": "heartdeep", "level": 1125, "name": "The Heartdeep", "icon": ["map", "dungeon"],
 		"text": "An endless shaft by the Heart Rift: floor after floor, harder each time, with hoards, bosses and a deepest-floor record."},
 	{"id": "eight_echoes", "level": 1175, "name": "The Eight Echoes", "icon": ["map", "boss"],
 		"text": "Stronger echoes of the eight great bosses wait in their own lands. Each leaves a key; all eight open the Heart's chamber."},
+	{"id": "heart_chamber", "level": 1200, "name": "The Heart Chamber", "icon": ["item", "heart_shard"],
+		"text": "Where the Heart still beats: the last fight, and the end of the story."},
 	{"id": "last_beat", "level": 1200, "name": "The last beat", "icon": ["item", "heartstone_ingot"],
 		"text": "The highest level: a title and a crown of your own."},
 ]

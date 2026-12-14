@@ -25,6 +25,12 @@ const CHAPTERS: Array[Dictionary] = [
 		"text": "The colossi you find broken in the fields were statues of the one the first peoples thanked for the Heart. When the Heart faltered they pulled the statues down, each people blaming the god for a different reason. The arches that still stand once led to his temples. Laying a hand on the stones, some say, the warmth can still be felt."},
 	{"id": "now", "title": "VIII. The Long Night", "stat": "bosses", "goal": 3,
 		"text": "This is the age you were born into: villages that bar their doors at dusk, guards who walk the lanterns, kings who ride with swords drawn. The Heart still beats, slower than it did. Every monster put down gives a little warmth back to the ground where it falls. The story has no ending yet. It is waiting for someone to write the next chapter."},
+	{"id": "last_beat", "title": "IX. The Last Beat", "stat": "heart_fallen", "goal": 1,
+		"text": "Far out, where the land runs crimson, a door in the ground opened, and someone went down. Below the roots of the oldest trees they found the Heart, beating slow and wrong, and every monster they had ever faced came back out of it to stand in their way. They put each one down again. Then they stood before the Heart itself, struck in time with it, and it was still."},
+	{"id": "restarted", "title": "X. The Heart Restarted", "stat": "ending_restart", "goal": 1,
+		"text": "They pushed, and it beat again: steady, as it beat before the long night. Grass grew in winter. Rivers ran warm. In time the villages forgot why they had ever barred their doors."},
+	{"id": "new_heart", "title": "X. The New Heart", "stat": "ending_take", "goal": 1,
+		"text": "They stepped into the hollow where it had beaten and let it take them. Now the world keeps their time. The monsters still walk, but softer, dreaming in a rhythm that is not cruel. Press an ear to the ground and you can hear them."},
 ]
 
 ## The peoples, told in their own villages.
@@ -64,6 +70,7 @@ const FAMILIES := {
 
 ## What each kind of place was, and is.
 const PLACES := {
+	"heart_chamber": "A ring of red stones round a door in the ground, warm to the touch. Below it the Heart still beats, and everything you have fought was a beat of it.",
 	"village": "Where people still live. Rest by the fire, take work from the guard, trade at the stall. Every village is built in its people's own way.",
 	"ruin": "A village that did not bar its doors in time. Its stones still hum a tune; play it back and the floor opens on what they hid.",
 	"shrine": "Small altars to the fallen god, kept by travellers. A prayer still earns a blessing, once a day.",

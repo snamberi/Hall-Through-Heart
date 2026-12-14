@@ -4,10 +4,10 @@ What a player goes through from level 1 to level 1200, and the level at
 which every feature opens. Rules: **every feature has a level
 requirement; features open in pairs at milestones; milestones are 50
 levels apart** (25, 75, 125 ... 1025), so each milestone brings two new
-things to learn and there is room to learn them before the next. Two
+things to learn and there is room to learn them before the next. A few
 exceptions stand alone: Magic at 250 (25 levels from the milestones
-either side), the Heart Chamber at 1075, the Heartdeep at 1125 and the
-Eight Echoes at 1175. Building and Talents were
+either side), the Heartdeep at 1125 and the Eight Echoes at 1175. The
+Heart Chamber, the finale, opens with the last beat at 1200. Building and Talents were
 later moved earlier, each on its own: Building at 10, Talents at 50.
 
 This is the plan only; nothing here is built yet.
@@ -109,10 +109,10 @@ Each milestone pairs two features that fit together.
 |---:|---|---|
 | 975 | The Sword Keeper; Trade House | The eight bosses' marks and the mythic sword. Your own caravans, drivers and routes (to be built). |
 | 1025 | Weapon awakening; Mythic gear | The mastery-400 awakening quest (needs both). Mythic drops and crafting. |
-| 1075 | The Heart Chamber | The finale (to be built). |
+| 1075 | (kept free) | Was the Heart Chamber, which moved to 1200 with the finale. |
 | 1125 | The Heartdeep | An endless shaft by the Heart Rift: floors that grow harder, a guardian every 5th, a world boss every 10th, hoards and a deepest-floor record. |
 | 1175 | The Eight Echoes | Stronger echoes of the eight great bosses rise in their own lands (stand there a while). Each falls once and leaves its key; all eight open the Heart's chamber for the final fight at 1200. Nothing resets. |
-| 1200 | The last beat | Max level: a title, a crown look, the end credits. |
+| 1200 | The Heart Chamber and the last beat | Max level: a title and a crown look. The Heart Chamber opens far out once all eight echo keys are won: the three-phase fight with the Heart, then the choice of ending (restart it or take its place), its scene, title and the end credits. Nothing is reset. |
 
 ## 4. Ladders inside a feature
 

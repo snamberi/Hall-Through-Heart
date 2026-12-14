@@ -11,6 +11,9 @@ extends RefCounted
 ##              where several bosses fit a place, the arena's seed picks one
 ##   "blood_moon" true for a boss that only comes with the blood moon
 ##              (BloodHunt): it has no arena, and portals and gates leave it be
+##   "finale"   true for the Heart, the last fight (HeartChamber): fought only
+##              in its chamber at level 1200, its fight runs in phases of its
+##              own, and it is not one of the world bosses
 
 const T := TerrainTiles.Type
 ## How the walking bosses drawn on the humanoid sheet (tools/bosses/humanoid.py)
@@ -91,6 +94,13 @@ const BOSSES := {
 	"unblinking_eye": {"name": "The Unblinking Eye", "monster": "void_eye", "tint": Color(1.0, 0.85, 1.15), "size": 3.0, "health": 1.1,
 		"attacks": ["teleport", "spiral", "volley"], "phase2": ["summon"], "phase3": ["nova"], "color": Color(0.8, 0.5, 1.0),
 		"tiles": [T.VOIDSCAR, T.ASH], "set": "archmage", "unique": "stormcaller", "min_level": 30},
+	# The end of the story (HeartChamber): the god's heart, still beating under
+	# the world. Its three phases are run by the chamber, not by its health.
+	"the_heart": {"name": "The Heart", "monster": "veinheart", "tint": Color(1.2, 0.55, 0.6), "size": 3.6, "health": 2.2,
+		"attacks": ["nova", "pools", "volley"], "phase2": ["spiral"], "phase3": ["meteor"], "color": Color(1.0, 0.2, 0.3),
+		"tiles": [], "set": "archmage", "unique": "red_eclipse", "finale": true, "min_level": 1200,
+		"epithet": "Everything you have fought was a beat of it. Now it beats for you.",
+		"arena": {"floor": T.CRIMSON, "ring": T.THORN, "light": Color(1.0, 0.3, 0.35)}},
 }
 ## The rows a boss drawn at its own size has after the shared ones, in the
 ## sheet's order (tools/bosses/kit.py: intro, then each move's wind-up and
@@ -128,7 +138,12 @@ const PIECES := {
 ## Bosses that may be pulled into a portal or a gate: any but those that
 ## only come with the blood moon.
 static func summonable() -> Array:
-	return BOSSES.keys().filter(func(id: String) -> bool: return not BOSSES[id].get("blood_moon", false))
+	return BOSSES.keys().filter(func(id: String) -> bool: return not BOSSES[id].get("blood_moon", false) and not BOSSES[id].get("finale", false))
+
+
+## The world bosses: every boss but the Heart (the finale).
+static func world_bosses() -> Array:
+	return BOSSES.keys().filter(func(id: String) -> bool: return not BOSSES[id].get("finale", false))
 
 
 static func for_tile(tile: int) -> String:

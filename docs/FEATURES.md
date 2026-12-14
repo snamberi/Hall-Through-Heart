@@ -48,6 +48,8 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - 22 bosses with two-phase fights and world boss arenas (575).
   - The Sword Keeper and the mythic sword (975).
   - The Eight Echoes (1175): stronger, paler echoes of the eight great bosses rise in their own lands, starting with their harder moves; each leaves its key, and all eight open the Heart's chamber.
+  - The Heart (1200), the last fight and the end of the story, in the Heart Chamber far out. Three phases: echoes of the world bosses two at a time, then your own echoes and named monsters turned against you, then the last beat, where blows and parries land only in time with its heartbeat. Then a choice, restart the Heart or take its place, each with its own ending scene, title and a credits roll. Nothing is reset afterwards.
+- **Cinematic moments:** letterbox bars, a camera push and a name card when a boss steps in; slow motion and a camera lean on every boss's killing blow; a title card and a line of story when a new act begins; the camera lingering on the first sight of a new land or landmark. Settings > Comfort > Cinematic moments: full, short (cards only) or off.
   - Wave bosses, minibosses, the Corpse of Roots.
 - **PvP:** server option; never against your own party.
 - **Hardcore mode** and difficulty levels.

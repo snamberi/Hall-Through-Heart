@@ -14,6 +14,10 @@ var current := 0.0
 var godmode := false
 ## Scales every heal (the player's "healing_received" stat).
 var heal_multiplier := 1.0
+## A fight's phase gate (the Heart): blows cannot bring it below this, and
+## only this share of each blow is taken (1.0 = all of it).
+var floor_health := 0.0
+var damage_taken_scale := 1.0
 
 
 func _ready() -> void:
@@ -28,7 +32,9 @@ func is_dead() -> bool:
 func take_damage(amount: float) -> float:
 	if is_dead() or amount <= 0.0 or godmode:
 		return 0.0
-	var dealt := minf(amount, current)
+	var dealt := minf(amount * damage_taken_scale, current - floor_health)
+	if dealt <= 0.0:
+		return 0.0
 	current -= dealt
 	damaged.emit(dealt)
 	changed.emit(current, max_health)

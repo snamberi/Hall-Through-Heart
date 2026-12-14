@@ -196,6 +196,8 @@ func show_on_map(id: String) -> Variant:
 			target = generator.magic_altar_cell()
 		"sky_shrine":
 			target = generator.sky_shrine_cell()
+		"heart_chamber":
+			target = generator.heart_chamber_cell()
 		"orphanage":
 			target = generator.lull_house_cell()
 		"village":
@@ -251,6 +253,7 @@ func tracked_distance(id: String) -> int:
 			"": return -1
 			"altar": tile = world.generator.magic_altar_cell()
 			"sky_shrine": tile = world.generator.sky_shrine_cell()
+			"heart_chamber": tile = world.generator.heart_chamber_cell()
 			"orphanage": tile = world.generator.lull_house_cell()
 			_:
 				var exploration: Exploration = main.get_node("Exploration")

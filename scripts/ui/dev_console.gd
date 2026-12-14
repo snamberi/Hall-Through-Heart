@@ -353,6 +353,8 @@ func find_place(kind: String) -> Dictionary:
 			cell = generator.magic_altar_cell()
 		"sky_shrine":
 			cell = generator.sky_shrine_cell()
+		"heart_chamber":
+			cell = generator.heart_chamber_cell()
 		"orphanage":
 			cell = generator.lull_house_cell()
 		"village":

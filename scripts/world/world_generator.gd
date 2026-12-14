@@ -283,6 +283,35 @@ func magic_altar_cell() -> Vector2i:
 	return _altar
 
 
+## Where the Heart Chamber opens, the way down to the Heart and the end of
+## the story: out where the land is HEART_CHAMBER_LEVEL, in a direction the
+## seed chooses, on open dry ground. Found, not shown, on the map.
+const HEART_CHAMBER_LEVEL := 1200
+var _heart_chamber := Vector2i.ZERO
+var _heart_chamber_found := false
+
+
+func heart_chamber_cell() -> Vector2i:
+	if _heart_chamber_found:
+		return _heart_chamber
+	var random := RandomNumberGenerator.new()
+	random.seed = world_seed + 1200
+	var target := Vector2i(Vector2.from_angle(random.randf() * TAU) * distance_for_level(HEART_CHAMBER_LEVEL))
+	_heart_chamber = target
+	for radius in 120:
+		for y in range(-radius, radius + 1):
+			for x in range(-radius, radius + 1):
+				if maxi(absi(x), absi(y)) != radius:
+					continue
+				var cell := target + Vector2i(x, y)
+				if is_dry_land(cell) and height_at(cell) == 0 and is_dry_land(cell + Vector2i(0, 3)) and is_dry_land(cell + Vector2i(0, -3)):
+					_heart_chamber = cell
+					_heart_chamber_found = true
+					return _heart_chamber
+	_heart_chamber_found = true
+	return _heart_chamber
+
+
 ## Where the Sky Shrine stands, the way into Puzzlementson and the Trial of
 ## Panic: far out (where the land is SKY_SHRINE_LEVEL), in a direction the
 ## seed chooses, on open dry ground. Found, not shown, on the map.
