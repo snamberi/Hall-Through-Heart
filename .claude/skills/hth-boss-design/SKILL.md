@@ -1,6 +1,6 @@
 ---
 name: hth-boss-design
-description: Design a unique Hall Through Heart boss before any sprite exists - its slot in the game, the one question it asks the player, its one core action, body and motif, a silhouette that reads at the top-down game camera, an 8-colour slot plan that avoids the player's and the UI's reserved colours, and a full boss sheet for art and combat. Use when inventing, drafting, reviewing or reworking a boss or mini-boss concept, its look or its sheet.
+description: Design a unique Hall Through Heart boss before any sprite exists - its slot in the game, the one question it asks the player, its one core action, body and motif, a silhouette that reads at the top-down game camera, a ramp plan that avoids the player's and the UI's reserved colours, and a full boss sheet for art and combat. Use when inventing, drafting, reviewing or reworking a boss or mini-boss concept, its look or its sheet.
 ---
 
 # Boss visual and identity design
@@ -46,7 +46,7 @@ A boss is the game's thesis in one creature: it asks the player one question wit
 - **One read per state.** Idle, wind-up, vulnerable and enraged states must differ in shape or pose, not only colour.
 - **Facing.** Decide how many directions the sprite needs (match the project: 4, 8, or mirrored) and whether the design survives mirroring with the light direction.
 - **Weak points** read by shape and value first (an exposed core, a cracked plate), colour accent second.
-- **8 colours for the body sheet.** Slot plan: outline · deep shadow · body mid · body light · secondary material mid · secondary light · signature accent · highlight (see `hth-pixel-art-style/references/palette-budget.md`). Effects and telegraphs are separate assets. Phase changes are palette swaps or swapped parts within the same 8 slots, unless the project already splits bodies into separately coloured parts.
+- **Ramps for the body sheet, no colour cap.** Plan a 5-7 tone ramp per material plus a signature emissive accent (eyes, core, heart) and the fantasy look's kit (`hth-pixel-art-style/references/fantasy-look.md`). Effects and telegraphs are separate assets. Phase changes swap parts and shift the palette temperature.
 - **Coloured outline** tied to the boss's material or the game's outline colour; never black. Danger reads from shape, motion and telegraph, not from making the boss darker than everything.
 - **Contrast budget.** The boss is high-contrast against its arena floor, but its telegraphs must stay brighter/more distinct than its body, and the player must stay readable when overlapping it.
 - **Detail coherence.** Same pixel density and detail level as the player; size is what makes it impressive, not finer pixels.

@@ -48,7 +48,7 @@ no matter how many colours it has.
 8. **Selective outline (selout).** Outline in the darkest step of each local
    material's own ramp, lighter on the lit side, broken where light hits hard.
    Interior lines only where forms overlap (T-junctions, never crossings).
-9. **Colour budget is a design tool.** Sprite total ≤ STYLE.md budget. Reuse ramps
+9. **No colour cap, but no waste.** Use the tones the form needs; reuse ramps
    across materials (skin shadow = leather mid, etc.).
 10. **Readability at 1x.** Judge at 1x and 2x, not only zoomed. If a detail
     doesn't read at 1x, remove it or exaggerate it.
@@ -79,7 +79,7 @@ brief → reference/rules → thumbnail silhouettes (2–3) → pick → silhoue
 6. **LOOK after every stage**: request a preview (`preview: true`,
    `pixel_view_canvas`, `render_preview`, or Read the preview PNG) and write a
    3-line critique before moving on. Minimum two full critique/fix passes.
-7. **QA**: `python ~/.claude/skills/hth-pixel-art-fundamentals/scripts/hth_qa.py <1x.png> --max-colors <budget> --silhouette sil.png`
+7. **QA**: `python ~/.claude/skills/hth-pixel-art-fundamentals/scripts/hth_qa.py <1x.png> --silhouette sil.png`
    (Windows: `python %USERPROFILE%\.claude\skills\hth-pixel-art-fundamentals\scripts\hth_qa.py ...`).
    Zero BLOCKERs required; each warning must be fixed or justified in one line.
    Also use the servers' own checks: `pixel_lint` (pixelart), `validate_document`,

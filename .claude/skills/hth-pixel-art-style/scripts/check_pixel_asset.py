@@ -5,7 +5,7 @@ Standard library only (zlib + struct). Reads non-interlaced PNGs of any
 colour type at bit depth 8, and palette PNGs at 1/2/4/8 bits.
 
 Checks
-  - opaque colour count <= --max-colors (default 8), per asset or per frame
+  - opaque colour count <= --max-colors when given (no cap by default), per asset or per frame
   - no pure black (#000000) anywhere, and which colours form the outline
   - no partial alpha (alpha must be 0 or 255 on a true pixel grid)
   - whether the image looks upscaled (every run a multiple of N > 1)
@@ -222,9 +222,9 @@ def check(path: Path, args) -> bool:
     if args.frame:
         for label, x0, y0, w, h in regions(width, height, args.frame):
             cs = {px[y][x][:3] for y in range(y0, y0 + h) for x in range(x0, x0 + w) if px[y][x][3] == 255}
-            if len(cs) > args.max_colors:
+            if args.max_colors and len(cs) > args.max_colors:
                 problems.append(f"{label}: {len(cs)} colours > {args.max_colors}")
-    if len(opaque) > args.max_colors:
+    if args.max_colors and len(opaque) > args.max_colors:
         problems.append(f"{len(opaque)} opaque colours in the asset > {args.max_colors}")
 
     if (0, 0, 0) in opaque:
@@ -296,7 +296,7 @@ def parse_frame(s):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="+", type=Path)
-    ap.add_argument("--max-colors", type=int, default=8)
+    ap.add_argument("--max-colors", type=int, default=0)  # 0 = no cap (the user removed it)
     ap.add_argument("--palette", type=Path)
     ap.add_argument("--tile", type=int)
     ap.add_argument("--frame", type=parse_frame)

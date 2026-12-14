@@ -75,7 +75,7 @@ def runs_of_outline(edge_pts):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("png")
-    ap.add_argument("--max-colors", type=int, default=24)
+    ap.add_argument("--max-colors", type=int, default=0)  # 0 = no cap
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--silhouette", help="write a black silhouette PNG (8x) here")
     a = ap.parse_args()
@@ -107,7 +107,7 @@ def main():
 
     colors = Counter(px[x, y][:3] for x, y in pts)
     stats["colors"] = len(colors)
-    if len(colors) > a.max_colors:
+    if a.max_colors and len(colors) > a.max_colors:
         blockers.append(f"{len(colors)} colours > budget {a.max_colors}")
     # near-duplicate colours
     cl = list(colors)

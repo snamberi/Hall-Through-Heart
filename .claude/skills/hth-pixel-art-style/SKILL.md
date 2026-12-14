@@ -1,6 +1,6 @@
 ---
 name: hth-pixel-art-style
-description: Hall Through Heart's pixel-art rules - true pixel grid, at most 8 colours per asset, coloured outlines (never pure black), hue-shifted ramps - plus a standard-library checker script. Load first before designing, specifying, reviewing or checking any Hall Through Heart sprite, tile, building, prop, boss or effect, and whenever an asset looks off-style.
+description: Hall Through Heart's pixel-art rules - true pixel grid, the fantasy look (rich hue-shifted ramps, no colour cap), coloured outlines (never pure black), hue-shifted ramps - plus a standard-library checker script. Load first before designing, specifying, reviewing or checking any Hall Through Heart sprite, tile, building, prop, boss or effect, and whenever an asset looks off-style.
 ---
 
 # Hall Through Heart: pixel-art style foundation
@@ -33,12 +33,11 @@ Look in the project, in this order, and note what you found and what was missing
 - No anti-aliased edges into transparency, no soft brushes, no partial alpha. Alpha is fully on or fully off. (Translucency for things like glass, ghosts, shadows is done with an opaque palette colour or dithering, or a separate overlay asset the project already uses.)
 - New assets match the established pixel density: a building, a chair and a boss share the same pixel size as the player. Never draw an asset at higher resolution and downscale it into the game.
 
-### 2. At most 8 colours per asset
-- Count opaque colours per asset file (a sprite sheet is one asset). Transparent does not count.
-- Typical budget for 8: one outline colour (sometimes two: outer and inner/selective), 2-3 colours per material ramp, one highlight, one accent. Write the slot plan before drawing (see `references/palette-budget.md`).
-- Multi-material objects (a house with roof, wall, wood, glass) share ramps: the wood's dark can be the roof's mid, the outline doubles as the deepest shadow.
-- Colours come from the project's master palette when one exists. A colour outside it needs the user's approval.
-- Effects, telegraphs and UI are separate assets with their own 8-colour budgets; they do not get to break an actor's budget by being baked into its sheet.
+### 2. The fantasy look, no colour cap
+- **There is no colour limit** (the user removed the 8-colour rule in December 2026). Use as many colours as the drawing needs, in clean hue-shifted ramps: 5-6 tones for the main body, 3-4 per part, 2-3 for tiny pieces. No near-duplicates, no soft gradients, no noise.
+- Follow `references/fantasy-look.md` (the user's reference): every creature tells a story with its kit (capes, fur, straps, charms, mushrooms, runes), has rich materials (mottled skin, clumped fur, glossy slime, worn leather), glowing accents (eyes, runes, spirit flames) and a jagged, interesting silhouette that fills its tile.
+- Plan ramps before drawing (`references/palette-budget.md`).
+- Effects, telegraphs and UI are still separate assets, not baked into an actor's sheet.
 
 ### 3. Coloured outlines, never pure black
 - `#000000` is not used anywhere, outline or fill.
@@ -62,16 +61,16 @@ Look in the project, in this order, and note what you found and what was missing
 
 ```bash
 python3 .claude/skills/hth-pixel-art-style/scripts/check_pixel_asset.py path/to/asset.png \
-    [--palette path/to/palette.hex] [--tile <tile px>] [--frame <W>x<H>] [--max-colors 8]
+    [--palette path/to/palette.hex] [--tile <tile px>] [--frame <W>x<H>] [--max-colors N]
 ```
 
-Standard library only; it reads PNGs and writes nothing. It fails on: more than 8 colours (whole asset, or per frame with `--frame`), pure black, partial alpha, colours outside `--palette`, sizes that aren't multiples of the tile or frame. It reports the outline colours, near-black outlines, and art that looks upscaled.
+Standard library only; it reads PNGs and writes nothing. It fails on: pure black, more colours than `--max-colors` only when you pass it, partial alpha, colours outside `--palette`, sizes that aren't multiples of the tile or frame. It reports the outline colours, near-black outlines, and art that looks upscaled.
 
 It can't judge light direction, hue shift, detail coherence, readability or whether it matches the identity: do those by eye at game size next to the reference assets, and say so in the review.
 
 ## Review checklist (paste into every art review)
 
-- [ ] Checker passes (8 colours, no black, no partial alpha, palette, tile/frame size)
+- [ ] Checker passes (no black, no partial alpha, palette, tile/frame size)
 - [ ] Same pixel density as the player; no mixed resolutions, no fractional scale or free rotation
 - [ ] Outline colour matches the reference treatment; interior lines use ramp colours
 - [ ] Light direction matches; ramps hue-shift like the references
@@ -81,5 +80,6 @@ It can't judge light direction, hue shift, detail coherence, readability or whet
 
 ## References
 
-- `references/palette-budget.md`: how to plan the 8 slots for different asset types, with worked slot plans.
+- `references/fantasy-look.md`: the fantasy look from the user's reference (what makes a creature rich instead of basic).
+- `references/palette-budget.md`: how to plan ramps per material.
 - `NOTICE.md`: sources this skill was adapted from.

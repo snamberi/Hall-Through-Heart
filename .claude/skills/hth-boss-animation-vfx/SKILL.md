@@ -1,6 +1,6 @@
 ---
 name: hth-boss-animation-vfx
-description: Plan, specify and review Hall Through Heart boss animations and visual effects in true-grid pixel art for Godot - frame-by-frame poses on the pixel grid, anticipation/contact/recovery timing in frames, telegraph animations matched to attack specs, hit flash, screen shake and hitstop in whole pixels, pixel particles and effect sprites within 8 colours each, phase transitions, and boss entrance and death sequences, using only Godot's built-in nodes. Use when designing, timing, drawing, implementing (when asked) or reviewing any boss animation, attack effect, telegraph visual or boss-fight game feel.
+description: Plan, specify and review Hall Through Heart boss animations and visual effects in true-grid pixel art for Godot - frame-by-frame poses on the pixel grid, anticipation/contact/recovery timing in frames, telegraph animations matched to attack specs, hit flash, screen shake and hitstop in whole pixels, pixel particles and effect sprites in clean ramps, phase transitions, and boss entrance and death sequences, using only Godot's built-in nodes. Use when designing, timing, drawing, implementing (when asked) or reviewing any boss animation, attack effect, telegraph visual or boss-fight game feel.
 ---
 
 # Boss animations and visual effects
@@ -20,7 +20,7 @@ The bar: **every boss moment reads in one look at game size, lands on the frame 
 
 - **Animation is drawn frames**, not transforms. No scaling, free rotation or skew on pixel sprites at runtime. Squash and stretch are drawn as frames.
 - **Whole-pixel movement**: positions, shakes and offsets land on whole logical pixels.
-- **Every frame obeys the 8 colours** of the sheet (checker with `--frame WxH`). No in-between colours from blending.
+- **Every frame uses the sheet's own ramps** (checker with `--frame WxH`). No in-between colours from blending.
 - **Hold frames** carry weight: a long hold on the windup's peak pose sells the telegraph better than more frames.
 - **Smears and multiples** (drawn motion blur) are fine as drawn frames in the palette; no runtime motion blur.
 - **Silhouette change** between key poses must read at game size; tiny pixel shifts don't read.
@@ -43,7 +43,7 @@ Frame counts come from the attack spec ticks and the sprite fps: `frames ≈ dur
 
 ## Effect rules
 
-- **Effects are separate assets** (their own sheets, up to 8 colours each) on their own nodes, not painted into the boss sheet.
+- **Effects are separate assets** (their own sheets) on their own nodes, not painted into the boss sheet.
 - **Three beats**: anticipation → contact → dissipation. Contact is short (1-3 frames at 60 fps-equivalent) and brightest; dissipation is longer and gives the eye time.
 - **Shape language**: boss/danger effects spiky and hard-edged; player-friendly effects round. Telegraphs use the game's reserved danger colours.
 - **Hierarchy by strength**: standard hits small and short; the core action and the desperation attack biggest. Save the strongest flash, shake and hitstop for the strongest moments.
@@ -74,7 +74,7 @@ Starting beat values (60 fps frames; tune by eye at game size):
 ## Sequences
 
 - **Entrance**: the room is read first (see `hth-boss-arena`), then the boss's signature (sound, shape), then the key pose from the core action, then the fight starts. Keep it short on retries.
-- **Phase transition**: boss invulnerable, attacks cleared, a clear state change (pose, palette or part swap within the 8 slots), the new phase's first move telegraphed generously.
+- **Phase transition**: boss invulnerable, attacks cleared, a clear state change (pose, palette or part swap), the new phase's first move telegraphed generously.
 - **Death**: a short silence/stillness before the final break, then the release (break-up into pixel debris or the story's equivalent), then calm. The strongest moment of the fight.
 
 ## Workflow
@@ -88,7 +88,7 @@ Starting beat values (60 fps frames; tune by eye at game size):
 
 ## Review checklist
 
-- [ ] Every frame of every sheet passes the checker; effects have their own ≤8-colour sheets
+- [ ] Every frame of every sheet passes the checker; effects have their own sheets
 - [ ] No runtime scale/rotation/skew on pixel sprites; all offsets whole pixels
 - [ ] Windup lengths match the attack specs; contact frames line up with active ticks and sound
 - [ ] Telegraph poses are the clearest silhouettes; recover poses look vulnerable

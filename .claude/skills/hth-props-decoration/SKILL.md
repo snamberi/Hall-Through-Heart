@@ -1,6 +1,6 @@
 ---
 name: hth-props-decoration
-description: Design and specify furniture, props and environmental decoration for Hall Through Heart's top-down pixel-art Godot world - scale against the player, base-line origins and collision footprints, Y-sorting, interactable vs decorative cues, clutter density, variants by palette swap and small animated props, all within 8 colours per asset with coloured outlines. Use when designing, drawing, specifying, placing or reviewing furniture, decorations, foliage clusters, debris, signs, lights or any set dressing indoors or out.
+description: Design and specify furniture, props and environmental decoration for Hall Through Heart's top-down pixel-art Godot world - scale against the player, base-line origins and collision footprints, Y-sorting, interactable vs decorative cues, clutter density, variants by palette swap and small animated props, in clean hue-shifted ramps with coloured outlines. Use when designing, drawing, specifying, placing or reviewing furniture, decorations, foliage clusters, debris, signs, lights or any set dressing indoors or out.
 ---
 
 # Furniture, props and environmental decoration

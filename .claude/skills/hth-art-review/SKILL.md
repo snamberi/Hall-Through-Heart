@@ -18,7 +18,7 @@ artist always sees what they meant, not what is there.
 ## Procedure
 
 1. **Automated pass**:
-   `python <skills>/hth-pixel-art-fundamentals/scripts/hth_qa.py <1x.png> --max-colors <budget> --silhouette <out>.png`
+   `python <skills>/hth-pixel-art-fundamentals/scripts/hth_qa.py <1x.png> --silhouette <out>.png`
    plus `pixel_lint` or `validate_document` if the art lives in an MCP canvas.
    Every BLOCKER is an automatic fail.
 2. **Cold read** (before reading the brief): look at the silhouette image and
@@ -33,7 +33,7 @@ artist always sees what they meant, not what is there.
 | Shape construction | authored curves/tapers; no primitive-shaped contours | circles for heads/shields, boxes for torsos/bricks |
 | Anatomy / structure | line of action, tilted masses, tapered limbs, believable joints | parallel limbs, right-angle elbows, floating features |
 | Light & form | one light direction; core shadow on the turn; reflected light | pillow shading, mixed light directions, flat fills |
-| Colour | hue-shifted ramps; budget respected; accent used with purpose | greyed-out darks, pure black/white, near-duplicates |
+| Colour | hue-shifted ramps; rich materials and glow accents (fantasy look); accent used with purpose | greyed-out darks, pure black/white, near-duplicates |
 | Clusters & lines | clean clusters, pixel-perfect staircases, deliberate AA | speckle, banding, jaggies, L-doubles |
 | Readability | reads at 1x in context; focal point obvious | detail noise, low contrast vs background |
 | Consistency | matches STYLE.md and neighbours in scale, outline, palette, light | different outline weight, scale or light |

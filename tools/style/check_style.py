@@ -95,7 +95,7 @@ def check(frame, budget, need_outline, ground, one_tile=False):
         hard.append("clipped")
     if need_outline and off > 0.1:
         hard.append("outline")
-    if len(colours) > budget:
+    if budget and len(colours) > budget:  # budgets only when --budget is given (the user removed the cap)
         hard.append("colours")
     if one_tile:
         a = frame.split()[3].point(lambda v: 255 if v >= 200 else 0).getbbox()
@@ -121,8 +121,7 @@ def main():
     fw, fh, budget, need_outline, ground = KINDS.get(args.kind or "decor")
     if args.frame:
         fw, fh = (int(v) for v in args.frame.lower().split("x"))
-    if args.budget:
-        budget = args.budget
+    budget = args.budget or 0
     img = Image.open(args.sheet).convert("RGBA")
     failed = checked = 0
     for n, (col, row, fr) in enumerate(frames(img, fw, fh)):

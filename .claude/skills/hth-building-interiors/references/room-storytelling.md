@@ -36,7 +36,7 @@ Show, don't tell. Pick one story per room and choose 3-5 details from the tables
 | Damage from inside outward | Something broke out |
 | Burn marks rising from one point | Fire started there |
 
-## Colour as story (inside the 8-colour budget)
+## Colour as story
 
 - A warm accent in a cool room: life, hope, someone's presence.
 - Desaturated variant of normal props: decay, grief, abandonment (use a palette-swap variant, not new art).

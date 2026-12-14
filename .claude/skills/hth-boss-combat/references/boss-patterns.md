@@ -28,7 +28,7 @@ Mix these to serve the boss's question. Each lists what it tests and the usual c
 ## Phase recipes
 
 - **Escalate**: same moves, faster recovery, one new move. Simple and clear.
-- **Transform**: the boss changes state (armour breaks, core exposed, flies, grows); movement and weak points change. Pair with a palette or part swap within its 8 colours.
+- **Transform**: the boss changes state (armour breaks, core exposed, flies, grows); movement and weak points change. Pair with a palette or part swap.
 - **Arena change**: the floor changes (sections collapse, water rises, hazards appear). Coordinate with `hth-boss-arena`.
 - **Desperation**: the last 10-20% of HP: the core action at full strength with the biggest telegraph. The climax should be the clearest, not the most chaotic, moment.
 

@@ -21,9 +21,16 @@ and from the user's standing rules.
 
 ## Palette
 - No master palette file; each asset's ramps are hue-shifted by hand.
-- Colour budget: **at most 8 opaque colours per asset** (a sheet is one asset),
-  per `hth-pixel-art-style`. Effects and telegraphs are separate assets.
-- Ramps: 3–4 steps, shadows cooler (toward blue/violet), lights warmer.
+- **No colour cap** (removed by the user, December 2026). Use the colours the
+  drawing needs in clean ramps; effects and telegraphs are separate assets.
+- Ramps: 5–6 steps for the main body, 3–4 per part, shadows cooler (toward
+  blue/violet), lights warmer.
+
+## The fantasy look
+- Follow `hth-pixel-art-style/references/fantasy-look.md` (the user's
+  reference): kit that tells a story (capes, fur, straps, charms, mushrooms,
+  runes), rich materials (mottled skin, clumped fur, glossy slime), glowing
+  accents (eyes, runes, spirit flames), a jagged silhouette filling the tile.
 - Never `#000000`; pure white only for a 1 px glint.
 
 ## Light
@@ -32,11 +39,11 @@ and from the user's standing rules.
 
 ## Line and finish
 - Outline: 1 px, **coloured, never black**: a dark, saturated, hue-shifted
-  colour of the material it edges (one outline slot per sheet; it doubles as
-  the deepest shadow). No black-in-disguise.
+  colour of the material it edges; it may be lighter or broken on the lit
+  side. No black-in-disguise.
 - No partial alpha anywhere; contact shadows under actors are drawn by the
   game, not baked into sheets.
-- No dithering on actors.
+- No dithering on actors; texture is drawn as clusters (spots, fur clumps).
 - Shapes are authored as text-grid rows (silhouette first); never a circle,
   ellipse or rectangle as a final shape.
 

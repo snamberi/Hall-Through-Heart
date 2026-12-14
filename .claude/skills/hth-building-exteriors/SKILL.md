@@ -1,6 +1,6 @@
 ---
 name: hth-building-exteriors
-description: Design and specify building exteriors and pixel-art architecture for Hall Through Heart's top-down Godot world - silhouettes, modular wall/roof/door kits on the tile grid, roof and occlusion layers, Y-sort and collision footprints, district identity and variants within 8 colours per asset. Use when designing, drawing, specifying or reviewing a house, shop, ruin, tower, wall, gate or any architecture seen from outside.
+description: Design and specify building exteriors and pixel-art architecture for Hall Through Heart's top-down Godot world - silhouettes, modular wall/roof/door kits on the tile grid, roof and occlusion layers, Y-sort and collision footprints, district identity and variants in clean hue-shifted ramps. Use when designing, drawing, specifying or reviewing a house, shop, ruin, tower, wall, gate or any architecture seen from outside.
 ---
 
 # Building exteriors and pixel-art architecture
@@ -31,7 +31,7 @@ A building in a top-down game does three jobs at once: it is a landmark the play
    - roof (above actors behind the building; may need to hide or fade when the player walks behind or enters, following however the project already does it)
    - details that stick out (signs, chimneys, awnings) and which layer they ride on
 5. **Value pass.** Block the building in 3 values (roof, wall, shadow) next to the player sprite and the ground tiles. It must separate from the ground and stay below the player in contrast. Fix it here, before colour.
-6. **Slot plan** for the 8 colours (see `hth-pixel-art-style/references/palette-budget.md`, building plan). Shared darks between roof, wall and wood.
+6. **Ramp plan** (no colour cap) (see `hth-pixel-art-style/references/palette-budget.md`, building plan). Shared darks between roof, wall and wood.
 7. **Draw / specify details** in order of importance: entrance first (the player must find the door without hunting), then windows (they set scale: one window ≈ the player's head-and-shoulders), then material texture, then storytelling details (wear, repairs, plants, signs).
 8. **Variants.** Palette swaps and swapped modules (different door, damaged roof, night windows lit) within the same slot plan, not redraws.
 9. **Check.** Run the checker on every new PNG, then the review list below.
@@ -46,7 +46,7 @@ A building in a top-down game does three jobs at once: it is a landmark the play
 - **Contact shadows.** A dark strip where the wall meets the ground, consistent with the game's other shadows (cast shadow shapes and direction match the light).
 - **Windows and doors as value anchors.** Dark openings (or lit ones at night) give the facade rhythm. Keep them in a readable pattern; irregularity is a story choice, not noise.
 - **No text in art** unless the game already uses lettered signs; prefer symbol signs (mug for inn, anvil for smith) that read at game size and need no translation.
-- **Tileable kits.** For repeated architecture (town walls, rows of houses), build a kit: straight wall, inner and outer corners, end caps, door, window, roof straight, roof corner, roof ridge, roof end. Test every piece tiled 3x3 and in an L and a T. A kit piece's 8 colours are shared across the whole kit so pieces join without seams.
+- **Tileable kits.** For repeated architecture (town walls, rows of houses), build a kit: straight wall, inner and outer corners, end caps, door, window, roof straight, roof corner, roof ridge, roof end. Test every piece tiled 3x3 and in an L and a T. A kit's ramps are shared across the whole kit so pieces join without seams.
 - **Scale honesty.** Interiors may be bigger than the outside suggests only if the game already does that; otherwise the door position and footprint must make sense with the interior plan (see `hth-building-interiors`).
 
 ## Identity and storytelling

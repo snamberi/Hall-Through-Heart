@@ -112,19 +112,10 @@ it is never noise.
   of a palette colour.
 * Use 3 tones per material in small things and up to 5 in large ones. The
   shine tone is a few pixels, never a band.
-* **Colour budget** (opaque colours per frame, ink included):
-
-| Kind | Budget |
-| --- | --- |
-| Item 32 px, icon 24 px | 16 |
-| Item 16 px | 10 |
-| Small wildlife | 12 |
-| Prop, furniture, decoration | 16 |
-| Tree, bush | 16 (great trees 20) |
-| Actor (player layer, monster, animal, mount) | 24 (big monsters 32) |
-| Boss (`tools/bosses/`, see the `hth-boss-design` skill) | about 112 per sheet, 7 tones per material |
-| House, structure | 48 |
-| Ground tile, plain variant | 4-7 for the ground, plus its features |
+* **No colour cap.** The user removed the colour budgets in December 2026
+  for a richer fantasy look (`.claude/skills/hth-pixel-art-style/references/fantasy-look.md`):
+  5-6 tones for a body, 3-4 per part, glowing accents for magic. Still no
+  near-duplicates, no soft gradients, no per-pixel noise.
 
 * **Protected colours** (`SEMANTIC` in the palette): rarity (grey, green,
   blue, purple, orange, red), interface text, gold, good green, danger red,

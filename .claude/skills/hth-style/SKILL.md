@@ -1,6 +1,6 @@
 ---
 name: hth-style
-description: Apply and enforce Hall Through Heart's style guide (scale, viewpoint, light, single ink outline, palette ramps, colour budgets) when drawing, redrawing, reviewing or judging any game art. Use before touching any sprite, tile, icon or UI piece, and whenever art "looks off" or "doesn't match".
+description: Apply and enforce Hall Through Heart's style guide (scale, viewpoint, light, single ink outline, palette ramps, the fantasy look with no colour cap) when drawing, redrawing, reviewing or judging any game art. Use before touching any sprite, tile, icon or UI piece, and whenever art "looks off" or "doesn't match".
 ---
 
 # Hall Through Heart style

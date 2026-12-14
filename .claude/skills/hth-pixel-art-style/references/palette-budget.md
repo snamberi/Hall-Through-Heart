@@ -1,48 +1,31 @@
-# Planning the 8-colour budget
+# Planning the palette
 
-Assign every slot a job before drawing. If you can't name a slot's job, it's the slot to cut. Colours below are roles, not values: take actual colours from the project palette.
+There is **no colour cap** any more (the user removed the 8-colour rule in
+December 2026; see `fantasy-look.md`). Plan ramps, not a count.
 
-## Slot roles
+## Ramps per material
 
-| Role | What it does | Notes |
-| --- | --- | --- |
-| Outline | Separates the asset from any background | Dark, saturated, hue-shifted. Can double as the deepest shadow. |
-| Shadow (deep) | Cast shadow areas, crevices | Cooler hue than the mid. |
-| Turning edge | Where lit face turns into shadow | Often the missing slot when forms read flat. |
-| Mid / base | The material's local colour | Largest area. |
-| Light | Lit faces | Warmer hue than the mid. |
-| Highlight | Specular glints, top edges | Tiny areas; one pixel on glass, metal, eyes. |
-| Accent | Identity or meaning: a door colour, a boss's eye, a heart motif | Keep rare so it reads. Should not collide with the game's danger or interactable colours. |
+| Material size | Tones |
+| --- | --- |
+| A few pixels (an earring, a buckle) | 2-3 |
+| A part (a cape, a pouch, a mushroom) | 3-4 |
+| The main body (skin, fur, slime) | 5-6 |
 
-## Worked slot plans
+Each ramp: deep (cool, toward blue/violet) · shade · base · light (warm) ·
+shine (a few pixels only). Write the ramps down before drawing.
 
-**Small prop (chair, barrel, pot) - 4 to 5 colours**
-outline · shadow · mid · light · (highlight). Leaves room for a palette-swap variant inside the same budget.
+## Roles that still matter
 
-**Building exterior - 8 colours, two or three materials**
-1 outline · 2 roof shadow = wall deep shadow (shared) · 3 roof mid · 4 roof light · 5 wall mid · 6 wall light · 7 wood/door mid (its dark = slot 2) · 8 window/accent (also the highlight).
-Sharing the dark between roof, wall and wood is what makes 8 colours enough for a multi-material building.
+| Role | What it does |
+| --- | --- |
+| Outline | Very dark, saturated, hue-shifted; one per creature, or one per material for selective outlining. Never `#000000`. |
+| Turning edge | The darkest value where the lit face turns into shadow. |
+| Rim / reflected light | A lighter tone on the shadow side of round forms (slime, fur). |
+| Emissive | Eyes, runes, magic: the most saturated, brightest colours on the sprite. |
+| Accent | Identity: a red cape, a skull charm. Keep rare so it reads. |
 
-**Interior floor or wall tile - 3 to 5 colours**
-Lower contrast than props and actors so furniture and characters sit on top of it.
+## Keep it clean
 
-**Boss - 8 colours, one sprite sheet**
-1 outline · 2 deep shadow · 3 body mid · 4 body light · 5 secondary material mid (armour, cloth, bark...) · 6 secondary light · 7 signature accent (eyes, core, heart) · 8 highlight.
-Telegraph and attack effects are separate assets with their own budget, so the boss's 8 stay spent on form.
-
-**Effect (slash, burst, telegraph marker) - 3 to 5 colours**
-outline or dark edge · core (brightest) · mid · edge. Separate from the actor that casts it.
-
-## When 8 isn't enough
-
-1. Share darks between materials.
-2. Let the outline be the deepest shadow.
-3. Drop the highlight where the light colour already reads.
-4. Split the asset where the game would split it anyway (roof layer vs wall layer, boss body vs detachable weapon vs effect), each with its own 8. Only if the engine scene already treats them as separate nodes.
-5. Dither two existing slots instead of adding a ninth, if the references use dithering.
-
-Never solve it by adding a ninth colour "just this once".
-
-## Palette swaps and variants
-
-Night, damage states, faction or seasonal variants: recolour slot by slot, keeping the same slot roles and count. Keep each material on its own slots if it needs to recolour independently (a roof that changes per district can't share a slot with the walls that don't).
+- No near-duplicate colours (two tones the eye can't tell apart).
+- No soft gradients or per-pixel noise: every tone is a readable cluster.
+- Effects and telegraphs are still separate assets.
