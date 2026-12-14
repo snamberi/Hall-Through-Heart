@@ -171,6 +171,10 @@ func _ready() -> void:
 	var rifts := HeartRift.new()
 	rifts.name = "HeartRift"
 	add_child(rifts)
+	var deep := HeartDeep.new()
+	deep.name = "HeartDeep"
+	add_child(deep)
+	deep.setup(_player, _instances, _spawner)
 	var projects := VillageProjects.new()
 	projects.name = "VillageProjects"
 	add_child(projects)

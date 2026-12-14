@@ -28,7 +28,7 @@ const STAT_KINDS := {
 	"raids": "guard", "biomes": "road", "escorts": "road", "heartroots": "lore", "oaths_kept": "hardy", "evolutions": "hardy",
 	"devoured": "lore", "names_given": "lore", "citizens": "lore", "awakened": "lore", "job_changed": "lore", "treaties": "lucky",
 	"fish": "lucky", "crafted": "craft", "manors": "craft", "harvests": "craft", "level": "hardy", "foundlings_saved": "road",
-	"promise_known": "lore",
+	"promise_known": "lore", "heartdeep": "combat",
 }
 const LEVELS := [[50, "the Blooded", 0], [100, "the Seasoned", 1], [250, "the Tested", 1], [475, "the Warden", 2],
 	[725, "the Awakened", 3], [975, "the Heartbound", 4], [1200, "the Last Beat", 5]]

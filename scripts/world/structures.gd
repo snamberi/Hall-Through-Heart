@@ -506,6 +506,12 @@ func _build_temple(placed: Array) -> Prop:
 	rift.sprite().modulate = Color(1.0, 0.45, 0.5)
 	rift.add_light(0.9, 1.6, Color(1.0, 0.3, 0.4))
 	placed.append(rift)
+	# The Heartdeep: a shaft beside the rift, dropping toward the heart.
+	var shaft := Prop.create(Prop.Art.LADDER, _at(Vector2i(-5, 5)), 0.0, "Look down the Heartdeep", func(_p: Player) -> void:
+		Events.screen_requested.emit("heartdeep")
+	)
+	shaft.add_light(0.8, 1.4, Color(1.0, 0.3, 0.4))
+	placed.append(shaft)
 	# (A new character's first weapon now comes in its class's starter kit.)
 	var stand := Prop.create_decor(Prop.Decor.SCARECROW, _at(Vector2i(4, 2)), 0.0, "Practice dummy · train without XP")
 	placed.append(stand)

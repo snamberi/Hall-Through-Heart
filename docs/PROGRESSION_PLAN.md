@@ -109,7 +109,7 @@ Each milestone pairs two features that fit together.
 | 975 | The Sword Keeper; Trade House | The eight bosses' marks and the mythic sword. Your own caravans, drivers and routes (to be built). |
 | 1025 | Weapon awakening; Mythic gear | The mastery-400 awakening quest (needs both). Mythic drops and crafting. |
 | 1075 | The Heart Chamber | The finale (to be built). |
-| 1125 | (kept free) | For future systems. |
+| 1125 | The Heartdeep | An endless shaft by the Heart Rift: floors that grow harder, a guardian every 5th, a world boss every 10th, hoards and a deepest-floor record. |
 | 1175 | (kept free) | For future systems. |
 | 1200 | The last beat | Max level: a title, a crown look, the end credits. |
 

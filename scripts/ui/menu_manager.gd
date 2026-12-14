@@ -46,12 +46,12 @@ const SCREENS: Array[Dictionary] = [
 ## A locked one shows the Progression page at that feature instead.
 const SCREEN_FEATURES := {"magic": "magic", "build": "building", "talents": "talents", "evolution": "evolution", "runes": "runes",
 	"echoes": "echoes", "pact": "pact", "pets": "pets", "town": "monster_town", "relics": "relics", "waystones": "waystones",
-	"bounty_board": "bounties", "recruit": "settlers", "projects": "village_projects", "festival": "festivals", "rift": "heart_rift",
+	"bounty_board": "bounties", "recruit": "settlers", "projects": "village_projects", "festival": "festivals", "rift": "heart_rift", "heartdeep": "heartdeep",
 	"teacher": "combat_styles"}
 ## Screens with a key of their own (rebindable): action -> screen id.
 const SHORTCUTS := {"open_inventory": "inventory", "open_crafting": "crafting", "open_quests": "journal", "open_map": "map", "open_system": "pact"}
 ## Where a screen's Back button leads, when not to the wheel. "" closes.
-const BACK := {"crafting_table": "", "dialogue": "", "cipher": "", "teacher": "", "villager": "", "furnace": "", "shop": "", "quest_board": "", "bounty_board": "", "waystones": "", "recruit": "", "storage": "", "trophies": "", "projects": "", "rift": "", "festival": "", "trade_board": "shop"}
+const BACK := {"crafting_table": "", "dialogue": "", "cipher": "", "teacher": "", "villager": "", "furnace": "", "shop": "", "quest_board": "", "bounty_board": "", "waystones": "", "recruit": "", "storage": "", "trophies": "", "projects": "", "rift": "", "heartdeep": "", "festival": "", "trade_board": "shop"}
 
 var _menus: Dictionary[String, GameMenu] = {}
 ## "" when closed, "wheel", or a screen id.
@@ -188,6 +188,7 @@ func setup(player: Player) -> void:
 	_add("trophies", TrophyMenu.new())
 	_add("projects", ProjectsMenu.new())
 	_add("rift", RiftMenu.new())
+	_add("heartdeep", DeepMenu.new())
 	_add("festival", FestivalMenu.new())
 	_add("trade_board", TradeBoardMenu.new())
 	_add("runes", RuneMenu.new())

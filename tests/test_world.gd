@@ -327,6 +327,67 @@ func test_heart_rift_run(t: TestContext) -> void:
 	t.equal(rifts.depth, 1, "never below the first")
 
 
+func test_heartdeep_floors(t: TestContext) -> void:
+	t.equal(Unlocks.level_of("heartdeep"), 1125, "the Heartdeep opens at 1125")
+	t.check(HeartDeep.affixes(77, 4).is_empty(), "no affixes in the first four floors")
+	t.equal(HeartDeep.affixes(77, 5).size(), 1, "one affix from floor 5")
+	t.equal(HeartDeep.affixes(77, 12).size(), 2, "two from floor 10")
+	t.equal(HeartDeep.affixes(77, 200).size(), HeartDeep.MAX_AFFIXES, "never more than the cap")
+	t.equal(HeartDeep.affixes(77, 12).slice(0, 1), HeartDeep.affixes(77, 5), "a run keeps its affixes and adds to them")
+	for affix in HeartDeep.affixes(77, 200):
+		t.check(Enemy.MODIFIERS.has(affix), "%s is a real monster modifier" % affix)
+	t.check(HeartDeep.is_guardian_floor(5) and not HeartDeep.is_guardian_floor(10), "guardians on fifth floors, not tenth")
+	t.check(HeartDeep.is_boss_floor(10) and HeartDeep.is_boss_floor(20) and not HeartDeep.is_boss_floor(15), "bosses on tenth floors")
+	t.check(HeartDeep.is_hoard_floor(5) and HeartDeep.is_hoard_floor(10) and not HeartDeep.is_hoard_floor(7), "a hoard every fifth floor")
+	t.check(BossDB.BOSSES.has(HeartDeep.boss_of(77, 10)), "the boss of a tenth floor is real")
+	t.equal(HeartDeep.theme(77, 1), HeartDeep.theme(77, 5), "the land holds for five floors")
+	t.check(Instances.CAVE_THEMES.has(HeartDeep.theme(77, 6)), "and the next land is a real one")
+
+
+func test_heartdeep_run(t: TestContext) -> void:
+	var main: Node = await t.game()
+	var deep: HeartDeep = main.get_node("HeartDeep")
+	var instances: Instances = main.get_node("Instances")
+	deep.best_floor = 0
+	t.equal(deep.start_floors().size(), 1, "a first run starts at the top")
+	deep.start(1)
+	await t.frames(3)
+	t.check(instances.is_inside() and deep.in_run(), "the Heartdeep is entered")
+	var run: DeepRun = instances.room.find_children("*", "DeepRun", true, false)[0]
+	t.check(run != null and run.rooms.size() >= 3, "a floor of rooms")
+	var count := 0
+	for info: Dictionary in run.rooms:
+		for enemy: Variant in info["enemies"]:
+			if is_instance_valid(enemy):
+				count += 1
+				enemy.health.take_damage(enemy.health.max_health * 3.0)
+	t.check(count > 6, "the floor is crowded (%d)" % count)
+	await t.frames(3)
+	t.equal(deep.best_floor, 1, "clearing a floor sets the record")
+	var stairs := instances.room.find_children("*", "Prop", true, false).filter(func(p: Variant) -> bool: return str(p.prompt_text).begins_with("Go down"))
+	t.equal(stairs.size(), 1, "the stairs down open")
+	var level_one := deep.level_at(1)
+	deep.descend()
+	await t.frames(3)
+	t.equal(deep.current_floor, 2, "down to floor 2")
+	t.check(instances.is_inside(), "still inside")
+	t.equal(deep.level_at(2), level_one + HeartDeep.LEVELS_PER_FLOOR, "the floor below is stronger")
+	# Jump to a boss floor.
+	deep.current_floor = 9
+	deep.descend()
+	await t.frames(3)
+	var boss_run: DeepRun = instances.room.find_children("*", "DeepRun", true, false)[0]
+	t.check(boss_run.boss != null and boss_run.boss_id != "", "a world boss holds floor 10")
+	t.equal((main.get_node("Enemies") as EnemySpawner).forced_modifiers.size(), 2, "two affixes at floor 10")
+	instances.leave()
+	await t.frames(2)
+	t.check(not deep.in_run(), "leaving ends the run")
+	t.check((main.get_node("Enemies") as EnemySpawner).forced_modifiers.is_empty(), "monsters outside are plain again")
+	t.equal(deep.best_floor, 1, "the record is kept")
+	deep.best_floor = 23
+	t.equal(deep.start_floors()[-1], 21, "past a boss floor, a run may start just below it")
+
+
 func test_village_projects(t: TestContext) -> void:
 	var main: Node = await t.game()
 	var player: Player = main.get_node("Player")

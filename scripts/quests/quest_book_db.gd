@@ -280,6 +280,7 @@ static func _lessons() -> void:
 		["sword_keeper", "The Keeper", "Defeat the Sword Keeper.", "Its arena stands where the land is around level 975.", [_o("boss", {"boss": "sword_keeper", "count": 1})], 23.0, "boss"],
 		["weapon_awakening", "Awakened Steel", "Train one weapon to mastery 400.", "Every weapon has its own mastery track.", [_o("mastery_any", {"level": 400})], 24.0, ""],
 		["mythic", "Beyond Legend", "Wear a mythic item.", "Mythic gear drops and can be crafted now.", [_o("equip_rarity", {"rarity": 5})], 25.0, ""],
+		["heartdeep", "Into the Heartdeep", "Reach floor 10 of the Heartdeep and beat its boss.", "The shaft opens beside the Heart Rift at the Sanctuary.", [_stat("heartdeep", 10, "Deepest floor")], 26.0, ""],
 	]
 	for lesson: Array in lessons:
 		var feature: String = lesson[0]
@@ -302,7 +303,7 @@ const STAT_FEATURES := {
 	"lull_found": "saint_lull", "evolutions": "evolution", "runewords": "runes", "infusions": "runes", "gates": "gates",
 	"red_gates": "gates", "gate_breaks": "gates", "escorts": "caravans", "devoured": "echoes", "echoes": "echoes",
 	"names_given": "monster_town", "citizens": "monster_town", "shadows": "shadows", "oaths_kept": "oaths",
-	"heartroots": "heartroots", "rifts": "heart_rift", "flight": "flight", "harvests": "farming",
+	"heartroots": "heartroots", "rifts": "heart_rift", "heartdeep": "heartdeep", "heartdeep_floors": "heartdeep", "heartdeep_runs": "heartdeep", "flight": "flight", "harvests": "farming",
 }
 ## Objective types that need a feature.
 const TYPE_FEATURES := {

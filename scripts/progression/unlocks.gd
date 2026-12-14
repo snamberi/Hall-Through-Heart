@@ -3,8 +3,8 @@ extends RefCounted
 ## What opens at which level: one table for the whole game (see
 ## docs/PROGRESSION_PLAN.md). Features open in pairs at milestones 50
 ## levels apart (25, 75 ... 1025); Building comes early on its own at 10,
-## Talents on their own at 50, Magic alone at 250, Settlers alone at 400
-## and the Heart Chamber at 1075. Every system asks `allow(player, id)` (or `is_open`)
+## Talents on their own at 50, Magic alone at 250, Settlers alone at 400,
+## the Heart Chamber at 1075 and the Heartdeep at 1125. Every system asks `allow(player, id)` (or `is_open`)
 ## before letting the player in.
 ##
 ## "icon" is [kind, key]: "menu" a menu screen's icon, "map" a map icon,
@@ -107,6 +107,8 @@ const FEATURES := [
 		"text": "Mythic items drop and can be crafted."},
 	{"id": "heart_chamber", "level": 1075, "name": "The Heart Chamber", "icon": ["item", "heart_shard"],
 		"text": "Where the heart still beats.", "coming": true},
+	{"id": "heartdeep", "level": 1125, "name": "The Heartdeep", "icon": ["map", "dungeon"],
+		"text": "An endless shaft by the Heart Rift: floor after floor, harder each time, with hoards, bosses and a deepest-floor record."},
 	{"id": "last_beat", "level": 1200, "name": "The last beat", "icon": ["item", "heartstone_ingot"],
 		"text": "The highest level: a title and a crown of your own."},
 ]

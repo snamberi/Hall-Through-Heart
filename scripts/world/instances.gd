@@ -552,6 +552,140 @@ func enter_rift(rift_seed: int, level: int, boss_id: String, affixes: Array[Stri
 	Events.announcement.emit("HEART RIFT", "Depth %d  ·  %s  ·  %s to close it" % [rifts.depth, ", ".join(affixes.map(func(a: String) -> String: return HeartRift.affix_name(a))), RaceCourse.clock_text(run.limit)])
 
 
+## A floor of the Heartdeep: a line of open rooms in the floor's own land
+## (a cave theme that changes every few floors), crowded with that land's
+## monsters, more and stronger the deeper it is. Every fifth floor a
+## guardian waits in the last room; every tenth, a world boss fills it.
+## A DeepRun watches the floor and opens the stairs down when it is clear.
+func enter_deep(at_floor: int, run_seed: int, level: int, deep: HeartDeep) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = hash([run_seed, at_floor])
+	_choose_origin()
+	var theme_key := HeartDeep.theme(run_seed, at_floor)
+	var land: Dictionary = CAVE_THEMES[theme_key]
+	var boss_floor := HeartDeep.is_boss_floor(at_floor)
+	var guardian_floor := HeartDeep.is_guardian_floor(at_floor)
+	var deep_room := Room.new()
+	deep_room.wall_style = "void" if theme_key == "void" else "rock"
+	deep_room.gloom = minf(0.9 + 0.002 * at_floor, 0.97)
+	deep_room.title = "The Heartdeep, floor %d" % at_floor
+	# More rooms further down; a boss floor is the landing and the throne.
+	@warning_ignore("integer_division")
+	var count := 2 if boss_floor else mini(3 + at_floor / 15, 5)
+	var grid: Array[Vector2i] = [Vector2i.ZERO]
+	var steps: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN, Vector2i.RIGHT]
+	while grid.size() < count:
+		var next: Vector2i = grid[-1] + steps[random.randi_range(0, steps.size() - 1)]
+		if not next in grid:
+			grid.append(next)
+	var rects: Array[Rect2i] = []
+	for index in grid.size():
+		var big := index == grid.size() - 1 and (boss_floor or guardian_floor)
+		var size := DUNGEON_BOSS_ROOM if big else DUNGEON_ROOM
+		@warning_ignore("integer_division")
+		rects.append(Rect2i(grid[index] * DUNGEON_SPACING - size / 2, size))
+	var ground: int = land["floor"]
+	var floor_cells := {}
+	for rect in rects:
+		for y in range(rect.position.y, rect.end.y):
+			for x in range(rect.position.x, rect.end.x):
+				floor_cells[Vector2i(x, y)] = ground if ground == T.CAVE_FLOOR or random.randf() < 0.9 else T.CAVE_FLOOR
+	for index in grid.size() - 1:
+		var a := rects[index].get_center()
+		var b := rects[index + 1].get_center()
+		var at := a
+		while at != b:
+			at += Vector2i(signi(b.x - at.x), 0) if at.x != b.x else Vector2i(0, signi(b.y - at.y))
+			for k in range(-1, 2):
+				var wide := at + (Vector2i(0, k) if b.x != a.x else Vector2i(k, 0))
+				if not floor_cells.has(wide):
+					floor_cells[wide] = T.CAVE_FLOOR
+	for index in range(1, rects.size() - 1):
+		RoomEvents.shape(floor_cells, rects[index], random, ground)
+	for cell: Vector2i in floor_cells.keys():
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				if not floor_cells.has(cell + Vector2i(dx, dy)):
+					deep_room.cells[cell + Vector2i(dx, dy)] = T.WALL
+	for cell: Vector2i in floor_cells:
+		deep_room.cells[cell] = floor_cells[cell]
+	deep_room.entry = rects[0].get_center() + Vector2i(0, 3)
+	deep_room.build(_world.tile_set())
+	enter(deep_room)
+	deep_room.add_prop(Prop.create(Prop.Art.PORTAL, deep_room.cell_position(deep_room.entry) + Vector2(0, -30), 0.0, "Climb out of the Heartdeep", func(_p: Player) -> void: leave()))
+	var affixes := HeartDeep.affixes(run_seed, at_floor)
+	var run := DeepRun.new()
+	run.setup(deep_room, _player, deep)
+	run.at_floor = at_floor
+	run.level = level
+	# The land's own monsters, and the deep's cave dwellers under them.
+	var options: Array = (land["monsters"] as Array).filter(func(id: String) -> bool: return EnemyDB.ENEMIES.has(id))
+	for id: String in CAVE_MONSTERS:
+		if EnemyDB.ENEMIES.has(id) and int(EnemyDB.ENEMIES[id]["min_level"]) <= level + 3 and not id in options:
+			options.append(id)
+	var elite_chance := minf(0.2 + 0.01 * at_floor, 0.6)
+	var champion_chance := minf(0.05 + 0.005 * at_floor, 0.25) if at_floor >= 10 else 0.0
+	for index in rects.size():
+		var rect := rects[index]
+		var info := {"rect": rect, "enemies": []}
+		var inner := Rect2i(rect.position + Vector2i(2, 2), rect.size - Vector2i(4, 4))
+		var last := index == rects.size() - 1
+		if last and boss_floor:
+			var boss_id := HeartDeep.boss_of(run_seed, at_floor)
+			var boss: Enemy = _spawner.enemy_scene.instantiate()
+			boss.boss_id = boss_id
+			boss.position = deep_room.cell_position(rect.get_center() + Vector2i(0, -2))
+			boss.target = _player
+			boss.extra_modifiers = affixes.duplicate()
+			boss.configure(level + 4, Enemy.Rank.BOSS, BossDB.BOSSES[boss_id]["monster"])
+			_spawner.add_child(boss)
+			info["enemies"].append(boss)
+			deep_room.enemies.append(boss)
+			run.boss = boss
+			run.boss_id = boss_id
+			BossChamber.seal(deep_room, rect, boss, _player, BossDB.BOSSES[boss_id]["color"])
+		elif index > 0:
+			@warning_ignore("integer_division")
+			var crowd := mini(6 + at_floor / 4, 14)
+			for i in random.randi_range(crowd - 1, crowd + 1):
+				var cell := inner.position + Vector2i(random.randi_range(0, inner.size.x - 1), random.randi_range(0, inner.size.y - 1))
+				for attempt in 10:
+					if deep_room.is_floor(cell) and deep_room.cells[cell] != T.DEEP_WATER:
+						break
+					cell = inner.position + Vector2i(random.randi_range(0, inner.size.x - 1), random.randi_range(0, inner.size.y - 1))
+				var roll := random.randf()
+				var rank: Enemy.Rank = Enemy.Rank.NORMAL
+				if roll < champion_chance:
+					rank = Enemy.Rank.CHAMPION
+				elif roll < champion_chance + elite_chance:
+					rank = Enemy.Rank.ELITE
+				var enemy := _spawner.spawn_at(deep_room.cell_position(cell), level, rank, options[random.randi_range(0, options.size() - 1)])
+				info["enemies"].append(enemy)
+				deep_room.enemies.append(enemy)
+			if last and guardian_floor:
+				# The guardian: the land's own champion, grown huge.
+				var guardian := _spawner.spawn_at(deep_room.cell_position(rect.get_center() + Vector2i(0, -2)), level + 2, Enemy.Rank.MINIBOSS, str(land["boss"]))
+				info["enemies"].append(guardian)
+				deep_room.enemies.append(guardian)
+			else:
+				RoomEvents.dress(self, deep_room, rect, info["enemies"], level, random, _spawner, _player)
+		for i in random.randi_range(2, 4):
+			var crystal := Prop.create_decor(Prop.Decor.STONE_SHARD, deep_room.cell_position(rect.position + Vector2i(random.randi_range(1, rect.size.x - 2), 1 if random.randf() < 0.5 else rect.size.y - 2)), 10.0)
+			crystal.sprite().modulate = Color(0.9, 0.72, 0.74)
+			crystal.add_light(0.7, 1.3, land["light"])
+			deep_room.add_prop(crystal)
+		run.rooms.append(info)
+	deep_room.add_child(run)
+	var below := "%s  ·  monster level %d" % [land["title"], level]
+	if not affixes.is_empty():
+		below += "  ·  " + ", ".join(affixes.map(func(a: String) -> String: return HeartRift.affix_name(a)))
+	if boss_floor:
+		below += "  ·  %s waits" % BossDB.BOSSES[run.boss_id]["name"]
+	elif guardian_floor:
+		below += "  ·  a guardian waits"
+	Events.announcement.emit("THE HEARTDEEP, FLOOR %d" % at_floor, below)
+
+
 func _trap(kind: String, at: Vector2, damage: float, level: int) -> Trap:
 	return Trap.create(kind, at, _player, damage, level)
 
