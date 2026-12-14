@@ -1,150 +1,73 @@
 ---
 name: hth-boss-design
-description: Design, draw, animate and check a Hall Through Heart boss (tools/bosses/): big, chunky, many-coloured and properly scary, built from angular plates, never round blobs. Use whenever a boss is drawn, redrawn, given new moves, a pattern or an arena, or when the user says a boss is not big, detailed or scary enough.
+description: Design a unique Hall Through Heart boss before any sprite exists - its slot in the game, the one question it asks the player, its one core action, body and motif, a silhouette that reads at the top-down game camera, an 8-colour slot plan that avoids the player's and the UI's reserved colours, and a full boss sheet for art and combat. Use when inventing, drafting, reviewing or reworking a boss or mini-boss concept, its look or its sheet.
 ---
 
-# Hall Through Heart bosses
+# Boss visual and identity design
 
-A boss is the one picture in the game allowed to break the small-sprite rules.
-It is drawn at its own size in `tools/bosses/<name>.py`, painted with
-`tools/bosses/paint.py`, and written by `python3 tools/bosses/__init__.py NAME`
-to `assets/sprites/bosses/<name>.png`. The Hollow King
-(`tools/bosses/hollow_king.py`) is the template the user approved: read it
-before drawing another.
+A boss is the game's thesis in one creature: it asks the player one question with its body, its moves and its room. This skill produces the **boss sheet**; abilities live in `hth-boss-combat`, the room in `hth-boss-arena`, motion and effects in `hth-boss-animation-vfx`.
 
-Walking, weapon-holding bosses share the king's machinery through
-`tools/bosses/humanoid.py`: a `Rig` (leg, chest, arm and weapon lengths,
-`hover` for floaters), `skeleton`, `fallen`, the king's approved animation
-set (`anims()`, a deep copy each boss may adjust), and the shared smear,
-hand fire, dust, motes, spike (`cone`), cape and weapon fit (`reach`) in the
-boss's own colours. Such a boss (`sword_keeper.py`, `sunless_prophet.py`,
-`pale_matron.py`) only brings its materials and parts. In BossDB it uses
-`"rows": HUMANOID_ROWS` and `DRAWN_ROWS` `HUMANOID_SHEET`. Parts laid
-out sideways from the body (extra arms, veils, skirts) are not turned by
-the fall: start the death row further left (`bx`) so they stay in frame.
+**Load `hth-pixel-art-style` first.** No game edits unless asked; no numbers in the sheet that the project hasn't set (write where the number will live instead).
 
-References the user sends are only references. Draw our own design in our own
-code; the one exception is a picture of **our own** design that the user
-asks for ("make this"): then match it closely.
+## Read first
 
-## Size
+- `hth-pixel-art-style` § Read first (player sprite = scale ruler; palette; outline treatment).
+- Design docs: pillars, story so far, where in the game this boss sits, what the player can do at that point (abilities, items, typical upgrades).
+- Existing enemies and bosses: roles, shapes, colours already used, so the new boss is told apart from all of them.
+- Reserved colours: the player's identity colours, the UI's danger/interactable/heal colours, telegraph colours. A boss must not use them for its body.
+- How existing enemies are built in Godot (scene layout, state machine, data files), so the sheet's hand-off matches.
 
-* Frame **384 x 384**, feet on row **356**, middle on column 192, facing right.
-  The sheet is 8 frames across (the game reads the frame size as width / 8).
-* The body stands **5-8 times the player** (the player is 32 px): about
-  160-260 px from sole to crown, plus weapon. Design units scaled by `K`
-  (the king uses `K = 1.75`) so proportions stay readable in the code.
-* Wide, heavy silhouette: shoulders at least twice the hip width, a weapon
-  as long as the body is tall, a cape or mass that widens to the ground.
-* Bosses are exempt from the one-tile rule. Nothing may touch the frame's
-  sides or top in any frame (`clipped`).
-* `scripts/enemies/boss_db.gd`: `"art"`, `"ground": 356`, `"radius"` (about a
-  third of the body's width; the king is 36), `"color"` = the boss's glow colour
-  (it tints telegraphs and the health bar).
+## 0. Weight
 
-## No circles
+| Weight | Use | Steps |
+| --- | --- | --- |
+| Mini-boss | mid-area gate, one gimmick | 1-4, 6, 9-11 |
+| Boss | area finale | all |
+| Story boss | a boss with a will the player meets before the fight | all, then `references/story-boss.md` |
 
-The user said "u are using wayy too much circles looks bad". A boss is
-built from **angular plates and facets**:
+## The method
 
-| Use | For |
-| --- | --- |
-| `plate(pts, m)` | armour plates, lames, belts, collars: flat, lower part a tone darker, bright top-left bevel, dark bottom-right bevel |
-| `slab(a, b, w0, w1, m)` | limbs, two faces with bevelled ends |
-| `facet(pts, m, normal)` | one flat face of one tone (blades, crowns, spikes) |
-| `chisel(centre, outer, m)` | knuckles, knee cops, skulls: faces fanned out to the outline |
-| `poly(pts, m)` | cloth, capes, flames |
+1. **Slot.** Which place in the game calls for it: area end, story beat, or a skill the player must have learned by now. No slot, no boss. If an existing enemy could do the job scaled up, say so first.
+2. **The question.** One sentence: what must the player change about how they move or fight? ("Can you stay close to something that punishes standing still?") Two questions mean two bosses.
+3. **Core action.** The single strong act that *is* this boss, written as a moment a camera could hold. Its attack verbs, its biggest telegraph, its key pose and its sprite all grow out of it. If the core action could belong to any monster, rewrite it.
+4. **Behaviour loop and telegraph.** Whom it watches, how it moves, what it does when hurt. Its biggest attack gets a tell (pose, sound, timing) no other enemy in the game uses. Details and numbers go to `hth-boss-combat`.
+5. **Body reason.** Why it has this shape: function, habitat, how it moves, how it senses. Form follows these. A body part the player must target gets a reason to exist and a readable shape.
+6. **Motif and family.** Mine the game's own world: its places, materials, myths, the "heart" theme if the story supports it. Same family as its area's enemies → same family mark on the body. Name what you borrowed from other works and what you changed; it must not resemble a famous boss.
+7. **Nature.** Weakness the player can exploit with their actual kit; strength that pressures them; what you never show.
+8. **Person or instinct.** Bosses with a will: want, wound, belief, contradiction, voice, one line or cry. Monsters: instinct and the trace of what they were. Three habits: while waiting, just before attacking, when falling.
+9. **Lore paragraph.** What a first witness would see, hear and feel, core action at the centre. Someone who doesn't know the game should picture it from the words.
+10. **Locks.** 3-5 elements every version must keep (shape, accent, signature part, motion).
+11. **To art (top-down pixel).** See below.
 
-`blob` and `tube` exist but are not for bosses. A round thing (a skull, a
-fist) is still cut into 3-6 faces with `chisel`. Pauldrons are stacked
-`plate`s with spikes, not domes; a single chiselled lump reads as a rock.
+## Top-down pixel-art visual rules
 
-## Colour
+- **Size in tiles and player-heights.** State the footprint and sprite size relative to the player. Big enough to read as a boss and to have hittable parts; small enough that the arena (with the camera the game uses) shows boss, player and telegraphs at once.
+- **Silhouette from above.** Top-down view flattens; readability comes from the outline shape seen from the game's projection, not from a side view. Thumbnail 15-30 flat silhouettes at 1:1 game size, keep 3-5, then rough colour inside the kept ones.
+- **One read per state.** Idle, wind-up, vulnerable and enraged states must differ in shape or pose, not only colour.
+- **Facing.** Decide how many directions the sprite needs (match the project: 4, 8, or mirrored) and whether the design survives mirroring with the light direction.
+- **Weak points** read by shape and value first (an exposed core, a cracked plate), colour accent second.
+- **8 colours for the body sheet.** Slot plan: outline · deep shadow · body mid · body light · secondary material mid · secondary light · signature accent · highlight (see `hth-pixel-art-style/references/palette-budget.md`). Effects and telegraphs are separate assets. Phase changes are palette swaps or swapped parts within the same 8 slots, unless the project already splits bodies into separately coloured parts.
+- **Coloured outline** tied to the boss's material or the game's outline colour; never black. Danger reads from shape, motion and telegraph, not from making the boss darker than everything.
+- **Contrast budget.** The boss is high-contrast against its arena floor, but its telegraphs must stay brighter/more distinct than its body, and the player must stay readable when overlapping it.
+- **Detail coherence.** Same pixel density and detail level as the player; size is what makes it impressive, not finer pixels.
 
-* About **112 colours per sheet** (`BUDGET = 112` in the boss module), seven
-  tones per material: `mat(light, mid, dark)` makes them hue-shifted (cool
-  violet shadows, warm lights, a glint). `Mat.far(k)` is the same material
-  for the far side, darker.
-* Use many materials: dark iron, edged steel, mail, rust, gold, bone, cloth,
-  leather, blood, and one glow colour. The body stays **dark in value**; the
-  brightest pixels are kept for the glow and the weapon's edge.
-* Outlines are 1 px and **coloured**, never black: each material's own dark
-  tone, lifted to at least luminance 30 (`coloured_line`). `finish()` keeps the
-  deepest tones from touching the outline. Inner part edges use the front
-  part's line colour (`sep=True`).
+## Checks before showing anyone
 
-## Scary checklist
+A fail goes back to the step in brackets.
 
-Check every one before showing the user:
+- **Slot and question**: slot named, one question. (1, 2)
+- **Core action**: one act; verbs, telegraph, key pose come out of it. (3)
+- **Read**: at 1:1 game size, black-filled next to the player and the area's enemies, it is told apart by shape and motion. (6, 11)
+- **Colour**: no reserved colours; 8-slot plan written; coloured outline. (11)
+- **Pillars**: names the game verb and emotion it serves. (2)
+- **Not someone else's**: borrowings named. (6)
 
-1. **A face that looks at the player**: front three-quarter view, the face
-   never hidden by a pauldron or weapon.
-2. **One glowing eye or core** as the single brightest point, with spill
-   (`glow(pt, colour, spill)`): the faces near it step up a tone and take its
-   colour; the reach is ragged, never a clean circle.
-3. **Teeth or a grille, a jaw that moves** (opens on wind-ups and roars).
-4. **Spikes**: on pauldrons, knees, elbows, crown, weapon guard and pommel.
-5. **Trophies**: skulls on the belt and pauldron, broken spears and arrows
-   stuck in the back.
-6. **Wounds and wear**: ember cracks (`ember`), rust stains (`stain`), blood
-   on the weapon and cloth hem (`stain`, `streak`), dents, scratches, rivets.
-7. **Torn cloth**: a cape with fanned folds, holes and a ragged hem, flaring
-   with the motion.
-8. **A visible inside**: a hole in the chest or helm showing the glow (the
-   king's ribs and grave-fire).
-9. **Rim light** from behind in the glow colour (`b.rim = (colour, 0.3)`).
-10. **Hunched and heavy**: head forward and low between the shoulders,
-    knees bent, weight shown.
+## Boss sheet (deliverable)
 
-## Chunky detail
+See `references/boss-sheet.md`. End the sheet with the branches you dropped, one line each, so the user can pick another direction. Names stay provisional until the user picks.
 
-Every plate gets something: rivets on its rim, a dent, a scratch, a crack.
-Chains between belt plates. Runes cut into the blade with a glow at one
-point. Clawed sabatons and gauntlets. Detail sits on the lit faces where it
-reads; shadow faces stay quieter. Check at zoom 1 that the detail still reads
-as shapes and not noise.
+## References
 
-## Animation
-
-Rows (`kit.rows_for(MOVES)`): idle 4, walk 8, windup 6, lunge 6, hurt 3,
-death 8, intro 8, then each move's wind-up and strike
-(`MOVES = [(name, windup_frames, strike_frames)]`).
-
-* Poses are a dict per frame (`pose(**kw)`); a skeleton turns it into joint
-  positions; `draw(p)` lays parts back to front.
-* Wind-ups are slow and big (the tell the player reads): the weapon goes far
-  back, the body crouches, the jaw opens, the cape lifts. Ease them
-  (`(k / n) ** 0.6`) rather than lerping straight through horizontal, where a
-  long weapon leaves the frame.
-* Strikes: a smear (a thin crescent in the glow colour with sparks) on the
-  fast frame, dust on the impact frame, then a held recovery.
-* Intro: dormant (kneeling, glow off), the eye lights, he rises and roars.
-  Death: the glow goes out first, then the body falls.
-* Hold the weapon so it never clips: check every row, not only idle.
-
-## Patterns and arena
-
-* `boss_db.gd`: `"rows"` maps each attack to a sheet move; `"pattern"` is the
-  move order (`+name` chains it without a pause); phases add attacks.
-* Wind-up length on the sheet matches the telegraph time in
-  `scripts/enemies/boss_brain.gd`; the telegraph shape matches the reach drawn.
-* The fight is 1 v 1 in an arena (`scripts/world/boss_arena.gd`, the
-  colosseum `scripts/world/colosseum.gd`): a gate that shuts, a lever out, an
-  intro, and the boss's summons crumble when he falls.
-
-## Verify
-
-1. Preview rows while working:
-   `kit.preview(M.draw, M.ANIMS, M.ROWS, M.SIZE, OUT, zoom=1, only=[rows])`.
-   Look at every row at zoom 1 and the key frames at zoom 2.
-2. Write: `python3 tools/bosses/__init__.py NAME`.
-3. `python3 tools/style/check_style.py assets/sprites/bosses/NAME.png --kind boss`:
-   no hard fails (`clipped`, `outline`, `colours`). `noise` warnings are
-   expected from the chunky detail.
-4. Reimport (`godot --headless --path . --import`, then revert changed
-   `.import` files) and shoot it in the game:
-   `SHOTS_OUT=<new dir> xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 res://tools/screens/boss.tscn`
-   (`BOSS_ID`, `BOSS_ZOOM` optional). Check size against the player, the
-   telegraphs, the intro, the death and the arena.
-5. Tests, commit the tool and the sheet together, push to main, show the
-   user, and wait for their OK before the next boss.
+- `references/boss-sheet.md`: the fields, in order.
+- `references/story-boss.md`: extra steps for a boss with a will.
+- `NOTICE.md`: sources.

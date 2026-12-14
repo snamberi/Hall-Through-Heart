@@ -14,3 +14,17 @@ The Aseprite and pixel-plugin skills drive Aseprite through an MCP server
 tools are not available. github.com/aldegad/sprite-gen was not installed:
 it needs its own Python engine and signed-in or paid image-generation
 services.
+
+## HTH art kit and HTH skills (added from the user's zips)
+
+| Skills | Source | License |
+|---|---|---|
+| pixel-art-studio | github.com/Gamezxz/pixel-art-studio (patched for Windows) | MIT, `third_party_licenses/pixel-art-studio.LICENSE` |
+| pixel-art-rules | rule base of github.com/with-pebbly/aseprite-ai-artist, repackaged without Aseprite | MIT, `third_party_licenses/aseprite-ai-artist-rules.LICENSE` |
+| hth-art-review, hth-character-anatomy, hth-combat-animation, hth-creature-boss-design, hth-environment-art, hth-pixel-art-fundamentals, hth-weapons-armor | custom (HTH art kit, see `HTH_ART_KIT.md`) | - |
+| hth-pixel-art-style, hth-boss-design, hth-boss-combat, hth-boss-arena, hth-boss-animation-vfx, hth-building-exteriors, hth-building-interiors, hth-props-decoration | custom (HTH skills), adapted portions noted in each `NOTICE.md` | MIT / Apache-2.0 portions |
+
+The kit's two MCP servers (`pixel-art`, `pixelart`) are not registered here.
+The repository's own boss drawing pipeline skill was renamed from
+`hth-boss-design` to `hth-boss-drawing` so the new concept skill could take
+that name.
