@@ -23,6 +23,7 @@ Run from the repository root:  python3 tools/generate_people.py
 (tools/generate_art.py calls it as part of the full rebuild.)
 """
 import json
+import math
 import os
 
 import numpy as np
@@ -2996,6 +2997,56 @@ def write_weapons(only=None):
             art = fit_reach(name, graded(parts, grade))
             suffix = "" if grade == 0 else "_g%d" % grade
             save(sheet(lambda frame, art=art, carried=carried: weapon_frame(art, carried(frame), AVERAGE_HEIGHT, AVERAGE_BUILD)), "weapons", name + suffix + ".png")
+        if name == "rod":
+            write_rod_tips(fit_reach(name, parts), carried)
+
+
+def write_rod_tips(art, carried):
+    """Where the rod's tip-top (GA.ROD_TIP) is in every frame of every
+    animation, so the game ties the fishing line to the pixel the rod ends
+    on, whatever the pose (scripts/effects/rod_tips.gd)."""
+    gx, gy = GRIP
+    tips = {}
+    for name, frames in ANIMATIONS:
+        row = []
+        for frame in frames:
+            held = carried(frame)
+            where = place(held, AVERAGE_HEIGHT, AVERAGE_BUILD)
+            hand = where["arms"]["r"][3]
+            a = math.radians(held["weapon"])
+            x, y = GA.ROD_TIP[0] - gx, GA.ROD_TIP[1] - gy
+            # The same turn about the grip as weapons_own.draw_weapon.
+            px = gx + x * math.cos(a) - y * math.sin(a) + hand[0] - gx + OX
+            py = gy + x * math.sin(a) + y * math.cos(a) + hand[1] - gy + OY
+            # Then the frame's own quarter turns, through the very same
+            # function the art goes through.
+            mark = Image.new("RGBA", (FRAME, FRAME), (0, 0, 0, 0))
+            mark.putpixel((min(max(int(px), 0), FRAME - 1), min(max(int(py), 0), FRAME - 1)), (255, 255, 255, 255))
+            box = turned(mark, held).getbbox()
+            want = (box[0], box[1]) if box else (int(px), int(py))
+            # Snapped to the nearest solid pixel the rod is drawn with.
+            image = weapon_frame(art, held, AVERAGE_HEIGHT, AVERAGE_BUILD)
+            alpha = image.getchannel("A")
+            best, gap = want, 99
+            for dy in range(-3, 4):
+                for dx in range(-3, 4):
+                    at = (want[0] + dx, want[1] + dy)
+                    if 0 <= at[0] < FRAME and 0 <= at[1] < FRAME and alpha.getpixel(at) > 0 and dx * dx + dy * dy < gap:
+                        best, gap = at, dx * dx + dy * dy
+            row.append(best)
+        tips[name] = row
+    lines = ["extends RefCounted",
+             "## Where a fishing rod's tip-top is in each frame of each animation, in",
+             "## pixels of the 96 x 96 frame: the line is tied there. Written by",
+             "## tools/generate_people.py (python3 tools/generate_people.py weapons rod)",
+             "## with the rod's sheet; do not edit by hand. Loaded by PlayerAnimator.", "",
+             "const TIPS := {"]
+    for name, row in tips.items():
+        lines.append('\t"%s": [%s],' % (name, ", ".join("Vector2i(%d, %d)" % at for at in row)))
+    lines.append("}")
+    path = os.path.join(ROOT, "..", "scripts", "effects", "rod_tips.gd")
+    with open(path, "w") as out:
+        out.write("\n".join(lines) + "\n")
 
 
 if __name__ == "__main__":

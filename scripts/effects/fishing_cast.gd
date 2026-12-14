@@ -54,6 +54,10 @@ const RIPPLE := Color(0.76, 0.94, 1.0)
 const SPRAY := Color(0.86, 0.96, 1.0)
 
 var _rod_tip: Vector2
+## Where the rod's tip is now, in world space (PlayerAnimator.rod_tip): the
+## line is tied to it every frame, so it stays on the rod as the angler
+## breathes, flicks and turns.
+var rod: Callable
 var _elapsed := 0.0
 var _bite_at := 0.0
 ## When the float twitches before the bite, and for how long it still is.
@@ -186,6 +190,8 @@ func setup(rod_tip: Vector2, wait: float) -> void:
 
 
 func advance(delta: float) -> void:
+	if rod.is_valid():
+		_rod_tip = to_local(rod.call())
 	var previous := _elapsed
 	_elapsed += delta
 	if previous < CAST_TIME and _elapsed >= CAST_TIME:

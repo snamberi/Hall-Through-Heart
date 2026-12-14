@@ -2752,7 +2752,9 @@ func _try_cast(at: Vector2) -> bool:
 	fishing_cast.top_level = true
 	add_child(fishing_cast)
 	fishing_cast.global_position = at
-	fishing_cast.setup(global_position + Vector2(0, -22) + direction * 15.0, gather_seconds * randf_range(0.65, 1.05))
+	# The line is tied to the rod's own tip, wherever the pose puts it.
+	fishing_cast.rod = _animator.rod_tip
+	fishing_cast.setup(_animator.rod_tip(), gather_seconds * randf_range(0.65, 1.05))
 	# One flick of the rod; the animator then holds it still at the line.
 	_animator.play_flick(FishingCast.CAST_TIME)
 	Audio.play("swing", -12.0, 0.15)

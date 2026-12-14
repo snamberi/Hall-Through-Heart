@@ -365,3 +365,33 @@ func test_player_keeps_what_other_scripts_ask_of_it(t: TestContext) -> void:
 	t.check(player.second_ranks is Dictionary, "second class ranks are kept")
 	t.check(player.has_method("refresh_nameplate") and player.get_node_or_null("Titleplate") != null, "the worn title has its place over the head")
 	t.close_game()
+
+
+func test_one_shot_animations_never_loop(t: TestContext) -> void:
+	# The body's frames are shared by the player and every figure in the
+	# menus; a menu that marked "attack" as looping made swings endless.
+	var frames := BodyFit.body(Appearance.DEFAULT)
+	var preview := LookPreview.new()
+	t.tree.root.add_child(preview)
+	preview.play("attack")
+	preview.play("hurt")
+	for row: Dictionary in PlayerAnimator.ROWS:
+		var animation: String = row["name"]
+		t.equal(frames.get_animation_loop(animation), bool(row["loop"]), "%s loops only if it should" % animation)
+	preview.queue_free()
+
+
+func test_fishing_line_is_tied_to_the_rod_tip(t: TestContext) -> void:
+	var tips: Dictionary = PlayerAnimator.ROD_TIPS.TIPS
+	var image := (load("res://assets/sprites/weapons/rod.png") as Texture2D).get_image()
+	var frames := BodyFit.frames("weapons/rod")
+	for row: Dictionary in PlayerAnimator.ROWS:
+		var animation: String = row["name"]
+		t.check(tips.has(animation), "the rod's tip is known in %s" % animation)
+		if not tips.has(animation):
+			continue
+		t.equal(tips[animation].size(), int(row["frames"]), "a tip for each frame of %s" % animation)
+		for k: int in mini(tips[animation].size(), frames.get_frame_count(animation)):
+			var region := (frames.get_frame_texture(animation, k) as AtlasTexture).region
+			var at: Vector2i = Vector2i(region.position) + tips[animation][k]
+			t.check(image.get_pixelv(at).a > 0.0, "the line starts on the rod in %s frame %d" % [animation, k])

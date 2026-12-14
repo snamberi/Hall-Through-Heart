@@ -12,6 +12,8 @@ signal rebirth_finished
 
 const SHEET: Texture2D = preload("res://assets/sprites/player_sheet.png")
 const FRAME_SIZE := 96
+## Where the fishing rod ends in each frame (tools/generate_people.py).
+const ROD_TIPS := preload("res://scripts/effects/rod_tips.gd")
 const ROWS: Array[Dictionary] = [
 	{"name": "idle", "frames": 8, "fps": 6.0, "loop": true},
 	{"name": "walk", "frames": 12, "fps": 16.5, "loop": true, "wrap_row": 52},
@@ -272,6 +274,12 @@ const GHOST_INTERVAL := 0.04
 
 ## An animation that must finish before movement animations resume.
 var _busy := ""
+## When the one-shot in _busy should be over at the latest (msec ticks). A
+## blow is let go then even if its end was never signalled (its frames
+## swapped mid-swing, or marked to loop), so it can never play forever.
+var _busy_until := 0
+## Grace past a one-shot's own length before it is let go regardless.
+const BUSY_GRACE := 0.25
 var _ghost_left := 0.0
 var _layers: Dictionary[String, AnimatedSprite2D] = {}
 var _aura_color := Color.TRANSPARENT
@@ -619,6 +627,25 @@ func play_attack(duration: float, heavy: bool = false) -> void:
 	_play_for(_busy, duration, true)
 
 
+## Where the rod in hand ends, in world space: the pixel its tip-top is
+## drawn on in this frame (ROD_TIPS, written with the rod's sheet), so the
+## fishing line is tied to it in every pose and facing. Without a rod in
+## hand, a point above the hand.
+func rod_tip() -> Vector2:
+	var sprite: AnimatedSprite2D = _layers.get("weapon")
+	var tips: Array = ROD_TIPS.TIPS.get(String(animation), [])
+	if sprite == null or not sprite.visible or tips.is_empty():
+		return global_position + Vector2(12.0 * signf(global_transform.x.x), -20.0)
+	var at: Vector2i = tips[clampi(frame, 0, tips.size() - 1)]
+	# The middle of that pixel in the centred 96 x 96 frame, moved as the
+	# layer is moved to fit the figure, then through the layer's own place
+	# (and the mirror when facing left).
+	var local := Vector2(at) + Vector2(0.5, 0.5) - Vector2(FRAME_SIZE, FRAME_SIZE) * 0.5 + sprite.offset
+	if sprite.flip_h:
+		local.x = -local.x
+	return sprite.global_transform * local
+
+
 ## The flick of a fishing rod: one plain swing, whatever weapon is carried.
 func play_flick(duration: float) -> void:
 	_busy = _viewed("attack")
@@ -662,6 +689,10 @@ func _choose_animation(delta: float) -> void:
 		frame = 1 + int(Time.get_ticks_msec() / 110) % 4
 		_busy = ""
 		return
+	# A one-shot past its time is over, whether or not it said so (death
+	# holds its last frame, and rebirth ends by its own signal).
+	if _busy != "" and not (_busy in ["death", "rebirth"]) and Time.get_ticks_msec() > _busy_until:
+		_busy = ""
 	match _player.state:
 		Player.State.DEAD, Player.State.REVIVING:
 			return
@@ -745,6 +776,8 @@ func _play_for(animation_name: String, duration: float, restart: bool = false) -
 	if animation == animation_name and not restart:
 		return
 	speed_scale = SheetAnimations.seconds(sprite_frames, animation_name) / maxf(duration, 0.05)
+	if animation_name == _busy:
+		_busy_until = Time.get_ticks_msec() + int((maxf(duration, 0.05) + BUSY_GRACE) * 1000.0)
 	stop()
 	play(animation_name)
 	_turn_behind_layers()

@@ -138,6 +138,10 @@ PALETTE = {
 # sheet using the same poses, then layered over the body in game.
 
 FRAME = 96
+# Where a fishing rod's line is tied, in WEAPONS["rod"]'s own coordinates:
+# the middle of its tip-top. generate_people.write_rod_tips() follows it
+# into every frame for the game (scripts/effects/rod_tips.gd).
+ROD_TIP = (37.7, 4.6)
 FRAME_OFFSET = (26, 30)  # where the 44px box sits inside a frame
 GROUND_Y = 41 + FRAME_OFFSET[1]
 
@@ -408,8 +412,14 @@ WEAPONS = {
     "hatchet": [("wood", R(35, 13, 36.2, 37)), ("blade", [(36, 13), (41.5, 11), (44.5, 16.5), (41.5, 22), (36, 20)]),
                 ("edge", [(41.5, 11), (44.5, 16.5), (41.5, 22), (43.4, 16.5)]),
                 ("blade", [(35, 14.5), (33, 16.5), (35, 18.5)]), ("guard", R(34.6, 13.6, 36.6, 19.6)), ("wrap", R(34.8, 31, 36.4, 33))],
-    "rod": [("wood", [(35, 37), (36.2, 37), (37.6, -2), (36.8, -2)]), ("guard", E(33.2, 27, 35.4, 30)), ("wrap", R(34.8, 31, 36.4, 34)),
-            ("bone", R(37.2, -2, 37.7, 12)), ("blade", [(36.8, 12), (38.2, 12), (38.2, 14.4), (37.2, 14.4)])],
+    # A fishing rod, not a spear: a slim blank tapering to a pale tip-top
+    # (where the line is tied, see ROD_TIP), brass line guides along it, a
+    # silver reel with a brass hub beside the seat, a cork grip and a
+    # round butt. The line itself is drawn by the game while fishing.
+    "rod": [("wood", [(34.9, 28.6), (36.3, 28.6), (38.0, 4.6), (37.3, 4.6)]), ("wood", E(34.5, 36.4, 36.7, 38.8)),
+            ("straw", R(34.7, 30.2, 36.5, 37.0)), ("guard", R(34.7, 28.4, 36.5, 30.2)), ("blade", E(30.8, 29.6, 34.8, 33.6)),
+            ("guard", R(32.3, 31.1, 33.3, 32.1)),
+            ("bone", R(37.2, 4.0, 38.2, 5.6))],
     "sword": [("blade", R(34, 12, 37, 29.5)), ("blade", [(34, 12), (37, 12), (35.5, 8)]), ("fuller", R(35.2, 14, 35.8, 27)),
               ("guard", [(31, 29), (33, 30), (38, 30), (40, 29), (39.4, 31.6), (31.6, 31.6)]), ("ruby", R(35, 30.2, 36, 31.2)),
               ("belt", R(35, 32, 36, 34)), ("wrap", R(35, 32.8, 36, 33.4)), ("guard", E(34.4, 34.2, 36.6, 36.2))],

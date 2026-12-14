@@ -44,6 +44,7 @@ func _ready() -> void:
 		_body.add_child(sprite)
 		_layers[entry[0]] = sprite
 	_body.play(pose)
+	_body.animation_finished.connect(_on_body_finished)
 	resized.connect(_place)
 	show_look(_appearance)
 
@@ -83,11 +84,20 @@ func set_walking(walking: bool) -> void:
 
 
 ## Plays one of the body's animations, looping it.
+##
+## The loop is done here, by starting it again when it ends, and never by
+## marking the animation as looping: the body's frames are shared with the
+## player in the world (BodyFit.frames), so a menu that looped "attack" once
+## made every swing in the game repeat forever.
 func play(animation_name: String) -> void:
 	pose = animation_name
 	if _body and _body.sprite_frames.has_animation(animation_name):
-		_body.sprite_frames.set_animation_loop(animation_name, true)
 		_body.play(animation_name)
+
+
+func _on_body_finished() -> void:
+	if _body and _body.sprite_frames.has_animation(pose):
+		_body.play(pose)
 
 
 ## Turns the figure to face the other way.
