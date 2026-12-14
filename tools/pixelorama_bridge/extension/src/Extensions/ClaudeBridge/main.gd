@@ -18,7 +18,11 @@ var _token := ""
 
 
 func _ready() -> void:
-	_token = Crypto.new().generate_random_bytes(16).hex_encode()
+	# Pixelorama pauses its scene tree when the window loses focus ("Pause
+	# application when it loses focus"); keep serving requests anyway, since
+	# the user is usually looking at Claude while Pixelorama shows the result.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_token =Crypto.new().generate_random_bytes(16).hex_encode()
 	var f := FileAccess.open(TOKEN_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(_token)

@@ -49,6 +49,10 @@ from the layers. Test it outside the game with
 
 ## How it works inside Pixelorama 1.2
 
+Pixelorama pauses itself whenever its window loses focus. The extension's
+node uses `PROCESS_MODE_ALWAYS`, so it keeps answering while you look at
+Claude.
+
 Each cel stores only its used area plus an offset. The extension does what
 Pixelorama's pencil does: it grows the cel to cover the pixels it paints and
 shrinks it after erasing. It records undo data with `serialize_cel_undo_data`,
