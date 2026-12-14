@@ -77,8 +77,9 @@ Each object's size in the game is its size in the picture divided by 2.6125:
 | Skull | `skull` | 22 x 17 |
 
 These sizes are much bigger than the game's current art: the player is drawn
-32 px tall and the tiles are 44 px. **Ask the user before changing game scale,
-tile size or code** to fit the new sprites.
+32 px tall and the tiles are 44 px. The camera and tiles stay as they are, and
+the new sprites are used at these sizes (see "Decisions made"). **Ask the user
+before changing scenes or scripts.**
 
 The red-canopy trees, the big gnarled trees and the edge firs are cut off by
 the picture's edges. Draw their hidden parts in the same manner as the parts
@@ -166,8 +167,10 @@ To measure a new object, run `redraw.palette(pixels, k)` on its crop.
    - **As typed pixel grids** in Python: rows of palette letters, one line per pixel row, written by hand. Large objects are split into parts (trunk, crown, roof, wall, ...) on separate layers.
 4. **Compare:** run `python3 tools/refkit/compare.py SPRITE.png NAME build/refkit OUT.png`. Look for every difference in shape, colour, tone count and detail, and fix it.
 5. **Show the user** the comparison image, and say what is left before the next object.
-6. **Save** the sprite in `assets/` beside the art it replaces, so you don't break the game. Ask before wiring it into scenes or changing sizes.
+6. **Save** the sprite as `assets/sprites/dusk/NAME.aseprite` and `NAME.png`.
+   It doesn't replace old art yet, so the game keeps working.
    - Run `hth-art-review`, ignoring its cute-restyle style rules; this skill wins.
+   - Commit and push after the user approves the object.
 
 Order agreed so far: fir, cottage, crimson tree, bare trees, leafy tree, ruin,
 stumps, stones, barrels, sign, mushrooms, skull, hero, goblin, then ground
@@ -185,13 +188,20 @@ and path tiles.
 | `compare.py` | The finished sprite beside the picture's original |
 | `redraw.py` | Measures size and palette. Its automatic sprite is **not** art: the user rejected that approach |
 
-## Still open (ask the user)
+## Decisions made
 
-- Game scale. The new hero is about 55 px tall and the current player is 32 px.
-  - Either the sprites change size, or the camera and tiles change.
-- Animation. The picture shows the hero and goblin in one pose each.
-  - Idle, walk and attack frames have to be drawn in the same style.
-- Tiles. The grass and path must tile; draw tile variants by hand from the picture's ground.
+- **Scale:** keep camera zoom 2 and the 44-px tile grid. Sprites are drawn at
+  the picture's scale (hero about 55 px). They are swapped into the game in a
+  separate step, once every object is approved:
+  - Character collision stays at the feet.
+  - Each sprite's offset puts its foot point (from `pieces.py`) on the ground.
+  - Ask the user before changing scenes or scripts.
+- **Animation:** after the hero and goblin stills are approved, draw idle,
+  walk and attack frames in the same style.
+- **Tiles:** the grass and path must repeat. Draw tile variants by hand from
+  the picture's ground, last.
+
+The full brief for a new session is `docs/style/NEXT_SESSION_PROMPT.md`.
 
 These still hold from the older skills: their craft rules (clusters, clean
 lines, no pillow shading, readable silhouettes) and the pipeline skills
