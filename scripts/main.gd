@@ -110,6 +110,11 @@ func _ready() -> void:
 	book.name = "QuestBook"
 	add_child(book)
 	book.setup(_player)
+	# The Handbook's pages and which have been read (its screen is a menu).
+	var handbook := Handbook.new()
+	handbook.name = "Handbook"
+	add_child(handbook)
+	handbook.setup(_player)
 	var errands := Errands.new()
 	errands.name = "Errands"
 	add_child(errands)
@@ -380,6 +385,12 @@ func _ready() -> void:
 		shared.setup(_player, _spawner, _loot, _instances, _structures, _resources)
 		add_child(shared)
 	_menus.setup(_player)
+	# The guided first minutes of a new world (after the menus, which it
+	# watches).
+	var tutorial := Tutorial.new()
+	tutorial.name = "Tutorial"
+	add_child(tutorial)
+	tutorial.setup(_player)
 	_debug_hud.setup(_world, _player)
 	# Dev mode's command console ("/").
 	var console := DevConsole.new()

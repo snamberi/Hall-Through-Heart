@@ -20,7 +20,7 @@ const GROUPS := [
 	["World", ["interact", "build_mode", "recall_home"]],
 	["Interface", ["photo_mode", "mark_junk", "lock_item"]],
 	["Hotbar", ["hotbar_1", "hotbar_2", "hotbar_3", "hotbar_4", "hotbar_5", "hotbar_6", "hotbar_7", "hotbar_8", "hotbar_9", "hotbar_10"]],
-	["Menus", ["toggle_menu", "open_inventory", "open_crafting", "open_quests", "open_map", "open_system", "open_chat"]],
+	["Menus", ["toggle_menu", "open_inventory", "open_crafting", "open_quests", "open_map", "open_handbook", "open_system", "open_chat"]],
 ]
 ## Pairs that share a key on purpose (one works in a menu, one in the world).
 const SHARED_OK := [["attack", "interact"]]
@@ -147,6 +147,8 @@ func _ready() -> void:
 	_pages["Interface"] = _scroll_page(holder, "Interface", func(page: VBoxContainer) -> void:
 		_choice(page, "hud_layout", "Ability slots", [["compact", "By the hotbar"], ["classic", "Column on the left"]])
 		_choice(page, "tracker_mode", "Quest tracker", [["full", "Full"], ["compact", "Compact"], ["off", "Off"]])
+		_check(page, "tutorial", "Show the guided tutorial in new worlds")
+		_replay_tutorial(page)
 		_check(page, "show_worn", "Show worn armour on the hotbar")
 		_check(page, "show_minimap", "Show the minimap")
 		_check(page, "show_own_name", "Show your name over your head")
@@ -404,6 +406,25 @@ func _text_size(page: Control) -> void:
 	)
 	_listeners.append(func() -> void: apply.disabled = is_equal_approx(slider.value, GameSettings.text_scale))
 	_searchable([row, sample, apply], "Text size", "text_scale")
+
+
+## "Replay the tutorial": in a world it starts again from its first step
+## once the menus close; on the title screen, in the next world played.
+func _replay_tutorial(page: Control) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	page.add_child(row)
+	var note := UITheme.label("", 14, UITheme.DIM)
+	var button := UITheme.button("Replay the tutorial", func() -> void:
+		if Tutorial.current:
+			Tutorial.current.restart()
+			note.text = "It starts when you go back to the game."
+		else:
+			Tutorial.replay_pending = true
+			note.text = "It starts in the next world you play."
+	, 190.0)
+	row.add_child(button)
+	row.add_child(note)
 
 
 func _check(page: Control, setting: String, title: String) -> CheckBox:

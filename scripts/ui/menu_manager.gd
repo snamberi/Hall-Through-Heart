@@ -39,6 +39,7 @@ const SCREENS: Array[Dictionary] = [
 	{"id": "town", "title": "Town", "icon": 56, "text": "Your monster citizens", "side": true, "group": "Collection"},
 	{"id": "relics", "title": "Relics", "icon": 102, "text": "Boss relics and powers", "side": true, "group": "Collection"},
 	{"id": "wardrobe", "title": "Wardrobe", "icon": 7, "text": "Looks and colours", "side": true, "group": "Collection"},
+	{"id": "handbook", "title": "Handbook", "icon": 53, "text": "How everything works", "side": true, "group": "System"},
 	{"id": "log", "title": "Log", "icon": 41, "text": "What was said and seen", "side": true, "group": "System"},
 	{"id": "settings", "title": "Settings", "icon": 5, "text": "Audio, display and controls", "side": true, "group": "System"},
 ]
@@ -49,7 +50,7 @@ const SCREEN_FEATURES := {"magic": "magic", "build": "building", "talents": "tal
 	"bounty_board": "bounties", "recruit": "settlers", "projects": "village_projects", "festival": "festivals", "rift": "heart_rift", "heartdeep": "heartdeep",
 	"teacher": "combat_styles"}
 ## Screens with a key of their own (rebindable): action -> screen id.
-const SHORTCUTS := {"open_inventory": "inventory", "open_crafting": "crafting", "open_quests": "journal", "open_map": "map", "open_system": "pact"}
+const SHORTCUTS := {"open_inventory": "inventory", "open_crafting": "crafting", "open_quests": "journal", "open_map": "map", "open_system": "pact", "open_handbook": "handbook"}
 ## Where a screen's Back button leads, when not to the wheel. "" closes.
 const BACK := {"crafting_table": "", "dialogue": "", "cipher": "", "teacher": "", "villager": "", "furnace": "", "shop": "", "quest_board": "", "bounty_board": "", "waystones": "", "recruit": "", "workshop": "", "storage": "", "trophies": "", "projects": "", "rift": "", "heartdeep": "", "festival": "", "trade_board": "shop"}
 
@@ -226,6 +227,7 @@ func setup(player: Player) -> void:
 	)
 	_add("map", MapMenu.new())
 	_add("log", LogMenu.new())
+	_add("handbook", HandbookMenu.new())
 	_add("dialogue", DialogueMenu.new())
 	_add("cipher", CipherMenu.new())
 	_add("echoes", EchoesMenu.new())
@@ -530,6 +532,10 @@ func badge_for(id: String) -> int:
 			return points
 		"inventory":
 			return _player.inventory.fresh_count()
+		"handbook":
+			# Pages opened since they were last read.
+			var book: Node = _player.get_parent().get_node_or_null("Handbook")
+			return book.unread_count() if book else 0
 		"pact":
 			# Gates standing open in the world, waiting to be cleared.
 			var gates: Node = _player.get_parent().get_node_or_null("Gates")

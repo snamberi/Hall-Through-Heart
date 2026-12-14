@@ -29,7 +29,7 @@ var guest := false
 ## What a character carries between worlds.
 const CARRIED: Array[String] = ["character", "bonds", "trades", "leveling", "attributes", "talents", "abilities", "inventory", "equipment", "hotbar",
 	"loadouts", "relics", "mastery", "styles", "professions", "ego", "codex", "chronicle", "echoes", "pact", "shadows",
-	"dread_aura", "pets", "stable"]
+	"dread_aura", "pets", "stable", "tutorial", "handbook"]
 
 ## When the game last reached the disk (Unix seconds; 0 = not this session),
 ## and why the last try failed ("" when it worked).

@@ -21,7 +21,7 @@ const TITLES := {"inventory": "Inventory", "crafting": "Crafting", "abilities": 
 const GROUPS: Array[Array] = [
 	["Growth", ["progression", "talents", "mastery", "evolution", "runes", "echoes"]],
 	["Collection", ["codex", "pets", "town", "relics", "wardrobe", "titles"]],
-	["Fellows & more", ["pact", "clans", "party", "log", "settings"]],
+	["Fellows & more", ["pact", "clans", "party", "handbook", "log", "settings"]],
 ]
 const TILE := Vector2(150.0, 84.0)
 const SMALL := Vector2(124.0, 34.0)

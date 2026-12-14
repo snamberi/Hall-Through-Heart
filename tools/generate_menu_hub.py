@@ -601,7 +601,8 @@ def door_icon():
 
 def small_icons():
     """24 x 24 icons for the new screens: a laurel crown (titles), a clan
-    banner on its pole, and two figures side by side (the party)."""
+    banner on its pole, two figures side by side (the party), and an open
+    book with a gold ribbon (the Handbook)."""
     pics = {
         "icon_titles": ([
             "........................",
@@ -678,6 +679,31 @@ def small_icons():
             "........................",
             "........................",
             "........................"], {"o": "1a1008", "H": "f8d0a8", "s": "e0a070", "B": "4a86c0", "L": "9ac8f0", "G": "5a9a3c", "d": "2a6a22"}),
+        "icon_handbook": ([
+            "........................",
+            "........................",
+            "........................",
+            "...ooooo........ooooo...",
+            "..oHHHHHooo..oooPPPPPo..",
+            "..oHHHHHHHHooPPPPYyPPo..",
+            ".oCHHHHHHHHpsPPPPYyPPco.",
+            ".oCHHlllllHpsPmmmYyPPco.",
+            ".oCHHHHHHHHpsPPPPYyPPco.",
+            ".oCHHlllllHpsPmmmYyPPco.",
+            ".oCHHHHHHHHpsPPPPYyPPco.",
+            ".oCHHlllllHpsPmmmYyPPco.",
+            ".oCHHHHHHHHpsPPPPYyPPco.",
+            ".oCHHlllllHpsPmmmYyPPco.",
+            ".oCHHHHHHHHpsPPPPYyPPco.",
+            ".oCHHlllllHpsPmmmYyPPco.",
+            ".oCHHHHHHHHpsPPPPYyPPco.",
+            ".oCCCCCCHHHpsPPPcYyccco.",
+            "..ooooooCCCpscccoYyooo..",
+            "........oooCcooooYyo....",
+            "...........oo...oYyo....",
+            "................oYo.....",
+            ".................o......",
+            "........................"], {"o": "2a1608", "H": "f4e6c4", "P": "d8c49a", "l": "9a8466", "m": "8a7456", "p": "c8b48a", "s": "a8946a", "C": "b83a3a", "c": "7a1a20", "Y": "f2c14e", "y": "b88a3e"}),
     }
     for name, (rows, pal) in pics.items():
         img = Image.new("RGBA", (24, 24))
