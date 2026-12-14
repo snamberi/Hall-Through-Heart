@@ -390,28 +390,32 @@ var _place_left := 0.0
 const LORE_BOOK := preload("res://scripts/progression/lore.gd")
 
 
-## Opens a story of the world (see Lore), once; `tell` says it aloud too.
-func _open_lore(id: String, tell: bool = false) -> void:
+## Opens a story of the world (see Lore), once; `tell` says it aloud too,
+## and the camera lingers on the place at `at` (the first sight).
+func _open_lore(id: String, tell: bool = false, at := Vector2.INF) -> void:
 	if int(stats.get("lore:" + id, 0)) > 0:
 		return
 	set_stat("lore:" + id, 1)
 	if tell and LORE_BOOK.PLACES.has(id):
 		var sites := {"castle": "A KING'S CASTLE", "goblin_camp": "A GOBLIN CAMP"}
-		Events.announcement.emit(sites.get(id, str(Structures.SITE_NAMES.get(id, id)).to_upper()), LORE_BOOK.PLACES[id])
+		var title: String = sites.get(id, str(Structures.SITE_NAMES.get(id, id)).to_upper())
+		Events.announcement.emit(title, LORE_BOOK.PLACES[id])
+		if at != Vector2.INF:
+			Events.first_sight.emit(title, at)
 
 
 ## The first time the player stands at a kind of place, its story.
-func _check_places(_world: World, cell: Vector2i) -> void:
+func _check_places(world: World, cell: Vector2i) -> void:
 	var structures: Structures = _player.get_parent().get_node_or_null("Structures")
 	if structures:
 		var site := structures.site_for(Vector2i((Vector2(cell) / World.CHUNK_SIZE).floor()))
 		if not site.is_empty() and Vector2(cell - (site["cell"] as Vector2i)).length() < 8.0:
-			_open_lore(str(site["kind"]), true)
+			_open_lore(str(site["kind"]), true, world.cell_to_world(site["cell"]))
 	var camps: Node = _player.get_parent().get_node_or_null("GoblinCamps")
 	if camps:
 		var camp: Variant = camps.camp_center(Vector2i((Vector2(cell) / camps.CAMP_REGION).floor()))
 		if camp != null and Vector2(cell - (camp as Vector2i)).length() < 10.0:
-			_open_lore("goblin_camp", true)
+			_open_lore("goblin_camp", true, world.cell_to_world(camp as Vector2i))
 			_open_lore("people_goblin")
 
 
@@ -438,7 +442,7 @@ func _physics_process(delta: float) -> void:
 			_open_lore("people_" + people)
 			_open_lore("village")
 		if world.generator.has_castle(village) and Vector2(cell - (village as Vector2i) - Villages.CASTLE_SPOT).length() < 7.0:
-			_open_lore("castle", true)
+			_open_lore("castle", true, world.cell_to_world((village as Vector2i) + Villages.CASTLE_SPOT))
 	else:
 		_check_places(world, cell)
 	if world.generator.is_island(cell) and not stats.has("islands"):

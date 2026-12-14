@@ -33,6 +33,7 @@ const DEFAULTS := {
 	"damage_number_size": 1.0,
 	"high_contrast": false,
 	"reduce_flashes": false,
+	"cinematics": "full",
 	"sprint_mode": "toggle",
 	"controls_version": 0,
 	"graphics_preset": "high",
@@ -165,6 +166,9 @@ var shake_strength := 1.0
 var damage_number_size := 1.0
 var high_contrast := false
 var reduce_flashes := false
+## Boss intros, killing blows, act cards and first sights: "full", "short"
+## (quick, no slow time or camera moves) or "off".
+var cinematics := "full"
 ## The sprint key: "toggle" (press to switch) or "hold" (sprint while held).
 var sprint_mode := "toggle"
 var controls_version := 0
@@ -291,6 +295,8 @@ func _ready() -> void:
 		touch_controls = "auto"
 	if not sprint_mode in ["toggle", "hold"]:
 		sprint_mode = "toggle"
+	if not cinematics in ["full", "short", "off"]:
+		cinematics = "full"
 	if not shaders in ["off", "basic", "full"]:
 		shaders = "full"
 	world_detail = clampi(world_detail, 0, 3)

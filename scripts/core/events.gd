@@ -36,6 +36,8 @@ signal quest_completed(title: String, rewards: String)
 ## Something paid the player for work done: shown as a reward card.
 signal rewards_given(heading: String, title: String, xp: int, gold: int, items: Array)
 signal biome_discovered(biome: String, xp: int)
+## The first sight of a land or a landmark, at `at` (the camera lingers).
+signal first_sight(title: String, at: Vector2)
 ## A big message for the middle of the screen (a wave starting, a place entered).
 signal announcement(title: String, detail: String)
 ## The player rested somewhere; they will wake there after dying.

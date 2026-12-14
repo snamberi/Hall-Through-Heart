@@ -26,6 +26,8 @@ var _checkpoint_name := START_NAME
 @onready var _structures: Structures = $Structures
 @onready var _loot: Node2D = $Loot
 @onready var _cinematic: CanvasLayer = $Cinematic
+## Where the last boss fell, for its killing-blow shot.
+var _boss_fell_at := Vector2.INF
 @onready var _hud: CanvasLayer = $HUD
 @onready var _menus: CanvasLayer = $Menus
 @onready var _debug_hud: CanvasLayer = $DebugHUD
@@ -413,9 +415,24 @@ func _ready() -> void:
 		var words := str(BossDB.BOSSES[enemy.boss_id].get("epithet", "")) if BossDB.BOSSES.has(enemy.boss_id) else ""
 		if words == "":
 			words = str(Codex.LORE.get(enemy.enemy_id, "It has waited for you."))
+		# Remember where it falls, so the killing blow can be framed there.
+		enemy.died.connect(func(dead: Enemy) -> void: _boss_fell_at = dead.global_position, CONNECT_ONE_SHOT)
 		_cinematic.play_boss_intro(_player, enemy, title, words))
 	Events.boss_defeated.connect(func(boss_id: String) -> void:
-		_cinematic.play_boss_fall(str(BossDB.BOSSES[boss_id]["name"]) if BossDB.BOSSES.has(boss_id) else boss_id.capitalize()))
+		# The Heart's fall plays its own ending.
+		if BossDB.BOSSES.get(boss_id, {}).get("finale", false):
+			return
+		var at := _boss_fell_at
+		_boss_fell_at = Vector2.INF
+		_cinematic.play_boss_fall(str(BossDB.BOSSES[boss_id]["name"]) if BossDB.BOSSES.has(boss_id) else boss_id.capitalize(), _player, at))
+	# A new act of the story: its name and a line, set out on a card.
+	Events.level_up.connect(func(level: int) -> void:
+		var act := Unlocks.act_of(level)
+		if level > 1 and int(act["from"]) == level:
+			_cinematic.play_act_card(str(act["name"]), str(act.get("story", act.get("text", "")))))
+	# The first sight of a land or a landmark: the camera lingers on it.
+	Events.first_sight.connect(func(sight: String, at: Vector2) -> void:
+		_cinematic.play_first_sight(_player, sight, at))
 
 
 func save_data() -> Dictionary:

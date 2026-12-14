@@ -11,11 +11,16 @@ extends RefCounted
 ## "item" an item's own icon.
 
 const ACTS := [
-	{"name": "Act I: Wanderer", "from": 1, "to": 175, "text": "Learn the land."},
-	{"name": "Act II: Settler", "from": 225, "to": 425, "text": "Put down roots."},
-	{"name": "Act III: Warden", "from": 475, "to": 675, "text": "Hold what you built."},
-	{"name": "Act IV: Awakened", "from": 725, "to": 925, "text": "The heart notices you."},
-	{"name": "Act V: Heartbound", "from": 975, "to": 1200, "text": "Reach the heart."},
+	{"name": "Act I: Wanderer", "from": 1, "to": 175, "text": "Learn the land.",
+		"story": "You wake under a sky you do not know, with nothing but your hands."},
+	{"name": "Act II: Settler", "from": 225, "to": 425, "text": "Put down roots.",
+		"story": "The land has stopped testing you. Now it asks what you will build on it."},
+	{"name": "Act III: Warden", "from": 475, "to": 675, "text": "Hold what you built.",
+		"story": "Others have come to live in your shadow. The dark has noticed them too."},
+	{"name": "Act IV: Awakened", "from": 725, "to": 925, "text": "The heart notices you.",
+		"story": "Deep below, something old turns toward you, and the ground beats in answer."},
+	{"name": "Act V: Heartbound", "from": 975, "to": 1200, "text": "Reach the heart.",
+		"story": "Every road now runs downward, to the place where the beating began."},
 ]
 
 const FEATURES := [

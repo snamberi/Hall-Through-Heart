@@ -44,6 +44,7 @@ const KEYWORDS := {
 	"shake_strength": "camera motion",
 	"high_contrast": "accessibility readability",
 	"reduce_flashes": "accessibility epilepsy photosensitive",
+	"cinematics": "cutscene camera slow motion letterbox intro skip",
 	"colorblind": "color colour blind accessibility",
 	"touch_controls": "mobile phone tablet",
 	"dev_mode": "cheat console commands debug",
@@ -176,6 +177,7 @@ func _ready() -> void:
 		_slider(page, "damage_number_size", "Damage number size", 0.7, 1.6)
 		_check(page, "high_contrast", "High contrast text (brighter quiet text, outlined letters)")
 		_check(page, "reduce_flashes", "Reduce flashes (lightning and other bright bursts)")
+		_choice(page, "cinematics", "Cinematic moments", [["full", "Full", "Boss intros, slow-motion killing blows, act cards and first sights"], ["short", "Short", "Quick cards only: no slow time and no camera moves"], ["off", "Off", "Skip them (the finale's ending still plays)"]], 112.0)
 		_choice(page, "colorblind", "Attack warning colours", [["off", "Standard"], ["deuteranopia", "Deuteranopia"], ["protanopia", "Protanopia"], ["tritanopia", "Tritanopia"]], 112.0)
 		_check(page, "pause_unfocused", "Pause when the game window loses focus")
 	)

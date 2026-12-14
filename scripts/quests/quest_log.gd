@@ -51,6 +51,7 @@ func _physics_process(delta: float) -> void:
 				var xp := DISCOVERY_XP * _player.leveling.level
 				_player.leveling.add_xp(xp, "exploration")
 				Events.biome_discovered.emit(TerrainTiles.display_name(tile), xp)
+				Events.first_sight.emit(TerrainTiles.display_name(tile), Vector2.INF)
 			_advance("explore", "", 1)
 	if _player.class_id != "adventurer":
 		_advance("class", "", 1)
