@@ -162,7 +162,8 @@ To measure a new object, run `redraw.palette(pixels, k)` on its crop.
    5. small details (moss, rivets, twigs, flowers)
    6. clean-up: no lone pixels, no jaggies, clusters read clearly
 
-   There are two acceptable ways to draw:
+   There are three acceptable ways to draw:
+   - **In Pixelorama** (the user's editor since December 2026) through the `pixelorama` MCP, live in the user's window. See the `pixelorama-live` skill. Save `NAME.pxo`, and export `NAME.png` and `NAME.aseprite`.
    - **In Aseprite** through the aseprite MCP, live in the user's window when the session runs on their PC. See the `aseprite-live`, `pixel-art` and `pixel-dithering` skills.
    - **As typed pixel grids** in Python: rows of palette letters, one line per pixel row, written by hand. Large objects are split into parts (trunk, crown, roof, wall, ...) on separate layers.
 4. **Compare:** run `python3 tools/refkit/compare.py SPRITE.png NAME build/refkit OUT.png`. Look for every difference in shape, colour, tone count and detail, and fix it.
