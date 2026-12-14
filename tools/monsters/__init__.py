@@ -22,9 +22,12 @@ NAMES = ["ghost", "giant_spider", "web_spider", "carrion_bat", "shore_crab", "ma
          "frost_wolf", "rot_hound", "sand_scorpion"]
 
 # Names listed here are kept from other tools but not written by this one.
-# Empty now: the shore crab and marsh toad are drawn here again (they used to
-# come from tools/generate_animals.py, which skips them).
-NOT_WRITTEN = []
+# The grid-authored redraws (tools/gridart/) own these sheets now; they stay in
+# NAMES so tools/generate_animals.py keeps skipping them too.
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from gridart import NAMES as GRID_NAMES  # noqa: E402
+
+NOT_WRITTEN = list(GRID_NAMES)
 
 
 def load(name):
