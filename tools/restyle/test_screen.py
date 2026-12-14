@@ -35,6 +35,38 @@ EMPTY = "."
 TILE = 44
 
 
+class Style:
+    """The cute look (the default). tools/restyle/styles.py subclasses it to
+    draw the same scene in other styles: colour() recolours every tone,
+    outline is "own" (each piece's own deep tone), "dark" (one dark line
+    round everything) or "none", player is the typed figure, detail adds
+    ground features and props, post() lights the finished view."""
+    name = "cute"
+    outline = "own"
+    dark = OUTLINE
+    detail = 1
+    lantern = False
+
+    def colour(self, hexa, kind):
+        return hexa
+
+    def post(self, img):
+        return img
+
+
+STYLE = Style()
+
+
+def hexrgb(h):
+    h = h.lstrip("#")
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+
+
+def sty(h, kind="world"):
+    """A palette hex through the current style, as an RGBA tuple."""
+    return hexrgb(STYLE.colour(h.lstrip("#"), kind)) + (255,)
+
+
 def rnd(*key):
     """A stable 0..1 number for a key (never Python's hash(): it changes per run)."""
     return (zlib.crc32(repr(key).encode()) & 0xFFFFFF) / 0xFFFFFF
@@ -43,8 +75,9 @@ def rnd(*key):
 class Grid:
     """A w x h grid of palette characters."""
 
-    def __init__(self, w, h):
+    def __init__(self, w, h, kind="world"):
         self.w, self.h = w, h
+        self.kind = kind
         self.g = np.full((h, w), EMPTY, dtype="<U1")
 
     def inside(self, x, y):
@@ -71,6 +104,10 @@ class Grid:
         """Grow a 1 px outline on the empty pixels touching the body edge-on
         (corners open: a softer read). slot_of(char) gives the outline
         character for the material it edges (a str for one colour)."""
+        if STYLE.outline == "none":
+            return self
+        if STYLE.outline == "dark":
+            slot_of = "#"
         body = (self.g != EMPTY) & ~np.isin(self.g, list(keep))
         new = []
         for y in range(self.h):
@@ -89,11 +126,12 @@ class Grid:
 
     def image(self, palette):
         img = np.zeros((self.h, self.w, 4), np.uint8)
+        palette = dict(palette)
+        palette["#"] = STYLE.dark
         for c, hexa in palette.items():
             m = self.g == c
             if m.any():
-                h = hexa.lstrip("#")
-                img[m] = (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
+                img[m] = sty(hexa, "dark" if c == "#" else self.kind)
         unknown = set(np.unique(self.g)) - set(palette) - {EMPTY}
         if unknown:
             raise ValueError("characters without a colour: %s" % sorted(unknown))
@@ -161,20 +199,20 @@ def _patch(g, cx, cy, rx, ry, seed):
 
 def ground_tile(v):
     """Variant v of 12: 0-5 plain (a tuft or two), 6-11 with one feature."""
-    g = Grid(TILE, TILE)
+    g = Grid(TILE, TILE, "ground")
     g.g[:, :] = "a"
     if v in (6, 7):            # a little clump of tufts
         x, y = 12 + int(rnd(v, 1) * 16), 12 + int(rnd(v, 2) * 16)
         g.rows(TUFT, x, y)
         g.rows(TUFT2, x + 5, y + 2)
         g.rows(TUFT2, x + 2, y + 5)
-    n_tufts = 1 + int(rnd(v, "n") * 2)
+    n_tufts = (1 + int(rnd(v, "n") * 2)) * STYLE.detail ** 2
     for k in range(n_tufts):
         x = 5 + int(rnd(v, k, "x") * 30)
         y = 5 + int(rnd(v, k, "y") * 32)
         g.rows(TUFT2 if rnd(v, k, "k") > 0.5 else TUFT, x, y)
-    if v in (8, 9):
-        for k in range(2 + v - 8):
+    if v in (8, 9) or (STYLE.detail > 1 and v in (2, 4)):
+        for k in range(2 + v % 2 + 2 * (STYLE.detail - 1)):
             g.rows(FLOWER, 6 + int(rnd(v, k, "fx") * 30), 6 + int(rnd(v, k, "fy") * 30))
     if v == 10:
         g.rows(FLOWER_P, 18, 20)
@@ -361,8 +399,9 @@ dhhhhkksbsssosbs
 
 
 def player():
-    g = Grid(24, 34)
-    g.rows(PLAYER, 4, 2)
+    g = Grid(24, 34, "char")
+    rows = getattr(STYLE, "player", PLAYER).strip("\n").split("\n")
+    g.rows("\n".join(rows), 4, 33 - len(rows))
     g.outline("o")
     return g.image(PLAYER_PAL)
 
@@ -378,6 +417,8 @@ PROP_PAL = {
     "K": RAMPS["moss"][0], "m": RAMPS["moss"][2], "M": RAMPS["moss"][3],
     "R": RAMPS["clay"][0], "r": RAMPS["clay"][1], "e": RAMPS["clay"][2], "E": RAMPS["clay"][3],
     "Z": RAMPS["bone"][0], "z": RAMPS["bone"][2], "u": RAMPS["bone"][3], "U": RAMPS["bone"][4],
+    "Y": RAMPS["gold"][4], "y": RAMPS["gold"][3], "o": RAMPS["gold"][2],
+    "p": RAMPS["petal"][2], "f": RAMPS["foliage"][2], "F": RAMPS["foliage"][3],
 }
 _PROP_DEEP = {}
 for _k, _deep in (("vwWT", "Q"), ("jiI", "J"), ("ngG", "N"), ("mM", "K"), ("reE", "R"), ("zuU", "Z")):
@@ -420,6 +461,75 @@ MUSHROOMS = """
 ....uuzz..rrrr..
 ...uuuzzz..uz...
 ...........uz...
+"""
+
+
+CRATE = """
+.WWWWWWWWWW.
+WTTTTTTTTTTW
+WTWWWWWWWWTW
+WTTTTTTTTTTW
+wWWWWWWWWWWv
+wWwwwwwwwwWv
+wwWwwwwwwWwv
+wwwWwwwwWwwv
+wwwwWwwWwwwv
+wwwwwWWwwwwv
+wwwwWwwWwwwv
+wWWWWWWWWWWv
+.vvvvvvvvvv.
+"""
+FENCE = """
+.T..................T.
+WWv................WWv
+WwvTTTTTTTTTTTTTTTTWwv
+WwvWWWWWWWWWWWWWWWWWwv
+Wwvvvvvvvvvvvvvvvvvvwv
+Wwv................Wwv
+WwvTTTTTTTTTTTTTTTTWwv
+WwvWWWWWWWWWWWWWWWWWwv
+Wwvvvvvvvvvvvvvvvvvvwv
+Wwv................Wwv
+vvv................vvv
+"""
+LOGS = """
+.zuW.WWWWWWWWWWw.
+zuuzWwwwwwwwwwwwv
+zuzzwvwwwwvwwwwvv
+.zzvWWWWWWWWWWWw.
+.zuW.wwwwwwwwwwwv
+zuuzWwwvwwwwwvwvv
+.zzvvvvvvvvvvvvv.
+"""
+LANTERN = """
+..jjjj..
+.jIIIIj.
+.jYYyyj.
+.jYyyoj.
+.jyyooj.
+..jjjj..
+...vw...
+...Wv...
+...Wv...
+...Wv...
+...Wv...
+...Wv...
+...Wv...
+...Wv...
+...Wv...
+...Wv...
+...Wv...
+...Wv...
+...Wv...
+...Wv...
+..WWwv..
+.vvvvvv.
+"""
+FLOWERS = """
+.p...U.
+pyp.UyU
+.p.f.U.
+..fFf..
 """
 
 
@@ -572,7 +682,26 @@ def house():
 
 def goblin():
     sheet = Image.open(os.path.join(ROOT, "assets", "sprites", "enemies", "goblin.png")).convert("RGBA")
-    return sheet.crop((0, 0, 96, 96))
+    fr = sheet.crop((0, 0, 96, 96))
+    px = fr.load()
+    out = Image.new("RGBA", fr.size)
+    po = out.load()
+    edge_col = hexrgb(OUTLINE)
+    for y in range(96):
+        for x in range(96):
+            p = px[x, y]
+            if p[3] == 0:
+                continue
+            edge = any(not (0 <= x + dx < 96 and 0 <= y + dy < 96) or px[x + dx, y + dy][3] == 0
+                       for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            if p[:3] == edge_col and edge:
+                if STYLE.outline == "none":
+                    continue
+                if STYLE.outline == "dark":
+                    po[x, y] = sty(STYLE.dark, "dark")
+                    continue
+            po[x, y] = sty("%02x%02x%02x" % p[:3], "monster")
+    return out
 
 
 # --------------------------------------------------------------------------
@@ -603,12 +732,12 @@ def glow(img, x, y, r=5):
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
     f = RAMPS["firefly"]
-    d.ellipse((x - r, y - r, x + r, y + r), fill=tuple(int(f[3][i:i + 2], 16) for i in (0, 2, 4)) + (70,))
-    d.ellipse((x - r // 2, y - r // 2, x + r // 2 + 1, y + r // 2 + 1),
-              fill=tuple(int(f[3][i:i + 2], 16) for i in (0, 2, 4)) + (110,))
+    mid = sty(f[3], "glow")[:3]
+    d.ellipse((x - r, y - r, x + r, y + r), fill=mid + (70,))
+    d.ellipse((x - r // 2, y - r // 2, x + r // 2 + 1, y + r // 2 + 1), fill=mid + (110,))
     img.alpha_composite(layer)
     for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):
-        img.putpixel((x + dx, y + dy), tuple(int(f[4][i:i + 2], 16) for i in (0, 2, 4)) + (255,))
+        img.putpixel((x + dx, y + dy), sty(f[4], "glow"))
 
 
 CLEAR = {"base": "62c098", "tuft": "7ed0a8", "tuft_s": "4fb08e"}
@@ -621,7 +750,7 @@ def clearing_and_path(img):
     game: a terrain and its fringe tiles)."""
     W, H = img.size
     px = img.load()
-    hexc = lambda h: tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
+    hexc = lambda h: sty(h, "ground")
     blobs = [(250, 210, 170, 95), (380, 250, 120, 80), (160, 240, 90, 60)]
     def inside(x, y, grow=0.0):
         for cx, cy, rx, ry in blobs:
@@ -693,13 +822,24 @@ def scene():
     at(prop(BARREL, 14, 15), 305, 175, 14, (7, 2))
     at(prop(ROCK, 18, 10), 470, 262, 9, (9, 2))
     at(prop(MUSHROOMS, 18, 12), 120, 250, 11, None)
+    if STYLE.detail > 1:
+        at(prop(CRATE, 14, 15), 330, 178, 14, (7, 2))
+        at(prop(CRATE, 14, 15), 322, 166, 14, None)
+        for k, fx in enumerate((92, 114, 136)):
+            at(prop(FENCE, 24, 14), fx, 196, 13, None)
+        at(prop(LOGS, 20, 10), 150, 200, 9, (10, 2))
+        for k in range(10):
+            x, y = 120 + int(rnd("fl", k) * 380), 190 + int(rnd("fm", k) * 150)
+            at(prop(FLOWERS, 9, 7), x, y, 6, None)
+    if STYLE.detail > 1 or STYLE.lantern:
+        at(prop(LANTERN, 10, 26), 262, 186, 25, (5, 2))
     at(player(), 300, 238, 31, (7, 2))
     at(goblin(), 380, 252, 72, (8, 2), flip=True)
     for _, draw in sorted(things, key=lambda t: t[0]):
         draw()
     for x, y in ((210, 110), (350, 140), (470, 210), (110, 200), (540, 250), (260, 300)):
         glow(img, x, y)
-    return img
+    return STYLE.post(img)
 
 
 def main(out):
