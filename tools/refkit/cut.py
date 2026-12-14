@@ -16,9 +16,12 @@ the inside seeds, and the `bg` polygons.
 After the watershed, `cut` polygons are removed outright and `patch`
 copies picture pixels over places another object hid.
 
-Writes OUT_DIR/<name>.png (default assets/refkit/) and OUT_DIR/pieces.json
-with each piece's foot point (where it stands) and its place in the
-picture.
+Writes OUT_DIR/<name>.png (default build/refkit/, which git ignores) and
+OUT_DIR/pieces.json with each piece's foot point (where it stands) and its
+place in the picture.
+
+The cut-outs are GUIDES for drawing, never game art: nothing this tool
+writes goes into assets/. See .claude/skills/hth-dusk-forest-style.
 """
 import json
 import os
@@ -130,7 +133,7 @@ def main(out, names):
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    out = os.path.join(ROOT, "assets", "refkit")
+    out = os.path.join(ROOT, "build", "refkit")
     if args and ("/" in args[0] or args[0].startswith(".")):
         out = args.pop(0)
     main(out, args or list(PIECES))

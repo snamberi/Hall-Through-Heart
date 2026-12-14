@@ -15,7 +15,11 @@ pixel size, with the target picture as the template.
 
 Writes OUT_DIR/<name>.png (the sprite), OUT_DIR/<name>_palette.txt and
 OUT_DIR/<name>_cmp.png (the picture's crop beside the redraw, same size).
-The sprite is then finished by hand: see fixes.py.
+
+This is a MEASURING tool, not a way to make game art: the user rejected
+automatic downscales. Use its output only to check size and to borrow a
+palette; the sprite itself is drawn by hand, pixel by pixel (see
+.claude/skills/hth-dusk-forest-style). compare() is reused by compare.py.
 """
 import json
 import os

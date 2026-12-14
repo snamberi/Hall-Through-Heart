@@ -1,7 +1,9 @@
 ---
 name: hth-pixel-art-fundamentals
-description: House rules and the mandatory workflow for ALL pixel art in Hall Through Heart (HTH) — sprites, characters, creatures, bosses, items, tiles, effects, UI. Use whenever drawing, editing, shading, recolouring or reviewing any HTH pixel art, before the more specific hth-* skills. Bans primitive-built art (rectangles, circles, ellipses, cubes stamped and filled), enforces silhouette-first construction, hue-shifted ramps, clustering, pixel-perfect lines, a single light direction, and the see-critique-fix loop with the hth_qa.py checker.
+description: SUPERSEDED for style by hth-dusk-forest-style (use that first). House rules and the mandatory workflow for ALL pixel art in Hall Through Heart (HTH) — sprites, characters, creatures, bosses, items, tiles, effects, UI. Use whenever drawing, editing, shading, recolouring or reviewing any HTH pixel art, before the more specific hth-* skills. Bans primitive-built art (rectangles, circles, ellipses, cubes stamped and filled), enforces silhouette-first construction, hue-shifted ramps, clustering, pixel-perfect lines, a single light direction, and the see-critique-fix loop with the hth_qa.py checker.
 ---
+
+> **Superseded (December 2026).** The cute restyle below was replaced by the dusk forest look of `docs/style/target.png`. Its style rules (cute/chibi, plum outline, 2-3 tone shading, bright palette) no longer apply; follow `.claude/skills/hth-dusk-forest-style/SKILL.md`. Only the general craft rules here still hold.
 
 # HTH pixel-art fundamentals
 

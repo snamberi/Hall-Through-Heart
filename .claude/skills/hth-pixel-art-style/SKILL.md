@@ -1,7 +1,9 @@
 ---
 name: hth-pixel-art-style
-description: Hall Through Heart's pixel-art rules - true pixel grid, the cute restyle (chibi bright world, threatening monsters, flat 2-3 tone shading), the plum outline on characters and items (never pure black), hue-shifted ramps - plus a standard-library checker script. Load first before designing, specifying, reviewing or checking any Hall Through Heart sprite, tile, building, prop, boss or effect, and whenever an asset looks off-style.
+description: SUPERSEDED for style by hth-dusk-forest-style (use that first). Hall Through Heart's pixel-art rules - true pixel grid, the cute restyle (chibi bright world, threatening monsters, flat 2-3 tone shading), the plum outline on characters and items (never pure black), hue-shifted ramps - plus a standard-library checker script. Load first before designing, specifying, reviewing or checking any Hall Through Heart sprite, tile, building, prop, boss or effect, and whenever an asset looks off-style.
 ---
+
+> **Superseded (December 2026).** The cute restyle below was replaced by the dusk forest look of `docs/style/target.png`. Its style rules (cute/chibi, plum outline, 2-3 tone shading, bright palette) no longer apply; follow `.claude/skills/hth-dusk-forest-style/SKILL.md`. Only the general craft rules here still hold.
 
 # Hall Through Heart: pixel-art style foundation
 

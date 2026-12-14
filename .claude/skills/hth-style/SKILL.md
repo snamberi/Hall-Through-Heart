@@ -1,7 +1,9 @@
 ---
 name: hth-style
-description: Apply and enforce Hall Through Heart's style guide (the cute restyle: chibi bright world, threatening monsters, plum outline on characters and items, flat 2-3 tone shading, scale, viewpoint, light, palette ramps) when drawing, redrawing, reviewing or judging any game art. Use before touching any sprite, tile, icon or UI piece, and whenever art "looks off" or "doesn't match".
+description: SUPERSEDED for style by hth-dusk-forest-style (use that first). Apply and enforce Hall Through Heart's style guide (the cute restyle: chibi bright world, threatening monsters, plum outline on characters and items, flat 2-3 tone shading, scale, viewpoint, light, palette ramps) when drawing, redrawing, reviewing or judging any game art. Use before touching any sprite, tile, icon or UI piece, and whenever art "looks off" or "doesn't match".
 ---
+
+> **Superseded (December 2026).** The cute restyle below was replaced by the dusk forest look of `docs/style/target.png`. Its style rules (cute/chibi, plum outline, 2-3 tone shading, bright palette) no longer apply; follow `.claude/skills/hth-dusk-forest-style/SKILL.md`. Only the general craft rules here still hold.
 
 # Hall Through Heart style
 

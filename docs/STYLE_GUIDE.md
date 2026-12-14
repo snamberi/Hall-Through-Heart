@@ -1,5 +1,7 @@
 # Hall Through Heart: the style guide
 
+> **Superseded (December 2026).** The cute restyle below was replaced by the dusk forest look of `docs/style/target.png`. Its style rules (cute/chibi, plum outline, 2-3 tone shading, bright palette) no longer apply; follow `.claude/skills/hth-dusk-forest-style/SKILL.md`. Only the general craft rules here still hold.
+
 The one definition of how the game looks. Every new or redrawn picture
 follows it; when it and an old picture disagree, the picture is wrong.
 The pixel-art craft rules are in `.claude/skills/hth-pixel-art/SKILL.md`;
