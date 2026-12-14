@@ -451,3 +451,11 @@ rimefin
 riverrunner
 stormscale
 sunfish
+deepwater_draught
+eclipse_saddle
+heartforged_barding
+moonblood_collar
+moonblood_elixir
+stormfin_tonic
+tempering_oil
+tidecaller_charm

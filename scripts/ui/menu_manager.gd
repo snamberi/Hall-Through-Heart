@@ -51,7 +51,7 @@ const SCREEN_FEATURES := {"magic": "magic", "build": "building", "talents": "tal
 ## Screens with a key of their own (rebindable): action -> screen id.
 const SHORTCUTS := {"open_inventory": "inventory", "open_crafting": "crafting", "open_quests": "journal", "open_map": "map", "open_system": "pact"}
 ## Where a screen's Back button leads, when not to the wheel. "" closes.
-const BACK := {"crafting_table": "", "dialogue": "", "cipher": "", "teacher": "", "villager": "", "furnace": "", "shop": "", "quest_board": "", "bounty_board": "", "waystones": "", "recruit": "", "storage": "", "trophies": "", "projects": "", "rift": "", "heartdeep": "", "festival": "", "trade_board": "shop"}
+const BACK := {"crafting_table": "", "dialogue": "", "cipher": "", "teacher": "", "villager": "", "furnace": "", "shop": "", "quest_board": "", "bounty_board": "", "waystones": "", "recruit": "", "workshop": "", "storage": "", "trophies": "", "projects": "", "rift": "", "heartdeep": "", "festival": "", "trade_board": "shop"}
 
 var _menus: Dictionary[String, GameMenu] = {}
 ## "" when closed, "wheel", or a screen id.
@@ -173,6 +173,7 @@ func setup(player: Player) -> void:
 	_add("bounty_board", BountyBoardMenu.new())
 	_add("waystones", WaystoneMenu.new())
 	_add("recruit", RecruitMenu.new())
+	_add("workshop", WorkshopMenu.new())
 	_add("codex", CodexMenu.new())
 	_add("pets", PetsMenu.new())
 	_add("relics", RelicsMenu.new())
@@ -565,6 +566,20 @@ func _on_npc_interacted(npc: Node) -> void:
 		open("recruit")
 		return
 	if npc.kind == "settler":
+		# A blacksmith, alchemist or farmer at home: their workshop first,
+		# with their wares (or basket) a button away.
+		if Workshops.kind_of_role(npc.role) != "":
+			var workshop := _menus["workshop"] as WorkshopMenu
+			workshop.show_for(npc)
+			workshop.on_wares = func() -> void:
+				if npc.stock_kind != "":
+					(_menus["shop"] as ShopMenu).npc = npc
+					open("shop")
+				else:
+					close()
+					(_player.get_parent().get_node("Settlers") as Settlers).talk(npc)
+			open("workshop")
+			return
 		if npc.stock_kind != "":
 			(_menus["shop"] as ShopMenu).npc = npc
 			open("shop")

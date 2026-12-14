@@ -253,6 +253,8 @@ func _show_recipe() -> void:
 	_frame.add_theme_stylebox_override("panel", UITheme.rarity_slot(0))
 	_name.text = RecipeDB.display_name(_recipe).trim_suffix(" x%d" % count) + ("  x%d" % count if count > 1 else "")
 	_kind.text = "%s  -  %s level %d" % [ProfessionsMenu.section(_recipe), Professions.NAMES[_recipe["profession"]], _recipe["level"]]
+	if Crafting.extra_needs(_recipe) != "":
+		_kind.text += "  (%s)" % Crafting.extra_needs(_recipe)
 	_text.text = "Item level %d. Its rarity and bonuses are rolled when it is made." % _recipe["item_level"] if _recipe.has("equipment") else str(made.definition().get("text", ""))
 	for child in _needs.get_children():
 		child.queue_free()

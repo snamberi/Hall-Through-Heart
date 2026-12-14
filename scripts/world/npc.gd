@@ -42,6 +42,8 @@ var stock_kind := "general"
 var tint := Color.WHITE
 ## For recruits: the offer (see Settlers.offer_for).
 var offer: Dictionary = {}
+## The name over the head, kept to change it (see set_title).
+var _title_label: Label
 ## What a merchant has for sale: [{"item": Item, "price": int, "endless": bool}].
 var stock: Array[Dictionary] = []
 
@@ -125,6 +127,7 @@ func _ready() -> void:
 	label.scale = Vector2.ONE / 2.0
 	label.position = Vector2(-label.get_minimum_size().x / 4.0, top)
 	add_child(label)
+	_title_label = label
 	if _figure:
 		# Words said aloud float over the head for a moment.
 		_bubble = Label.new()
@@ -486,3 +489,12 @@ func _choose_way(data: Dictionary, dark: bool, player: Player) -> void:
 		_walk_to = player.global_position + Vector2.from_angle(randf() * TAU) * 40.0
 	else:
 		_walk_to = home + Vector2.from_angle(randf() * TAU) * randf_range(0.0, 150.0)
+
+
+## Changes the name shown over the head (a settler whose house became a
+## workshop).
+func set_title(text: String) -> void:
+	title_text = text
+	if _title_label:
+		_title_label.text = text
+		_title_label.position.x = -_title_label.get_minimum_size().x / 4.0

@@ -704,6 +704,11 @@ const ITEMS := {
 		"text": "A feather sealed in glass. The pet strikes 10% faster, and you step 2% quicker."},
 	"heart_charm": {"name": "Heart Charm", "icon": 151, "tint": Color("f07080"), "material_rarity": 2, "pet_gear": "charm", "pet": {"heal": 0.01}, "owner": {"max_health": {"percent": 0.02}}, "value": 640,
 		"text": "A drop of heartstone. Each of the pet's blows mends 1% of your health; +2% maximum health."},
+	# --- connected gear: shards, rare fish and boss parts made into pet gear
+	"moonblood_collar": {"name": "Moonblood Collar", "icon": 150, "tint": Color("c0304a"), "material_rarity": 3, "pet_gear": "collar", "pet": {"damage": 0.3, "speed": 0.1}, "owner": {"critical_chance": {"flat": 0.03}}, "value": 1600,
+		"text": "Silver links set with blood moon shards. The pet hits 30% harder and 10% faster; you gain 3% critical chance. A Smith's work, finished by an Enchanter."},
+	"tidecaller_charm": {"name": "Tidecaller Charm", "icon": 151, "tint": Color("40a0c0"), "material_rarity": 3, "pet_gear": "charm", "pet": {"reach": 0.4, "heal": 0.02}, "owner": {"magic_find": {"flat": 0.06}, "gold_find": {"flat": 0.05}}, "value": 1800,
+		"text": "A scale from the deep in a gold setting. The pet reaches 40% further and mends 2% of your health with each blow; +6% magic find and +5% gold found."},
 	# --- mount tack: a saddle and barding fit every mount (see Stable)
 	"riding_saddle": {"name": "Riding Saddle", "icon": 152, "tint": Color("b08a60"), "material_rarity": 0, "tack": "saddle", "tack_speed": 0.06, "value": 150,
 		"text": "A plain saddle that sits well. Any mount runs 6% faster under it."},
@@ -717,6 +722,10 @@ const ITEMS := {
 		"text": "Plates over the chest and flanks. +20% armour while riding, and blows no longer throw you from the saddle."},
 	"heartsteel_barding": {"name": "Heartsteel Barding", "icon": 153, "tint": Color("e0606a"), "material_rarity": 3, "tack": "barding", "tack_armour": 0.3, "tack_speed": 0.04, "steady": true, "value": 1400,
 		"text": "Dark red steel, light as leather. +30% armour while riding, 4% faster, and you cannot be thrown."},
+	"eclipse_saddle": {"name": "Eclipse Saddle", "icon": 152, "tint": Color("a03050"), "material_rarity": 4, "tack": "saddle", "tack_speed": 0.24, "value": 2400,
+		"text": "Spiritwood and blood moon shards under dark leather. Any mount runs 24% faster."},
+	"heartforged_barding": {"name": "Heartforged Barding", "icon": 153, "tint": Color("ff5060"), "material_rarity": 4, "tack": "barding", "tack_armour": 0.4, "tack_speed": 0.06, "steady": true, "value": 3200,
+		"text": "Heartstone plates hammered over a boss's hide. +40% armour while riding, 6% faster, and you cannot be thrown."},
 	# --- master alchemy (levels past 30, and alchemists' own work)
 	"greater_health_potion": {"name": "Greater Health Potion", "icon": 47, "tint": Color("c0303a"), "material_rarity": 2, "use": {"heal": 0.7}, "value": 60, "text": "Restores 70% of your health."},
 	"greater_mana_potion": {"name": "Greater Mana Potion", "icon": 47, "tint": Color("3060d0"), "material_rarity": 2, "use": {"mana": 1.0}, "value": 60, "text": "Fully restores your mana."},
@@ -734,6 +743,12 @@ const ITEMS := {
 	"elixir_of_life": {"name": "Elixir of Life", "icon": 47, "tint": Color("70f0a0"), "material_rarity": 5, "use": {"buff": "elixir_of_life", "name": "Lifeblood", "duration": 600.0, "mods": {"max_health": {"percent": 0.3}, "health_regen": {"flat": 4.0}}}, "value": 1500, "text": "Only a master Alchemist can brew it. +30% maximum HP and +4 health each second for 10 minutes."},
 	"ironhide_tonic": {"name": "Ironhide Tonic", "icon": 47, "tint": Color("707a8a"), "material_rarity": 3, "use": {"buff": "ironhide", "name": "Ironhide", "duration": 180.0, "mods": {"armor": {"percent": 0.35}, "damage_taken": {"percent": -0.12}}}, "value": 300, "text": "Only a Guard knows the brew. +35% armour and 12% less damage taken for 3 minutes."},
 	"verdant_elixir": {"name": "Verdant Elixir", "icon": 47, "tint": Color("60c050"), "material_rarity": 3, "use": {"buff": "verdant", "name": "Verdant", "duration": 600.0, "mods": {"health_regen": {"flat": 5.0}, "max_health": {"percent": 0.15}}}, "value": 300, "text": "Only an Herbalist can brew it. +5 health each second and +15% maximum HP for 10 minutes."},
+	# --- connected brews: blood moon shards and rare journal fish
+	"tempering_oil": {"name": "Tempering Oil", "icon": 47, "tint": Color("f0a040"), "material_rarity": 3, "value": 260,
+		"text": "An Alchemist's oil that a Smith quenches the finest blades in. Needed for Runeforged gear."},
+	"moonblood_elixir": {"name": "Moonblood Elixir", "icon": 47, "tint": Color("b02040"), "material_rarity": 3, "use": {"buff": "moonblood_elixir", "name": "Moonblood", "duration": 300.0, "mods": {"physical_damage": {"percent": 0.12}, "critical_damage": {"flat": 0.2}}}, "value": 320, "text": "+12% damage and +20% critical damage for 5 minutes."},
+	"deepwater_draught": {"name": "Deepwater Draught", "icon": 47, "tint": Color("2050a0"), "material_rarity": 3, "use": {"buff": "deepwater_draught", "name": "Deepwater", "duration": 300.0, "mods": {"magic_find": {"flat": 0.1}, "max_mana": {"percent": 0.25}, "magic_power": {"percent": 0.1}}}, "value": 300, "text": "+10% magic find, +25% maximum mana and +10% magic damage for 5 minutes."},
+	"stormfin_tonic": {"name": "Stormfin Tonic", "icon": 47, "tint": Color("80c0f0"), "material_rarity": 3, "use": {"buff": "stormfin_tonic", "name": "Stormfin", "duration": 180.0, "mods": {"move_speed": {"percent": 0.12}, "attack_speed": {"percent": 0.1}}}, "value": 240, "text": "+12% movement speed and +10% attack speed for 3 minutes."},
 	# --- master feasts (a Cook's, a Fisher's and a Farmer's own work)
 	"heroes_banquet": {"name": "Heroes' Banquet", "icon": 69, "tint": Color("f0b060"), "material_rarity": 4, "use": {"buff": "food", "name": "Feasted", "duration": 600.0, "mods": {"max_health": {"flat": 200.0}, "physical_damage": {"percent": 0.12}, "health_regen": {"flat": 2.0}}}, "value": 500, "text": "Only a Cook can lay it on. +200 maximum HP, +12% damage and regeneration for 10 minutes."},
 	"anglers_feast": {"name": "Angler's Feast", "icon": 70, "tint": Color("80b0c0"), "material_rarity": 3, "use": {"buff": "food", "name": "Feasted", "duration": 600.0, "mods": {"max_health": {"flat": 150.0}, "magic_find": {"flat": 0.08}}}, "value": 300, "text": "Only a Fisher knows the way of it. +150 maximum HP and +8% magic find for 10 minutes."},

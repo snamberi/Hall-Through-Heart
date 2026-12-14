@@ -52,17 +52,61 @@ static func blocked_reason(player: Player, recipe: Dictionary) -> String:
 	return ""
 
 
-## A master's craft is for those who follow that profession that far: why
-## this player can't make it, or "".
+## A master's craft is for those who follow that profession that far; a
+## joint craft asks a second skill too ("also"); some crafts need a
+## workshop at home ("workshop", see Workshops). Why this player can't
+## make it, or "".
 static func trade_gate(player: Player, recipe: Dictionary) -> String:
-	if not recipe.has("trade"):
-		return ""
-	var trade_id := str(recipe["trade"])
-	var trade_level := int(recipe.get("trade_level", 50))
-	if player.trades != null and trade_id in player.trades.chosen() and player.trades.level(trade_id) >= trade_level:
-		return ""
-	var trade_name: String = str(player.trades.LIST[trade_id]["name"]) if player.trades else trade_id.capitalize()
-	return "A master craft: only a %s of level %d can make this." % [trade_name, trade_level]
+	if recipe.has("trade"):
+		var trade_id := str(recipe["trade"])
+		var trade_level := int(recipe.get("trade_level", 50))
+		if player.trades == null or not trade_id in player.trades.chosen() or player.trades.level(trade_id) < trade_level:
+			var trade_name: String = str(player.trades.LIST[trade_id]["name"]) if player.trades else trade_id.capitalize()
+			return "A master craft: only a %s of level %d can make this." % [trade_name, trade_level]
+	var also: Dictionary = recipe.get("also", {})
+	for skill: String in also:
+		if player.professions.level(skill) < int(also[skill]):
+			return "A joint craft: it also needs %s %d." % [Professions.NAMES[skill], int(also[skill])]
+	return Workshops.recipe_gate(player, recipe)
+
+
+## The skills a joint craft asks, in words ("" for none): "Enchanting 160".
+static func also_text(recipe: Dictionary) -> String:
+	var parts: Array[String] = []
+	var also: Dictionary = recipe.get("also", {})
+	for skill: String in also:
+		parts.append("%s %d" % [Professions.NAMES[skill], int(also[skill])])
+	return " + ".join(parts)
+
+
+## Everything past the skill level a recipe asks, in words, for the crafting
+## screens: a second skill, a workshop. "" for none.
+static func extra_needs(recipe: Dictionary) -> String:
+	var parts: Array[String] = []
+	if recipe.has("also"):
+		parts.append("also " + also_text(recipe))
+	if recipe.has("workshop"):
+		parts.append(Workshops.name_of(str(recipe["workshop"]), int(recipe.get("workshop_level", 1))))
+	return ", ".join(parts)
+
+
+## A joint craft comes out finer for someone who follows the trades behind
+## its skills: 5% for each chosen profession that works one of them.
+const JOINT_TRADE_BONUS := 0.05
+
+
+static func joint_bonus(player: Player, recipe: Dictionary) -> float:
+	if not recipe.has("also") or player.trades == null:
+		return 0.0
+	var skills: Array = [recipe["profession"]]
+	skills.append_array((recipe["also"] as Dictionary).keys())
+	var bonus := 0.0
+	for trade_id: String in player.trades.chosen():
+		for skill: Variant in player.trades.LIST.get(trade_id, {}).get("skills", []):
+			if skill in skills:
+				bonus += JOINT_TRADE_BONUS
+				break
+	return bonus
 
 
 ## Field Workshop crafts anything away from a table; Camp Cook cooks.
@@ -120,6 +164,8 @@ static func craft(player: Player, recipe: Dictionary) -> String:
 			Events.announcement.emit("THE %s IS FORGED" % str(def["name"]).to_upper(), "Nine bosses' worth of power in one blade")
 		# A Masterwork recipe makes finer gear than the common one.
 		made.quality *= 1.0 + float(recipe.get("quality_bonus", 0.0))
+		# A forge at home, and the trades behind a joint craft, make it finer.
+		made.quality *= 1.0 + Workshops.level(player, "forge") * Workshops.FORGE_STRENGTH + joint_bonus(player, recipe)
 		if sure:
 			made.quality *= 1.1
 		# A master smith's own work carries their name.
@@ -135,9 +181,16 @@ static func craft(player: Player, recipe: Dictionary) -> String:
 		elif recipe["profession"] == "building" and player.trades and player.trades.has_power("measure_twice") and randf() < 1.0 / 6.0:
 			made.count += recipe["count"]
 			DamageNumber.spawn_text(player.get_parent(), player.global_position + Vector2(0, -56), "Measure twice: twice as much!", UITheme.GOOD, 13)
+		elif recipe["profession"] == "alchemy" and randf() < Workshops.level(player, "lab") * Workshops.LAB_EXTRA:
+			made.count += recipe["count"]
+			DamageNumber.spawn_text(player.get_parent(), player.global_position + Vector2(0, -56), "The laboratory brews a little extra!", UITheme.GOOD, 13)
 	player.inventory.add(made)
 	player.remember_recipe_source(made.id, "Recipe · " + RecipeDB.display_name(recipe))
 	player.professions.add_xp(recipe["profession"], recipe["xp"])
+	# A joint craft teaches its second skill too, half as much.
+	var also: Dictionary = recipe.get("also", {})
+	for skill: String in also:
+		player.professions.add_xp(skill, recipe["xp"] * 0.5)
 	Events.item_crafted.emit(recipe["id"])
 	return ""
 

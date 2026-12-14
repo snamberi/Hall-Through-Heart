@@ -7,6 +7,9 @@ extends RefCounted
 ##   "xp", and either "item"/"count" or "equipment"/"item_level"}. A
 ##   "milestone" level keeps it hidden until the player reaches that level
 ##   (MilestoneRewards).
+##   "also": {skill: level} asks a second skill too (joint crafting: a
+##   Smith's piece finished by an Enchanter). "workshop"/"workshop_level"
+##   asks a settler's house upgraded that far (see Workshops).
 
 ## Equipment a smith can forge: base id -> [ingots, wood].
 const FORGEABLE := {
@@ -304,6 +307,16 @@ const HAND_WRITTEN: Array[Dictionary] = [
 	{"id": "spiritwood_from_heartwood", "profession": "building", "level": 80, "trade": "woodcutter", "trade_level": 50, "inputs": {"heartwood": 1}, "item": "spiritwood", "count": 4, "xp": 110.0},
 	{"id": "fine_goods", "profession": "building", "level": 100, "trade": "merchant", "trade_level": 50, "inputs": {"gold_ingot": 1, "silver_ingot": 2, "spider_silk": 3, "wool": 3}, "item": "fine_goods", "count": 1, "xp": 200.0},
 	{"id": "craftsmans_reclamation", "profession": "salvaging", "level": 150, "trade": "craftsman", "trade_level": 50, "inputs": {"rift_shard": 3, "enchanted_dust": 10}, "item": "heart_shard", "count": 1, "xp": 260.0},
+	# --- connected crafts: one system's drops, more than one skill, and a
+	# village workshop (see Workshops)
+	{"id": "tempering_oil", "profession": "alchemy", "level": 150, "workshop": "lab", "workshop_level": 1, "inputs": {"glowfin": 1, "ember_core": 1, "essence": 2}, "item": "tempering_oil", "count": 2, "xp": 300.0},
+	{"id": "stormfin_tonic", "profession": "alchemy", "level": 100, "workshop": "lab", "workshop_level": 1, "inputs": {"stormscale": 1, "rimefin": 1, "feather": 2}, "item": "stormfin_tonic", "count": 2, "xp": 200.0},
+	{"id": "deepwater_draught", "profession": "alchemy", "level": 120, "workshop": "lab", "workshop_level": 1, "inputs": {"abyssal_angler": 1, "blindfish": 1, "mana_flower": 3}, "item": "deepwater_draught", "count": 2, "xp": 240.0},
+	{"id": "moonblood_elixir", "profession": "alchemy", "level": 140, "workshop": "lab", "workshop_level": 2, "inputs": {"blood_koi": 1, "moonblood_shard": 2, "bloodcap": 2}, "item": "moonblood_elixir", "count": 2, "xp": 290.0},
+	{"id": "moonblood_collar", "profession": "blacksmithing", "level": 170, "also": {"enchanting": 120}, "workshop": "stable", "workshop_level": 1, "inputs": {"moonblood_shard": 6, "leather": 10, "silver_ingot": 4}, "item": "moonblood_collar", "count": 1, "xp": 360.0},
+	{"id": "tidecaller_charm", "profession": "enchanting", "level": 160, "also": {"alchemy": 100}, "workshop": "stable", "workshop_level": 2, "inputs": {"moonfish": 2, "abyssal_angler": 1, "essence": 4, "gold_ingot": 2}, "item": "tidecaller_charm", "count": 1, "xp": 360.0},
+	{"id": "eclipse_saddle", "profession": "building", "level": 180, "also": {"enchanting": 100}, "workshop": "stable", "workshop_level": 2, "inputs": {"moonblood_shard": 10, "spiritwood": 8, "leather": 20, "heartwood": 1}, "item": "eclipse_saddle", "count": 1, "xp": 380.0},
+	{"id": "heartforged_barding", "profession": "blacksmithing", "level": 220, "also": {"enchanting": 150}, "workshop": "stable", "workshop_level": 3, "inputs": {"heartstone_ingot": 10, "boss_trophy": 2, "moonblood_shard": 12, "leather": 20}, "item": "heartforged_barding", "count": 1, "xp": 520.0},
 ]
 
 static var _recipes: Array[Dictionary] = []
@@ -378,6 +391,14 @@ static func _build() -> void:
 		signed["heart_shard"] = 1
 		_recipes.append({"id": "signed_%s" % base, "profession": "blacksmithing", "level": 160, "trade": "smith", "trade_level": 50,
 			"inputs": signed, "equipment": base, "item_level": 100, "xp": (330.0 + 200.0) * cost[0] / 3.0, "quality_bonus": 0.35, "signed": true, "prefix": "Signed"})
+		# Runeforged: a Smith's best work quenched in an Alchemist's oil and
+		# finished with an Enchanter's rune, at a Heart Forge.
+		var runeforged := {"heartstone_ingot": cost[0] + 2, "void_crystal": 1, "rune_blood": 1, "tempering_oil": 1, "boss_trophy": 1}
+		if cost[1] > 0:
+			runeforged["spiritwood"] = cost[1]
+		_recipes.append({"id": "runeforged_%s" % base, "profession": "blacksmithing", "level": 220, "also": {"enchanting": 160},
+			"workshop": "forge", "workshop_level": 3, "inputs": runeforged, "equipment": base, "item_level": 100,
+			"xp": (330.0 + 320.0) * cost[0] / 3.0, "quality_bonus": 0.45, "signed": true, "prefix": "Runeforged"})
 	for tool: Array in TOOL_TIERS:
 		for kind: String in ["pickaxe", "hatchet"]:
 			var id := "%s_%s" % [tool[0], kind]

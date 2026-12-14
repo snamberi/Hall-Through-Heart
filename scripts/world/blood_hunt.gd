@@ -218,6 +218,8 @@ func _on_herald_fallen(boss: Enemy) -> void:
 	heralds_beaten += 1
 	for item: Item in herald_hoard(boss.level, _player, heralds_beaten == 1):
 		_drop(item, boss.global_position)
+	if _heartline_shard() > 0:
+		_drop(Item.create(SHARD, _heartline_shard()), boss.global_position)
 	LightPillar.spawn(_spawner.get_parent(), boss.global_position, CRIMSON)
 	Events.announcement.emit("THE RED HERALD FALLS", "Its hoard lies where it fell")
 	Events.boss_defeated.emit(HERALD)
@@ -241,6 +243,12 @@ static func herald_hoard(level: int, player: Player = null, first: bool = false)
 	return items
 
 
+## A Heartline of rank 5 adds one shard to each hunt won.
+func _heartline_shard() -> int:
+	var line: Heartline = get_parent().get_node_or_null("Heartline") if get_parent() else null
+	return 1 if line and line.has_perk("moonblood") else 0
+
+
 ## The Host is beaten where no Herald comes yet: gold, experience, shards.
 func _host_broken() -> void:
 	stage = "done"
@@ -248,7 +256,7 @@ func _host_broken() -> void:
 	var gold := roundi(40.0 * pow(level, 0.9))
 	_player.inventory.add_gold(gold)
 	_player.leveling.add_xp(roundi(60.0 * pow(level, 1.2)), "blood_hunt")
-	var shards := randi_range(2, 3)
+	var shards := randi_range(2, 3) + _heartline_shard()
 	_player.inventory.add(Item.create(SHARD, shards))
 	Events.announcement.emit("THE CRIMSON HOST IS BROKEN", "%d gold and %d Moonblood Shards" % [gold, shards])
 	SaveGame.request_save()

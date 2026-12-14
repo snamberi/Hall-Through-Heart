@@ -129,6 +129,11 @@ func _ready() -> void:
 	settlers.name = "Settlers"
 	add_child(settlers)
 	settlers.setup(_player, buildings)
+	# One upgrade track fed by everything above (see Heartline).
+	var heartline := Heartline.new()
+	heartline.name = "Heartline"
+	add_child(heartline)
+	heartline.setup(_player, codex)
 	var raids := Raids.new()
 	raids.name = "Raids"
 	add_child(raids)

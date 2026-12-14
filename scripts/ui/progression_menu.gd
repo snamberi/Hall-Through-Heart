@@ -128,6 +128,16 @@ func _build_tabs(level: int) -> void:
 		elif open == inside.size():
 			tab.icon = UITheme.tick_texture()
 		_tabs.add_child(tab)
+	# The Heartline: one track that everything feeds (see Heartline).
+	var line := _heartline()
+	if line:
+		var heart_tab := UITheme.tab("Heartline\nRank %d / %d" % [line.rank, Heartline.MAX_RANK], func() -> void:
+			_act = Unlocks.ACTS.size()
+			refresh()
+		, 150.0)
+		heart_tab.toggle_mode = true
+		heart_tab.button_pressed = _act == Unlocks.ACTS.size()
+		_tabs.add_child(heart_tab)
 
 
 func _build_track(level: int) -> void:
@@ -135,6 +145,9 @@ func _build_track(level: int) -> void:
 		_track.remove_child(child)
 		child.queue_free()
 	_focus_card = null
+	if _act >= Unlocks.ACTS.size():
+		_build_heartline()
+		return
 	var act: Dictionary = Unlocks.ACTS[_act]
 	var heading := UITheme.heading(act["name"], 22)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -351,3 +364,63 @@ class Medallion:
 		var colour := UITheme.ON_WORLD_GOLD if state > 0 else UITheme.ON_WORLD_DIM
 		draw_string(font, middle + Vector2(-ring, 7), text, HORIZONTAL_ALIGNMENT_CENTER, ring * 2.0, size_px, colour)
 		draw_string(UITheme.body(), middle + Vector2(-40, ring + 18), "LEVEL", HORIZONTAL_ALIGNMENT_CENTER, 80.0, 11, UITheme.DIM)
+
+
+func _heartline() -> Heartline:
+	return player.get_parent().get_node_or_null("Heartline") as Heartline if player and player.get_parent() else null
+
+
+## The Heartline tab: rank, where the points came from, and the perks.
+func _build_heartline() -> void:
+	var line := _heartline()
+	if line == null:
+		return
+	var heading := UITheme.heading("The Heartline  ·  Rank %d" % line.rank, 22)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_track.add_child(heading)
+	var next_text := "Every rank: +%s%% damage, magic, armour and health." % str(snappedf(Heartline.PER_RANK * 100.0, 0.1))
+	if line.rank < Heartline.MAX_RANK:
+		next_text = "%d Heart points. Rank %d at %d.  %s" % [line.points, line.rank + 1, Heartline.points_for(line.rank + 1), next_text]
+	else:
+		next_text = "%d Heart points: the whole line is yours.  %s" % [line.points, next_text]
+	var sub := UITheme.label(next_text, 15, UITheme.DIM)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_track.add_child(sub)
+	var bar := ProgressBar.new()
+	bar.custom_minimum_size = Vector2(600, 14)
+	bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	bar.show_percentage = false
+	var low := Heartline.points_for(line.rank)
+	var high := Heartline.points_for(mini(line.rank + 1, Heartline.MAX_RANK))
+	bar.max_value = maxf(float(high - low), 1.0)
+	bar.value = clampf(float(line.points - low), 0.0, bar.max_value) if line.rank < Heartline.MAX_RANK else bar.max_value
+	_track.add_child(bar)
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 20)
+	_track.add_child(columns)
+	# Where the points come from.
+	var sources := PanelContainer.new()
+	sources.add_theme_stylebox_override("panel", UITheme.card("card"))
+	sources.custom_minimum_size = Vector2(CARD_WIDTH + 60.0, 0)
+	columns.add_child(sources)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 3)
+	sources.add_child(list)
+	list.add_child(UITheme.strong("Everything feeds it", 17, UITheme.HEADING))
+	for row: Array in line.breakdown():
+		list.add_child(UITheme.label("%s: %d  (%d points)" % [row[0], row[1], row[2]], 14, UITheme.TEXT if int(row[2]) > 0 else UITheme.DIM))
+	# The perks along the way.
+	var perks := VBoxContainer.new()
+	perks.add_theme_constant_override("separation", 8)
+	perks.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_child(perks)
+	for at: int in Heartline.PERKS:
+		var perk: Array = Heartline.PERKS[at]
+		var reached := line.rank >= at
+		var panel := PanelContainer.new()
+		panel.add_theme_stylebox_override("panel", UITheme.card("card_selected" if reached else "card_dim"))
+		var box := VBoxContainer.new()
+		panel.add_child(box)
+		box.add_child(UITheme.strong("Rank %d  ·  %s" % [at, perk[1]], 16, UITheme.HEADING if reached else UITheme.DIM))
+		box.add_child(UITheme.paragraph(str(perk[2]), CARD_WIDTH, 14, UITheme.TEXT if reached else UITheme.DIM))
+		perks.add_child(panel)

@@ -345,6 +345,8 @@ func _show_recipe() -> void:
 	_result_count.text = "x%d" % (count * _quantity) if count * _quantity > 1 else ""
 	_name.text = RecipeDB.display_name(_recipe).trim_suffix(" x%d" % count)
 	_kind.text = "%s  -  %s Lv %d" % [ProfessionsMenu.section(_recipe), Professions.NAMES[_recipe["profession"]], _recipe["level"]]
+	if Crafting.extra_needs(_recipe) != "":
+		_kind.text += "  (%s)" % Crafting.extra_needs(_recipe)
 	_xp_gain.text = "+%d %s XP" % [roundi(float(_recipe.get("xp", 0.0)) * _quantity), Professions.NAMES[_recipe["profession"]]]
 	_text.text = "Item level %d. Its rarity and bonuses are rolled when it is made." % _recipe["item_level"] if _recipe.has("equipment") else str(made.definition().get("text", ""))
 	# The ingredients, laid out on the bench, each with held / needed.

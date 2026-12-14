@@ -229,6 +229,22 @@ func settle_homeless(announce: bool = true) -> int:
 	return moved
 
 
+## Shows a settler's new title after their workshop grew.
+func refresh_npc(info: Dictionary) -> void:
+	var npc: Variant = _npcs.get(info["id"])
+	if is_instance_valid(npc):
+		(npc as Npc).set_title(title_of(info))
+
+
+## "Edda the Blacksmith", and the workshop their house has become.
+func title_of(info: Dictionary) -> String:
+	var text := "%s the %s" % [info["name"], ROLES[info["role"]]["title"]]
+	var kind := Workshops.kind_of_role(str(info["role"]))
+	if kind != "" and Workshops.level_of(info) > 0:
+		text += " · %s" % Workshops.name_of(kind, Workshops.level_of(info))
+	return text
+
+
 func _drop_npc(info: Dictionary) -> void:
 	var npc: Variant = _npcs.get(info["id"])
 	if is_instance_valid(npc):
@@ -347,9 +363,10 @@ func _physics_process(delta: float) -> void:
 func make_npc(info: Dictionary, at: Vector2) -> Npc:
 	var npc := Npc.create("settler", at)
 	npc.role = info["role"]
-	npc.title_text = "%s the %s" % [info["name"], ROLES[info["role"]]["title"]]
+	npc.title_text = title_of(info)
 	npc.prompt_text = "Talk to %s" % info["name"]
 	npc.stock_kind = ROLES[info["role"]]["stock"]
+	npc.offer = {"settler_id": info["id"]}
 	npc.tint = ROLES[info["role"]]["tint"]
 	npc.home = at
 	return npc

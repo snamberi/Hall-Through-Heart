@@ -87,7 +87,7 @@ static func section(recipe: Dictionary) -> String:
 
 ## Whether a recipe can be made now: "ready", "missing" or "locked".
 func state_of(recipe: Dictionary) -> String:
-	if player.professions.level(recipe["profession"]) < recipe["level"]:
+	if player.professions.level(recipe["profession"]) < recipe["level"] or Crafting.trade_gate(player, recipe) != "":
 		return "locked"
 	var inputs := Crafting.inputs_for(player, recipe)
 	for item_id: String in inputs:
@@ -910,6 +910,8 @@ func _show_recipe() -> void:
 	_picture.modulate = made.icon_tint()
 	_title.text = RecipeDB.display_name(_recipe).trim_suffix(" x%d" % count)
 	_kind.text = "%s   -   %s Lv %d" % [section(_recipe).trim_suffix("s").replace("Arms & armour", "Arms & armour"), Professions.NAMES[_recipe["profession"]], _recipe["level"]]
+	if Crafting.extra_needs(_recipe) != "":
+		_kind.text += "  (%s)" % Crafting.extra_needs(_recipe)
 	if _recipe.has("equipment"):
 		_text.text = "Item level %d. Its rarity and bonuses are rolled when it is made; skill improves the odds." % _recipe["item_level"]
 	else:

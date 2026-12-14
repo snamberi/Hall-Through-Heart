@@ -363,3 +363,72 @@ def sunroot_cordial():
     part(icon, sl, "e8c070", lambda x, y: "a87038" if math.hypot(x + 0.5 - 24, y + 0.5 - 7) > 2.5 else "fff0c0" if x < 24 else "f0d090")
     _halo(icon, [(4, 8), (26, 13), (15, 3), (8, 3)], "fff0a0")
     return icon
+
+
+# ===================================== connected brews (rare fish, shards)
+
+@item("tempering_oil")
+def tempering_oil():
+    # A squat iron-bound flask of glowing amber oil, a drip running down
+    # its side, for quenching the finest blades.
+    icon = Icon()
+    _cork(icon, 13, 18, 3, 6, cols=IRON4[:3], base=IRON4[2])
+    body = {(x, y) for y in range(7, 11) for x in range(13, 19)} | ell(15.5, 20, 9.5, 8.5)
+    _glass(icon, body, ("fff0a0", "ffc850", "f09a28", "c06a18", "7e400e"), 15, 15.5, 20, 8.5, 7.5)
+    paint(icon, [(x, 12) for x in range(32) if (x, 12) in body], IRON4[1])
+    paint(icon, [(x, 26) for x in range(32) if (x, 26) in body], IRON4[2])
+    paint(icon, [(19, y) for y in range(7, 11)] + [(20, 11)], "ffc850")
+    _shine(icon, [(9, 17), (9, 18), (10, 16)])
+    _halo(icon, [(4, 20), (27, 20), (15, 30)], "ffd070")
+    return icon
+
+
+@item("moonblood_elixir")
+def moonblood_elixir():
+    # A tall six-sided bottle of dark red elixir; a blood moon shard is
+    # sealed into its stopper and a crimson glow hangs round it.
+    icon = Icon()
+    shard = poly([(16, 1), (18, 4), (16, 7), (14, 4)])
+    part(icon, shard, "e04a5e", lambda x, y: "ff9aa8" if x < 16 else "b02a44")
+    body = {(x, y) for y in range(7, 11) for x in range(14, 19)}
+    body |= {(x, y) for y in range(10, 30) for x in range(32) if abs(x + 0.5 - 16.5) <= min(7.0, 2.5 + (y - 10) * 1.5) - max(0, y - 26) * 1.2}
+    _glass(icon, body, ("ff8a94", "e03446", "a81830", "781024", "480818"), 14, 14, 20, 7, 9)
+    for fx in (13, 20):
+        paint(icon, [(fx, y) for y in range(15, 28) if (fx, y) in body], "ff8a94" if fx < 16 else "781024")
+    _shine(icon, [(11, 15), (11, 16), (11, 17)])
+    _halo(icon, [(8, 4), (24, 4), (5, 22), (27, 22)], "ff5a6a")
+    return icon
+
+
+@item("deepwater_draught")
+def deepwater_draught():
+    # A round flask of deep blue water with a pale fish's lure glowing at
+    # its heart, bubbles rising to the cork.
+    icon = Icon()
+    _cork(icon, 14, 18, 2, 6)
+    body = ell(16, 20, 9.6, 9.4) | {(x, y) for y in range(7, 12) for x in range(13, 20)}
+    liq = _glass(icon, body, ("8ab8f0", "3a6ac0", "234a98", "163274", "0c1e4a"), 13, 16, 20.4, 8.4, 8.2)
+    paint(icon, [(x, y) for (x, y) in liq if math.hypot(x + 0.5 - 17, y + 0.5 - 22) < 2.4], lambda x, y: "fffbd0" if math.hypot(x + 0.5 - 17, y + 0.5 - 22) < 1.2 else "b8f0e0")
+    paint(icon, line((17, 20), (15, 16)), "8ab8f0")
+    for (x, y) in ((12, 17), (13, 14), (20, 16)):
+        if (x, y) in liq:
+            paint(icon, [(x, y)], "c8e4ff")
+    _shine(icon, [(10, 13), (9, 14), (9, 15)])
+    return icon
+
+
+@item("stormfin_tonic")
+def stormfin_tonic():
+    # A slim pale-blue tonic with a glass fin swept back from its side and
+    # a lightning bolt crackling inside it.
+    icon = Icon()
+    _cork(icon, 13, 17, 2, 5, base="5e4438")
+    body = {(x, y) for y in range(6, 10) for x in range(13, 18)}
+    body |= {(x, y) for y in range(9, 30) for x in range(32) if abs(x + 0.5 - 15.5) <= min(5.5, 2.5 + (y - 9) * 1.2) and not (y == 29 and abs(x + 0.5 - 15.5) > 4.5)}
+    fin = poly([(20, 13), (28, 18), (27, 22), (20, 24)])
+    part(icon, fin, GLASS[2], lambda x, y: GLASS[0] if y < 17 else GLASS[1] if x < 24 else GLASS[3])
+    _glass(icon, body, ("e4f8ff", "9ad8f8", "5aa8e0", "3478b8", "1e4c84"), 12, 14, 20, 6, 9)
+    bolt = line((17, 13), (14, 19)) + line((14, 19), (18, 19)) + line((18, 19), (15, 26))
+    paint(icon, bolt, "fff8b0")
+    _shine(icon, [(11, 14), (11, 15), (11, 16)])
+    return icon

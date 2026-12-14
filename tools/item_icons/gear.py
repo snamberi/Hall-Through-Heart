@@ -1067,3 +1067,62 @@ def water_bucket():
     water = ell(16, 11.3, 9, 2)
     part(icon, top, WOOD5[1], lambda x, y: (("e8f6ff" if (x + y) % 6 == 0 else "6aa8e0" if y < 11 else "4a88c8") if (x, y) in water else WOOD5[0] if y < 11 else WOOD5[2]))
     return icon
+
+
+# ============================================ connected gear (workshops)
+
+MOON5 = ("ff9aa8", "e04a5e", "b02a44", "7a1830", "4a0c1e")
+
+
+@_item("moonblood_collar")
+def moonblood_collar():
+    # A silver chain collar hung with three blood-red moon shards.
+    icon = Icon()
+    pts = [(16 + math.cos(a) * 12, 12 + math.sin(a) * 8.5) for a in (i * math.pi / 40 for i in range(80))]
+    _links(icon, pts, SILV5)
+    for k, cx in enumerate((10, 16, 22)):
+        top = 19 if cx == 16 else 18
+        shard = poly([(cx, top), (cx + 2.6, top + 4), (cx, top + 10 - abs(cx - 16) * 0.4), (cx - 2.6, top + 4)])
+        part(icon, shard, MOON5[2], lambda x, y, cx=cx: MOON5[0] if x < cx and y < 22 else MOON5[1] if x < cx else MOON5[2] if y < 25 else MOON5[3])
+    _halo(icon, [(7, 23), (25, 23), (16, 31)], "ff5a6a")
+    return icon
+
+
+@_item("tidecaller_charm")
+def tidecaller_charm():
+    # A deep-sea scale, blue and shining, set in a gold claw on a ring.
+    icon = Icon()
+    _charm_ring(icon, 16, 2, GOLD5)
+    cap = {(x, y) for y in (6, 7, 8) for x in range(13, 20)}
+    part(icon, cap, GOLD5[2], lambda x, y: GOLD5[1] if y == 6 else GOLD5[3] if y == 8 else GOLD5[2])
+    scale = ell(16, 18, 8.5, 10) - {(x, y) for y in range(6, 9) for x in range(32)}
+    sea = ("c8f4ff", "60c8e8", "2c8ac0", "1c5a90", "123866")
+    part(icon, scale, sea[2], lambda x, y: sea[0] if (x - 12) ** 2 + (y - 13) ** 2 < 5 else
+         sea[1] if lit(x, y, 16, 18, 8.5, 10) > 0.3 else sea[2] if lit(x, y, 16, 18, 8.5, 10) > -0.3 else sea[3])
+    for y in (14, 19, 24):
+        paint(icon, [(x, y) for x in range(32) if (x, y) in scale and abs(x + 0.5 - 16) < 6 - (y - 14) * 0.25], sea[3])
+    for (x, y) in ((9, 10), (23, 10)):
+        paint(icon, [(x, y), (x, y + 1)], GOLD5[1] if x < 16 else GOLD5[3])
+    return icon
+
+
+@_item("eclipse_saddle")
+def eclipse_saddle():
+    # A dark saddle of black leather on spiritwood, a red moon shard set in
+    # its skirt and silver stirrups.
+    icon = Icon()
+    spirit = ("d8c8f0", "a890d0", "7a62a8", "4e3e78")
+    _saddle(icon, BLACK5, ("6a5a7a", "4e4260", "3a3048", "241e30"), spirit, cloth=MOON5, stirrup=SILV5)
+    gem = poly([(8, 16), (10, 18), (8, 20), (6, 18)])
+    part(icon, gem, MOON5[1], lambda x, y: MOON5[0] if x < 8 else MOON5[2])
+    return icon
+
+
+@_item("heartforged_barding")
+def heartforged_barding():
+    # Heartstone horse armour glowing red at its seams, trimmed in dark
+    # iron, a gold heart on the chamfron.
+    icon = Icon()
+    _barding(icon, ("ffc8c0", "ff6a6a", "d83a4a", "a02238", "601428"), trim=(IRON5[1], IRON5[3], IRON5[4]), crest=(GOLD5[0], GOLD5[2]))
+    _halo(icon, [(2, 6), (2, 18), (29, 8), (29, 22)], "ff7a80")
+    return icon

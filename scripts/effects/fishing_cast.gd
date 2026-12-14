@@ -112,6 +112,10 @@ static func roll_catch(player: Player, water: GatherDB.FishingWater, perfects: i
 	# A Tide-Caller gets a second chance at the rare ones.
 	if rare == "" and trades and trades.has_power("tide_caller"):
 		rare = FishJournal.roll_rare(place, player.professions.level("fishing"), perfects, teeming)
+	# So does a Heartline of rank 15, now and then.
+	var line: Heartline = player.get_parent().get_node_or_null("Heartline") if player.get_parent() else null
+	if rare == "" and line and line.has_perk("deep_luck") and randf() < Heartline.DEEP_LUCK_ROLL:
+		rare = FishJournal.roll_rare(place, player.professions.level("fishing"), perfects, teeming)
 	if rare != "":
 		return rare
 	var rain := Atmosphere.weather in ["Rain", "Thunderstorm"]

@@ -470,6 +470,14 @@ const INDEX := {
 	"riverrunner": 450,
 	"stormscale": 451,
 	"sunfish": 452,
+	"deepwater_draught": 453,
+	"eclipse_saddle": 454,
+	"heartforged_barding": 455,
+	"moonblood_collar": 456,
+	"moonblood_elixir": 457,
+	"stormfin_tonic": 458,
+	"tempering_oil": 459,
+	"tidecaller_charm": 460,
 }
 
 static func has(id: String) -> bool:

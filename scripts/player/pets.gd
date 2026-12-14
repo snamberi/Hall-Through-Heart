@@ -257,7 +257,17 @@ func damage(pet: Dictionary) -> float:
 	var base := (6.0 + 2.5 * int(pet["level"])) * (1.0 + 0.04 * _player.leveling.level)
 	# A Name makes it stronger, and each evolution more so.
 	var named := (0.15 + 0.3 * stage(pet)) if pet.get("named", false) else 0.0
-	return base * (1.0 + 0.12 * rank(pet, "ferocity") + gear_value(pet, "damage") + named)
+	return base * (1.0 + 0.12 * rank(pet, "ferocity") + gear_value(pet, "damage") + named + home_bonus())
+
+
+## What home adds to every pet's blows: a stable (5% a level), and a
+## Heartline of rank 20 (15%).
+func home_bonus() -> float:
+	var bonus := Workshops.level(_player, "stable") * Workshops.STABLE_PET_DAMAGE
+	var line: Heartline = get_parent().get_node_or_null("Heartline") if get_parent() else null
+	if line and line.has_perk("bonded"):
+		bonus += Heartline.BONDED_PET_DAMAGE
+	return bonus
 
 
 ## Seconds between a fighting pet's blows.

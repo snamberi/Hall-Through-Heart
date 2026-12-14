@@ -37,6 +37,11 @@ func speed_bonus() -> float:
 		var item: Item = tack[slot]
 		if item:
 			total += float(item.definition().get("tack_speed", 0.0))
+	# A stable at home, and a Heartline of rank 20, add to any ride.
+	total += Workshops.level(_player, "stable") * Workshops.STABLE_SPEED
+	var line: Heartline = _player.get_parent().get_node_or_null("Heartline") if _player and _player.get_parent() else null
+	if line and line.has_perk("bonded"):
+		total += Heartline.BONDED_MOUNT_SPEED
 	return total
 
 
