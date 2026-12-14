@@ -1,19 +1,22 @@
-"""Frost wolf (hth-creature-boss-design): a gaunt winter wolf with ice along its spine.
+"""Frost wolf (hth-creature-boss-design, pixel-art-rules 50/51): a winter wolf with ice along its spine.
 
-Standard enemy, about 34 px long, facing right, light from the top-left. The
-body and gait are the quadruped templates of pixel-art-rules (quad-dog-29 and
-gait-*, MIT, with-pebbly/aseprite-ai-artist), flipped to face right and
-recoloured (see _wolf_templates.py); on top sit this wolf's own parts: a ridge
-of ice shards along the spine, a jagged ruff at the neck, a bushy tail and a
-snarl. Eight colours: outline, three fur tones, two ice tones, eye, mouth.
+Standard enemy, 44 px long and 32 tall (one tile), facing right, light from
+the top-left. One idea: a gaunt grey wolf whose hackles have frozen into a
+ridge of ice shards. Dog construction (rules 50): high withers sloping to a
+lower croup, deep chest, tucked belly, a bushy tail hanging clear of the
+thigh with an iced tip; front legs are columns, hind legs zig-zag with the
+hock kinked back; far legs a ramp step darker. A lowered head with a long
+muzzle (1.2x the cranium), ears back, a gold eye and a snarl of teeth.
+Eight colours: outline, three fur tones, two ice tones, eye, mouth.
+
+All drawn by hand as text grids: the body (head, torso, tail), four leg
+poses per leg pair (stand, reach, back, lift; far legs are the near ones a
+step darker) and two lying drawings (rest and dead).
 """
-import numpy as np
-
-from gridart._wolf_templates import TEMPLATES
-from gridart.kit import EMPTY, Frame, Part
+from gridart.kit import Frame, Part
 
 PALETTE = {
-    "o": "#24223e",  # outline, nose
+    "o": "#24223e",  # outline, nose, claws
     "D": "#5c6c98",  # fur shadow, far legs: cool blue-grey
     "F": "#a2b2cc",  # fur
     "L": "#e8eef2",  # fur light, teeth
@@ -23,189 +26,253 @@ PALETTE = {
     "r": "#a8384e",  # mouth
 }
 GROUND = 72
-CX = 30  # frame x of the template's left edge
-_MAP = {"O": EMPTY, "B": "F", "L": "L", "S": "D", "F": "D", "M": EMPTY, "N": "o", "E": "e", "J": "F"}
+RX, RY = 26, GROUND - 31  # rig origin (the body grid's top-left) in the frame
+
+BODY = Part("""
+............................................
+...............I.....I........L..L..........
+..............Ii...IIi.......LF.LFL.........
+.............IIi..Iii...I....LFLLFFD........
+.........I...Iii.IIiI..Ii...LLLFLLFFD.......
+........IIi.IiiiIIiII.IIi..LLLLLLLLFFD......
+.......IIiiIILLLIiLLLLIiLLLLLLLLLLLLFFF.....
+.......IiL..LLLLLLLLLLLLLLLLLLLLFLLDeoFF....
+....LLLLLLLLLLLLLLLLLLLLLLLLLLLFFLLLLFFFFFF.
+..LLFFFLLFLLLLLLLLLLLLLLLLLLLLFFFLLLLLFFFFoo
+.LFFFFDDLFFFFFFFFFFFFFFFFFFLLLFFFFLFFDDDDDo.
+LFFFFDD.LFFFFFFFFFFFFFFFFFLLLLFFFFDDrLrLrL..
+LFFFDD..LFFFFFFFFFFFFFFFFLLLLLLFFDDrrrrr....
+LFFDD...LFFFFFFFFFFFFFFFLLLLLLLFDDDLrLr.....
+LFFDD...DFFFFFFFFFFFFFFFLLLLLLLFDDDDD.......
+FFDD....DFFFFFFFFFFFFFFFLLLLLLFFFD..........
+FFDD....DDFFFFFFDDDFFFFFFLLLLLFFDL..........
+FDD.....DDDFFDDD..DDDDFFFFLLLFFDLD..........
+IFD......DDFFD........DFFFFLLFDDL...........
+IiD......DDDD.........DFFFFLFDDD............
+.Ii.........D...............................
+..I.........................................
+""")
+
+FRONT = {
+    "stand": (0, """
+.LFFFD..
+.LFFFD..
+.LFFFD..
+.LFFFD..
+.LFFFD..
+.LFFFD..
+.LFFFD..
+.LFFFD..
+.LFFFD..
+.LFFFDD.
+.LLFFFDD
+.oLoLoLo
+"""),
+    "reach": (0, """
+.LFFFD....
+..LFFFD...
+..LFFFD...
+...LFFFD..
+...LFFFD..
+....LFFD..
+....LFFFD.
+.....LFFD.
+.....LFFD.
+.....LFFDD
+.....LLFFDD
+.....oLoLoo
+"""),
+    "back": (-2, """
+...LFFFD..
+...LFFFD..
+...LFFD...
+..LFFFD...
+..LFFD....
+.LFFFD....
+.LFFD.....
+LFFFD.....
+LFFD......
+LFFDD.....
+LLFFDD....
+oLoLoo....
+"""),
+    "lift": (0, """
+.LFFFD..
+.LFFFD..
+.LFFFD..
+.LFFFD..
+..LFFD..
+..LFFD..
+.LFFDD..
+LFFDD...
+LFDD....
+oLo.....
+"""),
+}
+HIND = {
+    "stand": (0, """
+DDDDDD.
+.DFFDD.
+.DFFFD.
+..LFFD.
+..LFFD.
+.LFFD..
+LFFD...
+LFFD...
+.LFFD..
+.LFFDD.
+.LLFFDD
+.oLoLoo
+"""),
+    "reach": (0, """
+DDDDDD...
+.DFFDD...
+..DFFFD..
+...LFFFD.
+....LFFD.
+....LFFD.
+...LFFD..
+...LFFD..
+....LFFD.
+....LFFDD
+....LLFFDD
+....oLoLoo
+"""),
+    "back": (-3, """
+...DDDDDD
+...DFFFD.
+..LFFFD..
+..LFFD...
+.LFFD....
+.LFFD....
+LFFD.....
+LFFD.....
+LFFD.....
+LFFDD....
+LLFFDD...
+oLoLoo...
+"""),
+    "lift": (0, """
+DDDDDD.
+.DFFDD.
+..LFFFD
+..LFFD.
+.LFFD..
+LFFD...
+LFFD...
+.LFD...
+.oLo...
+"""),
+}
+_FAR = {"L": "F", "F": "D"}
+LEG_X = {"nh": 8, "fh": 15, "nf": 22, "ff": 29}
+LEG_TOP = 20
+LEGS = {}
+for _set, _name in ((FRONT, "f"), (HIND, "h")):
+    for _pose, (_dx, _txt) in _set.items():
+        _p = Part(_txt)
+        LEGS[("n" + _name, _pose)] = (_dx, _p)
+        LEGS[("f" + _name, _pose)] = (_dx, _p.recolour(_FAR))
 
 
-def _tpl(name):
-    rows = TEMPLATES[name].strip("\n").split("\n")
-    rows = ["".join(_MAP.get(c, c) for c in r) for r in rows]
-    return rows
-
-
-def _part(rows):
-    p = Part("\n".join(r.replace(EMPTY, " ") if r.strip(EMPTY) else "." for r in rows))
-    # Keep the grid's own coordinates (no indentation trimming).
-    p.cells = [(x, y, c) for y, r in enumerate(rows) for x, c in enumerate(r) if c != EMPTY]
-    p.w, p.h = max(len(r) for r in rows), len(rows)
-    p.anchor = (0, p.h - 1)
+def _cropped(part, rows):
+    """The part without its top rows (a leg folding up under a lowered body)."""
+    p = Part.__new__(Part)
+    p.h, p.w, p.anchor = part.h - rows, part.w, (0, 0)
+    p.cells = [(x, y - rows, c) for x, y, c in part.cells if y >= rows]
     return p
 
 
-BODY = {k: _part(_tpl(k)) for k in TEMPLATES}
-
-
-SHARDS = {
-    2: Part("""
-I.
-Ii
-"""),
-    3: Part("""
-I..
-Ii.
-IIi
-"""),
-    4: Part("""
-I...
-.Ii.
-.IIi
-IIii
-"""),
-    5: Part("""
-I...
-Ii..
-.Ii.
-.IIi
-IIii
-"""),
-}
-for _h, _p in SHARDS.items():
-    _p.anchor = (_p.w - 2, _p.h - 1)
-RUFF = Part("""
-LFL.F
-FFFLF
-.FDFD
-.D.D.
-""")
-TAIL = Part("""
-...FFL
-..FFFF
-.FFFD.
-FFDD..
-FD....
-D.....
-""", anchor=(5, 0))
-TAIL_STREAM = Part("""
-..LLLFF
-LFFFFFF
-.DDDDD.
-""", anchor=(6, 1))
-SNARL = Part("""
-LrLr
-.rr.
-""", anchor=(3, 0))
-DEAD = Part("""
-...........................L.L....
-.......LLLLLLLLLLLLLL.....LFLF....
-....LLLFFFFFFFFFFFFFFLL..LFFFFF...
-..LLFFFFFFFFFFFFFFFFFFFL.LFDDFFF..
-.LFFFFFFFFFFFFFFFFFFFFFFLFFFFFFFFo
-LFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFr.
-FFFFFFFFFFFFFFFFFFFFFFFFFFFDDDDr..
-DFFFFFFFFFDDDDDDDDDFFFFFFFD.......
-.DDDDDDDDDDDDDDDDDDDDDDDDD........
-DDDD..DDDD........DDDD..DDDD......
-""", anchor=(0, 9))
-DEAD_LEGS = Part(""".""")
 REST = Part("""
-...........................L.L...
-..........................LFLFL..
-.........................LFFFFFF.
-.......LLLLLLLLLLLLLL...LFFeFFFFFo
-....LLLFFFFFFFFFFFFFFLLLFFFFFFFFF.
-...LFFFFFFFFFFFFFFFFFFFFFFFFDDD...
-..LFFFFFFFFFFFFFFFFFFFFFFFFF......
-.LFFFFFFFFFFFFFFFFFFFFFFFFFFF.....
-LFFFFFFFFFFFFFFFFFFFFFFFFFFFF.....
-DFFFFFFFFFFFFFFFFFFFFFFLLLLLLLLL..
-DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD..
-""", anchor=(0, 10))
-SHARD_BITS = Part("""
-I.....i...I
-Ii.........
-""", anchor=(0, 1))
-BODY_CH = ("F", "L", "D")
+............................L..L..........
+.........I...I..I..........LF.LFL.........
+........IiI.IiIIiI........LFLLFFD.........
+.......IIiIIIiIIiiI......LLLLLLLFF........
+.....LLLLLLLLLLLLLLLL...LLLLLLLLDeoF......
+...LLLLFFFFFFFFFFFFLLLLLLLLLLLFFFFFFFFF...
+..LLFFFFFFFFFFFFFFFFFLLLLLLLLLFFFFFFFFFoo.
+.LLFFFDDFFFFFFFFFFFFFFLLLLLLLFFDDDDDDDo...
+.LFFFDDDDFFFFFFFFFFFFFFLLLLLFFDLLLLD......
+LFFFDDDDDDFFFFFFFFFFFFFFLLLFFD............
+LFFDDDDDDDDDDDFFFFFFFFFFFLLLFFFFFFFFFFD...
+IFDDDDDDDDDDDDDDDDDDDDFFFLLFFFFFFFFFFFFD..
+.IiDDDDDDDDDDDDDDDDDDDDDLLLLFFFFFFFFFFFFD.
+..IiiIDDDDDDDDDDDDDDDDDDDDDDoLoLoLoooLoLo.
+""")
+DEAD = Part("""
+..........I....I......I.........................
+.........IiI..IiI....IiI........................
+.......LLIiLLLIiLLLLLIiLLLLLL.......LL..........
+.....LLLLLLLLLLLLLLLLLLLLLLLLLLL...LFLL.........
+...LLFFFFFFFFFFFFFFFFFFFFFFFLLLLLLLLLFFFF.......
+..LFFFFFFFFFFFFFFFFFFFFFFFFFFLLLLLLLLLLDDLFFFF..
+.LFFDDDFFFFFFFFFFFFFFFFFFFFFFFLLLLLLLLFFFFFFFFoo
+LFFDDDDDFFFFFFFFFFFFFFFFFFFFFFFLLLLLFFFFFFFDDDDo
+IFDDDDDDDFFFFFFFFFFFFDDDDDFFFFFFFFFFDDDDDDrrr...
+IiDDD.DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD....rr....
+.Ii..LFFD..DDD.....LFFFD..DDD...................
+......LFFD..DDD.....LFFFD..DDD..................
+.......LFFFD.DDDD....LFFFFD.DDDD................
+........oLoLo.oDoDo...oLoLoLo.oDoDo.............
+""")
+
+# walk: the near-front and far-hind legs move together, the other pair half
+# a cycle later; the body rises a pixel while a pair is lifted
+_CYCLE = ["reach", "reach", "stand", "stand", "back", "back", "lift", "lift"]
 
 
-def _find(fr, c):
-    ys, xs = np.nonzero(fr.g == c)
-    return (int(xs[0]), int(ys[0])) if len(xs) else None
+def stand(fr, dx=0, dy=0, legs=None, sink=0):
+    """legs: pose per leg (nh, fh, nf, ff). dy moves the body (down +); when
+    it is negative the wolf is in the air and the legs go up with it. sink
+    folds the legs under a body lowered by that many rows."""
+    legs = legs or {}
+    top = RY + LEG_TOP + sink + min(dy, 0)
 
+    def leg(k):
+        ldx, p = LEGS[(k, legs.get(k, "stand"))]
+        if sink:
+            p = _cropped(p, sink)
+        fr.put(p, RX + dx + LEG_X[k] + ldx, top)
 
-def _top(fr, x):
-    col = np.isin(fr.g[:, x], BODY_CH)
-    ys = np.nonzero(col)[0]
-    return int(ys[0]) if len(ys) else None
-
-
-def _ridge(fr, eye, heights=(4, 5, 4, 3, 2)):
-    for k, h in enumerate(heights):
-        x = eye[0] - 7 - k * 3
-        t = _top(fr, x)
-        if t is not None:
-            fr.put(SHARDS[h], x, t + 1)
-
-
-def _dress(fr, eye, tail=TAIL, snarl=False):
-    if eye is None:
-        return
-    fr.put(RUFF, eye[0] - 6, eye[1] + 3, under=True)
-    # The tail hangs from the rump: the leftmost body column near the topline.
-    ys, xs = np.nonzero(np.isin(fr.g, BODY_CH))
-    x0 = int(xs.min())
-    t = _top(fr, x0 + 1)
-    fr.put(tail, x0 + 1, t + 1, under=True)
-    _ridge(fr, eye)
-    fr.px(eye[0], eye[1] - 1, "D")
-    if snarl:
-        nose = _find(fr, "o")
-        if nose:
-            fr.put(SNARL, nose[0] - 1, nose[1] + 1)
-
-
-WALK = ["gait-walk-1", "gait-walk-2", "gait-walk-3", "gait-walk-4"]
-
-
-def body(fr, name, x=0, dy=0, **kw):
-    fr.put(BODY[name], CX + x, GROUND + dy)
-    _dress(fr, _find(fr, "e"), **kw)
+    leg("fh")
+    leg("ff")
+    fr.put(BODY, RX + dx, RY + dy)
+    leg("nh")
+    leg("nf")
     return fr
 
 
 def draw(anim, i):
     fr = Frame(96)
     if anim == "idle":
-        body(fr, "quad-dog-29", 0, 0)
-        if i in (1, 2):  # breathing: the back rises a pixel
-            pass
+        stand(fr, dy=(0, 0, 1, 1)[i])
     elif anim == "walk":
-        body(fr, WALK[i % 4], i % 4 // 2, -(i % 2))
+        a, b = _CYCLE[i], _CYCLE[(i + 4) % 8]
+        stand(fr, i // 2, 0, {"nf": a, "fh": a, "ff": b, "nh": b})
     elif anim == "windup":
-        body(fr, "gait-gallop-gather", -min(i, 2), 0, snarl=i >= 1)
+        s = (1, 2, 3, 3, 3, 3)[i]
+        stand(fr, -(i > 1) - (i % 2 if i > 1 else 0), s, sink=s)
     elif anim == "lunge":
-        name = "gait-gallop-extend" if i in (1, 2, 3) else "gait-gallop-gather"
-        dx = (2, 6, 9, 10, 8, 5)[i]
-        body(fr, name, dx, -(2 if i in (1, 2) else 0), tail=TAIL_STREAM if i in (1, 2, 3) else TAIL, snarl=True)
+        if i == 0:
+            stand(fr, -1, 3, sink=3)
+        elif i < 4:
+            stand(fr, (3, 7, 9)[i - 1], (-3, -4, -2)[i - 1], {"nf": "reach", "ff": "reach", "nh": "back", "fh": "back"})
+        else:
+            stand(fr, (9, 8)[i - 4], (1, 0)[i - 4], {"nf": "stand", "ff": "back"} if i == 4 else None, sink=1 if i == 4 else 0)
     elif anim == "hurt":
-        body(fr, "quad-dog-29", -(1, 2, 1)[i], 0, snarl=True)
+        stand(fr, -(1, 2, 1)[i], (0, -1, 0)[i], {"nf": "lift"} if i == 1 else None)
     elif anim == "death":
         if i < 2:
-            body(fr, "gait-gallop-gather", -1 - i, i)
+            stand(fr, -1 - i, i, {"nf": "lift", "ff": "lift"}, sink=i)
+        elif i < 4:
+            stand(fr, -3, 3 + (i - 2), sink=3 + (i - 2))
         else:
-            fr.put(DEAD_LEGS, CX + 1, GROUND)
-            fr.put(DEAD, CX, GROUND)
-            for x, h in ((9, 3), (13, 2), (17, 3), (21, 2)):
-                t = _top(fr, CX + x)
-                if t is not None:
-                    fr.put(SHARDS[h], CX + x, t + 1)
-            if i >= 3:
-                fr.put(SHARD_BITS, CX + 6, GROUND)
+            fr.put(DEAD, RX - 2, GROUND - DEAD.h + 1 - (1 if i == 4 else 0))
     elif anim == "rest":
-        fr.put(REST, CX, GROUND - (1 if i == 2 else 0) * 0)
-        fr.put(TAIL_STREAM, CX + 1, GROUND - 1, under=True)
-        _ridge(fr, _find(fr, "e"), (3, 4, 3, 2, 2))
+        fr.put(REST, RX, GROUND - REST.h + 1 + (1 if i == 2 else 0))
     elif anim == "scratch":
-        body(fr, "quad-dog-29", 0, 0, snarl=i % 2 == 1)
+        stand(fr, 0, i % 2, {"nh": "lift" if i % 2 == 0 else "reach"})
     elif anim == "stretch":
-        body(fr, "gait-gallop-gather" if i in (1, 2) else "quad-dog-29", 0, 0)
+        s = (0, 2, 3, 1)[i]
+        stand(fr, 0, s, sink=s)
     return fr.outline("o")
