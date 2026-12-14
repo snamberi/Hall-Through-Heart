@@ -81,6 +81,50 @@ static func take_anywhere(player: Player, item_id: String, amount: int, best_fir
 	return rarity_sum / maxf(amount, 1.0)
 
 
+## Where in the player's chests something is: every chest of theirs, near
+## or far, indoors or out, holding things whose name or kind matches the
+## search words. [{"chest": what to call it, "count", "near": within reach}],
+## the near ones first, then the fullest. Used by the bag's search.
+static func find_everywhere(player: Player, words: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	words = words.strip_edges().to_lower()
+	var buildings: Node = player.get_parent().get_node_or_null("Buildings") if player.get_parent() else null
+	if buildings == null or words == "":
+		return out
+	var place: String = buildings.current_place()
+	var near_ids := chests_near(player).map(func(record: Dictionary) -> Variant: return record["id"])
+	for record: Dictionary in buildings.records:
+		if record.get("kind", "") != "chest" or record.get("take_only", false):
+			continue
+		var held := 0
+		for saved: Dictionary in record.get("items", []):
+			if not ItemDB.ITEMS.has(str(saved.get("id", ""))):
+				continue
+			var item := Item.from_dict(saved)
+			if item.display_name().to_lower().contains(words) or ItemText.type_name(item).to_lower().contains(words):
+				held += item.count
+		if held <= 0:
+			continue
+		out.append({"chest": describe_chest(player, record, place), "count": held, "near": record["id"] in near_ids})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a["near"] if a["near"] != b["near"] else int(a["count"]) > int(b["count"]))
+	return out
+
+
+## A chest in a few words: its name if it has one, else where it stands.
+static func describe_chest(player: Player, record: Dictionary, place: String) -> String:
+	var named := str(record.get("name", "")).strip_edges()
+	if named != "":
+		return "\"%s\"" % named
+	var where := str(record.get("where", "world"))
+	if where != "world":
+		return "a chest in your house"
+	if place != "world":
+		return "a chest outside"
+	var tiles := roundi(Vector2(float(record.get("x", 0.0)), float(record.get("y", 0.0))).distance_to(player.global_position) / 44.0)
+	return "a chest %d tile%s away" % [tiles, "" if tiles == 1 else "s"]
+
+
 ## Quick stack: every unlocked thing in the bag that a nearby chest already
 ## holds some of goes into that chest (onto its stacks first, then into
 ## free slots). Returns how many stacks moved.

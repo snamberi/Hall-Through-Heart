@@ -92,6 +92,9 @@ var _bag_junk: Array[Control] = []
 var _confirming := false
 var _bag_marks: Array[MarkOverlay] = []
 var _message: Label
+## Under the bag while searching: how many of what is searched for wait in
+## your chests, and which ones (Stash.find_everywhere).
+var _chest_hint: Label
 var _grid: GridContainer
 var _tip: ItemTooltip
 var _belt_marks: Dictionary[String, ColorRect] = {}
@@ -154,6 +157,12 @@ func _build() -> void:
 	_grid.add_theme_constant_override("v_separation", 3)
 	_scroll.add_child(_grid)
 	_ensure_slots(Inventory.BASE)
+	_chest_hint = UITheme.label("", UITheme.SMALL, UITheme.DIM)
+	_chest_hint.custom_minimum_size.x = grid_width - 12.0
+	_chest_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_chest_hint.mouse_filter = Control.MOUSE_FILTER_PASS
+	_chest_hint.visible = false
+	left.add_child(_chest_hint)
 	var bag_actions := HBoxContainer.new()
 	bag_actions.add_theme_constant_override("separation", 4)
 	left.add_child(bag_actions)
@@ -507,6 +516,28 @@ func _refresh_sets() -> void:
 			_rename_set.disabled = false
 
 
+## Searching the bag also looks in every chest of yours, so "where did I
+## put the iron?" has an answer without opening them one by one.
+func _show_chest_hint(words: String) -> void:
+	var found: Array[Dictionary] = []
+	if words != "":
+		found = Stash.find_everywhere(player, words)
+	_chest_hint.visible = not found.is_empty()
+	if found.is_empty():
+		_chest_hint.text = ""
+		return
+	var total := 0
+	var every: Array[String] = []
+	for entry: Dictionary in found:
+		total += int(entry["count"])
+		every.append("%s in %s%s" % [_thousands(int(entry["count"])), entry["chest"], " (near)" if entry["near"] else ""])
+	var parts: Array[String] = every.slice(0, 3)
+	if found.size() > 3:
+		parts.append("%d more chest%s" % [found.size() - 3, "" if found.size() == 4 else "s"])
+	_chest_hint.text = "In your chests: %s  ·  %s" % [_thousands(total), ",  ".join(parts)]
+	_chest_hint.tooltip_text = "In your chests:\n" + "\n".join(every)
+
+
 func refresh() -> void:
 	var rewards := player.boss_rewards.pending.size()
 	_boss_rewards.visible = rewards > 0
@@ -532,6 +563,7 @@ func refresh() -> void:
 		)
 	else:
 		_shown = inventory.items
+	_show_chest_hint(words if not satchel_view else "")
 	for id: String in _filter_buttons:
 		(_filter_buttons[id] as Button).set_pressed_no_signal(id == _filter)
 	# The satchel's tab only once it is bound; the tabs share the row.

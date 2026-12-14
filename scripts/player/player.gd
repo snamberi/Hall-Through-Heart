@@ -2834,8 +2834,10 @@ func _process_gather(delta: float) -> void:
 			return
 		var node := gather_target
 		var perfects: int = _gather_meter.perfects if is_instance_valid(_gather_meter) else 0
+		var worked_kind := node.kind()
 		_stop_gathering()
-		node.harvest(self, perfects)
+		if node.harvest(self, perfects):
+			_keep_gathering(node, worked_kind)
 
 
 func _process_fishing(delta: float) -> void:
@@ -2900,6 +2902,38 @@ func _process_reel(delta: float, at: Vector2, spot: ResourceNode) -> void:
 			_stop_gathering()
 			FishLeap.escape(get_parent(), at)
 			DamageNumber.spawn_text(get_parent(), at + Vector2(0, -28), "It slipped the hook", UITheme.ON_WORLD_DIM, 13)
+
+
+## Keep gathering (Settings > Comfort): with the button still held when a
+## tree falls or a vein is worked out, the next one of the same kind within
+## reach is started, so a grove comes down without a click a tree. One
+## left standing (a trade's luck) is simply worked again.
+func _keep_gathering(done: ResourceNode, worked_kind: String) -> void:
+	if not GameSettings.keep_gathering or state != State.MOVE or worked_kind == "fish":
+		return
+	if not (Input.is_action_pressed("attack") or Input.is_action_pressed("interact")) or _foe_within(160.0):
+		return
+	var next := done if is_instance_valid(done) and not done.is_queued_for_deletion() else next_to_gather(worked_kind, done)
+	if next:
+		_start_gathering(next)
+
+
+## The nearest tree, rock or plant of a kind in reach that can be gathered
+## now (not `skip`), or null.
+func next_to_gather(worked_kind: String, skip: ResourceNode = null) -> ResourceNode:
+	var best: ResourceNode = null
+	var best_distance := ResourceNode.REACH + 14.0
+	for candidate: Variant in Nearby.around(get_tree(), &"resource_nodes", global_position, HOVER_GATHER):
+		if not is_instance_valid(candidate):
+			continue
+		var node := candidate as ResourceNode
+		if node == null or node == skip or node.is_queued_for_deletion() or node.kind() != worked_kind:
+			continue
+		var distance := node.global_position.distance_to(global_position)
+		if distance < best_distance and node.blocked_reason(self) == "":
+			best_distance = distance
+			best = node
+	return best
 
 
 ## One blow of the tool landing on what is being worked.

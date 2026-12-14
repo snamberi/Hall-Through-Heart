@@ -64,6 +64,9 @@ const DEFAULTS := {
 	"touch_controls": "auto",
 	"player_name": "",
 	"tutorial": true,
+	"auto_eat": true,
+	"keep_gathering": true,
+	"bag_warning": true,
 }
 
 ## The four graphics presets. Each sets these; changing any one alone makes
@@ -227,6 +230,13 @@ var touch_controls := "auto"
 var player_name := ""
 ## The guided tutorial starts by itself in a new world (Tutorial).
 var tutorial := true
+## Peckish and out of a fight: the food in hotbar slot 0 is eaten by itself.
+var auto_eat := true
+## Gathering with the button still held moves on to the next tree, rock or
+## plant of the same kind within reach.
+var keep_gathering := true
+## A heads-up when the bag is down to its last few free spaces.
+var bag_warning := true
 ## action -> saved events, each {"key": physical keycode} or {"mouse": button}.
 var bindings: Dictionary = {}
 

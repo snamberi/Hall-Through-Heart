@@ -168,6 +168,7 @@ func _ready() -> void:
 		_choice(page, "loot_filter", "Pick gear up by walking over", [[0, "All"], [1, "Uncommon+"], [2, "Rare+"], [3, "Epic+"]], 112.0)
 		_check(page, "loot_quality_sound", "Quiet chime for legendary and mythic drops")
 		_check(page, "auto_junk", "Mark plain common gear as junk when it is picked up")
+		_check(page, "bag_warning", "Warn when the bag has only a few free spaces left")
 	)
 	_pages["Comfort"] = _scroll_page(holder, "Comfort", func(page: VBoxContainer) -> void:
 		_choice(page, "sprint_mode", "Sprint key", [["toggle", "Press to toggle"], ["hold", "Hold to sprint"]])
@@ -180,6 +181,8 @@ func _ready() -> void:
 		_choice(page, "cinematics", "Cinematic moments", [["full", "Full", "Boss intros, slow-motion killing blows, act cards and first sights"], ["short", "Short", "Quick cards only: no slow time and no camera moves"], ["off", "Off", "Skip them (the finale's ending still plays)"]], 112.0)
 		_choice(page, "colorblind", "Attack warning colours", [["off", "Standard"], ["deuteranopia", "Deuteranopia"], ["protanopia", "Protanopia"], ["tritanopia", "Tritanopia"]], 112.0)
 		_check(page, "pause_unfocused", "Pause when the game window loses focus")
+		_check(page, "auto_eat", "Eat the food in hotbar slot 0 by itself when peckish (never in a fight)")
+		_check(page, "keep_gathering", "Keep gathering: hold the button to move on to the next tree, rock or plant in reach")
 	)
 	_pages["Controls"] = _controls_page(holder)
 	_no_match = UITheme.label("No setting matches that search.", 17, UITheme.DIM)

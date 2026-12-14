@@ -257,6 +257,11 @@ func _ready() -> void:
 	_player.add_child(hunger)
 	_player.hunger = hunger
 	hunger.setup(_player)
+	# A bag nearly full, and a pinned recipe ready to make.
+	var heads_up := HeadsUp.new()
+	heads_up.name = "HeadsUp"
+	add_child(heads_up)
+	heads_up.setup(_player)
 	# Rest by a fire; a grave where you fell.
 	var fire_rest := FireRest.new()
 	fire_rest.name = "FireRest"
