@@ -6,7 +6,8 @@ requirement; features open in pairs at milestones; milestones are 50
 levels apart** (25, 75, 125 ... 1025), so each milestone brings two new
 things to learn and there is room to learn them before the next. Two
 exceptions stand alone: Magic at 250 (25 levels from the milestones
-either side) and the Heart Chamber at 1075. Building and Talents were
+either side), the Heart Chamber at 1075, the Heartdeep at 1125 and the
+Eight Echoes at 1175. Building and Talents were
 later moved earlier, each on its own: Building at 10, Talents at 50.
 
 This is the plan only; nothing here is built yet.
@@ -110,7 +111,7 @@ Each milestone pairs two features that fit together.
 | 1025 | Weapon awakening; Mythic gear | The mastery-400 awakening quest (needs both). Mythic drops and crafting. |
 | 1075 | The Heart Chamber | The finale (to be built). |
 | 1125 | The Heartdeep | An endless shaft by the Heart Rift: floors that grow harder, a guardian every 5th, a world boss every 10th, hoards and a deepest-floor record. |
-| 1175 | (kept free) | For future systems. |
+| 1175 | The Eight Echoes | Stronger echoes of the eight great bosses rise in their own lands (stand there a while). Each falls once and leaves its key; all eight open the Heart's chamber for the final fight at 1200. Nothing resets. |
 | 1200 | The last beat | Max level: a title, a crown look, the end credits. |
 
 ## 4. Ladders inside a feature

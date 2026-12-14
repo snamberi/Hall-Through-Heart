@@ -478,6 +478,14 @@ const INDEX := {
 	"stormfin_tonic": 458,
 	"tempering_oil": 459,
 	"tidecaller_charm": 460,
+	"echo_key_briar": 461,
+	"echo_key_cinder": 462,
+	"echo_key_dune": 463,
+	"echo_key_eye": 464,
+	"echo_key_frost": 465,
+	"echo_key_hollow": 466,
+	"echo_key_molten": 467,
+	"echo_key_pale": 468,
 }
 
 static func has(id: String) -> bool:

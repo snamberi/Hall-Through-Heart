@@ -442,6 +442,16 @@ const ITEMS := {
 	"enchanted_dust": {"name": "Enchanted Dust", "icon": 52, "tint": Color("ffffff"), "material_rarity": 1, "text": "What is left when magic gear is broken down."},
 	"boss_trophy": {"name": "Boss Trophy", "icon": 12, "tint": Color("ff6a5a"), "material_rarity": 4, "value": 500, "text": "Proof that a great foe has fallen. Merchants pay well for it."},
 	"dungeon_key": {"name": "Dungeon Key", "icon": 17, "tint": Color("c0a060"), "material_rarity": 1, "value": 0, "text": "Opens one locked door in the dungeon where it was found."},
+	# The Eight Echoes' keys (EightEchoes): one from each great boss's echo.
+	# All eight open the Heart's chamber; a key once won stays won.
+	"echo_key_hollow": {"name": "Hollow King's Echo Key", "icon": 17, "tint": Color("82ffb0"), "material_rarity": 5, "echo_key": "hollow_king", "value": 0, "text": "Left by the echo of the Hollow King. One of the eight keys to the Heart's chamber."},
+	"echo_key_cinder": {"name": "Cinderlord's Echo Key", "icon": 17, "tint": Color("ffb050"), "material_rarity": 5, "echo_key": "cinderlord", "value": 0, "text": "Left by the echo of the Cinderlord. One of the eight keys to the Heart's chamber."},
+	"echo_key_frost": {"name": "Frostwarden's Echo Key", "icon": 17, "tint": Color("c8f0ff"), "material_rarity": 5, "echo_key": "frostwarden", "value": 0, "text": "Left by the echo of the Frostwarden. One of the eight keys to the Heart's chamber."},
+	"echo_key_pale": {"name": "Pale Matron's Echo Key", "icon": 17, "tint": Color("c89aff"), "material_rarity": 5, "echo_key": "pale_matron", "value": 0, "text": "Left by the echo of the Pale Matron. One of the eight keys to the Heart's chamber."},
+	"echo_key_briar": {"name": "Briar Queen's Echo Key", "icon": 17, "tint": Color("ff7a90"), "material_rarity": 5, "echo_key": "briar_queen", "value": 0, "text": "Left by the echo of the Briar Queen. One of the eight keys to the Heart's chamber."},
+	"echo_key_dune": {"name": "Dune Tyrant's Echo Key", "icon": 17, "tint": Color("f8d880"), "material_rarity": 5, "echo_key": "dune_tyrant", "value": 0, "text": "Left by the echo of the Dune Tyrant. One of the eight keys to the Heart's chamber."},
+	"echo_key_molten": {"name": "Molten Heart's Echo Key", "icon": 17, "tint": Color("ff9040"), "material_rarity": 5, "echo_key": "molten_heart", "value": 0, "text": "Left by the echo of the Molten Heart. One of the eight keys to the Heart's chamber."},
+	"echo_key_eye": {"name": "Unblinking Eye's Echo Key", "icon": 17, "tint": Color("d08aff"), "material_rarity": 5, "echo_key": "unblinking_eye", "value": 0, "text": "Left by the echo of the Unblinking Eye. One of the eight keys to the Heart's chamber."},
 	"gold_coins": {"name": "Gold", "icon": 17, "material_rarity": 0, "currency": true, "text": "Coin of a dead kingdom. Still spends."},
 	"frost_pelt": {"name": "Frost Pelt", "icon": 82, "tint": Color("dce8f4"), "material_rarity": 1, "text": "Thick white fur, rimed with ice."},
 	"troll_hide": {"name": "Troll Hide", "icon": 82, "tint": Color("7a8c9a"), "material_rarity": 2, "text": "It knits itself back together if you leave it."},
@@ -1139,7 +1149,7 @@ static func is_satchel_material(item_id: String) -> bool:
 	if not is_material(item_id):
 		return false
 	var def: Dictionary = ITEMS[item_id]
-	return not (def.has("pet_gear") or def.has("tack") or def.has("blade_piece") or def.has("satchel")) and not item_id in ["dungeon_key", "boss_trophy", "festival_token", "blood_token"]
+	return not (def.has("pet_gear") or def.has("tack") or def.has("blade_piece") or def.has("satchel")) and not def.has("echo_key") and not item_id in ["dungeon_key", "boss_trophy", "festival_token", "blood_token"]
 
 
 ## A material's rarity: its own, fixed for each material.

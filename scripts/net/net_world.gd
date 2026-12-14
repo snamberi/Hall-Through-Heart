@@ -200,6 +200,7 @@ func _make_enemy(id: int, spec: Dictionary, line: Array, puppet: bool) -> Enemy:
 	enemy.boss_id = str(spec.get("b", ""))
 	enemy.named_id = str(spec.get("n", ""))
 	enemy.custom_name = str(spec.get("c", ""))
+	enemy.echo = bool(spec.get("ec", false))
 	enemy.is_fragment = bool(spec.get("f", false))
 	enemy.faction = str(spec.get("fa", ""))
 	var mods: Array[String] = []

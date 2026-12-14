@@ -4,7 +4,7 @@ extends RefCounted
 ## docs/PROGRESSION_PLAN.md). Features open in pairs at milestones 50
 ## levels apart (25, 75 ... 1025); Building comes early on its own at 10,
 ## Talents on their own at 50, Magic alone at 250, Settlers alone at 400,
-## the Heart Chamber at 1075 and the Heartdeep at 1125. Every system asks `allow(player, id)` (or `is_open`)
+## the Heart Chamber at 1075, the Heartdeep at 1125 and the Eight Echoes at 1175. Every system asks `allow(player, id)` (or `is_open`)
 ## before letting the player in.
 ##
 ## "icon" is [kind, key]: "menu" a menu screen's icon, "map" a map icon,
@@ -109,6 +109,8 @@ const FEATURES := [
 		"text": "Where the heart still beats.", "coming": true},
 	{"id": "heartdeep", "level": 1125, "name": "The Heartdeep", "icon": ["map", "dungeon"],
 		"text": "An endless shaft by the Heart Rift: floor after floor, harder each time, with hoards, bosses and a deepest-floor record."},
+	{"id": "eight_echoes", "level": 1175, "name": "The Eight Echoes", "icon": ["map", "boss"],
+		"text": "Stronger echoes of the eight great bosses wait in their own lands. Each leaves a key; all eight open the Heart's chamber."},
 	{"id": "last_beat", "level": 1200, "name": "The last beat", "icon": ["item", "heartstone_ingot"],
 		"text": "The highest level: a title and a crown of your own."},
 ]

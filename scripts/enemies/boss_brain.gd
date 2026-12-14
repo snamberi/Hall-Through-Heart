@@ -135,7 +135,20 @@ var revived := false
 
 
 func can_revive() -> bool:
-	return not revived and BossDB.REVIVES.has(boss_id)
+	return not revived and not echo and BossDB.REVIVES.has(boss_id)
+
+
+## An echo of this boss (EightEchoes): it starts with its second phase's
+## moves and its faster pace, and when desperate it also takes up the moves
+## its second life would have had. It has no second life of its own.
+var echo := false
+
+
+func make_echo() -> void:
+	echo = true
+	phase = 2
+	moves.append_array(data.get("phase2", []))
+	_pattern.append_array(data.get("pattern2", []))
 
 
 ## The boss falls, and rises again: full health, a new name and colour, a
@@ -188,11 +201,17 @@ func _check_phase() -> void:
 			moves.append_array(data.get("phase%d" % unlocked, []))
 			_pattern.append_array(data.get("pattern%d" % unlocked, []))
 		phase = wanted
+		if echo and phase == 3 and BossDB.REVIVES.has(boss_id):
+			for move: String in BossDB.REVIVES[boss_id]["moves"]:
+				if not move in moves:
+					moves.append(move)
+					if not _pattern.is_empty():
+						_pattern.append(move)
 		_clear_ground_hazards()
 		_enemy.velocity = Vector2.ZERO
 		_enemy._visual.modulate = _enemy._tint
 		_finish(0.65 * speed_scale())
-		Events.announcement.emit(data["name"].to_upper(), "grows furious" if phase == 2 else "is desperate")
+		Events.announcement.emit(_enemy.display_name.to_upper(), "grows furious" if phase == 2 else "is desperate")
 		RingBurst.spawn(_enemy.get_parent(), _enemy.global_position + Vector2(0, -20), data["color"], 160.0)
 		if is_instance_valid(_enemy.target):
 			_enemy.target.shake_camera(8.0)

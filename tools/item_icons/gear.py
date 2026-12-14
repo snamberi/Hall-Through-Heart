@@ -1126,3 +1126,83 @@ def heartforged_barding():
     _barding(icon, ("ffc8c0", "ff6a6a", "d83a4a", "a02238", "601428"), trim=(IRON5[1], IRON5[3], IRON5[4]), crest=(GOLD5[0], GOLD5[2]))
     _halo(icon, [(2, 6), (2, 18), (29, 8), (29, 22)], "ff7a80")
     return icon
+
+
+# The Eight Echoes' keys (EightEchoes, level 1175): one pale, ghostly key
+# for each great boss's echo, its bow shaped and its stone coloured for
+# that boss. All eight open the Heart's chamber.
+ECHO5 = ("ffffff", "dce6fa", "aab8dc", "7a86b0", "4e5680")
+
+
+def _echo_key(bow, teeth, stone, glow, holes=((16.5, 7.5),)):
+    icon = Icon()
+    _key(icon, ECHO5, bow, teeth)
+    for (cx, cy) in holes:
+        blob(icon, stone[2], cx, cy, 2.2, stone)
+    _halo(icon, [(7, 5), (26, 5), (9, 15), (24, 14), (11, 24), (22, 29)], glow)
+    return icon
+
+
+@_item("echo_key_hollow")
+def echo_key_hollow():
+    # The Hollow King's echo key: a crowned bow, a green soul-light stone.
+    crown = poly([(9, 8), (10, 2), (13, 5), (16.5, 1), (20, 5), (23, 2), (24, 8)]) | ell(16.5, 9, 5.6, 4.4)
+    return _echo_key(crown, [(22, 3), (25, 4)], ("e0ffe8", "82ffb0", "40c878", "1e7a48"), "a0ffc8", ((16.5, 8.5),))
+
+
+@_item("echo_key_cinder")
+def echo_key_cinder():
+    # The Cinderlord's echo key: a flame-tongued bow, an ember stone.
+    bow = ell(16.5, 8.5, 4.8, 4.8)
+    for (x, y) in ((11, 2), (16, 0), (21, 2), (9, 6), (24, 6)):
+        bow |= set(line((round(16.5 + (x - 16.5) * 0.5), round(8.5 + (y - 8.5) * 0.5)), (x, y)))
+    return _echo_key(bow, [(21, 2), (24, 4), (27, 2)], ("fff0c0", "ffb050", "f07020", "9a3a10"), "ffb070", ((16.5, 8.5),))
+
+
+@_item("echo_key_frost")
+def echo_key_frost():
+    # The Frostwarden's echo key: a six-pointed snowflake bow, an ice stone.
+    bow = ell(16.5, 7.5, 2.8, 2.8)
+    for k in range(6):
+        a = k * math.pi / 3 - math.pi / 2
+        bow |= set(line((16, 7), (round(16.5 + math.cos(a) * 6.4), round(7.5 + math.sin(a) * 6.4))))
+    return _echo_key(bow, [(23, 2), (26, 3)], ("ffffff", "c8f0ff", "78c8f0", "3a86b8"), "c8f0ff")
+
+
+@_item("echo_key_pale")
+def echo_key_pale():
+    # The Pale Matron's echo key: a bow like a hooded head, a violet stone.
+    hood = ell(16.5, 8, 5.8, 6) | poly([(10.5, 9), (22.5, 9), (21, 13), (12, 13)])
+    return _echo_key(hood, [(22, 4), (26, 2)], ("f4e0ff", "c89aff", "9058e0", "5a2c98"), "d8b8ff", ((16.5, 9),))
+
+
+@_item("echo_key_briar")
+def echo_key_briar():
+    # The Briar Queen's echo key: a thorned ring bow, a rose-red stone.
+    bow = _ringbow(16.5, 7.5, 5.2, 2.6)
+    for (x, y) in ((10, 3), (23, 3), (9, 10), (24, 10), (16, 1)):
+        bow.add((x, y))
+    return _echo_key(bow, [(21, 3), (24, 3), (27, 3)], ("ffd8e0", "ff7a90", "d83a5a", "8a1a34"), "ffa0b4")
+
+
+@_item("echo_key_dune")
+def echo_key_dune():
+    # The Dune Tyrant's echo key: a scorpion-claw bow, a sand-gold stone.
+    bow = ell(16.5, 8.5, 4.2, 4.2) | poly([(9, 3), (12, 1), (14, 6), (11, 7)]) | poly([(24, 3), (21, 1), (19, 6), (22, 7)])
+    return _echo_key(bow, [(22, 5)], ("fff4c8", "f8d880", "d8a840", "8a6420"), "ffe4a0", ((16.5, 8.5),))
+
+
+@_item("echo_key_molten")
+def echo_key_molten():
+    # The Molten Heart's echo key: a heart-shaped bow, a magma stone.
+    heart = ell(13.5, 6, 3.4, 3.2) | ell(19.5, 6, 3.4, 3.2) | poly([(10.2, 7), (22.8, 7), (16.5, 13.5)])
+    return _echo_key(heart, [(22, 2), (25, 2), (28, 2)], ("ffe0b0", "ff9040", "e0501a", "8a2810"), "ff9a60", ((16.5, 7.5),))
+
+
+@_item("echo_key_eye")
+def echo_key_eye():
+    # The Unblinking Eye's echo key: an eye-shaped bow, a violet pupil.
+    eye = poly([(8.5, 7.5), (12, 3.5), (16.5, 2.5), (21, 3.5), (24.5, 7.5), (21, 11.5), (16.5, 12.5), (12, 11.5)])
+    icon = _echo_key(eye, [(21, 2), (25, 4)], ("f8d8ff", "d08aff", "a050e8", "5a2090"), "e0b0ff")
+    paint(icon, [(16, 7)], "1a0a2a")
+    return icon

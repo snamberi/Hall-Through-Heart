@@ -459,3 +459,11 @@ moonblood_elixir
 stormfin_tonic
 tempering_oil
 tidecaller_charm
+echo_key_briar
+echo_key_cinder
+echo_key_dune
+echo_key_eye
+echo_key_frost
+echo_key_hollow
+echo_key_molten
+echo_key_pale

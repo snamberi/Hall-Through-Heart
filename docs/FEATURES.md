@@ -47,6 +47,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 - **Bosses:**
   - 22 bosses with two-phase fights and world boss arenas (575).
   - The Sword Keeper and the mythic sword (975).
+  - The Eight Echoes (1175): stronger, paler echoes of the eight great bosses rise in their own lands, starting with their harder moves; each leaves its key, and all eight open the Heart's chamber.
   - Wave bosses, minibosses, the Corpse of Roots.
 - **PvP:** server option; never against your own party.
 - **Hardcore mode** and difficulty levels.

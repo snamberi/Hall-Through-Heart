@@ -435,6 +435,9 @@ func _raw(objective: Dictionary) -> int:
 			return 1 if pact and pact.get("awakened") else 0
 		"flight":
 			return 1 if _player.flight_unlocked else 0
+		"echo_keys":
+			var echoes := parent.get_node_or_null("EightEchoes") as EightEchoes
+			return echoes.key_count() if echoes else 0
 		"trinket":
 			return 1 if _player.trinkets and not _player.trinkets.worn().is_empty() else 0
 		"side_trade":
@@ -554,6 +557,8 @@ func describe(objective: Dictionary) -> String:
 			return "Take the Pact"
 		"flight":
 			return "Win your wings"
+		"echo_keys":
+			return "Echo keys won"
 		"trinket":
 			return "Wear a trinket"
 		"side_trade":

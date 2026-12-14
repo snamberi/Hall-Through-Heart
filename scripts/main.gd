@@ -173,6 +173,11 @@ func _ready() -> void:
 	blood_hunt.name = "BloodHunt"
 	add_child(blood_hunt)
 	blood_hunt.setup(_player, _spawner, _world, _day_night, raids, _loot)
+	# From 1175: the eight great bosses' echoes, and their keys (EightEchoes).
+	var boss_echoes := EightEchoes.new()
+	boss_echoes.name = "EightEchoes"
+	add_child(boss_echoes)
+	boss_echoes.setup(_player, _spawner, _world, _loot)
 	var rifts := HeartRift.new()
 	rifts.name = "HeartRift"
 	add_child(rifts)
@@ -392,6 +397,8 @@ func _ready() -> void:
 		if enemy.boss_id != "":
 			Enemy.begin_duel(enemy)
 		var title := str(BossDB.BOSSES[enemy.boss_id]["name"]) if BossDB.BOSSES.has(enemy.boss_id) else str(EnemyDB.ENEMIES.get(enemy.enemy_id, {}).get("name", "A great foe"))
+		if enemy.echo:
+			title = enemy.display_name
 		var words := str(BossDB.BOSSES[enemy.boss_id].get("epithet", "")) if BossDB.BOSSES.has(enemy.boss_id) else ""
 		if words == "":
 			words = str(Codex.LORE.get(enemy.enemy_id, "It has waited for you."))

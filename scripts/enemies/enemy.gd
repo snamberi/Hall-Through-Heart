@@ -139,6 +139,9 @@ var raid_goal := Vector2.INF
 var dormant := false
 ## Set before adding to the tree to make this a world boss (BossDB id).
 var boss_id := ""
+## Set before adding to the tree, with boss_id: a stronger, paler echo of
+## that boss (EightEchoes), its harder moves from the start.
+var echo := false
 ## A named miniboss (MinibossDB), or "".
 var named_id := ""
 ## A name of its own (bounty marks), shown instead of its kind's.
@@ -367,6 +370,12 @@ func _ready() -> void:
 	if boss_id != "":
 		health.max_health *= BossDB.BOSSES[boss_id]["health"]
 		health.current = health.max_health
+	if echo and brain:
+		health.max_health *= EightEchoes.HEALTH
+		health.current = health.max_health
+		_damage *= EightEchoes.DAMAGE
+		_tint = Color(_tint.r * EightEchoes.PALE.r, _tint.g * EightEchoes.PALE.g, _tint.b * EightEchoes.PALE.b, _tint.a)
+		brain.make_echo()
 	body_radius = _data["radius"] * size
 	# Animals are drawn at their own size (tools/generate_animals.py): only a
 	# rank or a giant's growth is added on top, and plain ones stay crisp.
@@ -2273,7 +2282,7 @@ func _add_nameplate(rank_data: Dictionary, size: float) -> void:
 
 ## What it is, for other games to make a copy of it.
 func net_spec() -> Dictionary:
-	var spec := {"e": enemy_id, "lv": level, "r": rank, "b": boss_id, "n": named_id, "c": custom_name, "m": modifiers.duplicate(),
+	var spec := {"e": enemy_id, "lv": level, "r": rank, "b": boss_id, "n": named_id, "c": custom_name, "ec": echo, "m": modifiers.duplicate(),
 		"f": is_fragment, "fa": faction, "lh": null}
 	if lair_home != Vector2.INF:
 		spec["lh"] = lair_home
