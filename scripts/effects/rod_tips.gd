@@ -63,4 +63,5 @@ const TIPS := {
 	"smash_bq": [Vector2i(38, 26), Vector2i(25, 40), Vector2i(47, 20), Vector2i(82, 35), Vector2i(76, 85), Vector2i(72, 87), Vector2i(76, 42)],
 	"shoot_bq": [Vector2i(66, 28), Vector2i(65, 28), Vector2i(65, 28), Vector2i(65, 28), Vector2i(68, 28), Vector2i(64, 34)],
 	"cast_bq": [Vector2i(60, 23), Vector2i(54, 20), Vector2i(54, 19), Vector2i(86, 43), Vector2i(90, 50), Vector2i(62, 33)],
+	"eat": [Vector2i(78, 39), Vector2i(77, 33), Vector2i(76, 34), Vector2i(76, 34), Vector2i(76, 34), Vector2i(76, 34), Vector2i(77, 33), Vector2i(78, 39)],
 }

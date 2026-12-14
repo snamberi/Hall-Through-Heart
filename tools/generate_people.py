@@ -660,6 +660,25 @@ for name, frames in ANIMATIONS:
         WRAP[name] = SHEET_ROWS
         SHEET_ROWS += 1
 
+# Eating, after every other row so no row before it moves: the near hand
+# brings the food up to the chin, two bites with the head dipping into
+# each and a chew after each, then the hand comes down again. The game
+# draws the food itself in that hand (scripts/effects/eat_hands.gd) and
+# puts the weapon away while it is eaten.
+EAT = [
+    F(arm_r=("fwd_down", -1, -1)),
+    F(arm_r=("fwd_up", -2, 0)),
+    F(arm_r=("fwd_up", -3, 1), head=(0, 1)),
+    F(arm_r=("fwd_up", -3, 1), head=(0, 0)),
+    F(arm_r=("fwd_up", -3, 1), head=(0, 1)),
+    F(arm_r=("fwd_up", -3, 1), body=(0, 0), head=(0, 0)),
+    F(arm_r=("fwd_up", -2, 0)),
+    F(arm_r=("fwd_down", -1, -1)),
+]
+ANIMATIONS.append(("eat", EAT))
+LAYOUT["eat"] = (SHEET_ROWS, 0)
+SHEET_ROWS += 1
+
 # How each family carries its weapon when not attacking: [weapon angle].
 # 0 points straight up, 90 ahead, 180 down.
 GRIPS = {
@@ -2901,6 +2920,35 @@ def main():
     write_weapons()
     write_npcs()
     write_frames_table()
+    write_eat_hands()
+
+
+# Where the eaten food sits against the hand that holds it: up and toward
+# the mouth, so its near edge is at the lips and the bites show.
+EAT_FOOD_SHIFT = (-2, -2)
+# The frames of "eat" where a bite is taken (the head dips into the food).
+EAT_BITES = [2, 4]
+
+
+def write_eat_hands():
+    """scripts/effects/eat_hands.gd: where the food is held in each frame of
+    "eat", in pixels of the 96 x 96 frame at average height and build, and
+    which frames take a bite, for the game to draw the meal in the hand."""
+    rows = []
+    for frame in dict(ANIMATIONS)["eat"]:
+        hx, hy = place(frame, AVERAGE_HEIGHT, AVERAGE_BUILD)["arms"]["r"][3]
+        rows.append((int(hx + OX) + EAT_FOOD_SHIFT[0], int(hy + OY) + EAT_FOOD_SHIFT[1]))
+    lines = ["extends RefCounted",
+             "## Where the food is held in each frame of the \"eat\" animation, in pixels",
+             "## of the 96 x 96 frame at average height and build (the middle of the",
+             "## 16 x 16 food), and the frames where a bite is taken. Written by",
+             "## tools/generate_people.py with the body's sheets; do not edit by hand.",
+             "## Loaded by EatingFx.", "",
+             "const FOOD: Array[Vector2i] = [%s]" % ", ".join("Vector2i(%d, %d)" % at for at in rows),
+             "const BITES: Array[int] = %s" % json.dumps(EAT_BITES)]
+    path = os.path.join(ROOT, "..", "scripts", "effects", "eat_hands.gd")
+    with open(path, "w") as out:
+        out.write("\n".join(lines) + "\n")
 
 
 # --------------------------------------------------------------- weapon grades

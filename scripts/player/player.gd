@@ -987,6 +987,10 @@ func use_item(item: Item) -> String:
 			hunger.eat()
 		elif use.has("heal") and not item.id.contains("potion") and not item.id.contains("elixir"):
 			hunger.eat(0.2)
+	# Food is seen being eaten: brought up to the mouth, two bites, lowered
+	# (only when standing free; the meal counts either way).
+	if Hotbar.is_food(item.id):
+		_animator.play_eat(item)
 	Events.codex_event.emit("meals" if int(item.definition().get("icon", 0)) == 48 else "potions", 1)
 	# Leftovers and Double Dose now and then leave it in the bag.
 	var spared := false

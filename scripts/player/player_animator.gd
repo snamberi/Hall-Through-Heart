@@ -77,6 +77,8 @@ const ROWS: Array[Dictionary] = [
 	{"name": "smash_bq", "frames": 7, "fps": 13.0, "loop": false, "row": 49},
 	{"name": "shoot_bq", "frames": 6, "fps": 13.0, "loop": false, "row": 50},
 	{"name": "cast_bq", "frames": 6, "fps": 13.0, "loop": false, "row": 51},
+	# Eating, once (below the long strides' second rows, so no row moved).
+	{"name": "eat", "frames": 8, "fps": 6.5, "loop": false, "row": 62},
 ]
 ## The blows that have a row for each view.
 const BLOWS: Array[String] = ["attack", "heavy", "thrust", "smash", "shoot", "cast"]
@@ -336,6 +338,11 @@ var _aura_drawn := Color(0, 0, 0, 0)
 
 func _process(delta: float) -> void:
 	_choose_animation(delta)
+	# The weapon is out of sight while the near hand holds a meal.
+	if _layers.has("weapon"):
+		var stowed := animation == &"eat"
+		if (_layers["weapon"].self_modulate.a < 0.5) != stowed:
+			_layers["weapon"].self_modulate.a = 0.0 if stowed else 1.0
 	# The worn layers follow the body only when its frame changes (it was
 	# every layer, every frame).
 	var key := hash([animation, frame])
@@ -646,6 +653,37 @@ func rod_tip() -> Vector2:
 	return sprite.global_transform * local
 
 
+## How long a meal takes to eat, in seconds.
+const EAT_SECONDS := 1.25
+## The meal being eaten, while it is.
+var _meal: EatingFx
+
+
+## Eats `item` once: the hand brings it up, two bites, and down again
+## (EatingFx draws the food). Only standing still on the ground, between
+## other things: a blow, a hit, a dodge or walking off ends it at once, and it
+## never plays on the move, in the water or in the saddle. The meal itself is eaten either
+## way; this is only how it looks.
+func play_eat(item: Item) -> void:
+	if _player == null or item == null or not sprite_frames or not sprite_frames.has_animation("eat"):
+		return
+	if _player.is_dead() or _player.swimming or _player.boating or _player.mount_id != "" or _player.falling:
+		return
+	if _player.state != Player.State.MOVE or _player.velocity.length() > 20.0 or (_busy != "" and _busy != "eat"):
+		return
+	if is_instance_valid(_meal):
+		_meal.queue_free()
+	_busy = "eat"
+	_play_for("eat", EAT_SECONDS, true)
+	_meal = EatingFx.hold(self, _player, item)
+
+
+## How far something held in the near hand is moved, this frame, to fit the
+## figure's height and build (as the weapon layer is).
+func hand_shift() -> Vector2:
+	return BodyFit.offset(BodyFit.shift_for("weapon", _appearance), animation, frame)
+
+
 ## The flick of a fishing rod: one plain swing, whatever weapon is carried.
 func play_flick(duration: float) -> void:
 	_busy = _viewed("attack")
@@ -719,6 +757,10 @@ func _choose_animation(delta: float) -> void:
 				_ghost_left = GHOST_INTERVAL
 				_spawn_ghost()
 			return
+	# Walking off, or ending up in the water or the saddle, puts the meal
+	# down (it was eaten all the same).
+	if _busy == "eat" and (_player.velocity.length() > 20.0 or _player.swimming or _player.mount_id != ""):
+		_busy = ""
 	if _busy != "":
 		return
 	var speed := _player.velocity.length()
