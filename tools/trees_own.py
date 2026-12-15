@@ -292,6 +292,40 @@ def _tone(lit):
     return np.select([lit > 0.62, lit > 0.24, lit > -0.16, lit > -0.56], [4, 3, 2, 1], 0)
 
 
+def leaf_noise(cv, seed, cell=3.0):
+    """Smooth noise with leaf-sized lumps (about `cell` px), -1..1. Added to
+    a cluster's light it breaks the tone edges into leafy lumps, so a big
+    cluster no longer shows rings of tone round its middle."""
+    rnd = np.random.RandomState(seed % (2 ** 31))
+    gw, gh = int(cv.w / cell) + 3, int(cv.h / cell) + 3
+    table = rnd.rand(gh, gw) * 2 - 1
+    gx, gy = cv.XX / cell, cv.YY / cell
+    x0, y0 = np.floor(gx).astype(int), np.floor(gy).astype(int)
+    fx, fy = gx - x0, gy - y0
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    a = table[y0, x0] * (1 - fx) + table[y0, x0 + 1] * fx
+    b = table[y0 + 1, x0] * (1 - fx) + table[y0 + 1, x0 + 1] * fx
+    return a * (1 - fy) + b * fy
+
+
+def fold_lone(tone, mask):
+    """Inside `mask`, a pixel whose tone differs from all four neighbours
+    takes the tone most of them have (no speckle)."""
+    t = tone.copy()
+    nb = [np.roll(tone, s, a) for s, a in ((1, 0), (-1, 0), (1, 1), (-1, 1))]
+    lone = mask & (nb[0] != tone) & (nb[1] != tone) & (nb[2] != tone) & (nb[3] != tone)
+    stack = np.stack(nb)
+    best = np.zeros_like(tone)
+    count = np.full(tone.shape, -1)
+    for k in range(5):
+        c = (stack == k).sum(axis=0)
+        better = c > count
+        best = np.where(better, k, best)
+        count = np.where(better, c, count)
+    t[lone] = best[lone]
+    return t
+
+
 # ----------------------------------------------------------------- parts
 
 def crown(cv, clusters, ramp, outline, seed, leaf_marks=True, hollow=True, light=None):
@@ -302,6 +336,7 @@ def crown(cv, clusters, ramp, outline, seed, leaf_marks=True, hollow=True, light
     rnd = random.Random(seed)
     order = sorted(range(len(clusters)), key=lambda i: (clusters[i][3], clusters[i][1]))
     ids = {}
+    leafy = leaf_noise(cv, seed * 31 + 7)
     for i in order:
         cx, cy, r, depth = clusters[i]
         bumps = max(4, int(r * 0.45))
@@ -309,16 +344,28 @@ def crown(cv, clusters, ramp, outline, seed, leaf_marks=True, hollow=True, light
         dx = (cv.XX - cx) / r
         dy = (cv.YY - cy) / r
         ang = np.arctan2(dy, dx)
-        edge = 1.0 + 0.1 * np.abs(np.sin(bumps * ang + ph)) + 0.04 * np.sin(2 * bumps * ang + ph2) - 0.05
+        edge = 1.0 + 0.17 * np.abs(np.sin(bumps * ang + ph)) + 0.05 * np.sin(2 * bumps * ang + ph2) - 0.08
+        # Leaf tips: the cluster's rim breaks into small leaves, one or two
+        # pixels proud, a few pixels apart, so the crown's outline reads as
+        # leaves rather than as a smooth cloud.
+        n_tips = max(8, int(r * 1.6))
+        tips = np.array([rnd.choice((0.0, 0.0, 1.0, 1.5, 2.2)) for _ in range(n_tips)]) / r
+        bins = (((ang + math.pi) / math.tau) * n_tips + ph).astype(int) % n_tips
+        frac = (((ang + math.pi) / math.tau) * n_tips + ph) % 1.0
+        room = (cv.XX >= 6) & (cv.XX < cv.w - 6) & (cv.YY >= 4)     # tips never reach the frame
+        edge = edge + tips[bins] * (1.0 - np.abs(frac - 0.5) * 2.0) ** 0.6 * room
         d = np.sqrt(dx * dx + dy * dy)
         inside = d <= edge
         nz = np.sqrt(np.clip(1.0 - (d / edge) ** 2, 0, 1))
-        lit = -0.6 * dx / edge - 0.8 * dy / edge + 0.4 * nz - 0.2 * (2 - depth)
+        lit = 1.15 * (-0.6 * dx / edge - 0.8 * dy / edge + 0.4 * nz) - 0.24 * (2 - depth)
         if light is not None:
             # The crown as a whole is lit from above: its underside in shade.
             ly, lh = light
-            lit = lit - 0.45 * (cv.YY - ly) / lh
-        ids[i] = cv.shaded(inside, _tone(lit), ramp, outline)
+            lit = lit - 0.62 * (cv.YY - ly) / lh
+        # Leaf lumps break the tone edges, more on big clusters (whose
+        # rings showed most); lone pixels are folded back in.
+        lit = lit + min(0.42, 0.016 * r + 0.1) * leafy
+        ids[i] = cv.shaded(inside, fold_lone(_tone(lit), inside), ramp, outline)
         cv.depth[inside] = depth
     mine = np.isin(cv.layer, list(ids.values()))
     if hollow:
@@ -326,31 +373,99 @@ def crown(cv, clusters, ramp, outline, seed, leaf_marks=True, hollow=True, light
         # behind it, one or two pixels deep.
         dep = cv.depth
         shade = np.zeros_like(mine)
-        for sy, sx in ((1, 1), (2, 1), (1, 2)):
+        for sy, sx in ((1, 1), (2, 1), (1, 2), (1, 0), (2, 2)):
             front = np.full_like(dep, -1)
             front[sy:, sx:] = dep[:dep.shape[0] - sy, :dep.shape[1] - sx]
             shade |= (front > dep) & (dep >= 0)
         cv.rgba[shade & mine] = ramp[0]
+        # A second, softer step of shade just beyond the hollow, so each
+        # cluster stands off the one behind it at game size.
+        soft = np.zeros_like(mine)
+        for sy, sx in ((3, 2), (2, 3), (3, 1)):
+            front = np.full_like(dep, -1)
+            front[sy:, sx:] = dep[:dep.shape[0] - sy, :dep.shape[1] - sx]
+            soft |= (front > dep) & (dep >= 0)
+        soft &= mine & ~shade
+        for k in range(1, 5):
+            m = soft & np.all(cv.rgba == np.array(ramp[k], np.uint8), axis=-1)
+            cv.rgba[m] = ramp[k - 1]
+    # Each puff's upper-left edge catches the light: a crisp rim one tone
+    # up (two on the crown's lit upper half), which is what tells one puff
+    # from the next at game size.
+    lay = cv.layer
+    for i in order:
+        cx, cy, r, depth = clusters[i]
+        m = lay == ids[i]
+        if not m.any():
+            continue
+        prev = np.zeros_like(m)
+        prev[1:, 1:] = m[:-1, :-1]
+        up = np.zeros_like(m)
+        up[1:] = m[:-1]
+        rim = m & ~(prev & up) & ((cv.XX - cx) + (cv.YY - cy) < 0)
+        step = 2 if (light is None or cy < light[0]) else 1
+        for k in range(4, -1, -1):
+            sel = rim & np.all(cv.rgba == np.array(ramp[k], np.uint8), axis=-1)
+            cv.rgba[sel] = ramp[min(4, k + step)]
     if leaf_marks:
-        # Leaf shapes: two-pixel marks a tone lighter on each cluster's lit
-        # side, fewer a tone darker on its shaded side.
+        # Leaf shapes: little leaves (two pixels and a tip) a tone lighter
+        # on each cluster's lit side, a tone darker on its shaded side, many
+        # of them, so the crown reads as leaves and not as smooth balls.
         for i in order:
             cx, cy, r, depth = clusters[i]
-            for _ in range(int(r * 0.9)):
+            for _ in range(int(r * 2.4)):
                 a = rnd.uniform(0, math.tau)
                 rr = rnd.uniform(0.25, 0.75) * r
                 x, y = int(cx + math.cos(a) * rr), int(cy + math.sin(a) * rr)
                 if not (1 <= x < cv.w - 2 and 1 <= y < cv.h - 2) or cv.layer[y, x] != ids[i] or cv.layer[y, x + 1] != ids[i]:
                     continue
                 lit_side = (x - cx) + (y - cy) < -r * 0.15
-                if not lit_side and rnd.random() < 0.6:
+                if not lit_side and rnd.random() < 0.45:
                     continue
                 cur = tuple(cv.rgba[y, x])
                 k = ramp.index(cur) if cur in ramp else 2
-                nk = min(4, k + 1) if lit_side else max(0, k - 1)
+                # Two tones off the cluster, so single leaves show at game
+                # size: pale leaves catching the sun, dark ones in the shade.
+                if lit_side:
+                    nk = 4 if k >= 2 else k + 2
+                else:
+                    nk = max(0, k - 2) if k >= 2 else 0
+                if nk == k:
+                    nk = max(0, k - 1) if lit_side else k
                 cv.rgba[y, x] = ramp[nk]
                 cv.rgba[y, x + 1] = ramp[nk]
+                # The leaf's tip, up and to the side it leans.
+                tx = x + (2 if (x + y) % 2 else -1)
+                if 0 <= tx < cv.w and cv.layer[y - 1, tx] == ids[i]:
+                    cv.rgba[y - 1, tx] = ramp[nk]
+    # The crown's rim never takes the deepest tone, so its outline always
+    # stays darker than the leaves just inside it.
+    rim = mine.copy()
+    rim[1:-1, 1:-1] = mine[1:-1, 1:-1] & ~(mine[:-2, 1:-1] & mine[2:, 1:-1] & mine[1:-1, :-2] & mine[1:-1, 2:])
+    lum = lambda c: 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+    ol = max(38.0, lum(outline))     # outlined() lifts dark outlines to 38
+    for _ in range(2):
+        for k in range(3):
+            if lum(ramp[k]) * 0.92 + 4 < ol + 6:
+                cv.rgba[rim & np.all(cv.rgba == np.array(ramp[k], np.uint8), axis=-1)] = ramp[k + 1]
+        grown = rim.copy()
+        grown[1:-1, 1:-1] |= mine[1:-1, 1:-1] & (rim[:-2, 1:-1] | rim[2:, 1:-1] | rim[1:-1, :-2] | rim[1:-1, 2:])
+        rim = grown
     return ids
+
+
+def crown_shadow(cv, mask_rows, ramp, depth=4):
+    """The crown's shadow on the wood under it: the `depth` rows of trunk and
+    boughs just below the leaves a tone darker (light comes from above)."""
+    leaves = cv.kind == LEAVES
+    wood = cv.kind == WOOD
+    under = np.zeros_like(leaves)
+    for k in range(1, depth + 1):
+        under[k:] |= leaves[:-k]
+    m = under & wood
+    for k in range(1, 5):
+        sel = m & np.all(cv.rgba == np.array(ramp[k], np.uint8), axis=-1)
+        cv.rgba[sel] = ramp[k - 1]
 
 
 def trunk(cv, x, top, w_bottom, w_top, ramp, outline, lean=0.0, roots=3, grooves=True, seed=0):
@@ -360,9 +475,21 @@ def trunk(cv, x, top, w_bottom, w_top, ramp, outline, lean=0.0, roots=3, grooves
     rnd = random.Random(seed)
     mask = np.zeros((cv.h, cv.w), bool)
     tone = np.zeros((cv.h, cv.w), int)
+    span = max(foot - top, 1)
+    # The lit, mid and shaded bands wander a little up the trunk, so it
+    # reads as a round, uneven trunk, not a striped pipe.
+    wob = [rnd.uniform(-0.07, 0.07) for _ in range(int(span / 5) + 3)]
+
+    def wander(y):
+        f = (foot - y) / 5.0
+        i = int(f)
+        return wob[i] + (wob[i + 1] - wob[i]) * (f - i)
     for y in range(int(top), foot + 1):
-        t = (foot - y) / max(foot - top, 1)
+        t = (foot - y) / span
         w = w_bottom + (w_top - w_bottom) * t
+        # The foot flares into the roots over the lowest few pixels.
+        base = max(0.0, 1 - (foot - y) / max(4.0, w_bottom * 1.3))
+        w += w_bottom * 0.8 * base * base
         c = x + lean * t * t
         x0, x1 = c - w / 2, c + w / 2
         for xx in range(int(math.floor(x0)), int(math.ceil(x1))):
@@ -371,18 +498,34 @@ def trunk(cv, x, top, w_bottom, w_top, ramp, outline, lean=0.0, roots=3, grooves
             u = (xx + 0.5 - x0) / max(w, 1)
             if u < 0 or u > 1:
                 continue
-            k = 3 if u < 0.28 else 2 if u < 0.55 else 1 if u < 0.85 else 0
-            if u < 0.12 and (y + xx) % 4:
-                k = 4
-            if grooves and 0.3 < u < 0.85 and ((xx * 5 + y // 3) % 4 == 0):
-                k = max(0, k - 1)
+            u += wander(y)
+            k = 4 if u < 0.1 else 3 if u < 0.3 else 2 if u < 0.56 else 1 if u < 0.86 else 0
             mask[y, xx] = True
             tone[y, xx] = k
+    if grooves:
+        # Bark: a few long grooves, each a tone darker with its lit lip on
+        # the left, wavering up the trunk at their own heights.
+        for _ in range(max(3, int(w_bottom * span / 30))):
+            gy = rnd.uniform(top + 2, foot - 2)
+            ln = rnd.randint(5, 12)
+            gu = rnd.uniform(0.3, 0.8)
+            for s in range(ln):
+                y = int(gy) - s
+                if y < top or y > foot:
+                    break
+                row = np.nonzero(mask[y])[0]
+                if len(row) < 4:
+                    continue
+                gx = int(round(row[0] + gu * (len(row) - 1) + rnd.choice((-0.4, 0, 0, 0.4))))
+                if mask[y, gx]:
+                    tone[y, gx] = max(0, tone[y, gx] - 2)
+                    if gx - 1 >= row[0] and tone[y, gx - 1] < 4 and gu < 0.6:
+                        tone[y, gx - 1] = min(4, tone[y, gx - 1] + 1)
     # Roots: flaring out along the ground, thick at the trunk.
     for k in range(roots):
         side = -1 if k % 2 == 0 else 1
-        reach = rnd.uniform(4.5, 7.5) + w_bottom * 0.3
-        y0 = foot - rnd.uniform(3, 5)
+        reach = rnd.uniform(4.5, 8.5) + w_bottom * 0.35
+        y0 = foot - rnd.uniform(3, 6)
         for s in range(int(reach) + 1):
             t = s / max(reach, 1)
             px = x + side * (w_bottom / 2 - 1 + s)
@@ -493,6 +636,55 @@ def tier_pine(cv, cx, top, bottom, width, tiers, ramp, outline, snow=False, seed
                 cv.rgba[y + 1, x] = ramp[nk]
 
 
+SNOW_OUT = C("2e3c50")
+
+
+def snow_on(cv, tree, cx, half, seed, same=None, keep=None):
+    """Snow lying on every upper face of `tree` (a mask): clumps one to
+    three pixels deep on the lit left, thinner and in shaded blue toward
+    the right, with gaps where the boughs shed it, so it reads as snow
+    lying in lumps, not a white line traced round each edge. `same`, a
+    per-pixel layer, makes a face wherever the pixel above belongs to
+    another layer (the bough above); `keep` masks pixels to leave alone.
+    Only the snow is edged in its cold blue-grey."""
+    h, w = tree.shape
+    above = np.zeros_like(tree)
+    if same is None:
+        above[1:] = tree[:-1]
+    else:
+        above[1:] = tree[:-1] & (same[:-1] == same[1:])
+    face = tree & ~above
+    rnd = np.random.RandomState(seed % (2 ** 31))
+    # Per column: how deep the snow lies and whether it lies at all,
+    # changing smoothly every few pixels (clumps, not a dotted line).
+    knots = rnd.rand(w // 3 + 3)
+    xs = np.arange(w) / 3.0
+    i0 = xs.astype(int)
+    fr = xs - i0
+    lump = knots[i0] * (1 - fr) + knots[i0 + 1] * fr
+    u = (np.arange(w) + 0.5 - cx) / max(half, 1)
+    depth = np.where(u < 0.25, 1 + 2.2 * lump, np.where(u < 0.6, 0.6 + 1.6 * lump, 1.1 * lump - 0.3))
+    lies = lump > np.where(u < 0.25, 0.12, np.where(u < 0.6, 0.3, 0.55))
+    snow = np.zeros((h, w), int)  # 0 none, else snow tone + 1
+    for y, x in zip(*np.nonzero(face)):
+        if not lies[x]:
+            continue
+        d = max(1, int(round(depth[x])))
+        lit = u[x] < 0.45
+        for k in range(d):
+            yy = y + k
+            if yy >= h or not tree[yy, x] or (keep is not None and keep[yy, x]):
+                break
+            last = k == d - 1 and d > 1
+            tone = (2 if last else 4 if k == 0 else 3) if lit else (1 if last else 2)
+            snow[yy, x] = max(snow[yy, x], tone + 1)
+    m = snow > 0
+    for k in range(5):
+        cv.rgba[snow == k + 1] = SNOW[k]
+    cv.out[m] = SNOW_OUT
+    return m
+
+
 def dots(cv, area, count, colour, hi, seed, size=2):
     """Fruit, berries or blossom: small round accents on the crown."""
     rnd = random.Random(seed)
@@ -573,6 +765,7 @@ def round_tree(cv, cx, crown_y, crown_w, crown_h, ramp, out, seed, trunk_h=None,
     row(max(3, lumps // 2), crown_y + hy * 0.02, hx * 0.66, r0, 1)
     row(3, crown_y + hy * 0.38, hx * 0.42, r0 * 0.92, 2)
     crown(cv, clusters, ramp, out, seed, light=(crown_y, hy))
+    crown_shadow(cv, None, bark)
     if fruit:
         dots(cv, (cx - hx * 0.8, crown_y - hy * 0.4, cx + hx * 0.8, crown_y + hy * 0.7), fruit[0], fruit[1], fruit[2], seed + 1)
     if blossom:
@@ -596,15 +789,9 @@ def bush(cv, cx, w, h, ramp, out, seed, berries=None, snow=False, outline_ramp=N
     if berries:
         dots(cv, (cx - w * 0.45, base - h * 0.85, cx + w * 0.45, base - 2), berries[0], berries[1], berries[2], seed + 3)
     if snow:
-        solid = cv.rgba[..., 3] >= 200
-        above = np.zeros_like(solid)
-        above[1:] = solid[:-1]
-        cap = solid & ~above
-        cap2 = np.zeros_like(cap)
-        cap2[1:] = cap[:-1]
-        cv.rgba[cap] = SNOW[4]
-        cv.rgba[cap2 & solid] = SNOW[2]
-        cv.out[cap | cap2] = C("2e3c50")
+        # Snow in lumps on the bush's outer top only (on inner faces it
+        # reads as white cracks).
+        snow_on(cv, cv.rgba[..., 3] >= 200, cx, w / 2, seed * 7 + 5)
 
 
 def willow(cv, cx, crown_y, w, h, ramp, out, seed, trunk_w=7):
@@ -615,7 +802,7 @@ def willow(cv, cx, crown_y, w, h, ramp, out, seed, trunk_w=7):
         for side in (-1, 1):
             limb(cv, (cx, crown_y), (cx + side * w * 0.3, crown_y - h * 0.2), max(2, trunk_w * 0.4), 1.6, BARK, BARK_OUT)
     trunk(cv, cx, crown_y + h * 0.1, trunk_w, trunk_w * 0.6, BARK, BARK_OUT, seed=seed)
-    clusters = [(cx + (k / 6 - 0.5) * w * 0.8, crown_y - h * 0.15 + abs(k / 6 - 0.5) * h * 0.2, w * 0.2, k % 2) for k in range(7)]
+    clusters = [(cx + (k / 6 - 0.5) * w * 0.76, crown_y - h * 0.15 + abs(k / 6 - 0.5) * h * 0.2, w * 0.19, k % 2) for k in range(7)]
     crown(cv, clusters, ramp, out, seed)
     # Hanging curtains of leaves, swaying a little, each its own length.
     for k in range(int(w / 3.2)):
@@ -1191,7 +1378,15 @@ def bough_pine(cv, cx, top, bottom, width, levels, ramp, out, seed, snow=False):
         lobe_w = 2 * half / nl
         f = ((dx + half) / lobe_w) % 1.0 * 2 - 1
         hang = foot_y + 2.4 * (1 - f * f) + 3.0 * (np.abs(dx) / max(half, 1)) ** 2
-        teeth = (np.abs(np.sin(cv.XX * 1.6 + i)) > 0.55) * 1.0
+        # Needle tips along the lower edge: runs of one to three columns
+        # hanging a pixel lower, at random, not a regular saw-tooth.
+        tips = np.zeros(cv.w)
+        col, on = 0, rnd.random() < 0.5
+        while col < cv.w:
+            run = rnd.choice((1, 1, 2, 2, 3))
+            tips[col:col + run] = 1.0 if on else 0.0
+            col, on = col + run, not on
+        teeth = np.broadcast_to(tips, cv.XX.shape)
         side = half * np.clip(rel, 0, 1) ** 0.85 + 0.5
         inside = (rel >= 0) & (np.abs(dx) <= side) & (cv.YY <= hang + teeth)
         u = dx / max(half, 1)
@@ -1200,36 +1395,38 @@ def bough_pine(cv, cx, top, bottom, width, levels, ramp, out, seed, snow=False):
         gap = (np.abs(f) > 0.88) & (rel > 0.75)
         tone = np.where(gap, np.maximum(tone - 1, 0), tone)
         tone = np.where(cv.YY > hang - 1, np.maximum(tone - 1, 0), tone)
-        # Needle strokes: two-pixel diagonals, lighter up top, darker below.
-        for _ in range(int(half * (foot_y - apex) * 0.1)):
+        # Each bough's lobe: a lit crest along its middle and a dark crease
+        # between lobes, so the boughs read one by one.
+        crest = (np.abs(f) < 0.35) & (rel > 0.55) & (cv.YY < hang - 2)
+        tone = np.where(crest & (u < 0.3), np.minimum(tone + 1, 4), tone)
+        crease = (np.abs(f) > 0.8) & (rel > 0.5)
+        tone = np.where(crease, np.maximum(tone - 1, 0), tone)
+        # Needle strokes: diagonals of two or three pixels sweeping down and
+        # out from the trunk, pale on the lit side, dark on the shaded side.
+        for _ in range(int(half * (foot_y - apex) * 0.3)):
             px, py = int(rnd.uniform(cx - half, cx + half)), int(rnd.uniform(apex + 2, foot_y))
             dxs = 1 if px > cx else -1
-            if 0 <= px < cv.w - 1 and 1 <= px + dxs < cv.w and 0 <= py < cv.h - 1 and inside[py, px] and inside[py + 1, px + dxs]:
+            ln = rnd.choice((2, 2, 3))
+            pts = [(py + k, px + dxs * k) for k in range(ln)]
+            if all(0 <= yy < cv.h and 0 <= xx < cv.w and inside[yy, xx] for yy, xx in pts):
                 tt = int(tone[py, px])
-                nt = min(4, tt + 1) if rel[py, px] < 0.5 else max(0, tt - 1)
-                tone[py, px] = nt
-                tone[py + 1, px + dxs] = nt
+                lit_here = (px - cx) < half * 0.25 and rel[py, px] < 0.85
+                nt = min(4, tt + 1) if lit_here else max(0, tt - 1)
+                for yy, xx in pts:
+                    tone[yy, xx] = nt
         ids.append(cv.shaded(inside, tone, ramp, out))
     lay = cv.layer
     front = np.full_like(lay, -1)
     front[1:, :] = lay[:-1, :]
     shade = (front > lay) & np.isin(lay, ids)
-    cv.rgba[shade] = ramp[0]
+    # The hollow under each tier two pixels deep near the trunk.
+    front2 = np.full_like(lay, -1)
+    front2[2:, :] = lay[:-2, :]
+    deep = (front2 > lay) & np.isin(lay, ids) & (np.abs(cv.XX - cx) < width * 0.3)
+    cv.rgba[shade | deep] = ramp[0]
     if snow:
-        # Snow lying along each tier's upper edge, thicker on the lit side,
-        # edged in a cold blue-grey (only the snow).
-        tree = np.isin(lay, ids)
-        above = np.zeros_like(tree)
-        above[1:] = tree[:-1] & (lay[:-1] == lay[1:])
-        top_edge = tree & ~above
-        below = np.zeros_like(top_edge)
-        below[1:] = top_edge[:-1]
-        u_all = (cv.XX - cx) / max(width / 2, 1)
-        snow_top = top_edge & (u_all < 0.55)
-        snow_under = below & tree & (u_all < 0.15) & ~shade
-        cv.rgba[snow_top] = SNOW[4]
-        cv.rgba[snow_under] = SNOW[2]
-        cv.out[snow_top | snow_under] = C("2e3c50")
+        # Snow lying in lumps on each tier's upper face (snow_on).
+        snow_on(cv, np.isin(lay, ids), cx, width / 2, seed * 7 + 3, same=lay)
 
 
 def spore_tree(cv, cx, seed):

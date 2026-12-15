@@ -168,7 +168,16 @@ class Ground:
                 levels[y + dy, x + dx] = k2
         for k in range(4):
             self.a[levels == k] = shades[k]
+        self.levels = levels
+        texture(self, mid)
         return None
+
+    def paint(self, x, y, c, margin=1):
+        """Texture: like put, but does not reserve the pixel, so details
+        (stones, tufts, pools) may still land on it."""
+        x, y = int(x), int(y)
+        if margin <= x < N - margin and margin <= y < N - margin:
+            self.a[y, x] = c
 
     def put(self, x, y, c, margin=2):
         x, y = int(x), int(y)
@@ -205,6 +214,152 @@ class Ground:
 
     def image(self):
         return Image.fromarray(self.a, "RGBA")
+
+
+# ----------------------------------------------------------------- texture
+# The ground's own surface, drawn as small features over the whole tile:
+# grass as tufts of blades, dirt as grit, stone as cracked plates, snow
+# as wind scallops. Same tones as the ground (a step up and down from its
+# base), lit from the upper left, every feature kept inside the tile.
+
+GRASSY = ("dead_grass", "dark_grass", "thorn", "crimson", "frostpine", "bog")
+GRITTY = ("mud", "track", "ash", "cinder", "tar", "sand", "fungal", "voidscar")
+STONY = ("mountain", "peak", "cave_floor", "salt")
+SNOWY = ("snow",)
+
+
+def _density(g, n=4, lo=0.0, hi=1.0):
+    """Where the texture is thick or thin on this tile (its own lumps)."""
+    d = pnoise(g.key * 131 + g.variant * 17 + 3, n)
+    return lo + (hi - lo) * d
+
+
+def texture(g, mid):
+    name = getattr(g, "name", "")
+    t = g.t
+    if name in GRASSY:
+        tufts(g, mix(mid, t[4], 0.55), mix(mid, t[3], 0.5), mix(mid, t[0], 0.55),
+              thick=0.62 if name in ("dark_grass", "dead_grass", "crimson", "thorn") else 0.42)
+    elif name in GRITTY:
+        grit(g, mix(mid, t[4], 0.5), mix(mid, t[0], 0.6), thick=0.5 if name in ("sand", "salt") else 0.42)
+    elif name in STONY:
+        plates(g, mid)
+    elif name in SNOWY:
+        scallops(g, mid)
+
+
+def tufts(g, tip, body, root, thick=0.55):
+    """A carpet of small grass tufts: two or three 1 px blades from one
+    root, leaning apart, the tip a tone lighter, a dark root pixel under
+    them; thick in some places, thin in others."""
+    r = random.Random(g.key * 7 + g.variant * 101 + 11)
+    dens = _density(g, 4, 0.1, 1.0)
+    for gy in range(3, N - 2, 3):
+        for gx in range(2, N - 2, 3):
+            x = gx + r.randint(-1, 1)
+            y = gy + r.randint(-1, 1)
+            if not (2 <= x < N - 3 and 4 <= y < N - 2):
+                continue
+            if r.random() > thick * dens[y, x]:
+                continue
+            blades = r.choice((((0, 2, 0), (1, 3, 1)), ((-1, 2, -1), (0, 3, 0), (1, 2, 1)), ((0, 3, -1), (1, 2, 1)), ((0, 2, 0),)))
+            for dx, h, lean in blades:
+                for k in range(h):
+                    px = x + dx + (lean if k == h - 1 and h >= 3 else 0)
+                    g.paint(px, y - k, tip if k == h - 1 else body)
+            g.paint(x, y + 1, root)
+            if r.random() < 0.5:
+                g.paint(x + 1, y + 1, root)
+
+
+def grit(g, light, dark, thick=0.45):
+    """Grit and small stones: a lit grain with its dark shadow under-right
+    (2-3 px each), in drifts across the ground."""
+    r = random.Random(g.key * 11 + g.variant * 97 + 5)
+    dens = _density(g, 4, 0.15, 1.0)
+    for gy in range(2, N - 2, 4):
+        for gx in range(2, N - 2, 4):
+            x, y = gx + r.randint(-1, 2), gy + r.randint(-1, 2)
+            if not (1 <= x < N - 3 and 1 <= y < N - 3) or r.random() > thick * dens[y, x]:
+                continue
+            shape = r.choice(("dot", "dot", "pair", "dent"))
+            if shape == "dot":
+                g.paint(x, y, light)
+                g.paint(x + 1, y + 1, dark)
+            elif shape == "pair":
+                g.paint(x, y, light)
+                g.paint(x + 1, y, light)
+                g.paint(x + 1, y + 1, dark)
+                g.paint(x + 2, y + 1, dark)
+            else:
+                # A small dent: shaded on its upper left, lit lip below.
+                g.paint(x, y, dark)
+                g.paint(x + 1, y, dark)
+                g.paint(x + 1, y + 1, light)
+
+
+def plates(g, mid):
+    """Rock: a few big slabs split by cracks that open and close (not the
+    closed outlines of paving), each crack lit on its far lip and shaded on
+    its near one, some slabs a shade darker. The slabs meet across tile
+    edges (their sites near the edges are the same on every variant), so
+    the rock runs on."""
+    t = g.t
+    crack = mix(mid, t[0], 0.55)
+    lip = mix(mid, t[4], 0.4)
+    shadeside = mix(mid, t[0], 0.25)
+    grid = 3
+    step = N / grid
+    pts = []
+    for j in range(grid):
+        for i in range(grid):
+            edge = i in (0, grid - 1) or j in (0, grid - 1)
+            rr = random.Random(g.key * 7919 + (j * grid + i) * 31 + (0 if edge else g.variant * 7 + 1))
+            pts.append(((i + 0.5) * step + rr.uniform(-4.5, 4.5), (j + 0.5) * step + rr.uniform(-4.5, 4.5)))
+    best, second, owner = _voronoi(pts)
+    # Where a crack shows: a seamless field shared by every variant near
+    # the edges (so a crack that crosses an edge carries on), its own inside.
+    open_ = field(g.key + 21, g.variant, scales=((4, 0.6), (11, 0.4))) > 0.53
+    joint = ((second - best) < 1.1) & open_
+    ys, xs = np.mgrid[0:N, 0:N]
+    py = np.array([p[1] for p in pts])[owner]
+    px = np.array([p[0] for p in pts])[owner]
+    dx = (xs + 0.5 - px + N / 2) % N - N / 2
+    dy = (ys + 0.5 - py + N / 2) % N - N / 2
+    near = ((second - best) < 2.2) & ~joint & open_
+    r = random.Random(g.key * 3 + g.variant)
+    for k in range(len(pts)):
+        edge_site = k // grid in (0, grid - 1) or k % grid in (0, grid - 1)
+        if not edge_site and r.random() < 0.5:
+            m = (owner == k) & (g.levels >= 2) & ((second - best) > 2.2)
+            g.a[m] = np.array(shadeside, np.uint8)
+    g.a[near & ((dx + dy) < 0)] = lip
+    g.a[near & ((dx + dy) >= 0) & (dy > 0)] = shadeside
+    g.a[joint] = crack
+
+
+def scallops(g, mid):
+    """Snow: wind scallops (a short pale crest over a blue-shadowed hollow)
+    and a few glints where the sun catches the crust."""
+    t = g.t
+    r = random.Random(g.key * 5 + g.variant * 13)
+    hollow = mix(mid, t[1], 0.45)
+    crest = t[4]
+    for _ in range(r.randint(2, 4)):
+        ln = r.randint(8, 13)
+        x, y = r.randint(3, N - 4 - ln), r.randint(5, N - 6)
+        bow = r.choice((-1, 1)) * r.uniform(1.0, 1.8)
+        for k in range(ln):
+            u = k / (ln - 1) * 2 - 1
+            yy = y + round(bow * (1 - u * u))
+            g.paint(x + k, yy, crest)
+            if 1 < k < ln - 2:
+                g.paint(x + k, yy + 1, hollow)
+                if abs(u) < 0.4:
+                    g.paint(x + k, yy + 2, hollow)
+    for _ in range(r.randint(1, 3)):
+        x, y = r.randint(3, N - 4), r.randint(3, N - 4)
+        g.paint(x, y, (255, 255, 255, 255))
 
 
 # ----------------------------------------------------------------- details
@@ -423,6 +578,7 @@ def ground(name, tones, variant, seed):
     key = sum(ord(ch) * (k + 1) for k, ch in enumerate(name))
     g = Ground(t, seed)
     g.key, g.variant = key, variant
+    g.name = name
     r = g.r
     featured = variant >= 6
     P = palette(t)

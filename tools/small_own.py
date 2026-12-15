@@ -226,6 +226,18 @@ def cube(cv, x, y, a, h, ramp, out):
 
 # ------------------------------------------------------------------ decals
 
+def wobbly(cv, cx, cy, rx, ry, rnd, lobes=6):
+    """An ellipse whose radius swells and dips round it (puddles, moss
+    cushions): an irregular, hand-shaped outline instead of a perfect one."""
+    wob = [rnd.uniform(0.8, 1.1) for _ in range(lobes)]
+    dx, dy = (cv.XX - cx) / rx, (cv.YY - cy) / ry
+    a = (np.arctan2(dy, dx) + math.pi) / (2 * math.pi) * lobes
+    i = a.astype(int) % lobes
+    f = a - np.floor(a)
+    k = np.take(wob, i) * (1 - f) + np.take(wob, (i + 1) % lobes) * f
+    return dx * dx + dy * dy <= k * k
+
+
 def decal_canvas():
     return Canvas(32, 32, 29)
 
@@ -259,15 +271,23 @@ def decal(kind, seed):
         crack(4, 23, 1, 10, 2)
         return finish_decal(cv, 150)
     if kind == "puddle":
+        # An uneven pool of two or three lobes: the far bank's shadow on
+        # the water along its upper edge, sky lighter toward the near side,
+        # a couple of short glints; no ring of tone round the outline.
         water = r5("c8e0f0", "6a90b0", "3a5a78")
-        m = ellipse_mask(cv, 16, 25, 12, 4.2) | ellipse_mask(cv, 9, 25.5, 5, 3)
-        rr = np.sqrt(((cv.XX - 16) / 12) ** 2 + ((cv.YY - 25) / 4.2) ** 2)
-        t = np.where(rr > 0.82, 1, np.where(cv.YY < 24, 3, 2))
+        m = np.zeros((cv.h, cv.w), bool)
+        for cx_, cy_, rx, ry in ((16, 25, 11, 3.8), (8.5, 25.6, 5, 2.8), (23, 24.6, 5, 2.6)):
+            m |= wobbly(cv, cx_, cy_, rx, ry, rnd)
+        above = np.zeros_like(m)
+        above[1:] = m[:-1]
+        above2 = np.zeros_like(m)
+        above2[2:] = m[:-2]
+        t = np.where(~above | (~above2 & (cv.XX > 14)), 1, np.where(cv.YY >= 26, 3, 2))
         cv.shaded(m, t, water, water[0])
-        for x in range(11, 17):
-            cv.put(x, 23, water[4])
-        cv.put(19, 26, water[4])
-        cv.put(20, 26, water[3])
+        for x0, y0, ln in ((11, 24, 5), (19, 26, 2)):
+            for x in range(x0, x0 + ln):
+                if m[y0, x] and above[y0, x]:
+                    cv.put(x, y0, water[4] if x < x0 + ln - 1 else water[3])
         return finish_decal(cv, 205)
     if kind == "roots":
         for k, pts in enumerate(([(2, 24), (9, 22), (16, 25), (24, 23), (30, 26)], [(10, 23), (13, 27), (18, 28)], [(20, 24), (24, 20), (28, 21)])):
@@ -293,13 +313,22 @@ def decal(kind, seed):
                 cv.put(x, y + 1, (120, 96, 60, 255))
         return finish_decal(cv, 115)
     if kind == "drift":
+        # A drift of two or three humps of their own heights: each hump's
+        # left face lit, its right face and the drift's foot in blue shade
+        # (light by the slope, not bands following the outline).
         snow = T.SNOW
-        u = (cv.XX - 16) / 14
-        top = 27 - 6 * np.clip(1 - u * u, 0, 1) ** 1.4 + 0.6 * np.sin(cv.XX * 0.7)
-        m = (np.abs(u) <= 1) & (cv.YY >= top) & (cv.YY <= 29)
-        v = (cv.YY - top) / np.maximum(29 - top, 1)
-        t = np.where(v < 0.3, 4, np.where(v < 0.65, 3, 2))
-        t = np.where((u > 0.3) & (v > 0.4), 1, t)
+        xs = cv.XX[0]
+        top = np.full(cv.w, 40.0)
+        for hx, hh, hw in ((12, 6.2, 8.5), (20, 4.6, 6.5), (6, 2.6, 4.5)):
+            bump = 29 - hh * np.clip(1 - ((xs - hx) / hw) ** 2, 0, 1) ** 1.2
+            top = np.minimum(top, np.where(np.abs(xs - hx) < hw, bump, 40.0))
+        top = np.round(top)
+        m = (cv.YY >= top[None, :]) & (cv.YY <= 29) & (top[None, :] < 29.5)
+        slope = np.gradient(top)[None, :] * np.ones((cv.h, 1))
+        depth = cv.YY - top[None, :]
+        t = np.where(depth < 1, np.where(slope > 0.15, 4, 3), np.where(slope > 0.3, 3, 2))
+        t = np.where((slope < -0.25) & (depth >= 1), 1, t)
+        t = np.where(cv.YY >= 29, np.minimum(t, 2), t)
         cv.shaded(m, t, snow, snow[0])
         return finish_decal(cv, 230)
     if kind == "ash":
@@ -307,20 +336,26 @@ def decal(kind, seed):
         edge = 1 + 0.18 * np.sin(np.arctan2(cv.YY - 24, cv.XX - 16) * 5 + 1)
         m = (u * u + ((cv.YY - 24) / 5) ** 2) <= edge
         cv.fill(m, (110, 106, 104, 255), (60, 56, 54, 255))
-        for _ in range(26):
-            x, y = rnd.uniform(5, 27), rnd.uniform(20, 28)
-            if m[int(y), int(x)]:
-                cv.rgba[int(y), int(x)] = (40, 36, 36, 255) if rnd.random() < 0.6 else (190, 186, 180, 255)
+        # Charcoal bits and a few pale flakes as small clusters (2-3 px),
+        # not a sprinkle of single pixels.
+        for k in range(9):
+            x, y = int(rnd.uniform(6, 25)), int(rnd.uniform(21, 27))
+            c = (40, 36, 36, 255) if k < 6 else (190, 186, 180, 255)
+            for dx, dy in rnd.choice((((0, 0), (1, 0)), ((0, 0), (1, 0), (1, 1)), ((0, 0), (0, 1)))):
+                if m[y + dy, x + dx]:
+                    cv.rgba[y + dy, x + dx] = c
         return finish_decal(cv, 140)
     if kind == "moss":
         moss = T.MOSS
         for cx_, cy_, rx, ry in ((11, 24, 6, 3.2), (19, 25, 7, 3.4), (23, 22.5, 3.5, 2.2), (6, 26, 3, 1.8)):
-            m = ellipse_mask(cv, cx_, cy_, rx, ry) & (np.sin(cv.XX * 1.7 + cv.YY * 2.3) > -0.85)
+            m = wobbly(cv, cx_, cy_, rx, ry, rnd)
             cv.shaded(m, lit_tone(cv, cx_, cy_, rx, ry, -0.1), moss, moss[0])
-        for _ in range(14):
-            x, y = rnd.uniform(6, 26), rnd.uniform(21, 28)
-            if cv.rgba[int(y), int(x), 3]:
-                cv.rgba[int(y), int(x)] = moss[4]
+        # Moss tufts: two-pixel marks a tone lighter on the lit upper left
+        # of the cushions, never single pixels.
+        for _ in range(9):
+            x, y = int(rnd.uniform(5, 24)), int(rnd.uniform(21, 27))
+            if cv.rgba[y, x, 3] and cv.rgba[y, x + 1, 3] and tuple(cv.rgba[y, x]) in (moss[2], moss[3]):
+                cv.rgba[y, x] = cv.rgba[y, x + 1] = moss[4] if tuple(cv.rgba[y, x]) == moss[3] else moss[3]
         return finish_decal(cv, 210)
     if kind == "prints":
         for k, (x, y) in enumerate(((8, 27), (14, 23), (20, 26), (26, 21))):
@@ -496,8 +531,11 @@ def bones():
         for ddx, ddy in ((0, 0), (1, 0), (0, 1), (1, 1)):
             cv.rgba[sy + ddy, ex + ddx] = b[0]
     cv.rgba[sy + 3, sx] = b[1]
+    # Teeth: give them the bone's outline colour too, or the outline pass
+    # edges them in black (it has no colour for them).
     for x in range(sx - 1, sx + 4, 2):
         cv.rgba[sy + 6, x] = b[1]
+        cv.out[sy + 6, x] = out
     return cv
 
 
