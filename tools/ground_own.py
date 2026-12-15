@@ -72,6 +72,50 @@ def field(key, variant, scales=((2, 0.6), (4, 0.3), (11, 0.1))):
     return total / sum(w for _n, w in scales)
 
 
+SCALES = ((2, 0.35), (4, 0.45), (11, 0.2))
+GRAIN = ((11, 0.45), (22, 0.55))
+
+
+_NEAR = _smooth(np.clip((_d - 1.0) / 6.0, 0, 1))
+EDGE_CALM = 0.55
+
+
+def ground_value(key, variant, scales=SCALES, grain_w=0.3):
+    """The soft field plus a fine grain. Every variant shares a narrow band
+    at the tile's edges, and that band holds only small shapes (a big
+    shape there would repeat along every seam as a bar); each tile's own
+    large patches take over within a few pixels and keep their strength
+    right across the tile, so they fall anywhere, not only in the middle."""
+    own = sum(w * pnoise(key * 977 + 500 + variant * 31 + k, n) for k, (n, w) in enumerate(scales))
+    own /= sum(w for _n, w in scales)
+    # The shared band is also quieter (EDGE_CALM), so its shapes rarely
+    # reach a darker or lighter shade and the seam reads as plain ground.
+    edge = 0.5 + EDGE_CALM * (0.5 * pnoise(key * 977 + 41, 4) + 0.5 * pnoise(key * 977 + 43, 11) - 0.5)
+    # Mixing two fields flattens them where they meet: lift the mix so its
+    # strength runs smoothly from the calm band up to the tile's own field.
+    mixed = edge * (1 - _NEAR) + own * _NEAR
+    lift = (EDGE_CALM * (1 - _NEAR) + _NEAR) / np.sqrt((EDGE_CALM * (1 - _NEAR)) ** 2 + _NEAR ** 2)
+    f = 0.5 + (mixed - 0.5) * lift
+    grain = field(key + 7, variant, scales=GRAIN)
+    return 0.5 + (f - 0.5) * 0.85 + grain_w * (grain - 0.5)
+
+
+_CUTS = {}
+
+
+def ground_cuts(key, scales, lo, hi, grain_w=0.3):
+    """Where one shade turns into the next, the same for every variant of
+    a terrain (so shared edges match): quantiles of all twelve variants'
+    fields. About 3 % deepest shade, 15-25 % darker, 9-15 % lighter."""
+    k = (key, scales, lo, hi, grain_w)
+    if k not in _CUTS:
+        pool = np.concatenate([ground_value(key, v, scales, grain_w).ravel() for v in range(12)])
+        dark = float(np.clip(0.19 + (lo - 0.37) * 1.2, 0.1, 0.3))
+        light = float(np.clip(0.12 + (0.63 - hi) * 0.8, 0.06, 0.2))
+        _CUTS[k] = tuple(np.quantile(pool, q) for q in (0.03, dark, 1 - light))
+    return _CUTS[k]
+
+
 def clean(levels):
     """No lone pixels: one unlike all four neighbours takes their value
     (wrapping, so it stays seamless)."""
@@ -92,30 +136,30 @@ class Ground:
         self.used = np.zeros((N, N), bool)
         self.key, self.variant = 0, 0
 
-    def base(self, f=None, lo=0.37, hi=0.63, tones=(1, 2, 3), patches=None):
+    def base(self, lo=0.37, hi=0.63, tones=(1, 2, 3), scales=SCALES, grain=0.3):
         """The ground in four close shades of its own colour (two a little
         darker, the base, one a little lighter), cut from a seamless soft
         field roughened by a fine grain, so the shades meet in ragged,
-        irregular clusters instead of flat areas with round patches. Lone
-        pixels are folded into their neighbours (no speckle)."""
+        irregular clusters. Lone pixels are folded into their neighbours
+        (no speckle).
+
+        The field keeps the same strength over the whole tile, and the cuts
+        between shades are the same for every variant of a terrain (taken
+        from all twelve together): patches fall anywhere, and tiles laid
+        side by side no longer show a dark blob in each middle and a pale
+        ring round it, the grid the old edge-calmed field drew. `lo` raises
+        the share of darker ground, `hi` lowers the share of lighter;
+        `grain` is how much the fine grain roughens the patches' edges."""
         t = self.t
         mid = t[tones[1]]
         shades = [mix(mid, t[tones[0]], 0.62), mix(mid, t[tones[0]], 0.3), mid, mix(mid, t[tones[2]], 0.42)]
-        if f is None:
-            f = field(self.key, self.variant)
-        grain = field(self.key + 7, self.variant, scales=((11, 0.45), (22, 0.55)))
-        # The broad field calms toward the tile's edges (where every variant
-        # shares it), so no ring repeats tile after tile; the fine grain
-        # carries the texture across the joins.
-        v = 0.5 + (f - 0.5) * (0.3 + 0.7 * EDGE) + 0.26 * (grain - 0.5)
-        span = hi - lo
-        cuts = (lo - 0.02, lo + span * 0.32, hi + 0.01)
-        levels = np.digitize(v, cuts)
+        v = ground_value(self.key, self.variant, scales, grain)
+        levels = np.digitize(v, ground_cuts(self.key, scales, lo, hi, grain))
         levels = clean(clean(levels))
         # A few tiny clusters (2-4 px) a shade off, inside the tile, where
         # the ground would otherwise lie flat.
         r = self.r
-        for _ in range(r.randint(4, 8)):
+        for _ in range(r.randint(2, 5)):
             x, y = r.randint(4, N - 6), r.randint(4, N - 6)
             k = levels[y, x]
             k2 = max(0, min(3, k + r.choice((-1, -1, 1))))
@@ -166,17 +210,25 @@ class Ground:
 # ----------------------------------------------------------------- details
 
 def clump(g, x, y, low, mid, tip, size=5, shade=None):
-    """A chunky grass clump: blades of 1 px, 2-5 tall, from a 2 px base,
-    taller in the middle; a darker ground shadow under it."""
+    """A chunky grass clump: blades of 1 px from a shared base, tallest a
+    little off the middle and falling away to the sides, neighbouring
+    blades a pixel apart in height so their tips stand free (not a flat
+    row of teeth), the outer blades leaning out; a darker ground shadow
+    under it."""
     r = g.r
     half = size // 2
+    peak = r.choice((4, 5, 5, 6)) if size >= 5 else r.choice((3, 4, 4))
+    top = r.choice((-1, 0, 0, 1)) if half > 1 else 0
     for dx in range(-half, half + 1):
         if abs(dx) == half and r.random() < 0.3:
             continue
-        h = max(2, int(round(r.choice((2, 3, 4, 5)) * (1.0 if abs(dx) < half else 0.7))))
+        fall = abs(dx - top) / (half + 1)
+        h = peak * (1 - 0.6 * fall) - (1 if (dx + half) % 2 else 0) + r.choice((-1, 0, 0, 0, 1))
+        h = max(2, int(round(h)))
+        lean = (1 if dx > 0 else -1) if abs(dx) == half and h >= 3 else 0
         for k in range(h):
             c = tip if k == h - 1 else mid if k >= h // 2 else low
-            g.put(x + dx, y - k, c)
+            g.put(x + dx + (lean if k == h - 1 else 0), y - k, c)
     if shade is not None:
         for dx in range(-half, half + 1):
             g.put(x + dx, y + 1, shade)
@@ -184,12 +236,15 @@ def clump(g, x, y, low, mid, tip, size=5, shade=None):
 
 def pebble(g, x, y, w, h, light, mid, dark, shade=None):
     """A rounded stone: lit top-left, its lower edge a tone darker, a
-    ground shadow to the lower right."""
-    cx, cy = x + (w - 1) / 2, y + (h - 1) / 2
+    ground shadow to the lower right. Its corners are knocked off at
+    random, so no two stones are the same lozenge."""
+    r = g.r
+    cut = 1.15 + r.uniform(-0.1, 0.12)
+    tilt = r.uniform(-0.25, 0.25)
     for yy in range(h):
         for xx in range(w):
             u, v = (xx - (w - 1) / 2) / (w / 2), (yy - (h - 1) / 2) / (h / 2)
-            if u * u + v * v > 1.15:
+            if u * u + v * v + tilt * u * v > cut:
                 continue
             c = light if (u + v < -0.5) else dark if (v > 0.45 or u + v > 0.9) else mid
             g.put(x + xx, y + yy, c)
@@ -200,13 +255,27 @@ def pebble(g, x, y, w, h, light, mid, dark, shade=None):
         g.put(x + w, y + h - 1, shade)
 
 
+STONE_SIZES = ((7, 5), (6, 4), (6, 4), (5, 4), (5, 3), (4, 3), (4, 3), (3, 2))
+# Where a smaller stone may lie against the first: beside, below, before.
+STONE_PLACES = ((6, 2), (5, -1), (-4, 2), (-3, 3), (2, 4), (4, 3), (-5, 0))
+
+
 def stones(g, x, y, P, n=3):
-    x, y = x - 3, y - 2
-    """Two or three pebbles together (the reference's clusters)."""
-    sizes = [(6, 4), (4, 3), (3, 3)][:n]
-    offs = [(0, 0), (6, 2), (-3, 4)]
-    for (w, h), (dx, dy) in zip(sizes, offs):
-        pebble(g, x + dx, y + dy, w, h, P["stone_l"], P["stone"], P["stone_d"], P["shade"])
+    """Two to four pebbles together (the reference's clusters): one larger
+    stone and smaller ones lying against it, sizes and places picked per
+    cluster so the same three stones are not stamped on every tile. Drawn
+    back to front so the nearer stone overlaps."""
+    r = g.r
+    n = max(1, min(4, n + r.choice((-1, 0, 0, 0, 1))))
+    first = STONE_SIZES[r.randrange(4)]
+    rest = sorted((STONE_SIZES[r.randrange(3, len(STONE_SIZES))] for _ in range(n - 1)), reverse=True)
+    places = r.sample(STONE_PLACES, n - 1)
+    flip = -1 if r.random() < 0.5 else 1
+    group = [(x - first[0] // 2, y - first[1] // 2, first)]
+    for (w, h), (dx, dy) in zip(rest, places):
+        group.append((x - first[0] // 2 + flip * dx + (0 if flip > 0 else first[0] - w), y - first[1] // 2 + dy, (w, h)))
+    for sx, sy, (w, h) in sorted(group, key=lambda s: s[1] + s[2][1]):
+        pebble(g, sx, sy, w, h, P["stone_l"], P["stone"], P["stone_d"], P["shade"])
 
 
 def leaf(g, x, y, light, dark, flip=False):
@@ -244,30 +313,72 @@ def ellipse(g, cx, cy, rx, ry, fn):
                 fn(x, y, u, v, d)
 
 
+def blob_shape(g, cx, cy, rx, ry, lobes=7, lo=0.8, hi=1.08):
+    """The pixels of a wobbly round shape (a puddle, a drift): an ellipse
+    whose radius swells and dips round it, with lone corner pixels shaved
+    so the edge steps cleanly."""
+    r = g.r
+    wob = [r.uniform(lo, hi) for _ in range(lobes)]
+    cells = set()
+    for y in range(int(cy - ry * hi) - 1, int(cy + ry * hi) + 2):
+        for x in range(int(cx - rx * hi) - 1, int(cx + rx * hi) + 2):
+            u, v = (x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry
+            a = (math.atan2(v, u) + math.pi) / (2 * math.pi) * lobes
+            k = wob[int(a) % lobes] * (1 - (a % 1)) + wob[(int(a) + 1) % lobes] * (a % 1)
+            if u * u + v * v <= k * k:
+                cells.add((x, y))
+    for _ in range(2):
+        cells = {c for c in cells if sum((c[0] + dx, c[1] + dy) in cells for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))) >= 2}
+    return cells
+
+
 def pool(g, cx, cy, rx, ry, deep, mid, sheen, bank):
-    """Still water: a lighter bank lip along its top, deep water, a band of
-    sky sheen across it."""
-    def f(x, y, u, v, d):
-        g.put(x, y, mid if (d > 0.62 and v < 0) else deep)
-    ellipse(g, cx, cy, rx, ry, f)
-    for x in range(int(cx - rx * 0.5), int(cx + rx * 0.2)):
-        g.put(x, cy - ry * 0.25, sheen)
-    for x in range(int(cx - rx * 0.7), int(cx + rx * 0.7)):
-        g.put(x, cy - ry - 0.5, bank)
+    """Still water sunk in the ground, seen from above: an irregular
+    outline, the far bank's shadow lying on the water along its top edge,
+    deep water below, one or two short dashes of sky sheen, a lighter lip
+    on the ground along the top contour and a dark wet line under the
+    near edge."""
+    r = g.r
+    cells = blob_shape(g, cx, cy, rx, ry)
+    if not cells:
+        return
+    for x, y in cells:
+        g.put(x, y, mid if (x, y - 1) not in cells or (x, y - 2) not in cells and y < cy else deep)
+    for x, y in cells:
+        if (x, y - 1) not in cells and y < cy + ry * 0.3:
+            g.put(x, y - 1, bank)
+        if (x, y + 1) not in cells and y > cy:
+            g.put(x, y + 1, mix(g.t[0], deep, 0.5))
+    rows = sorted({y for _x, y in cells})
+    for k in range(r.choice((1, 2, 2))):
+        yy = int(round(cy + ry * r.uniform(-0.05, 0.35))) + k * 2
+        xs = sorted(x for x, y in cells if y == yy and (x - 1, y) in cells and (x + 1, y) in cells)
+        if len(xs) < 3:
+            continue
+        ln = min(len(xs) - 2, r.randint(2, 4) if k else r.randint(3, 5))
+        x0 = xs[0] + 1 + r.randrange(max(1, len(xs) - ln - 1)) if k else xs[0] + max(1, (len(xs) - ln) // 3)
+        for x in range(x0, x0 + ln):
+            if (x, yy) in cells:
+                g.put(x, yy, sheen)
+    del rows
+
+
+def free_centre(g, rx, ry, margin=4):
+    """A random middle for a large feature that keeps it inside the tile,
+    so featured tiles do not all have the same thing in the same place."""
+    r = g.r
+    return r.uniform(margin + rx, N - margin - rx), r.uniform(margin + 1 + ry, N - margin - 1 - ry)
 
 
 def patch(g, cx, cy, rx, ry, light, mid, shade):
     """A soft raised patch (drift, moss): lit top-left, a darker underside."""
-    r = g.r
-    wob = [r.uniform(0.8, 1.1) for _ in range(8)]
-
-    def f(x, y, u, v, d):
-        a = (math.atan2(v, u) + math.pi) / (2 * math.pi) * 8
-        k = wob[int(a) % 8] * (1 - (a % 1)) + wob[(int(a) + 1) % 8] * (a % 1)
-        if d > k * k:
-            return
-        g.put(x, y, light if (u + v < -0.35) else shade if v > 0.55 else mid)
-    ellipse(g, cx, cy, rx * 1.1, ry * 1.1, f)
+    # The outline wobbles more than a capsule's, so drifts and crusts are
+    # each their own shape; the upper-left half lit, the underside's edge
+    # in shade, no rim all round.
+    cells = blob_shape(g, cx, cy, rx * 1.05, ry * 1.05, lobes=6, lo=0.72, hi=1.1)
+    for x, y in cells:
+        u, v = (x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry
+        g.put(x, y, shade if (x, y + 1) not in cells and v > 0.2 else light if u + v < -0.35 else mid)
 
 
 # --------------------------------------------------------------- palettes
@@ -318,7 +429,7 @@ def ground(name, tones, variant, seed):
     shade = t[0]
 
     def grassy(low, mid, tip, n, extras=(), feature=None, lo=0.36, hi=0.64):
-        g.base(field(key, variant), lo, hi)
+        g.base(lo, hi)
         items = [(3, 5, 5, lambda x, y: clump(g, x, y, low, mid, tip, size=r.choice((5, 7, 7)), shade=shade)),
                  (2, 3, 4, lambda x, y: clump(g, x, y, low, mid, tip, size=3, shade=shade))] + list(extras)
         if featured and feature:
@@ -341,14 +452,29 @@ def ground(name, tones, variant, seed):
                 leaf(g, x + k * 3 - 3 + r.randint(-1, 1), y + r.randint(-2, 2), lc[0], lc[1], flip=r.random() < 0.5)
 
         def root():
-            y0 = r.randint(14, 28)
-            for x in range(6, 38):
-                y = y0 + int(2.2 * math.sin(x * 0.25))
-                g.put(x, y, C("4e3624"))
-                g.put(x, y - 1, C("6e5034"))
+            # A surfacing root: thick where it leaves the soil, bending
+            # once, thinning to a tip, sometimes with a rootlet; its own
+            # course, direction and length on every tile, a shadow under it.
+            flip = r.random() < 0.5
+            x0, x1 = r.randint(5, 10), r.randint(29, 38)
+            y0 = r.randint(12, 32)
+            y1 = max(9, min(35, y0 + r.randint(-9, 9)))
+            bend = r.uniform(-5, 5)
+            fork = r.uniform(0.3, 0.55) if r.random() < 0.6 else None
+            for x in range(x0, x1 + 1):
+                tt = (x - x0) / (x1 - x0)
+                y = round(y0 + (y1 - y0) * tt + bend * math.sin(math.pi * tt))
+                xx = N - 1 - x if flip else x
+                g.put(xx, y, C("4e3624"))
+                if tt < 0.7:
+                    g.put(xx, y - 1, C("6e5034"))
+                g.put(xx, y + 1, shade)
+                if fork is not None and abs(tt - fork) < 0.5 / (x1 - x0):
+                    for k in range(1, r.randint(5, 7)):
+                        g.put(xx + (-k if flip else k), y + 1 + k // 2, C("4e3624"))
         grassy(*moss, r.randint(3, 6), extras=[(2, 9, 6, leaves), (1, 11, 7, lambda x, y: stones(g, x, y, P, 2))], feature=root)
     elif name == "frostpine":
-        g.base(field(key, variant))
+        g.base()
         snow = (C("e8eef4"), C("c4d0dc"), C("94a4b8"))
 
         def needles(x, y):
@@ -362,7 +488,8 @@ def ground(name, tones, variant, seed):
                 for dx in range(w):
                     g.put(x + dx, y + dy, C("8a5a30") if dx == 0 else C("5a3a20"))
         if featured:
-            patch(g, 22 + r.randint(-6, 6), 22 + r.randint(-6, 6), r.uniform(7, 10), r.uniform(4, 6), *snow)
+            rx, ry = r.uniform(7, 10), r.uniform(4, 6)
+            patch(g, *free_centre(g, rx * 1.1, ry * 1.1), rx, ry, *snow)
         scatter(g, [(2, 9, 7, needles), (1, 3, 5, cone), (1, 8, 5, lambda x, y: patch(g, x, y, 4, 2.5, *snow))], r.randint(2, 4))
     elif name == "thorn":
         heath = (C("4a4428"), C("625a30"), C("7e7440"))
@@ -373,11 +500,19 @@ def ground(name, tones, variant, seed):
                 g.put(x - 1 + k, y - 3 - (k % 2), C("a04a6a") if k % 2 else C("c8708a"))
 
         def twig():
-            x, y = r.randint(8, 18), r.randint(12, 30)
-            for k in range(16):
-                g.put(x + k, y - k // 3, C("5a3a22"))
+            # A fallen thorn branch at its own angle, pale thorns along it.
+            ln = r.randint(12, 18)
+            slope = r.uniform(-0.45, 0.45)
+            x = r.randint(5, N - 6 - ln)
+            y = r.randint(10, 33)
+            flip = r.random() < 0.5
+            for k in range(ln):
+                xx = N - 1 - (x + k) if flip else x + k
+                yy = round(y + k * slope)
+                g.put(xx, yy, C("5a3a22"))
+                g.put(xx, yy + 1, shade)
                 if k % 5 == 2:
-                    g.put(x + k, y - k // 3 - 1, C("d8c8a8"))
+                    g.put(xx, yy - 1, C("d8c8a8"))
         grassy(*heath, r.randint(2, 3), extras=[(2, 6, 6, heather), (1, 11, 7, lambda x, y: stones(g, x, y, P, 2))], feature=twig)
     elif name == "crimson":
         moor = (C("5a2430"), C("7a3440"), C("a04a52"))
@@ -389,22 +524,24 @@ def ground(name, tones, variant, seed):
         grassy(*moor, r.randint(2, 4), extras=[(1, 4, 4, berries)],
                feature=lambda: stones(g, 20 + r.randint(-6, 6), 20 + r.randint(-6, 6), P, 3))
     elif name == "mud":
-        g.base(field(key, variant), 0.4, 0.66)
+        g.base(0.4, 0.66)
         wet = C("2a2622")
 
         def puddle(x, y):
             pool(g, x, y, r.uniform(3.5, 5.5), r.uniform(1.6, 2.4), wet, C("3e4048"), C("6a7680"), t[3])
         if featured:
-            pool(g, 22, 22, r.uniform(8, 11), r.uniform(4, 5.5), wet, C("3e4048"), C("6a7680"), t[3])
+            rx, ry = r.uniform(7, 11), r.uniform(3.5, 5.5)
+            pool(g, *free_centre(g, rx * 1.1, ry * 1.1), rx, ry, wet, C("3e4048"), C("6a7680"), t[3])
         scatter(g, [(2, 11, 6, puddle), (2, 11, 7, lambda x, y: stones(g, x, y, P, 2))], r.randint(1, 3))
     elif name == "cave_floor":
-        g.base(field(key, variant), 0.38, 0.66)
+        g.base(0.38, 0.66)
         if featured:
-            pool(g, 22, 22, r.uniform(7, 10), r.uniform(3.5, 5), C("1a1c24"), C("2e3440"), C("5a6a80"), t[3])
+            rx, ry = r.uniform(6, 10), r.uniform(3.5, 5)
+            pool(g, *free_centre(g, rx * 1.1, ry * 1.1), rx, ry, C("1a1c24"), C("2e3440"), C("5a6a80"), t[3])
         scatter(g, [(3, 12, 9, lambda x, y: stones(g, x, y, P, r.choice((2, 3)))),
                     (1, 10, 4, lambda x, y: crack(g, x - 4, y, 8, t[0], t[3]))], r.randint(2, 3))
     elif name == "ash":
-        g.base(field(key, variant), 0.34, 0.6)
+        g.base(0.34, 0.6)
 
         def charcoal(x, y):
             pebble(g, x, y, 3, 2, C("4a4648"), C("2a2628"), C("1a1818"))
@@ -417,20 +554,26 @@ def ground(name, tones, variant, seed):
         def drift(x, y):
             patch(g, x, y, 5, 2.4, t[4], t[3], t[1])
         if featured:
-            for k in range(3):
-                ember(r.randint(10, 30), r.randint(10, 30))
+            cx, cy = free_centre(g, 8, 6)
+            for k in range(r.randint(3, 4)):
+                ember(int(cx + r.uniform(-8, 8)), int(cy + r.uniform(-6, 6)))
         scatter(g, [(3, 6, 4, charcoal), (2, 11, 6, drift)], r.randint(2, 4))
     elif name == "bog":
-        g.base(field(key, variant), 0.4, 0.66)
+        g.base(0.4, 0.66)
         reeds = (C("3e4a2c"), C("5a6a38"), C("8a9a50"))
 
         def puddle(x, y):
             pool(g, x, y, r.uniform(3.5, 5), r.uniform(1.6, 2.2), C("1a2220"), C("2a3a34"), C("5a7a70"), t[3])
         if featured:
-            pool(g, 22, 24, r.uniform(8, 11), r.uniform(4, 5.5), C("1a2220"), C("2a3a34"), C("5a7a70"), t[3])
+            rx, ry = r.uniform(7, 11), r.uniform(3.5, 5.5)
+            cx, cy = free_centre(g, rx * 1.1, ry * 1.1)
+            pool(g, cx, cy, rx, ry, C("1a2220"), C("2a3a34"), C("5a7a70"), t[3])
+            # Reeds stand at the pool's edge.
+            for side in r.sample((-1, 1), r.choice((1, 2))):
+                clump(g, int(cx + side * rx * r.uniform(0.6, 0.9)), int(cy - ry * 0.4), *reeds, size=r.choice((3, 5)), shade=shade)
         scatter(g, [(2, 10, 5, puddle), (2, 5, 5, lambda x, y: clump(g, x, y, *reeds, size=5, shade=shade))], r.randint(2, 4))
     elif name in ("mountain", "peak"):
-        g.base(field(key, variant, scales=((2, 0.5), (4, 0.4), (11, 0.1))), 0.36, 0.62)
+        g.base(0.36, 0.62, scales=((2, 0.3), (4, 0.5), (11, 0.2)))
         snow = (C("f4f8fc"), C("d0dae4"), C("98a8bc"))
 
         def slab(x, y):
@@ -449,13 +592,18 @@ def ground(name, tones, variant, seed):
             items.append((3, 11, 6, lambda x, y: patch(g, x, y, 5, 2.6, *snow)))
         if featured:
             if name == "peak":
-                patch(g, 22, 22, r.uniform(8, 11), r.uniform(4, 6), *snow)
+                rx, ry = r.uniform(7, 11), r.uniform(4, 6)
+                cx, cy = free_centre(g, rx * 1.1, ry * 1.1)
+                patch(g, cx, cy, rx, ry, *snow)
+                if r.random() < 0.6:
+                    patch(g, max(8, min(36, cx + r.choice((-1, 1)) * rx * 0.9)), min(37, cy + ry * 0.7), rx * 0.4, ry * 0.5, *snow)
             else:
-                stones(g, 20, 20, palette(t, stone=t[3], stone_l=t[4], stone_d=t[1]), 3)
-                crack(g, 10, 32, 14, t[0], t[3])
+                cx, cy = free_centre(g, 7, 5)
+                stones(g, int(cx), int(cy), palette(t, stone=t[3], stone_l=t[4], stone_d=t[1]), 3)
+                crack(g, r.randint(5, 14), r.randint(8, 36), r.randint(10, 15), t[0], t[3])
         scatter(g, items, r.randint(2, 3))
     elif name == "snow":
-        g.base(field(key, variant), 0.34, 0.6)
+        g.base(0.34, 0.6)
 
         def drift(x, y):
             patch(g, x, y, r.uniform(4, 6), r.uniform(2, 3), t[4], t[3], t[1])
@@ -464,10 +612,13 @@ def ground(name, tones, variant, seed):
             for k in range(5):
                 g.put(x - 2 + k, y - (k % 3 == 2), C("5a4a3e"))
         if featured:
-            stones(g, 20, 20, palette(t, stone=C("6a6a78"), stone_l=C("9a9aa8"), stone_d=C("44444e")), 3)
+            cx, cy = free_centre(g, 7, 5)
+            stones(g, int(cx), int(cy), palette(t, stone=C("6a6a78"), stone_l=C("9a9aa8"), stone_d=C("44444e")), 3)
+            # Snow lies on the stones' lee side.
+            patch(g, cx + 4, cy + 5, r.uniform(3.5, 5), r.uniform(1.8, 2.4), t[4], t[3], t[1])
         scatter(g, [(3, 12, 7, drift)], r.randint(2, 3))
     elif name == "salt":
-        g.base(field(key, variant), 0.32, 0.64, tones=(2, 3, 4))
+        g.base(0.32, 0.64, tones=(2, 3, 4), scales=((2, 0.5), (4, 0.4), (11, 0.1)), grain=0.14)
         # Crust plates: soft raised rims between flat panes (owned by the
         # tile, so no lattice repeats).
 
@@ -478,11 +629,12 @@ def ground(name, tones, variant, seed):
             for dx, dy, c in ((0, 0, C("ffffff")), (1, 0, t[3]), (0, 1, t[3]), (1, 1, t[1])):
                 g.put(x + dx, y + dy, c)
         if featured:
-            plate(22, 22)
-            plate(14, 30)
+            cx, cy = free_centre(g, 9, 6)
+            plate(cx, cy)
+            plate(cx + r.choice((-1, 1)) * r.uniform(6, 9), cy + r.uniform(4, 7))
         scatter(g, [(2, 12, 8, plate), (2, 3, 3, crystal)], r.randint(2, 4))
     elif name == "fungal":
-        g.base(field(key, variant), 0.38, 0.64)
+        g.base(0.38, 0.64)
 
         def thread(x, y):
             px, py = x - 5, y
@@ -497,24 +649,35 @@ def ground(name, tones, variant, seed):
                 g.put(x + dx + 1, y + dy, C("c05a8a"))
                 g.put(x + dx, y + dy + 1, C("e8dcd0"))
         if featured:
-            for k in range(6):
-                a = k / 6 * math.tau
-                g.put(22 + math.cos(a) * 8, 22 + math.sin(a) * 5, C("f0a0d0"))
-                g.put(23 + math.cos(a) * 8, 22 + math.sin(a) * 5, C("c05a8a"))
-                g.put(22 + math.cos(a) * 8, 23 + math.sin(a) * 5, C("e8dcd0"))
+            # A fairy ring: caps of two sizes round an open, uneven arc,
+            # never the same ring in the same place.
+            R, Ry = r.uniform(7, 9.5), r.uniform(4.5, 6)
+            cx, cy = free_centre(g, R * 1.1 + 1, Ry * 1.1 + 1, margin=3)
+            n = r.randint(6, 9)
+            start, arc = r.uniform(0, math.tau), math.tau * r.uniform(0.7, 0.92)
+            for k in range(n):
+                a = start + arc * k / (n - 1) + r.uniform(-0.12, 0.12)
+                rr = r.uniform(0.88, 1.1)
+                x, y = int(round(cx + math.cos(a) * R * rr)), int(round(cy + math.sin(a) * Ry * rr))
+                if r.random() < 0.4:
+                    g.put(x - 1, y, C("f0a0d0"))
+                g.put(x, y, C("f0a0d0"))
+                g.put(x + 1, y, C("c05a8a"))
+                g.put(x, y + 1, C("e8dcd0"))
         scatter(g, [(2, 12, 5, thread), (2, 6, 6, caps)], r.randint(2, 3))
     elif name == "tar":
-        g.base(field(key, variant), 0.4, 0.68)
+        g.base(0.4, 0.68)
 
         def blob(x, y, rx, ry):
             pool(g, x, y, rx, ry, C("0a0a0c"), C("16141a"), C("5a5468"), t[3])
             g.put(x + rx * 0.3, y + ry * 0.2, C("8a7aa0"))
         if featured:
-            blob(22, 22, r.uniform(8, 11), r.uniform(4, 5.5))
+            rx, ry = r.uniform(7, 11), r.uniform(3.5, 5.5)
+            blob(*free_centre(g, rx * 1.1, ry * 1.1), rx, ry)
         scatter(g, [(3, 10, 6, lambda x, y: blob(x, y, r.uniform(3, 4.5), r.uniform(1.6, 2.4))),
                     (1, 11, 7, lambda x, y: stones(g, x, y, palette(t, stone=t[3], stone_l=t[4], stone_d=t[0]), 2))], r.randint(2, 3))
     elif name == "sand":
-        g.base(field(key, variant), 0.34, 0.66)
+        g.base(0.34, 0.66)
         # Wind ripples: soft lit crest over a shaded trough, short and
         # wavering, each kept inside the tile.
 
@@ -527,12 +690,16 @@ def ground(name, tones, variant, seed):
                 g.put(x - ln // 2 + k, yy + 1, t[1])
         sp = palette(t, stone=C("a89070"), stone_l=C("d0bc94"), stone_d=C("7a6648"))
         if featured:
-            stones(g, 20, 20, sp, 3)
-            g.put(30, 28, C("e8dcc8"))
-            g.put(31, 28, C("c8b8a0"))
+            cx, cy = free_centre(g, 8, 6)
+            stones(g, int(cx), int(cy), sp, 3)
+            # A bleached bone fragment beside the stones.
+            bx, by = int(cx + r.choice((-1, 1)) * r.uniform(6, 9)), int(cy + r.uniform(3, 6))
+            for dx in range(r.randint(2, 4)):
+                g.put(bx + dx, by, C("e8dcc8"))
+                g.put(bx + dx, by + 1, C("c8b8a0"))
         scatter(g, [(3, 14, 4, ripple), (1, 11, 7, lambda x, y: stones(g, x, y, sp, 2))], r.randint(2, 4))
     elif name == "cinder":
-        g.base(field(key, variant), 0.38, 0.66)
+        g.base(0.38, 0.66)
 
         def lava_crack(x, y):
             px, py = x - 5, y
@@ -547,17 +714,21 @@ def ground(name, tones, variant, seed):
         def clinker(x, y):
             pebble(g, x, y, 4, 3, C("5a4440"), C("3a2a28"), C("201616"), t[0])
         if featured:
-            lava_crack(22, 18)
-            lava_crack(18, 28)
+            cx, cy = free_centre(g, 8, 7)
+            lava_crack(int(cx + r.uniform(-2, 3)), int(cy - r.uniform(3, 6)))
+            lava_crack(int(cx - r.uniform(-2, 3)), int(cy + r.uniform(3, 6)))
         scatter(g, [(2, 12, 5, lava_crack), (3, 6, 5, clinker)], r.randint(2, 3))
     elif name == "voidscar":
-        g.base(field(key, variant), 0.4, 0.68)
+        g.base(0.4, 0.68)
 
-        def rift(x, y):
-            px, py = x - 4, y
-            for k in range(8):
+        def rift(x, y, ln=8, slope=0.0):
+            px, py = x - ln // 2, y - round(slope * ln / 2)
+            drift = 0.0
+            for k in range(ln):
                 px += 1
-                py += r.choice((-1, 0, 1)) if k % 2 else 0
+                drift += slope
+                py += (r.choice((-1, 0, 1)) if k % 2 else 0) + int(drift)
+                drift -= int(drift)
                 g.put(px, py, C("9a6cf0"))
                 g.put(px, py + 1, C("3a2468"))
             g.put(px - 3, py - 1, C("e0c8ff"))
@@ -566,12 +737,13 @@ def ground(name, tones, variant, seed):
             for dx, dy, c in ((0, 0, C("c8a8ff")), (1, 0, C("7a54c0")), (0, 1, C("7a54c0"))):
                 g.put(x + dx, y + dy, c)
         if featured:
-            rift(22, 20)
-            rift(17, 26)
-            rift(27, 30)
+            # One long scar across the tile, a short branch off it.
+            cx, cy = free_centre(g, 10, 6)
+            rift(int(cx), int(cy), r.randint(14, 18), r.uniform(-0.45, 0.45))
+            rift(int(cx + r.uniform(-4, 4)), int(cy + r.choice((-1, 1)) * r.uniform(4, 6)), r.randint(5, 7))
         scatter(g, [(2, 10, 5, rift), (2, 3, 3, glint)], r.randint(2, 3))
     elif name == "track":
-        g.base(field(key, variant), 0.36, 0.64)
+        g.base(0.36, 0.64)
         sp = palette(t, stone=C("8a7c66"), stone_l=C("b0a488"), stone_d=C("5e5444"))
 
         def prints(x, y):
@@ -579,15 +751,16 @@ def ground(name, tones, variant, seed):
                 for dx in range(2):
                     g.put(x + dx + k * 4, y + k * 2, t[1])
         if featured:
-            clump(g, 10, 30, C("4a5a30"), C("62783a"), C("86a050"), size=5, shade=shade)
-            clump(g, 33, 14, C("4a5a30"), C("62783a"), C("86a050"), size=3, shade=shade)
+            # Grass in the middle ridge and at the verge, never twice the same.
+            for size in (5, 3, 3)[:r.randint(2, 3)]:
+                clump(g, r.randint(7, 36), r.randint(10, 38), C("4a5a30"), C("62783a"), C("86a050"), size=size, shade=shade)
         scatter(g, [(3, 12, 9, lambda x, y: stones(g, x, y, sp, r.choice((2, 3)))), (1, 8, 4, prints)], r.randint(2, 3))
     elif name == "path":
         cobbles(g, t, key, variant)
     elif name == "flagstone":
         slabs(g, t, key, variant)
     else:
-        g.base(field(key, variant))
+        g.base()
     return g.image()
 
 
@@ -661,7 +834,7 @@ def slabs(g, t, key, variant):
     rows = [(0, 15, 0), (15, 29, 0), (29, 44, 0)]
     widths = [(0, 22, 44), (0, 11, 33, 44), (0, 17, 44)]
     rr = random.Random(key * 17 + variant)
-    g.base(field(key, variant), 0.35, 0.65, tones=(2, 3, 3))
+    g.base(0.35, 0.65, tones=(2, 3, 3))
     for (y0, y1, _), xs_ in zip(rows, widths):
         for x0, x1 in zip(xs_, xs_[1:]):
             tint = rr.choice((0, 0, 1)) if 4 < x0 < 40 and 4 < y0 < 40 else 0
