@@ -103,8 +103,10 @@ class Frame:
 
 
 def rgba(h):
+    """#rrggbb, or #rrggbbaa for a see-through colour such as a ground shadow."""
     h = h.lstrip("#")
-    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
+    a = int(h[6:8], 16) if len(h) == 8 else 255
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a)
 
 
 def check_palette(palette):

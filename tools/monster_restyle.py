@@ -134,8 +134,12 @@ def restyle_sheet(img, rows=ROWS, budget=BUDGET):
 
 
 def main(names=None):
-    """Restyles the named sheets (None: every monster; [] restyles none)."""
-    names = MONSTERS if names is None else names
+    """Restyles the named sheets (None: every monster but the grid-drawn
+    ones in tools/gridart, whose outlines are typed pixel by pixel; []
+    restyles none)."""
+    if names is None:
+        import gridart
+        names = [n for n in MONSTERS if n not in gridart.NAMES]
     for name in names:
         path = os.path.join(ENEMIES, name + ".png")
         if not os.path.exists(path):

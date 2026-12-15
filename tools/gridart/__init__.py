@@ -10,7 +10,7 @@ import importlib
 import os
 import sys
 
-NAMES = ["goblin", "bog_slime", "frost_wolf"]
+NAMES = ["goblin", "bog_slime", "frost_wolf", "giant_spider", "web_spider"]
 
 
 def main(argv):
