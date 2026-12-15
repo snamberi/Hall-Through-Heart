@@ -685,17 +685,19 @@ BACK_ROWS = [("idle", 4), ("walk", 8)]
 
 
 def sheet(spec):
-    # Painted by tools/animals_own.py (own code, reference-pack look); the
-    # species and poses above stay the source of every frame. Nine rows: the
-    # game shows beasts from the side only (EnemyAnimator), so no back view.
+    # Painted by tools/beast_paint.py (jointed anatomy, lit as rounded
+    # forms); the species and poses above stay the source of every frame.
+    # Nine rows: the game shows beasts from the side only (EnemyAnimator),
+    # so no back view.
     import animals_own
+    import beast_paint
     out = Image.new("RGBA", (8 * F, len(ROWS) * F), (0, 0, 0, 0))
     cells, frames = [], []
     for row, (name, count) in enumerate(ROWS):
         poses = ANIMS[name]
         for col in range(count):
             cells.append((col * F, row * F))
-            frames.append(animals_own.draw(spec, poses[col % len(poses)]))
+            frames.append(beast_paint.draw(spec, poses[col % len(poses)]))
     for at, img in zip(cells, animals_own.reduce_sheet(frames)):
         out.paste(img, at)
     return out

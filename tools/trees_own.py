@@ -119,6 +119,7 @@ class Canvas:
         self.hidden = False
         self.count = 0
         self.posts = []
+        self.ramps = []          # every ramp laid (rim_light steps along them)
         self.YY, self.XX = np.mgrid[0:h, 0:w].astype(float) + 0.5
 
     def _mark(self, mask, outline):
@@ -148,6 +149,7 @@ class Canvas:
             self.wood_out[mask] = outline
             return self.count
         self.count += 1
+        self.ramps.append(ramp)
         for k in range(5):
             m = mask & (tone_map == k)
             self.rgba[m] = ramp[k]
@@ -251,6 +253,39 @@ def outlined(rgba, out, kind, solid_at=200):
     rgba[ring, 3] = 255
     kind[ring] = ring_kind[ring]
     return rgba, kind
+
+
+def rim_light(cv, min_out=30):
+    """After the outline: the pixels just inside it on the upper and left
+    sides step one tone up the ramp they were laid in, so a figure's lit
+    edge reads against the ground (light from the upper left). Colours of
+    no laid ramp are left, and no light pixel goes against a near-black
+    outline. Used by the creature painters."""
+    up = {}
+    for r in cv.ramps:
+        rr = [tuple(int(v) for v in c[:3]) for c in r]
+        for k in range(len(rr) - 1):
+            up.setdefault(rr[k], rr[k + 1])
+    rgba = cv.rgba
+    solid = rgba[..., 3] >= 200
+    h, w = solid.shape
+    pad = np.zeros((h + 2, w + 2), bool)
+    pad[1:-1, 1:-1] = solid
+    edge = np.zeros_like(solid)
+    for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        edge |= solid & ~pad[1 + dy:h + 1 + dy, 1 + dx:w + 1 + dx]
+    pe = np.zeros((h + 2, w + 2), bool)
+    pe[1:-1, 1:-1] = edge
+    lit = solid & ~edge & (pe[0:h, 1:w + 1] | pe[1:h + 1, 0:w])
+    lum = lambda c: 0.299 * int(c[0]) + 0.587 * int(c[1]) + 0.114 * int(c[2])
+    for y, x in zip(*np.nonzero(lit)):
+        n = up.get(tuple(int(v) for v in rgba[y, x, :3]))
+        if n is None:
+            continue
+        if lum(n) > 70 and any(edge[yy, xx] and lum(rgba[yy, xx]) < min_out
+                               for yy, xx in ((y - 1, x), (y, x - 1)) if 0 <= yy and 0 <= xx):
+            continue
+        rgba[y, x, :3] = n
 
 
 def marked(rgba, kind):

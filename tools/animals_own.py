@@ -21,7 +21,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from trees_own import Canvas, darker, separate, lit_tone, tube, bezier  # noqa: E402
+from trees_own import Canvas, darker, separate, lit_tone, tube, bezier, rim_light  # noqa: E402
 from decor_own import Mat, rect, polym, ell, tint, px  # noqa: E402
 
 F = 96
@@ -197,23 +197,29 @@ def draw(spec, p):
         bt = shape(cv, body, coat, bcx, bcy, L / 2, H / 2)
     else:
         separate(cv, body, coat.out)
-        bt = np.clip(lit_tone(cv, bcx - L * 0.05, bcy, L / 2 + 1, H / 2 + 1, 0.0), 1, 3)
+        # The body as one lit mass: the back up to its highlight, the
+        # flank's lower half turning down into shade.
+        bt = np.clip(lit_tone(cv, bcx - L * 0.05, bcy, L / 2 + 1, H / 2 + 1, 0.08), 1, 4)
         if L >= 20 and "wool" not in marks and "shell" not in marks:
             # Haunch and shoulder read as their own rounded masses.
             hry = H / 2 + 0.5
             hcx = x0 + L * 0.24 + 0.5
             hm_ = ell(cv, hcx, top + hry, L * 0.22, hry * 0.92) & body
-            th = np.clip(lit_tone(cv, hcx - 1, top + hry - 1, L * 0.22, hry, 0.0), 1, 3)
+            th = np.clip(lit_tone(cv, hcx - 1, top + hry - 1, L * 0.22, hry, 0.05), 1, 4)
             bt = np.where(hm_, th, bt)
             scx = x1 - L * 0.22 + 0.5
             sm_ = ell(cv, scx, top + hry + 1, L * 0.17, hry * 0.8) & body
-            ts = np.clip(lit_tone(cv, scx - 1, top + hry, L * 0.17, hry, 0.0), 1, 3)
+            ts = np.clip(lit_tone(cv, scx - 1, top + hry, L * 0.17, hry, 0.05), 1, 4)
             bt = np.where(sm_, ts, bt)
         # The line of the back catches the light; the underside turns away.
         top_edge = body & ~np.roll(body, 1, axis=0)
         bt = np.where(top_edge & (cv.XX < x1 - L * 0.15), 4, np.where(top_edge, 3, bt))
         under = body & ~np.roll(body, -2, axis=0)
         bt = np.where(under, np.minimum(bt, 1), bt)
+        # The belly's own shadow one row deeper still, where it meets the
+        # near legs' tops (the body sits over them).
+        under3 = body & ~np.roll(body, -3, axis=0) & ~under
+        bt = np.where(under3 & (bt >= 3), 2, bt)
         cv.shaded(body, bt, coat.r, coat.out)
         if belly is not None:
             bm = body & (cv.YY > bottom - H * 0.32) & (cv.XX > max(x0 + L * 0.22, hind_hip + W + 1)) & (cv.XX < x1 - L * 0.16)
@@ -276,6 +282,7 @@ def draw(spec, p):
             shape(cv, bump_m, coat, root_x + k * 2 - 2, top + 1, 3.2, 3, bias=0.25, lo=2)
     head_draw(cv, spec, p, hx, hy, coat, belly, horn, rnd)
     cv.outline()
+    rim_light(cv)
     if spec["glow"]:
         g = spec["glow"]
         for _ in range(6):

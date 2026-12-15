@@ -375,18 +375,19 @@ def draw_back(spec, p):
 
 
 def sheet(spec):
-    # Painted by tools/birds_own.py (own code, reference-pack look); the
-    # species and poses above stay the source of every frame. Nine rows: the
+    # Painted by tools/bird_paint.py (one flowing body, layered feathers,
+    # lit as rounded forms); the species and poses above stay the source of
+    # every frame. Nine rows: the
     # game shows creatures from the side only, so no back view.
     import animals_own
-    import birds_own
+    import bird_paint
     out = Image.new("RGBA", (8 * F, len(ROWS) * F), (0, 0, 0, 0))
     cells, frames = [], []
     for row, (name, count) in enumerate(ROWS):
         poses = ANIMS[name]
         for col in range(count):
             cells.append((col * F, row * F))
-            frames.append(birds_own.draw(spec, poses[col % len(poses)]))
+            frames.append(bird_paint.draw(spec, poses[col % len(poses)]))
     for at, img in zip(cells, animals_own.reduce_sheet(frames)):
         out.paste(img, at)
     return out
