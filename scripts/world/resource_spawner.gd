@@ -113,7 +113,7 @@ func _on_chunk_built(chunk: Vector2i) -> void:
 	var structures: Structures = get_parent().get_node_or_null("Structures")
 	# Nothing grows on built-up ground, nor on the face of a cliff.
 	var keep_clear := func(c: Vector2i) -> bool:
-		return (villages != null and villages.is_built_up(c)) or (structures != null and structures.is_reserved(c)) or generator.is_cliff_base(c)
+		return (villages != null and villages.is_built_up(c)) or (structures != null and structures.is_reserved(c)) or generator.is_cliff_face(c)
 
 	# Things to gather, a few per chunk.
 	var has_fishing_spot := false

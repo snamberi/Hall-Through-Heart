@@ -82,7 +82,9 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 
 ## World
 - **Endless world:**
-  - Generated land with biomes, raised ground, cliffs, rivers, lakes and islands.
+  - Generated land with biomes, rolling hills and valleys (up to four steps of hills, foothills rising toward the mountains, rivers in valleys of their own), rivers, lakes and islands.
+  - Most rises are slopes you walk up and down (a little slower uphill, a little quicker down); roads always climb by a slope. Mountains, high drops and stretches of crag stand as cliffs you can only drop down. No ladders on the hillsides.
+  - Caves come in four layouts: chambers joined by winding tunnels, one long winding passage with side pockets, a great cavern with pillars and alcoves, and dug mine galleries. Daylight falls in at the mouth.
   - Weather fronts: rain, thunder, snow, blizzards, sandstorms, ash.
   - A day and night cycle (twelve real minutes of daylight, twelve of night, twenty-four for a blood moon) with smooth dawns and dusks, and seasons that turn the leaves.
   - Blood moon hunts: a while after the red moon rises, the Crimson Host comes in three waves of Moon-Mad Elites (the last led by a Champion), dropping Moonblood Shards; once world bosses open, the Red Herald follows, a boss found nowhere else, whose first fall always leaves the Red Eclipse ring. Fifteen shards set the ring too.

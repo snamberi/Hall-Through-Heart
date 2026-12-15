@@ -380,6 +380,24 @@ func is_reserved(cell: Vector2i) -> bool:
 	return false
 
 
+## The step of ground a structure's grounds are levelled to: that of the
+## place's own middle (the Sanctuary's is level). Elsewhere, the land's own.
+func ground_level(cell: Vector2i) -> int:
+	if Vector2(cell).length() < 10.0:
+		return 0
+	_story_site(Vector2i.ZERO)
+	for story: Dictionary in _story_sites.values():
+		if Vector2(cell - story["cell"]).length() <= float(story.get("grounds", GROUNDS)):
+			return _world.generator.height_at(story["cell"])
+	var chunk := Vector2i((Vector2(cell) / World.CHUNK_SIZE).floor())
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var site := site_for(chunk + Vector2i(dx, dy))
+			if not site.is_empty() and Vector2(cell - site["cell"]).length() <= GROUNDS:
+				return _world.generator.height_at(site["cell"])
+	return _world.generator.height_at(cell)
+
+
 func _on_chunk_built(chunk: Vector2i) -> void:
 	var placed: Array = []
 	var bounds := Rect2i(chunk * World.CHUNK_SIZE, Vector2i(World.CHUNK_SIZE, World.CHUNK_SIZE))
@@ -428,11 +446,9 @@ func _clear_ground(cell: Vector2i) -> bool:
 	for offset: Vector2i in [Vector2i.ZERO, Vector2i(3, 0), Vector2i(-3, 0), Vector2i(0, 3), Vector2i(0, -3)]:
 		if not _world.generator.is_dry_land(cell + offset):
 			return false
-	# Not on a plateau: levelling one dug a square pit with cliffs round it.
-	for offset: Vector2i in [Vector2i.ZERO, Vector2i(5, 0), Vector2i(-5, 0), Vector2i(0, 5), Vector2i(0, -5), Vector2i(4, 4), Vector2i(-4, 4), Vector2i(4, -4), Vector2i(-4, -4)]:
-		if _world.generator.height_at(cell + offset) > 0:
-			return false
-	return true
+	# On level ground, low or high: a place across a hillside would be
+	# levelled into a ledge cut into it.
+	return _world.generator.is_level_ground(cell, 5) and _world.generator.is_level_ground(cell, 3)
 
 
 ## While a site is being built: its layout (0-2, chosen per site) and

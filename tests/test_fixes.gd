@@ -96,8 +96,8 @@ func test_setting_down_the_last_one_keeps_it(t: TestContext) -> void:
 
 
 func test_flat_ground_stays_flat(t: TestContext) -> void:
-	t.check(not TerrainTiles.Type.SAND in WorldGenerator.RAISABLE, "desert sand never rises into terraces")
-	t.check(TerrainTiles.Type.DARK_GRASS in WorldGenerator.RAISABLE, "grassland still has its plateaus")
+	t.check(not TerrainTiles.Type.SAND in WorldGenerator.RAISABLE, "desert sand never stands in banks, only slopes")
+	t.check(TerrainTiles.Type.DARK_GRASS in WorldGenerator.RAISABLE, "grassland can still hold a crag")
 
 
 func test_places_stand_apart(t: TestContext) -> void:

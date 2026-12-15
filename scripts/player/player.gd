@@ -116,6 +116,9 @@ var _unstick_left := 0.0
 var indoors := false
 ## Share of normal speed the ground underfoot allows.
 var _ground_speed := 1.0
+## Which way is uphill underfoot (zero on level ground): walking up a slope
+## is a little slower, walking down it a little quicker.
+var _uphill := Vector2.ZERO
 var _on_road := false
 ## Won for good in the Trial of Panic (FlightTrial). While flying the
 ## player rides the air above the land: faster, over water and cliffs and
@@ -1032,6 +1035,7 @@ func quick_potion() -> void:
 ## they are swimming.
 func _read_ground() -> void:
 	_on_road = false
+	_uphill = Vector2.ZERO
 	if _world == null:
 		_world = get_parent().get_node_or_null("World")
 	if flying and indoors:
@@ -1046,6 +1050,7 @@ func _read_ground() -> void:
 		swimming = false
 		return
 	var tile := _world.tile_type_at_position(global_position)
+	_uphill = _world.generator.uphill_at(_world.world_to_cell(global_position))
 	_on_road = tile in [TerrainTiles.Type.PATH, TerrainTiles.Type.TRACK, TerrainTiles.Type.FLAGSTONE] or (tile == TerrainTiles.Type.PLANK and _world.generator.on_road(_world.world_to_cell(global_position)))
 	_ground_speed = TerrainTiles.speed(tile)
 	if Atmosphere.weather in ["Rain", "Thunderstorm"] and tile in [TerrainTiles.Type.MUD, TerrainTiles.Type.BOG, TerrainTiles.Type.TAR, TerrainTiles.Type.DEAD_GRASS]:
@@ -1105,6 +1110,15 @@ func _read_ground() -> void:
 	# The view stays at 2x on high ground too: a fractional zoom out
 	# stretched the pixels unevenly.
 	_height_zoom = 2.0
+
+
+## How a slope underfoot changes the pace: up to 15% slower walking
+## straight up it, up to 8% quicker walking straight down.
+func _slope_pace(direction: Vector2) -> float:
+	if _uphill == Vector2.ZERO or direction == Vector2.ZERO:
+		return 1.0
+	var along: float = direction.normalized().dot(_uphill)
+	return 1.0 - 0.15 * along if along > 0.0 else 1.0 - 0.08 * along
 
 
 ## A safety net: if the player ever ends up inside a wall (a cave edge,
@@ -1998,7 +2012,7 @@ func _process_move(delta: float, allow_actions: bool = true) -> void:
 	if blocking:
 		pace = BLOCK_SPEED
 		sprinting = false
-	velocity = velocity.move_toward(input * stats.get_stat("move_speed") * _ground_speed * pace, acceleration * delta)
+	velocity = velocity.move_toward(input * stats.get_stat("move_speed") * _ground_speed * pace * _slope_pace(input), acceleration * delta)
 	if deep_water:
 		# Both hands are busy keeping afloat.
 		return

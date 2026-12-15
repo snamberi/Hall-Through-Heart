@@ -925,8 +925,11 @@ func _render(origin: Vector2i, cells: Vector2i, sub: int, detailed_places: bool)
 				if not _colors.has(tile):
 					var type := generator.tile_type_at(tile)
 					var color: Color = TerrainTiles.COLORS[type].lightened(0.12)
-					if generator.height_at(tile) > 0 and not type in TerrainTiles.HIGH:
-						color = color.lightened(0.08)
+					# Hills shade lighter with each step up, so the lie of the
+					# land shows on the map.
+					var rise: int = generator.height_at(tile)
+					if rise > 0 and not type in TerrainTiles.HIGH:
+						color = color.lightened(minf(0.05 * rise, 0.2))
 					_colors[tile] = color
 					_water[tile] = TerrainTiles.is_water(type)
 				var index := y * wide + x
