@@ -22,41 +22,78 @@ GLASS = P.ramp("d8f0d0", "a0c8a0", "6a8a6c")
 ROT = P.H("b4ff5a")
 ROT_DIM = P.H("6ac83a")
 VOID = P.H("141410")
+CAP = P.ramp("e8c08a", "c0804a", "7a4a2a")       # the toadstools growing on it
+SPOT = P.H("f4ecd8")
+INNER = P.ramp("3a3a2a", "24241a", "141410")
 
 
 def _skirt(ctx):
+    """The robe from the rope belt down, flaring to a torn hem that drags
+    on the ground in points; mould creeping up from it; the rope's end
+    hanging. Then the toadstools sprouting from its humped back."""
     pic, L, T, p = ctx["pic"], ctx["L"], ctx["T"], ctx["p"]
-    h = L["hip"]
+    h, n = L["hip"], L["neck"]
     sway = math.sin(p.get("t", 0) * math.tau) * 1.2 * p["walk"]
     top = h[1] - 2.0
-    pts = [(h[0] - 3.5, top), (h[0] + 3.5, top), (h[0] + 5.5 + sway, G - 0.5), (h[0] + 3.5 + sway, G + 0.5), (h[0] + 1.5, G - 0.5),
-           (h[0] - 0.5 + sway * 0.5, G + 0.5), (h[0] - 3.0, G - 0.5), (h[0] - 5.0 + sway * 0.3, G + 0.5), (h[0] - 6.0, G - 1.0)]
-    pic.poly([T(q) for q in pts], ROBE)
-    # Stains creeping up from the hem.
-    st = [(h[0] - 4.5, G - 1.0), (h[0] - 3.0, G - 5.0), (h[0] - 1.0, G - 3.0), (h[0] + 1.0, G - 6.0), (h[0] + 3.0, G - 2.5), (h[0] + 4.5 + sway, G - 1.0)]
-    pic.poly([T(q) for q in st], STAIN, sep=False)
-    pic.tube([T((h[0] - 3.8, top + 0.5)), T((h[0] + 3.8, top + 0.2))], 1.6, 1.6, ROPE)
+    pts = [(h[0] - 3.6, top), (h[0] + 3.4, top), (h[0] + 5.0 + sway, G - 2.0), (h[0] + 5.6 + sway, G + 0.4), (h[0] + 3.4 + sway, G - 0.6),
+           (h[0] + 1.8, G + 0.4), (h[0] - 0.2 + sway * 0.5, G - 0.8), (h[0] - 2.2, G + 0.4), (h[0] - 4.2 + sway * 0.3, G - 0.6),
+           (h[0] - 6.2, G + 0.2), (h[0] - 5.6, G - 3.5)]
+    m = pic.form([T(q) for q in pts], ROBE, bias=0.0)
+    # Folds falling from the belt.
+    for dx in (-1.5, 1.5):
+        pic.crease([T((h[0] + dx, top + 1.5)), T((h[0] + dx * 1.6 + sway * 0.3, G - 2.5))], ROBE, 1)
+    # Mould up from the hem.
+    st = [(h[0] - 5.4, G - 0.5), (h[0] - 4.6, G - 4.5), (h[0] - 2.6, G - 3.0), (h[0] - 0.6, G - 5.5), (h[0] + 1.6, G - 3.0),
+          (h[0] + 3.6, G - 4.0), (h[0] + 5.0 + sway, G - 0.5)]
+    st_m = pic.form([T(q) for q in st], STAIN, sep=False, lo=1, hi=3)
+    for dx, dy in ((-3.5, -2.0), (0.5, -3.0), (2.5, -1.5)):
+        pic.px(*T((h[0] + dx, G + dy)), P.H("a8b878"))
+    pic.tube([T((h[0] - 3.8, top + 0.5)), T((h[0] + 3.6, top + 0.2))], 1.6, 1.6, ROPE)
     pic.tube([T((h[0] + 2.0, top + 0.8)), T((h[0] + 2.6, top + 5.0))], 1.2, 1.0, ROPE)
+    # Toadstools on the hump: two caps and a little one, pale spotted.
+    for dx, dy, r in ((-6.2, 2.4, 2.2), (-6.4, 6.4, 1.5)):
+        c = T((n[0] + dx, n[1] + dy))
+        stem = (c[0] + 1.2, c[1] + 1.6)
+        pic.tube([stem, (c[0] + 0.2, c[1] + 0.2)], 1.4, 1.2, P.ramp("f0e8d0", "d0c4a4", "9a8e74"), sep=False)
+        cap = [(c[0] - r - 0.6, c[1] + 0.6), (c[0] - r * 0.7, c[1] - r * 0.7), (c[0], c[1] - r * 0.95), (c[0] + r * 0.8, c[1] - r * 0.5),
+               (c[0] + r * 0.9, c[1] + 0.2), (c[0], c[1] + 0.4)]
+        pic.form(cap, CAP, bias=0.25)
+        pic.px(c[0] - r * 0.4, c[1] - r * 0.4, SPOT)
+        if r > 2:
+            pic.px(c[0] + r * 0.3, c[1] - r * 0.5, SPOT)
 
 
 def _torso(ctx):
+    """A stooped back humped under the robe, the chest sunk."""
     pic, L, T = ctx["pic"], ctx["L"], ctx["T"]
-    hip, neck = L["hip"], L["neck"]
-    pic.tube([T((hip[0], hip[1] - 2)), T(neck)], 6.4, 7.0, ROBE, bias=-0.05)
+    hx, hy = L["hip"]
+    nx, ny = L["neck"]
+    pts = [(hx - 3.8, hy - 1.0), (hx - 4.4, hy - 5.0), (nx - 4.6, ny + 2.0), (nx - 3.0, ny - 1.0), (nx + 1.5, ny - 1.0),
+           (nx + 3.4, ny + 2.0), (nx + 2.6, ny + 5.5), (hx + 3.4, hy - 3.0), (hx + 3.4, hy - 0.5)]
+    pic.form([T(q) for q in pts], ROBE, bias=0.05)
+    pic.crease([T((nx - 2.0, ny + 1.5)), T((nx - 2.6, ny + 5.0)), T((hx - 2.0, hy - 2.5))], ROBE, 1)
 
 
 def _head(ctx):
+    """A deep cowl, its peak drooping forward over the face like a wilted
+    leaf; inside it only darkness and two sickly green lights."""
     pic, L, T, p, s = ctx["pic"], ctx["L"], ctx["T"], ctx["p"], ctx["spec"]
     h, r = L["head"], s["head_r"]
-    hood = [(h[0] - r * 1.1, h[1] + r * 0.9), (h[0] - r * 1.1, h[1] - r * 0.3), (h[0] - r * 0.2, h[1] - r * 1.1), (h[0] + r * 0.8, h[1] - r * 0.8),
-            (h[0] + r * 1.2, h[1] + r * 0.1), (h[0] + r * 0.9, h[1] + r * 1.0)]
-    pic.poly([T(q) for q in hood], ROBE, bias=0.1)
-    # The dark inside of the hood and two sickly lights.
-    inner = [(h[0] + r * 0.15, h[1] - r * 0.4), (h[0] + r * 0.95, h[1] - r * 0.15), (h[0] + r * 0.85, h[1] + r * 0.85), (h[0] + r * 0.2, h[1] + r * 0.7)]
-    pic.poly([T(q) for q in inner], P.ramp("3a3a2a", "24241a", "141410"), sep=False, lo=0, hi=1)
+
+    def Q(dx, dy):
+        return T((h[0] + dx * r, h[1] + dy * r))
+
+    hood = [(-1.2, 1.0), (-1.25, -0.2), (-0.7, -1.0), (0.2, -1.25), (0.9, -1.05), (1.45, -0.55), (1.6, 0.1), (1.3, 0.2),
+            (1.0, 0.95), (0.2, 1.15)]
+    pic.form([Q(*q) for q in hood], ROBE, bias=0.15)
+    inner = [(0.2, -0.35), (1.0, -0.2), (1.1, 0.6), (0.9, 1.0), (0.3, 0.9), (0.05, 0.3)]
+    pic.form([Q(*q) for q in inner], INNER, sep=False, lo=1, hi=2)
+    # The peak's lit edge over the opening.
+    pic.line(Q(0.1, -0.45), Q(1.35, -0.3), ROBE.r[4])
     if p["eye"] > 0.5:
-        for dx in (0.4, 0.75):
-            pic.glow(*T((h[0] + r * dx, h[1] + r * 0.15)), ROT)
+        for dx in (0.45, 0.85):
+            pic.glow(*Q(dx, 0.2), ROT)
+        pic.glow(*Q(0.45, 0.4), ROT_DIM)
 
 
 def _staff(ctx):

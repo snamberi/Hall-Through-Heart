@@ -1,6 +1,7 @@
-"""The bone archer: a skeleton in a tattered grey-brown hood and a scrap
-of cloak, a quiver of black-fletched arrows on its back and a long bow of
-dark wood; two cold points burn in its sockets. It nocks, draws the string
+"""The bone archer: an old soldier's skeleton under a dented, rusted
+kettle helm, a ragged brown scarf knotted at its neck and streaming behind,
+a quiver of black-fletched arrows on its back and a long bow of dark wood;
+a cold point burns in its socket. It nocks, draws the string
 back to its jaw and looses; struck, it rattles back; it falls in a heap of
 bones. Seen as the world is (biped.py). Built like the bound archer
 (bound_archer.py), dressed apart.
@@ -9,10 +10,13 @@ import math
 
 import monster_paint as P
 from monsters import biped as B
+from monsters import skeleton as SK
 
 SIZE = 96
 BONE = P.ramp("e8e0c8", "c2b698", "8a7e64")
-HOOD = P.ramp("8a8070", "625a4e", "403a32")
+IRON = P.ramp("a49888", "6e6258", "3c3430")
+RUST = P.H("9a5a34")
+SCARF = P.ramp("a4744c", "74503a", "4a3226")
 BOW = P.ramp("6e5444", "4a382c", "2e221a")
 STRING = P.H("d8d4c8")
 GLOW = P.H("bfe8ff")
@@ -24,7 +28,8 @@ FLETCH = P.ramp("4a4450", "2e2a34", "1c1a22")
 
 
 def _behind(ctx):
-    """The quiver on its back, black fletching showing; the cape below."""
+    """The quiver on its back, black fletching showing; the scarf's long
+    tail streaming back from the knot."""
     pic, L, T, p = ctx["pic"], ctx["L"], ctx["T"], ctx["p"]
     n, h = L["neck"], L["hip"]
     q0, q1 = T((n[0] - 3.5, n[1] - 2.5)), T((h[0] - 1.5, h[1] - 1.0))
@@ -32,54 +37,34 @@ def _behind(ctx):
         a, b = T((n[0] - 4.2 + dx, n[1] - 3.0)), T((n[0] - 5.6 + dx, n[1] - 6.5 + (k % 2)))
         pic.tube([a, b], 1.8, 1.4, FLETCH)
     pic.tube([q0, q1], 3.4, 3.0, QUIVER)
-    flap = math.sin(p["t"] * math.tau) * 1.2 * p["walk"]
-    pts = [(n[0] - 1.0, n[1] - 0.5), (n[0] - 4.5, n[1] + 2), (h[0] - 6.0 - flap, h[1] + 3.5), (h[0] - 4.0, h[1] + 2.5), (h[0] - 3.0, h[1] + 4.0),
-           (h[0] - 1.0, h[1] + 2.0), (n[0] + 1.0, n[1] + 2.0)]
-    pic.poly([T(q) for q in pts], P.far(HOOD), sep=True)
+    pic.line(T((n[0] - 2.5, n[1] - 1.0)), T((h[0] + 0.5, h[1] - 2.0)), QUIVER.r[0])
+    flap = math.sin(p["t"] * math.tau) * 1.5 * p["walk"]
+    tail = [(n[0] - 1.0, n[1] + 0.5), (n[0] - 4.0, n[1] + 2.0 + flap * 0.4), (n[0] - 7.0 - flap, n[1] + 3.5 + flap)]
+    pic.tube([T(q) for q in tail], 2.6, 1.4, P.far(SCARF))
+    tip = T(tail[-1])
+    pic.px(tip[0] - 1, tip[1] + 1, P.far(SCARF).r[2], False)
 
 
 def _torso(ctx):
-    """Spine, ribs and pelvis under the cape's front edge."""
+    SK.torso(ctx, BONE, DARK)
+    # The scarf wound round the neck, knotted at the front.
     pic, L, T = ctx["pic"], ctx["L"], ctx["T"]
-    hip, neck = L["hip"], L["neck"]
-    pic.tube([T(hip), T(neck)], 2.0, 2.0, BONE)
-    for k in range(3):
-        y = neck[1] + 2.0 + k * 1.9
-        a, b = T((neck[0] - 1.5, y)), T((neck[0] + 3.2 - k * 0.3, y + 0.8))
-        pic.tube([a, b], 1.4, 1.2, BONE)
-    pel = T((hip[0] + 0.3, hip[1]))
-    pic.blob(pel[0], pel[1], 3.0, 1.8, BONE)
-    # The hood's mantle over the shoulders.
-    pts = [(neck[0] - 3.5, neck[1] - 0.5), (neck[0] + 2.5, neck[1] - 0.5), (neck[0] + 3.0, neck[1] + 2.5), (neck[0] - 3.0, neck[1] + 3.5)]
-    pic.poly([T(q) for q in pts], HOOD)
+    n = L["neck"]
+    pic.tube([T((n[0] - 2.2, n[1] - 0.2)), T((n[0] + 0.4, n[1] + 0.6)), T((n[0] + 2.0, n[1] - 0.2))], 2.0, 1.8, SCARF)
 
 
 def _head(ctx):
+    """The skull under a rusted kettle helm: a dome and a wide brim."""
     pic, L, T, p, s = ctx["pic"], ctx["L"], ctx["T"], ctx["p"], ctx["spec"]
     h, r = L["head"], s["head_r"]
-    # The hood behind and over the skull.
-    hood = [(h[0] - r * 1.2, h[1] + r * 0.6), (h[0] - r * 1.1, h[1] - r * 0.6), (h[0] - r * 0.2, h[1] - r * 1.25), (h[0] + r * 0.8, h[1] - r * 0.9),
-            (h[0] + r * 0.9, h[1] - r * 0.2), (h[0] + r * 0.2, h[1] + r * 0.9)]
-    pic.poly([T(q) for q in hood], HOOD, bias=0.05)
-    c = T((h[0] + r * 0.25, h[1] + r * 0.05))
-    pic.blob(c[0], c[1], r * 0.75, r * 0.8, BONE, sep=True)
-    jaw = T((h[0] + r * 0.45, h[1] + r * 0.75 + p["mouth"] * 0.8))
-    pic.blob(jaw[0], jaw[1], r * 0.45, r * 0.3, BONE, sep=True)
-    for k in range(2):
-        t = T((h[0] + r * (0.2 + k * 0.35), h[1] + r * 0.5))
-        pic.px(t[0], t[1], BONE.r[1])
-    # The hood's shadow over the brow, and the socket.
-    a, b = T((h[0] - r * 0.3, h[1] - r * 0.55)), T((h[0] + r * 0.85, h[1] - r * 0.5))
-    pic.line(a, b, HOOD.r[0])
-    e = T((h[0] + r * 0.55, h[1] - r * 0.05))
-    pic.px(e[0], e[1], DARK)
-    pic.px(e[0] + 1, e[1], DARK)
-    pic.px(e[0], e[1] + 1, DARK)
-    pic.px(e[0] + 1, e[1] + 1, DARK)
-    if p["eye"] > 0.5:
-        pic.glow(e[0], e[1], GLOW)
-    nose = T((h[0] + r * 0.95, h[1] + r * 0.25))
-    pic.px(nose[0], nose[1], DARK)
+    Q = SK.skull(ctx, h, r, BONE, DARK, GLOW, p["mouth"], p["eye"])
+    dome = [(-0.85, -0.5), (-0.65, -1.1), (-0.1, -1.4), (0.5, -1.32), (0.85, -0.9), (0.88, -0.58)]
+    pic.form([Q(*q) for q in dome], IRON, bias=0.2)
+    pic.tube([Q(-1.15, -0.5), Q(0.1, -0.6), Q(1.3, -0.68)], 1.4, 1.1, IRON, bias=0.1)
+    # A dent and rust.
+    pic.px(*Q(0.15, -1.0), IRON.r[1])
+    pic.px(*Q(-0.4, -0.8), RUST)
+    pic.px(*Q(0.95, -0.66), RUST)
 
 
 def _bow(ctx):
@@ -110,15 +95,21 @@ def _bow(ctx):
                 pic.glow(x - k, g[1], GLOW if k < 2 else P.darker(GLOW, 0.8 - k * 0.08))
 
 
+def _arm(ctx, near, sh, el, hd):
+    SK.arm(ctx, near, sh, el, hd, BONE)
+
+
+def _leg(ctx, near, hp, kn, ft):
+    SK.leg(ctx, near, hp, kn, ft, BONE)
+
+
 def _foot(ctx, ft, near):
-    pic, T, L = ctx["pic"], ctx["T"], ctx["L"]
-    lf = L["foot_n" if near else "foot_f"]
-    toe = T((lf[0] + 2.2, lf[1] - 0.2))
-    pic.tube([ft, toe], 1.8, 1.2, BONE if near else P.far(BONE))
+    SK.foot(ctx, ft, near, BONE)
 
 
-SPEC = dict(leg=10.0, torso_len=9.0, head_r=5.0, arm=10.5, arm_w=1.7, leg_w=1.9, head_fwd=1.5, stride=3.0, shadow=8, skin=BONE,
-            torso=_torso, head_draw=_head, foot=_foot, behind=_behind, near_gear=_bow)
+SPEC = dict(leg=10.0, torso_len=9.0, head_r=5.6, arm=10.5, arm_w=1.7, leg_w=1.9, head_fwd=1.5, stride=3.0, shadow=8, skin=BONE,
+            torso=_torso, head_draw=_head, foot=_foot, behind=_behind, near_gear=_bow,
+            arm_draw=_arm, leg_draw=_leg)
 
 
 def _anims():

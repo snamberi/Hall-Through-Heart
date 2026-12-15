@@ -87,42 +87,61 @@ def draw(p):
     waist = G - 12 + p["by"] + p["sit"] * 5 + fall * 14
     top = waist - 16 + fall * 4
     pic.shadow(46 + p["bx"] * 0.5, 6, alpha=45)
-    # The smoke tail curling away beneath it.
+    # Tattered strips of ash streaming back from it, and the smoke tail
+    # curling away beneath.
+    for k, (y0, ln, w) in enumerate(((top + 6, 9, 2.2), (top + 11, 10, 2.4), (waist - 1, 8, 2.0))):
+        wv = math.sin(t * math.tau + k * 1.7)
+        pts = [(cx - 2, y0), (cx - 2 - ln * 0.5, y0 + 2 + wv), (cx - 2 - ln, y0 + 1 - wv * 1.5)]
+        pic.tube(pts, w, 0.8, ASH, bias=0.2, lo=2)
     pts = []
     for j in range(6):
-        s = j / 5
-        pts.append((cx - 1 - s * (6 + lean * 0.8) + math.sin(t * math.tau + s * 4) * 2 * s, waist + s * 9 - s * s * 3))
+        s_ = j / 5
+        pts.append((cx - 1 - s_ * (6 + lean * 0.8) + math.sin(t * math.tau + s_ * 4) * 2 * s_, waist + s_ * 9 - s_ * s_ * 3))
     pic.tube(pts, 5.0, 1.0, ASH, bias=0.1)
     # Far arm.
     sh = (cx + 2 + lean * 0.5, top + 6)
     reach = p["hands"]
     far_hand = (sh[0] + 4 + reach * 3.5, sh[1] + 6 - reach * 6)
     pic.bone([(sh[0] - 1, sh[1]), (sh[0] + 2, sh[1] + 4.5 - reach * 2), far_hand], [1.6, 1.2, 1.0], P.far(BONE))
-    # The ash body: broad at the chest, narrowing into the tail.
-    pic.tube([(cx - 1, waist + 2), (cx + 0.5 + lean * 0.3, waist - 6), (cx + 1 + lean * 0.6, top + 5)], 4.0, 6.8, ASH, bias=0.1)
-    # The hollow in the chest where the soul-fire burns.
-    chest = (cx + 2 + lean * 0.5, top + 9)
-    pic.blob(chest[0], chest[1], 2.2, 2.6, P.mono("221c22"), sep=False, lo=1, hi=1)
+    # The ash body: a shroud broad at the shoulders, ragged at its back
+    # edge, narrowing into the tail.
+    L_ = lean * 0.5
+    body = [(cx - 1.5, waist + 3), (cx - 3.5, waist - 3), (cx - 4.5 + L_, top + 8), (cx - 3.5 + L_, top + 5), (cx - 1 + L_, top + 3.5),
+            (cx + 4 + L_, top + 4), (cx + 5.5 + L_, top + 8), (cx + 4 + L_ * 0.6, waist - 4), (cx + 1.5, waist + 1)]
+    pic.form(body, ASH, bias=0.1)
+    pic.crease([(cx - 0.5 + L_, top + 9), (cx + 0.5 + L_ * 0.6, waist - 2), (cx, waist + 2)], ASH, 1)
+    # The hollow in the chest: a rent in the ash, two ribs across it, the
+    # soul-fire burning behind them.
+    chest = (cx + 2.5 + L_, top + 9)
+    rent = [(chest[0] - 1.6, chest[1] - 2.8), (chest[0] + 1.6, chest[1] - 2.4), (chest[0] + 2.0, chest[1] + 1.4),
+            (chest[0] + 0.2, chest[1] + 3.0), (chest[0] - 1.8, chest[1] + 1.2)]
+    pic.form(rent, P.ramp("2a2230", "1c1620", "100c14"), sep=False, lo=1, hi=2)
     if fall < 0.3 and p["draw"] < 0.7:
         _soul(pic, chest[0], chest[1], 1.6 + math.sin(t * math.tau) * 0.3)
-    # The cowl of cinders and the bone mask.
+    for dy in (-1.2, 1.0):
+        pic.line((chest[0] - 1.6, chest[1] + dy), (chest[0] + 1.8, chest[1] + dy - 0.4), BONE.r[2])
+    # The cowl: a tall hood whose point droops back, ragged at its hem,
+    # the bone mask looking out of its dark.
     hx, hy = cx + 2 + lean, top + 1
-    pic.blob(hx - 1, hy, 5.2, 5.0, COWL, bias=0.1)
-    pic.poly([(hx - 3, hy - 4), (hx - 8, hy - 1), (hx - 4, hy + 3)], COWL, sep=False)
-    pic.blob(hx + 2.2, hy + 1.2, 2.3, 3.0, BONE, bias=0.25)
-    # The cowl's rim hangs over the brow.
-    pic.tube([(hx - 1, hy - 3.5), (hx + 2, hy - 3.2), (hx + 4.2, hy - 1.8)], 2.4, 1.4, COWL, sep=False)
-    ex, ey = hx + 2, hy + 0.5
+    cowl = [(hx - 6.5, hy + 3.5), (hx - 5.5, hy - 2.0), (hx - 7.5, hy - 6.5), (hx - 2.5, hy - 5.5), (hx + 1.5, hy - 5.0),
+            (hx + 4.5, hy - 2.5), (hx + 5.2, hy + 1.5), (hx + 3.6, hy + 4.8), (hx + 0.5, hy + 5.6), (hx - 2.0, hy + 6.8),
+            (hx - 3.5, hy + 5.0)]
+    pic.form(cowl, COWL, bias=0.15)
+    inner = [(hx - 0.2, hy - 2.6), (hx + 3.8, hy - 1.6), (hx + 4.4, hy + 1.8), (hx + 3.0, hy + 4.2), (hx + 0.4, hy + 3.8)]
+    pic.form(inner, P.ramp("221c22", "150f15", "0a080a"), sep=False, lo=1, hi=2)
+    mask = [(hx + 0.9, hy - 1.4), (hx + 3.4, hy - 1.2), (hx + 4.4, hy + 0.8), (hx + 3.8, hy + 3.4), (hx + 2.0, hy + 4.0), (hx + 0.8, hy + 2.0)]
+    pic.form(mask, BONE, bias=0.3, lo=2)
+    ex, ey = hx + 2, hy + 0.2
     for ox in (0, 2):
         pic.px(ex + ox, ey, COWL.r[0])
         pic.px(ex + ox, ey + 1, COWL.r[0])
         if p["eye"] > 0.5:
             pic.glow(ex + ox, ey, SOUL2)
-    pic.px(ex + 1, ey + 2.5, BONE.r[1])
-    pic.line((hx + 3.5, hy - 0.5), (hx + 3, hy + 2), BONE.r[1])
-    pic.line((hx + 1.5, hy + 3.5), (hx + 3.5, hy + 3.5), COWL.r[1])
-    # Cinders smouldering in the cowl.
-    for k, (dx, dy) in enumerate(((-4, -3), (-2, -4.5), (-5, 0), (-1, -5), (-6, -2))):
+    # A crack down the mask, and the slit of a mouth.
+    pic.line((hx + 3.6, hy - 1.0), (hx + 3.0, hy + 1.6), BONE.r[1])
+    pic.line((hx + 2.0, hy + 3.0), (hx + 3.6, hy + 2.8), BONE.r[1])
+    # Cinders smouldering along the cowl's edge.
+    for k, (dx, dy) in enumerate(((-7.0, -6.0), (-5.0, -5.4), (-2.5, -5.2), (1.0, -4.8), (3.6, -2.8), (-6.0, 2.5), (-2.5, 6.2))):
         if (k + int(t * 4)) % 3:
             pic.glow(hx + dx, hy + dy, CINDER if k % 2 else CINDER2)
     # Near arm: long skeletal fingers.

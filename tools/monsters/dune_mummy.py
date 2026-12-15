@@ -16,33 +16,57 @@ LINEN = P.ramp("ecdeb6", "c4b088", "8e7a58")
 GOLD = P.ramp("ffe680", "e0aa36", "9a6a1c")
 SAND = P.ramp("e8cc8a", "c8a462", "967442")
 EYE = P.H("ffb030")
+LAPIS = P.ramp("6aa8e0", "2e62b0", "1a3470")
+DUSTY = P.ramp("d4c296", "a89470", "6e5e44")     # the legs, stained with sand
+FLESH = P.ramp("8a6648", "5e4230", "3a281c")
 GAP = P.H("2a1a10")
 G = P.GROUND
 
 
-def _bands(ctx, a, b, w, n, phase=0.0):
-    """Bands wound round a limb or the body: darker lines across it."""
+def _bands(ctx, a, b, w, n, phase=0.0, slant=0.6):
+    """Bands wound round a limb or the body, slanting as linen does when
+    it is wound: a dark seam under each band's edge, a lit lip above it."""
     pic = ctx["pic"]
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    ln = max(1e-3, math.hypot(dx, dy))
+    ux, uy = dx / ln, dy / ln
+    nx, ny = -uy, ux
     for k in range(n):
         t = (k + 0.5 + phase) / n
-        c = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
-        dx, dy = b[0] - a[0], b[1] - a[1]
-        ln = max(1e-3, math.hypot(dx, dy))
-        nx, ny = -dy / ln, dx / ln
-        pic.line((c[0] - nx * w * 0.5 + dx / ln, c[1] - ny * w * 0.5 + dy / ln), (c[0] + nx * w * 0.5, c[1] + ny * w * 0.5), LINEN.r[1])
+        c = (a[0] + dx * t, a[1] + dy * t)
+        s = slant * (1 if k % 2 else -1) * w * 0.5
+        p0 = (c[0] - nx * w * 0.6 - ux * s, c[1] - ny * w * 0.6 - uy * s)
+        p1 = (c[0] + nx * w * 0.6 + ux * s, c[1] + ny * w * 0.6 + uy * s)
+        pic.line(p0, p1, LINEN.r[1])
+        pic.line((p0[0] - ux, p0[1] - uy), (p1[0] - ux, p1[1] - uy), LINEN.r[4])
 
 
 def _torso(ctx):
-    pic, L, T, J = ctx["pic"], ctx["L"], ctx["T"], ctx["J"]
+    """A gaunt, hunched body wound in crossing bands; on the chest the
+    linen has torn away over dried brown flesh and two ribs. A broad gold
+    collar banded with lapis lies over the shoulders; a loose strip hangs
+    from the waist."""
+    pic, L, T = ctx["pic"], ctx["L"], ctx["T"]
     hip, neck = L["hip"], L["neck"]
-    pic.tube([T(hip), T(neck)], 6.6, 6.0, LINEN, bias=-0.1)
-    _bands(ctx, T(hip), T(neck), 6.0, 4, 0.2)
-    # A loose strip hanging from the waist, swaying.
+    hx, hy, nx, ny = hip[0], hip[1], neck[0], neck[1]
     sway = math.sin(ctx["p"]["t"] * math.tau) * 1.5
-    pic.tube([T((hip[0] - 2.5, hip[1] + 0.5)), T((hip[0] - 4.0 - sway, hip[1] + 4.5)), T((hip[0] - 5.0 - sway * 1.5, hip[1] + 7.5))], 1.8, 1.2, P.far(LINEN))
-    # The gold collar.
-    pic.tube([T((neck[0] - 3.0, neck[1] + 0.5)), T((neck[0] + 3.0, neck[1] + 1.0))], 2.6, 2.6, GOLD)
-    pic.px(*T((neck[0] + 1.0, neck[1] + 1.6)), GOLD.r[4])
+    pic.tube([T((hx - 2.5, hy + 0.5)), T((hx - 4.0 - sway, hy + 4.5)), T((hx - 5.0 - sway * 1.5, hy + 7.5))], 1.8, 1.2, P.far(LINEN))
+    body = [(hx - 3.4, hy + 1.2), (hx - 3.8, hy - 3.0), (nx - 4.4, ny + 3.0), (nx - 3.0, ny - 0.6), (nx + 1.5, ny - 0.8),
+            (nx + 3.6, ny + 2.0), (nx + 3.0, ny + 5.5), (hx + 2.6, hy - 2.5), (hx + 3.2, hy + 1.2)]
+    pic.form([T(q) for q in body], LINEN, bias=0.05)
+    _bands(ctx, T((hx, hy)), T((nx - 0.5, ny + 2.5)), 7.0, 4, 0.1)
+    # The torn place over the ribs.
+    rip = [(hx - 0.6, hy - 4.6), (hx + 2.4, hy - 4.4), (hx + 2.8, hy - 1.6), (hx + 0.2, hy - 1.2), (hx - 1.0, hy - 2.6)]
+    pic.form([T(q) for q in rip], FLESH, sep=False, lo=1, hi=3)
+    for k in range(2):
+        pic.line(T((hx - 0.2, hy - 3.8 + k * 1.3)), T((hx + 2.2, hy - 3.6 + k * 1.3)), P.H("d8ccaa"))
+    # The collar: gold, a band of lapis, gold beads at its edge.
+    col = [(nx - 3.6, ny - 0.4), (nx + 2.6, ny - 0.2), (nx + 3.4, ny + 1.6), (nx + 1.2, ny + 2.8), (nx - 2.2, ny + 2.6), (nx - 3.8, ny + 1.4)]
+    pic.form([T(q) for q in col], GOLD, bias=0.2)
+    pic.line(T((nx - 3.0, ny + 1.0)), T((nx + 2.6, ny + 1.2)), LAPIS.r[2])
+    pic.line(T((nx - 3.0, ny + 0.4)), T((nx + 2.4, ny + 0.6)), LAPIS.r[3])
+    for k in range(4):
+        pic.px(*T((nx - 2.2 + k * 1.6, ny + 2.4 - abs(k - 1.5) * 0.3)), GOLD.r[4])
 
 
 def _limbs_over(ctx):
@@ -52,21 +76,30 @@ def _limbs_over(ctx):
 
 
 def _head(ctx):
+    """A wrapped head in profile, the bands slanting across it; one gap
+    over the eyes where amber light burns; a loose end of linen flying
+    from the back of the skull."""
     pic, L, T, p, s = ctx["pic"], ctx["L"], ctx["T"], ctx["p"], ctx["spec"]
     h, r = L["head"], s["head_r"]
-    n0, n1 = T(L["neck"]), T((h[0] - 0.5, h[1] + r * 0.5))
-    pic.tube([n0, n1], 3.0, 3.0, LINEN)
-    c = T(h)
-    pic.blob(c[0], c[1], r * 0.9, r, LINEN, bias=0.0)
-    for k in range(3):
-        a, b = T((h[0] - r * 0.9, h[1] - r * 0.6 + k * r * 0.6)), T((h[0] + r * 0.9, h[1] - r * 0.4 + k * r * 0.6))
+
+    def Q(dx, dy):
+        return T((h[0] + dx * r, h[1] + dy * r))
+
+    fl = math.sin(p["t"] * math.tau) * 0.3
+    pic.tube([Q(-0.7, -0.3), Q(-1.5, 0.0 + fl), Q(-2.2, 0.5 - fl)], 1.6, 1.1, P.far(LINEN))
+    pic.tube([T(L["neck"]), Q(-0.1, 0.6)], 3.0, 3.0, LINEN)
+    head = [(-0.9, 0.3), (-0.85, -0.6), (-0.3, -1.0), (0.45, -0.95), (0.9, -0.5), (1.05, 0.05), (0.95, 0.6), (0.5, 0.95), (-0.2, 0.9)]
+    pic.form([Q(*q) for q in head], LINEN, bias=0.15)
+    for k, y in enumerate((-0.6, 0.45)):
+        a, b = Q(-0.85, y + 0.25 * (1 if k else -1)), Q(1.0, y)
         pic.line(a, b, LINEN.r[1])
-    # The gap in the wrappings, two amber eyes burning.
-    g0, g1 = T((h[0] + r * 0.05, h[1] - r * 0.05)), T((h[0] + r * 0.95, h[1] - r * 0.05))
-    pic.line(g0, g1, GAP)
+        pic.line((a[0], a[1] - 1), (b[0], b[1] - 1), LINEN.r[4])
+    # The gap over the eyes.
+    pic.line(Q(0.05, -0.12), Q(1.0, -0.12), GAP)
+    pic.line(Q(0.15, 0.08), Q(0.95, 0.08), GAP)
     if p["eye"] > 0.5:
         for dx in (0.35, 0.8):
-            pic.glow(*T((h[0] + r * dx, h[1] - r * 0.05)), EYE)
+            pic.glow(*Q(dx, -0.12), EYE)
 
 
 def _near_gear(ctx):
@@ -91,7 +124,7 @@ def _foot(ctx, ft, near):
 
 
 SPEC = dict(leg=11.0, torso_len=11.0, head_r=4.6, arm=12.0, arm_w=2.2, leg_w=2.5, head_fwd=2.0, head_up=2.0, stride=2.4, shadow=9, sh_x=1.0,
-            sh_y=2.2, skin=LINEN, torso=_torso, head_draw=_head, foot=_foot, over_legs=_limbs_over, near_gear=_near_gear, arm_swing=0.2,
+            sh_y=2.2, skin=LINEN, leg_mat=DUSTY, torso=_torso, head_draw=_head, foot=_foot, over_legs=_limbs_over, near_gear=_near_gear, arm_swing=0.2,
             fall_dir=-1, lie=3.8)
 
 
