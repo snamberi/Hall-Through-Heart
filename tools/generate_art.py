@@ -3310,6 +3310,14 @@ MAP_ICONS += [
     ("caravan", [("wall_w", "ellipse", (3, 3, 18, 14)), ("wood", "rect", (2, 10, 19, 15)), ("night", "ellipse", (3, 14, 8, 19)),
                  ("night", "ellipse", (13, 14, 18, 19)), ("coin", "rect", (5, 16, 6, 17)), ("coin", "rect", (15, 16, 16, 17)), ("roof", "rect", (6, 6, 15, 7))]),
 ]
+# A hidden shrine (HiddenShrines): a square stone slab with the keepers'
+# gold sun cut in it and moss creeping over one corner.
+MAP_ICONS += [
+    ("hidden_shrine", [("stone_m", "poly", [(3, 6), (19, 6), (20, 19), (2, 19)]), ("night", "rect", (5, 8, 17, 17)),
+                       ("coin", "ellipse", (8, 9, 14, 15)), ("coin", "rect", (10, 8, 11, 8)), ("coin", "rect", (10, 16, 11, 16)),
+                       ("coin", "rect", (6, 12, 7, 12)), ("coin", "rect", (15, 12, 16, 12)),
+                       ("grass_m", "poly", [(2, 19), (3, 13), (6, 15), (8, 19)]), ("grass_m", "rect", (14, 5, 18, 6))]),
+]
 ICON_PALETTE.update({"goblin_m": ["9ad06a", "6aa040", "3e6a26"]})
 ICON_PALETTE.update({"god_m": ["e4dccb", "b4aa96", "7a7262"]})
 ICON_PALETTE.update({"porcelain_m": ["fbf8f0", "e2dcd0", "a8a090"], "slate_m": ["7a8090", "5a6070", "3e4452"]})

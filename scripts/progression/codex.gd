@@ -419,7 +419,8 @@ func _check_places(world: World, cell: Vector2i) -> void:
 	var structures: Structures = _player.get_parent().get_node_or_null("Structures")
 	if structures:
 		var site := structures.site_for(Vector2i((Vector2(cell) / World.CHUNK_SIZE).floor()))
-		if not site.is_empty() and Vector2(cell - (site["cell"] as Vector2i)).length() < 8.0:
+		# A hidden shrine keeps its secret until its slab is found.
+		if not site.is_empty() and not structures.is_hidden(site) and Vector2(cell - (site["cell"] as Vector2i)).length() < 8.0:
 			_open_lore(str(site["kind"]), true, world.cell_to_world(site["cell"]))
 	var camps: Node = _player.get_parent().get_node_or_null("GoblinCamps")
 	if camps:

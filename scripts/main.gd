@@ -72,6 +72,11 @@ func _ready() -> void:
 	trial.name = "FlightTrial"
 	add_child(trial)
 	trial.setup(_player, _instances, _world, _spawner)
+	# The shrine-keepers' puzzle halls, under the hidden shrines.
+	var shrines := HiddenShrines.new()
+	shrines.name = "HiddenShrines"
+	add_child(shrines)
+	shrines.setup(_player, _instances, _world)
 	# Saint Lull's House for Foundlings, out in the wheat.
 	var lull := SaintLull.new()
 	lull.name = "SaintLull"

@@ -19,7 +19,7 @@ const ICONS := {
 	"watchtower": [Color("b0acb8"), "Ruined watchtower"], "graveyard": [Color("a0a8b8"), "Graveyard"], "henge": [Color("9ad0c0"), "Standing stones"],
 	"farmstead": [Color("d8b070"), "Abandoned farmstead"], "library": [Color("c8a070"), "Ruined library"],
 	"dojo": [Color("e8a060"), "Dojo"], "orphanage": [Color("f4f0e8"), "Saint Lull's House"], "bunker": [Color("a08060"), "A grassy hatch"],
-	"promise_stone": [Color("f0e0b0"), "Promise Stone"],
+	"promise_stone": [Color("f0e0b0"), "Promise Stone"], "hidden_shrine": [Color("f2c14e"), "Hidden shrine"],
 	"gate": [Color("b07af0"), "Gate"], "goblin": [Color("8ad06a"), "Goblin camp"], "hermit": [Color("c8b080"), "Hermit's hut"],
 	"castle": [Color("c8c4d0"), "Castle"], "quest": [Color("ffd060"), "Errand"], "building": [Color("8fd66a"), "Your building"],
 	"battlefield": [Color("c8c4b8"), "Old battlefield"], "hunters_lodge": [Color("c89a6a"), "Hunter's lodge"], "witch_hut": [Color("8ad06a"), "Witch's hut"],
@@ -39,7 +39,7 @@ const GROUPS := [
 	["quests", "Quests", ["quest", "bounty"]],
 	["danger", "Danger", ["lair", "boss", "gate", "goblin", "dungeon", "graveyard", "battlefield"]],
 	["treasure", "Treasure and trade", ["treasure", "shipwreck", "merchant", "altar"]],
-	["sights", "Ruins and sights", ["ruin", "shrine", "cave", "camp", "obelisk", "watchtower", "henge", "library", "dojo", "sky_shrine", "heart_chamber", "orphanage", "bunker", "promise_stone", "hunters_lodge", "witch_hut", "old_mine", "landmark", "heartroot", "oath"]],
+	["sights", "Ruins and sights", ["ruin", "shrine", "cave", "camp", "obelisk", "watchtower", "henge", "library", "dojo", "sky_shrine", "heart_chamber", "orphanage", "bunker", "promise_stone", "hunters_lodge", "witch_hut", "old_mine", "landmark", "heartroot", "oath", "hidden_shrine"]],
 	["life", "Creatures and people", ["monster", "animal", "npc", "pet"]],
 ]
 ## The smallest the map's view gets; it grows to fill the window.
@@ -1004,7 +1004,7 @@ func _find_discovered_places(seen: Array[Vector2i], detailed: bool, request: int
 		var structures: Structures = player.get_parent().get_node("Structures")
 		var sites := func(chunk: Vector2i) -> Array:
 			var site := structures.site_for(chunk)
-			if site.is_empty() or site["kind"] == "altar" or not _exploration.is_tile_seen(site["cell"]):
+			if site.is_empty() or site["kind"] == "altar" or structures.is_hidden(site) or not _exploration.is_tile_seen(site["cell"]):
 				return []
 			return [[site["cell"], site["kind"]]]
 		sources.push_front([World.CHUNK_SIZE, sites])

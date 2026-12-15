@@ -1269,6 +1269,12 @@ func add_room_chest(in_room: Room, cell: Vector2i, level: int, richness: float) 
 	_add_chest(in_room, cell, level, richness, func() -> void: pass)
 
 
+## A chest in a room whose contents are rolled once and kept under a key
+## (Structures.chests), so it is still open, with what was left, next time.
+func add_kept_chest(in_room: Room, cell: Vector2i, level: int, richness: float, cache_key: String) -> void:
+	_add_chest(in_room, cell, level, richness, Callable(), cache_key)
+
+
 func _add_chest(in_room: Room, cell: Vector2i, level: int, richness: float, on_open: Callable, cache_key: String = "") -> void:
 	var structures: Structures = get_parent().get_node_or_null("Structures")
 	var persistent := structures != null and cache_key != ""

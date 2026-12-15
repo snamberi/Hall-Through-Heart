@@ -13,7 +13,8 @@ const CHANCES: Array[Array] = [["ruin", 0.07], ["shrine", 0.03], ["cave", 0.035]
 	["camp", 0.04], ["waystone", 0.025], ["obelisk", 0.015], ["merchant", 0.015],
 	["watchtower", 0.02], ["graveyard", 0.02], ["henge", 0.015], ["farmstead", 0.02], ["library", 0.012], ["dojo", 0.006],
 	["colossus", 0.016], ["arches", 0.022],
-	["battlefield", 0.015], ["hunters_lodge", 0.015], ["witch_hut", 0.012], ["old_mine", 0.015], ["landmark", 0.02]]
+	["battlefield", 0.015], ["hunters_lodge", 0.015], ["witch_hut", 0.012], ["old_mine", 0.015], ["landmark", 0.02],
+	["hidden_shrine", 0.022]]
 ## Notes left in abandoned camps.
 const NOTES: Array[String] = [
 	"Day nine. The husks came again at dusk. We burned the fence to keep them back. No fence now.",
@@ -33,7 +34,7 @@ const OBELISK_SIGHT := 90
 ## The land's level each kind needs before it stands there: the places of
 ## a feature only appear where the land matches the level it opens at
 ## (Unlocks), so the world leads the player outward.
-const MIN_LEVEL := {"battlefield": 3, "old_mine": 2, "lair": 3, "portal": 225, "dungeon": 225, "boss": 575, "watchtower": 2, "graveyard": 2, "dojo": 25}
+const MIN_LEVEL := {"battlefield": 3, "old_mine": 2, "lair": 3, "portal": 225, "dungeon": 225, "boss": 575, "watchtower": 2, "graveyard": 2, "dojo": 25, "hidden_shrine": 15}
 ## Nothing but the temple within this many tiles of the origin.
 const CLEAR_RADIUS := 26.0
 ## How far a structure's grounds reach, in tiles: nothing grows inside.
@@ -312,7 +313,7 @@ const SITE_NAMES := {"battlefield": "Old Battlefield", "hunters_lodge": "Hunter'
 	"watchtower": "Watchtower", "graveyard": "Graveyard", "henge": "Standing Stones", "farmstead": "Farmstead", "library": "Library",
 	"dojo": "Dojo", "shipwreck": "Shipwreck", "altar": "Altar of Magic", "village": "Village", "orphanage": "Saint Lull's House",
 	"bunker": "Grassy Hatch", "promise_stone": "Promise Stone", "colossus": "Fallen Colossus", "arches": "Broken Arches",
-	"heart_chamber": "The Heart Chamber"}
+	"heart_chamber": "The Heart Chamber", "hidden_shrine": "Hidden Shrine"}
 
 
 ## A nearby discovered site for the HUD. Read the cache without generating land.
@@ -731,6 +732,55 @@ func _build_sky_shrine(cell: Vector2i, _key: String, _level: int, random: Random
 	arch.sprite().modulate = Color(0.75, 0.9, 1.0)
 	arch.add_light(1.0, 2.2, Color(0.7, 0.85, 1.0))
 	placed.append(arch)
+
+
+## A hidden shrine: a few broken pillars and ivy round a moss-grown slab.
+## Until its slab is brushed clean it is only another heap of ruins, and it
+## stays off the map (is_hidden). Under the slab is a puzzle hall built by
+## the shrine-keepers (HiddenShrines).
+func _build_hidden_shrine(cell: Vector2i, key: String, level: int, random: RandomNumberGenerator, placed: Array) -> void:
+	_floor(placed, cell, 2, "ruin")
+	for index in 5:
+		var angle := TAU * index / 5.0 - PI / 2.0 + random.randf_range(-0.2, 0.2)
+		var spot := cell + Vector2i(Vector2.from_angle(angle) * 3.2)
+		if random.randf() < 0.65:
+			placed.append(Prop.create(Prop.Art.PILLAR, _at(spot, Vector2(0, 18)), 9.0))
+		else:
+			_decor(placed, Prop.Decor.RUBBLE, spot)
+	_decor(placed, Prop.Decor.IVY_WALL, cell + Vector2i(-2, -2), 0.0, false, Vector2(0, 6))
+	_decor(placed, Prop.Decor.CARVED_PILLAR, cell + Vector2i(2, -2), 9.0)
+	for i in 2:
+		_decor(placed, Prop.Decor.RUBBLE, cell + Vector2i(random.randi_range(-2, 2), random.randi_range(1, 2)))
+	var site := {"key": key, "level": level, "cell": cell}
+	var slab := Prop.create_decor(Prop.Decor.HATCH, _at(cell), 0.0)
+	var go_down := func(player: Player) -> void:
+		var shrines: HiddenShrines = get_parent().get_node_or_null("HiddenShrines")
+		if shrines:
+			shrines.enter(player, site)
+	if used.has(key + ":found"):
+		slab.prompt_text = "Go down into the hidden shrine"
+		slab.on_interact = go_down
+		slab.sprite().modulate = Color(0.85, 0.8, 0.7)
+	else:
+		slab.prompt_text = "Brush the moss off the old slab"
+		slab.sprite().modulate = Color(0.62, 0.8, 0.5)
+		slab.on_interact = func(_player: Player) -> void:
+			used[key + ":found"] = true
+			slab.sprite().modulate = Color(0.85, 0.8, 0.7)
+			slab.prompt_text = "Go down into the hidden shrine"
+			slab.on_interact = go_down
+			RingBurst.spawn(get_parent(), slab.global_position + Vector2(0, -10), Color("a2d260"), 50.0)
+			Audio.play("rumble", -6.0)
+			Events.announcement.emit("A HIDDEN SHRINE", "Under the moss, a slab carved with the keepers' sun. Stairs lead down.")
+			Events.codex_event.emit("shrines_found", 1)
+			SaveGame.request_save()
+	placed.append(slab)
+
+
+## Whether a site stays off the map until it is found: a hidden shrine
+## shows only once its slab has been brushed clean.
+func is_hidden(site: Dictionary) -> bool:
+	return site.get("kind", "") == "hidden_shrine" and not used.has(str(site.get("key", "")) + ":found")
 
 
 ## The way down to the Heart: a ring of red stones round a pulsing door
