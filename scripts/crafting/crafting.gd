@@ -189,8 +189,8 @@ static func craft(player: Player, recipe: Dictionary) -> String:
 	player.professions.add_xp(recipe["profession"], recipe["xp"])
 	# A joint craft teaches its second skill too, half as much.
 	var also: Dictionary = recipe.get("also", {})
-	for skill: String in also:
-		player.professions.add_xp(skill, recipe["xp"] * 0.5)
+	for second_skill: String in also:
+		player.professions.add_xp(second_skill, recipe["xp"] * 0.5)
 	Events.item_crafted.emit(recipe["id"])
 	return ""
 
