@@ -95,6 +95,21 @@ void fragment() {
 """
 static var shared: ShaderMaterial = _make_material()
 
+## For shadows drawn on the ground rather than cast by a sprite (buildings'
+## feet, walls): where a point 1 px up lands on the ground, matching the
+## sprites' shadows (behind the caster, leaning with the hour), and how
+## dark they are. Without sun shadows they keep a fixed afternoon lean, so
+## buildings still stand in a shadow of their own.
+const RESTING_LEAN := Vector2(0.6, -0.45)
+## Underground and indoors, lamplight from all round: short, nearly straight back.
+const INDOOR_LEAN := Vector2(0.25, -0.35)
+static var lean: Vector2 = RESTING_LEAN
+static var ground_strength: float = 0.22
+## Whether sprites cast sun shadows now (a building then casts its own
+## silhouette, and its drawn shadow only darkens round its foot).
+static var sun_on: bool = false
+static var _ground_key: Vector3i = Vector3i(999, 999, 999)
+
 ## The animated sprite this shadow copies.
 var source: AnimatedSprite2D
 var _frames_size := Vector2.ZERO
@@ -113,9 +128,11 @@ static func update(time: float, darkness: float, indoors: bool, lightning: float
 	# Sun shadows come with enhanced lighting and up (graphics settings).
 	if GameSettings.lighting < 2:
 		shared.set_shader_parameter("strength", 0.0)
+		_set_ground(INDOOR_LEAN if indoors else RESTING_LEAN, 0.18 if indoors else 0.22, false)
 		return
 	if indoors:
 		shared.set_shader_parameter("strength", 0.0)
+		_set_ground(INDOOR_LEAN, 0.18, false)
 		return
 	var shadow_skew := 0.45
 	var squash := 0.45
@@ -129,10 +146,27 @@ static func update(time: float, darkness: float, indoors: bool, lightning: float
 	# Heavy cloud softens them.
 	if Atmosphere.weather != "":
 		strength *= 0.45
+	# Drawn ground shadows follow the sun, but not each lightning flash.
+	_set_ground(Vector2(shadow_skew, -squash), strength, true)
 	strength = maxf(strength, lightning * 0.55)
 	shared.set_shader_parameter("skew", shadow_skew)
 	shared.set_shader_parameter("squash", squash)
 	shared.set_shader_parameter("strength", strength)
+
+
+## Sets the lean and darkness of drawn ground shadows, and has them redrawn
+## once they have moved by a step (the sun creeps, so not every frame).
+static func _set_ground(p_lean: Vector2, p_strength: float, p_sun_on: bool) -> void:
+	var key := Vector3i(roundi(p_lean.x * 12.0), roundi(p_lean.y * 12.0), roundi(p_strength * 50.0))
+	if key == _ground_key and p_sun_on == sun_on:
+		return
+	_ground_key = key
+	lean = Vector2(float(key.x), float(key.y)) / 12.0
+	ground_strength = float(key.z) / 50.0
+	sun_on = p_sun_on
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null:
+		tree.call_group(GroundShade.GROUP, "queue_redraw")
 
 
 ## Gathers the lights nearest `centre` for the shader, and how strongly

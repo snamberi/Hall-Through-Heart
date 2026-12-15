@@ -10,9 +10,12 @@ extends Node2D
 ## it gets an edge and a shadow, and the raised ground itself catches a
 ## little more light.
 ##
-## A face cannot be climbed, only dropped down: the way up is round by the
-## sides or the back, or by steps cut into it where a road meets it and
-## here and there along a long bank.
+## Most rises are slopes: the higher ground eases down over the tile in a
+## soft incline that can be walked up and down, and a road or path always
+## climbs one that way. Only mountains, drops of two steps or more, and
+## stretches of crag on a grassy, snowy or wooded hillside stand as faces,
+## which cannot be climbed, only dropped down: the way up is round by a
+## slope, the sides or the back. (No steps or ladders are cut into them.)
 
 const TILE := 44.0
 ## How tall one step of height looks, in pixels.
@@ -49,8 +52,9 @@ var origin := Vector2i.ZERO
 var levelled: Callable
 ## Called with a tile; true where a river runs (only rivers make waterfalls).
 var river: Callable
-## Called with a tile; true where steps are cut into the face.
-var stairs: Callable
+## Called with a low tile and its higher neighbour; true where the rise
+## between them is a slope that can be walked (WorldGenerator.is_gentle).
+var gentle: Callable
 
 
 static func level(type: int) -> int:
@@ -73,12 +77,19 @@ func _is_face(x: int, y: int) -> bool:
 	return _height(x, y - 1) > _height(x, y) and not TerrainTiles.is_water(_type(x, y))
 
 
-func _is_stairs(x: int, y: int) -> bool:
-	return stairs.is_valid() and stairs.call(origin + Vector2i(x, y))
+## Whether the rise from chunk tile (lx, ly) up to its neighbour (hx, hy)
+## is a slope rather than a face.
+func _is_gentle(lx: int, ly: int, hx: int, hy: int) -> bool:
+	return gentle.is_valid() and gentle.call(origin + Vector2i(lx, ly), origin + Vector2i(hx, hy))
+
+
+## A face tile whose rise is a slope: walked up, never blocked.
+func _is_slope(x: int, y: int) -> bool:
+	return _is_face(x, y) and _is_gentle(x, y, x, y - 1)
 
 
 func _ready() -> void:
-	# The faces block the climb, but not the drop; steps let one climb.
+	# The faces block the climb, but not the drop; slopes let one climb.
 	var body := StaticBody2D.new()
 	body.collision_layer = TerrainTiles.CLIFF_COLLISION
 	body.collision_mask = 0
@@ -86,7 +97,7 @@ func _ready() -> void:
 	for y in size:
 		var run_start := -1
 		for x in size + 1:
-			var is_face := x < size and _is_face(x, y) and not _is_stairs(x, y)
+			var is_face := x < size and _is_face(x, y) and not _is_slope(x, y)
 			if is_face and run_start < 0:
 				run_start = x
 			elif not is_face and run_start >= 0:
@@ -191,19 +202,23 @@ func _draw() -> void:
 			var at := Vector2(x, y) * TILE
 			var above := _type(x, y - 1)
 			var drop := _height(x, y - 1) - mine
-			# Raised ground catches more light than the land below it.
+			# Higher ground catches more light than the land below it, a
+			# little more for each step up, so hills read from valleys.
 			if mine > 0 and level(_type(x, y)) == 0:
-				draw_rect(Rect2(at, Vector2(TILE, TILE)), Color(1.0, 0.97, 0.86, 0.1))
+				draw_rect(Rect2(at, Vector2(TILE, TILE)), Color(1.0, 0.97, 0.86, minf(0.05 * mine, 0.15)))
 			if drop > 0 and _is_face(x, y):
-				_cliff(at, drop, above, x, y)
-				if _is_stairs(x, y):
-					_steps(at, drop, above, x, y)
+				if _is_gentle(x, y, x, y - 1):
+					_slope(at, above, x, y)
+				else:
+					_cliff(at, drop, above, x, y)
 			# Ground at the foot of higher ground to the west or east lies in
-			# its shadow (the light comes from the upper left).
+			# its shadow (the light comes from the upper left); a slope
+			# throws only a soft one.
 			if _height(x - 1, y) > mine:
+				var soft := _is_gentle(x, y, x - 1, y)
 				for k in 7:
-					draw_rect(Rect2(at.x + k * 2.0, at.y, 2.0, TILE), Color(0, 0, 0, 0.3 * (1.0 - k / 7.0)))
-			if _height(x + 1, y) > mine:
+					draw_rect(Rect2(at.x + k * 2.0, at.y, 2.0, TILE), Color(0, 0, 0, (0.1 if soft else 0.3) * (1.0 - k / 7.0)))
+			if _height(x + 1, y) > mine and not _is_gentle(x, y, x + 1, y):
 				for k in 3:
 					draw_rect(Rect2(at.x + TILE - (k + 1) * 2.0, at.y, 2.0, TILE), Color(0, 0, 0, 0.14 * (1.0 - k / 3.0)))
 			# Behind higher ground to the south, the low ground darkens toward it.
@@ -218,11 +233,20 @@ func _draw() -> void:
 				continue
 			var at := Vector2(x, y) * TILE
 			if _height(x, y - 1) < mine:
-				_north_rim(at, x, y)
+				if _is_gentle(x, y - 1, x, y):
+					_north_brow(at, x, y)
+				else:
+					_north_rim(at, x, y)
 			if _height(x - 1, y) < mine:
-				_side_wall(at, x, y, true)
+				if _is_gentle(x - 1, y, x, y):
+					_side_slope(at, x, y, true)
+				else:
+					_side_wall(at, x, y, true)
 			if _height(x + 1, y) < mine:
-				_side_wall(at, x, y, false)
+				if _is_gentle(x + 1, y, x, y):
+					_side_slope(at, x, y, false)
+				else:
+					_side_wall(at, x, y, false)
 
 
 ## The far (north) edge of raised ground: the ground runs to a bright,
@@ -396,28 +420,115 @@ func _bank(at: Vector2, drop: int, above: int, x: int, y: int) -> void:
 	_foot(at, height, soil[3], soil[1], soil[0], random)
 
 
-## Steps cut into a face: treads lit on top, risers in shadow, between two
-## posts (timber in soil, stone in rock).
-func _steps(at: Vector2, drop: int, above: int, x: int, y: int) -> void:
-	var height := minf(STEP * drop, TILE - 4.0)
-	var road := _type(x, y) in [T.PATH, T.TRACK] or above in [T.PATH, T.TRACK]
-	var tread := Color("a39478") if road else Color("8e6a42")
-	var riser := Color("6a5a44") if road else Color("553e26")
-	var post := Color("4a3626")
-	var left := at.x + 10.0
-	var width := TILE - 20.0
-	var count := 4
-	var each := height / count
-	for k in count:
-		var sy := at.y + k * each
-		draw_rect(Rect2(left, sy, width, each), riser)
-		draw_rect(Rect2(left, sy, width, 2.0), tread.lightened(0.15))
-		draw_rect(Rect2(left, sy + 2.0, width, 2.0), tread)
-		draw_rect(Rect2(left, sy + each - 2.0, width, 2.0), Color(0, 0, 0, 0.3))
-	draw_rect(Rect2(left - 4.0, at.y - 2.0, 4.0, height + 4.0), post)
-	draw_rect(Rect2(left + width, at.y - 2.0, 4.0, height + 4.0), post)
-	draw_rect(Rect2(left - 4.0, at.y - 2.0, 4.0, 2.0), post.lightened(0.3))
-	draw_rect(Rect2(left + width, at.y - 2.0, 4.0, 2.0), post.lightened(0.3))
+## The lit colour of a ground as it shows on raised land (its map colour is
+## darker and duller than it looks).
+static func _lit(ground: int, lift: float = 0.22) -> Color:
+	var base: Color = TerrainTiles.COLORS[ground]
+	return Color.from_hsv(base.h, minf(base.s * 1.2, 1.0), clampf(base.v + lift, 0.0, 0.92))
+
+
+## One tile of slope: the higher ground to the north rounds over a soft
+## brow and runs down across the tile onto the lower ground, in a few bands
+## of its own colour that thin out (dithered, two pixels at a time) as they
+## go, so the low ground shows through more and more toward the foot. Grass
+## tufts and pebbles lie on it; a road keeps its two worn ruts going up.
+func _slope(at: Vector2, above: int, x: int, y: int) -> void:
+	var below := _type(x, y)
+	var upper := _lit(above)
+	var lower := _lit(below, 0.12)
+	var road := above in WorldGenerator.ROAD_GROUND or below in WorldGenerator.ROAD_GROUND
+	var rocky := level(above) > 0
+	if rocky:
+		upper = (_stone_look(above)[0] as Color)
+	var bands: Array[Color] = [upper.lightened(0.14), upper, upper.lerp(lower, 0.45).darkened(0.06), lower.darkened(0.1)]
+	var strength: Array[float] = [0.8, 0.62, 0.42, 0.2]
+	var world_x := float(origin.x + x) * TILE
+	var world_y := origin.y + y
+	for c in 22:
+		var px := at.x + c * 2.0
+		var wx := world_x + c * 2.0
+		# The brow and the foot wander, the same wherever they are asked
+		# for, so neighbouring slopes join without a seam.
+		var top := at.y + 2.0 + _wave(wx, 1.7, 4.0)
+		var foot := at.y + TILE - 6.0 + _wave(wx, 4.1, 4.0)
+		var row := top
+		while row < foot:
+			var t := (row - top) / maxf(foot - top, 1.0)
+			# A little noise on where each band ends, so they fray.
+			var jitter := float(posmod(hash(Vector3i(int(wx), int(row), world_y)), 7) - 3) * 0.04
+			var band := clampi(int((t + jitter) * 4.0), 0, 3)
+			draw_rect(Rect2(px, row, 2.0, 2.0), Color(bands[band], strength[band]))
+			row += 2.0
+		# The brow: a soft dark line just under the lit lip, where the
+		# ground turns down.
+		draw_rect(Rect2(px, top + 4.0, 2.0, 2.0), Color(upper.darkened(0.3), 0.3))
+		# A faint shade at the foot, where the slope meets the level.
+		draw_rect(Rect2(px, foot, 2.0, 2.0), Color(0, 0, 0, 0.1))
+	var random := RandomNumberGenerator.new()
+	random.seed = hash(Vector3i(origin.x + x, origin.y + y, 541))
+	if road:
+		# The track runs on up: two ruts, lit along their upper edge.
+		var track: Color = _lit(T.TRACK, 0.05)
+		for rut: float in [14.0, 28.0]:
+			draw_rect(Rect2(at.x + rut, at.y + 4.0, 2.0, TILE - 8.0), Color(track.darkened(0.25), 0.55))
+			draw_rect(Rect2(at.x + rut - 2.0, at.y + 4.0, 2.0, TILE - 8.0), Color(track.lightened(0.2), 0.35))
+		return
+	if rocky or above in [T.SAND, T.SALT, T.ASH, T.CINDER]:
+		# Scree on stone; ripples on sand and ash.
+		for k in random.randi_range(3, 6):
+			var sx := at.x + float(random.randi_range(1, 19)) * 2.0
+			var sy := at.y + float(random.randi_range(4, 17)) * 2.0
+			if rocky:
+				draw_rect(Rect2(sx, sy, 4.0, 2.0), (_stone_look(above)[1] as Color))
+				draw_rect(Rect2(sx, sy + 2.0, 4.0, 2.0), Color(0, 0, 0, 0.25))
+			else:
+				draw_rect(Rect2(sx, sy, 6.0, 2.0), Color(upper.lightened(0.18), 0.5))
+		return
+	# Tufts of grass standing on the slope, and a pebble or two.
+	for k in random.randi_range(2, 4):
+		var gx := at.x + float(random.randi_range(1, 19)) * 2.0
+		var gy := at.y + float(random.randi_range(4, 16)) * 2.0
+		draw_rect(Rect2(gx, gy, 2.0, 4.0), upper.darkened(0.12))
+		draw_rect(Rect2(gx + 2.0, gy - 2.0, 2.0, 4.0), upper.lightened(0.1))
+		draw_rect(Rect2(gx - 2.0, gy + 2.0, 2.0, 2.0), upper)
+	for k in random.randi_range(0, 2):
+		var sx := at.x + float(random.randi_range(2, 18)) * 2.0
+		var sy := at.y + float(random.randi_range(8, 17)) * 2.0
+		draw_rect(Rect2(sx, sy, 4.0, 2.0), Color("8e8878"))
+		draw_rect(Rect2(sx, sy + 2.0, 4.0, 2.0), Color(0, 0, 0, 0.2))
+
+
+## The far (north) edge of raised ground where it eases down in a slope
+## out of sight: only a soft lit brow, and the land beyond a shade darker.
+func _north_brow(at: Vector2, x: int, y: int) -> void:
+	var lit := _lit(_type(x, y), 0.3)
+	var world_x := float(origin.x + x) * TILE
+	for c in 22:
+		var px := at.x + c * 2.0
+		var dip := maxf(2.0 + _wave(world_x + c * 2.0, 3.3, 4.0), 0.0)
+		draw_rect(Rect2(px, at.y - 2.0 + dip, 2.0, 2.0), Color(0.04, 0.03, 0.07, 0.1))
+		draw_rect(Rect2(px, at.y + dip, 2.0, 2.0), Color(lit, 0.3))
+
+
+## The side of raised ground where it eases down to the west (lit) or east
+## (in shade) in a slope: a soft band along the edge, frayed two pixels at a
+## time, with no wall.
+func _side_slope(at: Vector2, x: int, y: int, west: bool) -> void:
+	var ground := _type(x, y)
+	var tone := _lit(ground, 0.32) if west else _lit(ground, 0.0).darkened(0.3)
+	var world_y := float(origin.y + y) * TILE
+	var start := 4 if _height(x, y - 1) < _height(x, y) else 0
+	for r in range(start, int(TILE), 2):
+		var py := at.y + r
+		var width := 10.0 + _wave(world_y + float(r), 5.1 if west else 6.7, 4.0)
+		var k := 0.0
+		while k < width:
+			# Strongest at the very edge, thinning inward.
+			var fade := 1.0 - k / width
+			if fade > 0.3 or posmod(hash(Vector3i(origin.x + x, int(world_y) + r, int(k))), 3) == 0:
+				var px := at.x + k if west else at.x + TILE - k - 2.0
+				draw_rect(Rect2(px, py, 2.0, 2.0), Color(tone, 0.32 * fade))
+			k += 2.0
 
 
 ## Ends of a face: a hard edge where the cliff turns away.

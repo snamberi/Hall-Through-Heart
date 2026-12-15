@@ -1,9 +1,12 @@
 class_name ContactShadow
 extends Node2D
-## A small soft shadow right under something standing on the ground, like
-## the ones under characters, so props and plants look set down rather than
-## pasted on. Its width comes from the sprite's own footprint: the widest
-## solid row near its base.
+## A thin contact shadow right where something meets the ground, so props,
+## structures and plants look set down rather than pasted on. It hugs the
+## base (no wider than the sprite's own footprint, the widest solid row
+## near its base, and only a few pixels deep) instead of spreading into a
+## blob that makes the thing look lifted off the ground; the long shadow is
+## the sprite's own sun shadow. Drawn in whole pixels, darkest at the
+## middle of the foot.
 
 ## Half-width and half-height of the shadow.
 var radius := Vector2(10, 3)
@@ -18,9 +21,20 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, radius.y / radius.x))
-	draw_circle(Vector2.ZERO, radius.x, Color(0.02, 0.02, 0.06, 0.16))
-	draw_circle(Vector2.ZERO, radius.x * 0.68, Color(0.02, 0.02, 0.06, 0.16))
+	# A flat pixel ellipse in rows, tucked behind the foot line so only two
+	# rows (y 0 and 1) show in front of it, as the art rules ask (1-2 px).
+	var rows := maxi(1, roundi(radius.y))
+	var top := 2 - rows * 2
+	var middle := float(top + rows)
+	for y in range(top, 2):
+		var v := (float(y) + 0.5 - middle) / float(rows)
+		var half := floorf(radius.x * sqrt(maxf(0.0, 1.0 - v * v)))
+		if half < 1.0:
+			continue
+		draw_rect(Rect2(-half, float(y), half * 2.0, 1.0), Color(0.02, 0.02, 0.06, 0.18))
+		var core := floorf(half * 0.7)
+		if core >= 1.0:
+			draw_rect(Rect2(-core, float(y), core * 2.0, 1.0), Color(0.02, 0.02, 0.06, 0.14))
 
 
 ## Puts a contact shadow under a still sprite (one whose parent's origin is
@@ -34,7 +48,7 @@ static func under(sprite: Sprite2D) -> ContactShadow:
 	if width <= 0.0:
 		return null
 	var shadow := ContactShadow.new()
-	shadow.radius = Vector2(clampf(width * 0.62, 5.0, 40.0), clampf(width * 0.16, 2.0, 8.0))
+	shadow.radius = Vector2(clampf(width * 0.5 + 1.0, 4.0, 40.0), clampf(width * 0.08, 1.0, 3.0))
 	shadow.position = Vector2(sprite.position.x, 0.0)
 	sprite.get_parent().add_child(shadow)
 	return shadow

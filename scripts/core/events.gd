@@ -15,6 +15,8 @@ signal boss_defeated(boss_id: String)
 ## Something the Codex counts towards achievements ("parries", "raids"...).
 signal codex_event(stat: String, amount: int)
 signal xp_gained(amount: int, source: String)
+## Experience really taken away (only the death penalty), never a level-up.
+signal xp_lost(amount: int, reason: String)
 signal level_up(level: int)
 ## Every tenth level.
 signal milestone_reached(level: int)

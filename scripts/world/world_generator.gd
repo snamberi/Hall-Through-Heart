@@ -141,6 +141,8 @@ func _init(p_seed: int) -> void:
 	_setup(_highland, p_seed + 3301, 0.012, 2)
 	_setup(_river, p_seed + 5501, 0.0042, 2)
 	_setup(_river_mask, p_seed + 5507, 0.0011, 1)
+	_setup(_hills, p_seed + 8803, 0.0055, 3)
+	_setup(_crags, p_seed + 8807, 0.009, 1)
 
 
 ## Enemy level for an area. Rises with distance from the start, with pockets
@@ -200,58 +202,184 @@ func is_cliff_base(cell: Vector2i) -> bool:
 	return height_at(cell + Vector2i.UP) > height_at(cell) and not TerrainTiles.is_water(tile_type_at(cell))
 
 
-## Land on which raised ground (a plateau of its own ground, an earthen
-## face along its south side) can stand. Wet and low places stay low.
-## Ground that rises into plateaus: grass, snow and woods, whose banks read
-## as earth. Sand, salt, ash and cinder stay flat: their banks were the same
-## colour top and bottom and read as stray rectangles on the ground.
+## Ground that can stand as an earthen bank (a crag) where a hillside is
+## steep: grass, snow and woods. Sand, salt, ash, cinder, mud and bog are
+## too soft to hold a bank, so their hills always ease down in slopes (their
+## banks were the same colour top and bottom and read as stray rectangles).
 const RAISABLE: Array[int] = [T.DEAD_GRASS, T.DARK_GRASS, T.SNOW, T.FROSTPINE, T.THORN, T.CRIMSON, T.FUNGAL]
+## Ground a road or path is made of: where one meets a rise, it climbs it.
+const ROAD_GROUND: Array[int] = [T.PATH, T.TRACK, T.FLAGSTONE, T.PLANK]
+## The heightmap: open country rolls in hills up to this many steps above
+## the valley floors, and foothills climb another step or so toward the
+## mountains (whose rock and peaks stand a step and two above that).
+const HILL_STEPS := 3
+const MAX_LAND_STEPS := 4
+## The land round the Sanctuary stays level this far out, and has its full
+## hills from HOME_HILLS_FULL on, so the start and the first homes built
+## round it stay on flat ground.
+const HOME_FLAT := 60.0
+const HOME_HILLS_FULL := 120.0
+## A village sits level on its own step of ground, which eases back into
+## the hills over this many tiles beyond its edge.
+const VILLAGE_EASE := 16.0
+## Where the crag noise is above this, a one-step rise of grass, snow or
+## woods stands as a bank; everywhere else it is a slope to walk up.
+const CRAG_LEVEL := 0.28
+
+## The heightmap's own noise: broad hills, and where hillsides turn to crags.
+var _hills := FastNoiseLite.new()
+var _crags := FastNoiseLite.new()
+var _hill_cache: Dictionary = {}
+var _heights: Dictionary = {}
 
 
-## How many steps up the ground stands here: mountains by their rock (1)
-## and peaks (2); out in the open country, plateaus of grass, snow or sand
-## one step up. Never near the Sanctuary, in villages, on islands or water.
+## How many steps up the ground stands here: the land's hills, cut into
+## whole steps, with mountains standing above them by their rock (one step)
+## and peaks (two). Rivers keep the height of the land they run through.
 func height_at(cell: Vector2i) -> int:
-	var type := _bed_type(cell)
-	var base := CliffFaces.level(type)
-	if base > 0 or not type in RAISABLE:
-		return base
-	if Vector2(cell).length() < SANCTUARY_OUTER + 30.0 or village_near(cell) != null:
-		return 0
-	if _highland.get_noise_2d(cell.x, cell.y) <= 0.3 or is_island(cell):
-		return 0
-	return 1 if _broad_highland(cell) else 0
+	# Ground the player laid can change a tile's rock to path: never kept.
+	if overrides.has(cell):
+		return floori(hill_value(cell)) + CliffFaces.level(_bed_type(cell))
+	var known: Variant = _heights.get(cell)
+	if known != null:
+		return known
+	if _heights.size() > CACHE_LIMIT:
+		_heights.clear()
+	var height: int = floori(hill_value(cell)) + CliffFaces.level(_bed_type(cell))
+	_heights[cell] = height
+	return height
 
 
-## Whether the high ground here is part of a broad rise: most of the tiles
-## round it are high too. Thin spurs, single raised tiles and one-tile notches
-## are smoothed away, so a plateau's edge runs in long curves, not in steps.
-var _broad: Dictionary = {}
+## How high the open land rises here, in steps, before it is cut into whole
+## steps: broad rolling hills, foothills climbing toward the mountains,
+## valleys where the rivers run, level ground at the shore and round the
+## Sanctuary, and each village level on its own step.
+func hill_value(cell: Vector2i) -> float:
+	var known: Variant = _hill_cache.get(cell)
+	if known != null:
+		return known
+	if _hill_cache.size() > CACHE_LIMIT:
+		_hill_cache.clear()
+	var value: float = _raw_hill(cell)
+	var center: Variant = _nearest_village(cell)
+	if center != null:
+		var middle: Vector2i = center
+		var reach: float = village_radius(middle) + 3.0
+		var blend: float = smoothstep(reach, reach + VILLAGE_EASE, Vector2(cell - middle).length())
+		value = lerpf(_village_level(middle), value, blend)
+	_hill_cache[cell] = value
+	return value
 
 
-func _broad_highland(cell: Vector2i) -> bool:
-	if _broad.has(cell):
-		return _broad[cell]
-	if _broad.size() > 20000:
-		_broad.clear()
-	var around := 0
-	for offset: Vector2i in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)]:
-		var near := cell + offset
-		if _highland.get_noise_2d(near.x, near.y) > 0.3 and _bed_type(near) in RAISABLE:
-			around += 1
-	_broad[cell] = around >= 5
-	return _broad[cell]
+## The step a village sits on: the middle of the step its middle stands
+## on, so the whole village rounds to the same one. Worked out once.
+var _village_levels: Dictionary = {}
 
 
-## Where a cliff face has steps cut into it, so the high ground can be
-## climbed there: wherever a road meets it, and now and then along a long
-## face (both neighbours faces too).
-func is_stairs(cell: Vector2i) -> bool:
-	if not is_cliff_base(cell) or CliffFaces.level(tile_type_at(cell + Vector2i.UP)) > 0:
-		return false
-	if tile_type_at(cell) in [T.PATH, T.TRACK] or tile_type_at(cell + Vector2i.UP) in [T.PATH, T.TRACK]:
+func _village_level(center: Vector2i) -> float:
+	var known: Variant = _village_levels.get(center)
+	if known != null:
+		return known
+	var level: float = float(floori(_raw_hill(center))) + 0.5
+	_village_levels[center] = level
+	return level
+
+
+func _raw_hill(cell: Vector2i) -> float:
+	var x: float = float(cell.x)
+	var y: float = float(cell.y)
+	var value: float = (_hills.get_noise_2d(x, y) + 0.1) * 2.0 * HILL_STEPS
+	# Smaller rises and dips rolling over the broad hills.
+	value += _highland.get_noise_2d(x, y) * 0.8
+	var elevation: float = _elevation.get_noise_2d(x, y)
+	# Foothills: the land climbs toward the mountains.
+	value += clampf((elevation - 0.12) / 0.3, 0.0, 1.0) * 1.6
+	# The land eases down to the shore, so the water lies level.
+	value *= smoothstep(-0.22, -0.06, elevation)
+	# Rivers run in valleys of their own.
+	var distance: float = Vector2(cell).length()
+	if distance >= RIVER_CLEAR and _river_mask.get_noise_2d(x, y) >= -0.08:
+		value *= smoothstep(0.02, 0.14, absf(_river.get_noise_2d(x, y)))
+	# The Sanctuary's home ground stays level.
+	value *= smoothstep(HOME_FLAT, HOME_HILLS_FULL, distance)
+	return clampf(value, 0.0, float(MAX_LAND_STEPS) + 0.99)
+
+
+## The middle of the nearest village within easing reach, or null.
+func _nearest_village(cell: Vector2i) -> Variant:
+	var region := Vector2i((Vector2(cell) / VILLAGE_REGION).floor())
+	var best: Variant = null
+	var best_gap: float = INF
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var center: Variant = village_center(region + Vector2i(dx, dy))
+			if center == null:
+				continue
+			var middle: Vector2i = center
+			var gap: float = Vector2(cell - middle).length() - village_radius(middle)
+			if gap < best_gap:
+				best_gap = gap
+				best = center
+	return best if best_gap < 3.0 + VILLAGE_EASE else null
+
+
+## Whether the ground is level here: the same step at the tile and `reach`
+## tiles off it every way (where a building place can stand).
+func is_level_ground(cell: Vector2i, reach: int) -> bool:
+	var height := height_at(cell)
+	for offset: Vector2i in [Vector2i(reach, 0), Vector2i(-reach, 0), Vector2i(0, reach), Vector2i(0, -reach), Vector2i(reach, reach), Vector2i(-reach, reach), Vector2i(reach, -reach), Vector2i(-reach, -reach)]:
+		if height_at(cell + offset) != height:
+			return false
+	return true
+
+
+## Whether the rise from `low` up to its neighbour `high` eases up in a
+## slope that can be walked, instead of standing as a bank or cliff:
+## mountains stand up out of the land in rock faces, a drop of two steps or
+## more is a cliff, roads and paths always climb in an easy slope, soft
+## ground never holds a bank, and grass, snow and woods stand as a crag
+## only where the crag noise says so, in stretches of a hillside.
+func is_gentle(low: Vector2i, high: Vector2i) -> bool:
+	var rise := height_at(high) - height_at(low)
+	if rise <= 0:
 		return true
-	return posmod(hash(Vector3i(cell.x, cell.y, world_seed + 5)), 9) == 0 and is_cliff_base(cell + Vector2i.LEFT) and is_cliff_base(cell + Vector2i.RIGHT)
+	if rise > 1:
+		return false
+	var upper := _bed_type(high)
+	var lower := _bed_type(low)
+	if CliffFaces.level(upper) > CliffFaces.level(lower):
+		return false
+	if tile_type_at(high) in ROAD_GROUND or tile_type_at(low) in ROAD_GROUND:
+		return true
+	if CliffFaces.level(upper) == 0 and not upper in RAISABLE:
+		return true
+	return _crags.get_noise_2d(float(high.x), float(high.y)) < CRAG_LEVEL
+
+
+## Whether this tile is a slope: higher ground just north that can be
+## walked up. Slopes replace the old steps cut into the hillsides.
+func is_slope(cell: Vector2i) -> bool:
+	return is_cliff_base(cell) and is_gentle(cell, cell + Vector2i.UP)
+
+
+## Whether a cliff or bank stands on this tile: higher ground just north
+## that cannot be walked up (only dropped down).
+func is_cliff_face(cell: Vector2i) -> bool:
+	return is_cliff_base(cell) and not is_gentle(cell, cell + Vector2i.UP)
+
+
+## Which way is uphill on this tile, for walking: north at the foot of a
+## slope, east or west on a hillside's edge (zero on level ground).
+func uphill_at(cell: Vector2i) -> Vector2:
+	var mine := height_at(cell)
+	var up := Vector2.ZERO
+	if height_at(cell + Vector2i.UP) > mine and is_gentle(cell, cell + Vector2i.UP):
+		up += Vector2.UP
+	if height_at(cell + Vector2i.LEFT) < mine and is_gentle(cell + Vector2i.LEFT, cell):
+		up += Vector2.RIGHT
+	if height_at(cell + Vector2i.RIGHT) < mine and is_gentle(cell + Vector2i.RIGHT, cell):
+		up += Vector2.LEFT
+	return up.normalized() if up != Vector2.ZERO else up
 
 
 ## Where the Altar of Magic stands: about MagicDB.altar_distance() tiles out
@@ -304,7 +432,7 @@ func heart_chamber_cell() -> Vector2i:
 				if maxi(absi(x), absi(y)) != radius:
 					continue
 				var cell := target + Vector2i(x, y)
-				if is_dry_land(cell) and height_at(cell) == 0 and is_dry_land(cell + Vector2i(0, 3)) and is_dry_land(cell + Vector2i(0, -3)):
+				if is_dry_land(cell) and is_level_ground(cell, 3) and is_dry_land(cell + Vector2i(0, 3)) and is_dry_land(cell + Vector2i(0, -3)):
 					_heart_chamber = cell
 					_heart_chamber_found = true
 					return _heart_chamber
@@ -334,7 +462,7 @@ func sky_shrine_cell() -> Vector2i:
 				if maxi(absi(x), absi(y)) != radius:
 					continue
 				var cell := target + Vector2i(x, y)
-				if is_dry_land(cell) and height_at(cell) == 0 and is_dry_land(cell + Vector2i(0, 2)) and is_dry_land(cell + Vector2i(0, -2)):
+				if is_dry_land(cell) and is_level_ground(cell, 2) and is_dry_land(cell + Vector2i(0, 2)) and is_dry_land(cell + Vector2i(0, -2)):
 					_sky_shrine = cell
 					_sky_shrine_found = true
 					return _sky_shrine
@@ -363,6 +491,7 @@ func lull_house_cell() -> Vector2i:
 		for y in range(-LULL_HOUSE[2], LULL_HOUSE[2] + 1):
 			for x in range(-LULL_HOUSE[2], LULL_HOUSE[2] + 1):
 				_cache.erase(_lull_home + Vector2i(x, y))
+				_heights.erase(_lull_home + Vector2i(x, y))
 	return _lull_home
 
 
@@ -439,6 +568,7 @@ func _has_room(cell: Vector2i, room: int) -> bool:
 ## Drops a cell's remembered terrain, so it is worked out afresh.
 func forget(cell: Vector2i) -> void:
 	_cache.erase(cell)
+	_heights.erase(cell)
 
 
 func find_walkable_near(cell: Vector2i, max_radius: int = 64) -> Vector2i:

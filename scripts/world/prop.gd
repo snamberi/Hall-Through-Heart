@@ -16,6 +16,18 @@ const CHEST_GRADES := 4
 ## Other views of pieces that can be turned (tools/generate_turned.py).
 const TURNED: Texture2D = preload("res://assets/sprites/decor_turned.png")
 enum Turned { FENCE_NS, FENCE_POST, PALISADE_NS, PALISADE_POST, BENCH_N, BENCH_E, CHAIR_N, CHAIR_E }
+## Fences and palisades joined to their neighbours (tools/fence_joins.py):
+## a row each (fence, palisade) of 16 frames, the frame being the mask of
+## neighbours of the same kind (see Join). Rails only run between pieces
+## that stand side by side; a piece with none is a lone post.
+const FENCE_JOINS: Texture2D = preload("res://assets/sprites/fence_joins.png")
+const JOIN_FRAMES := 16
+## Neighbour bits of a join mask.
+enum Join { NORTH = 1, EAST = 2, SOUTH = 4, WEST = 8 }
+## The step to the neighbour of each bit, north, east, south, west.
+const JOIN_STEPS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+## The pieces that join into runs.
+const JOINED: Array[int] = [Decor.FENCE, Decor.PALISADE]
 ## Facings: the way a seat faces, or for a fence south/north = running
 ## east-west, east/west = running north-south.
 enum Facing { SOUTH, EAST, NORTH, WEST }
@@ -176,6 +188,9 @@ static func create_castle(at: Vector2) -> Prop:
 	prop._sprite.frame = 0
 	prop._sprite.position = Vector2(0.0, 10.0 - (376.0 - 192.0))
 	prop.set_meta("building", -1)
+	# The ground its walls stand on, for the worn earth and shadow round it
+	# (not "footprint", which marks walls for plots and spacing).
+	prop.set_meta("ground", Rect2(-170.0, -148.0, 340.0, 158.0))
 	var body := StaticBody2D.new()
 	# The walls and courtyard: the gate stands in the front wall's middle;
 	# the curtain wall runs 140 either side and 150 back.
@@ -240,9 +255,48 @@ func set_facing(facing: int, post: bool = false) -> void:
 					frame = Turned.BENCH_E if art == Decor.BENCH else Turned.CHAIR_E
 					mirrored = facing == Facing.WEST
 	_sprite.texture = texture
+	_sprite.vframes = 1
 	_sprite.hframes = DECOR_FRAMES if texture == DECOR else Turned.size()
 	_sprite.frame = frame
 	_sprite.flip_h = mirrored
+	_refresh_sun_shadow()
+
+
+## Shows a fence or palisade joined to the neighbours in `mask` (see Join):
+## its post, and rails toward each of them.
+func set_join(mask: int) -> void:
+	if _sprite == null:
+		return
+	var art := base_decor()
+	if not art in JOINED:
+		return
+	set_meta("join", mask)
+	var row: int = JOINED.find(art)
+	_sprite.texture = FENCE_JOINS
+	_sprite.vframes = JOINED.size()
+	_sprite.hframes = JOIN_FRAMES
+	_sprite.frame = row * JOIN_FRAMES + (mask & (JOIN_FRAMES - 1))
+	_sprite.flip_h = false
+	_refresh_sun_shadow()
+
+
+## A still shadow (SunShadow.cast) is a copy of the picture it was cast
+## from: when a piece changes its view after it stands (a fence joining a
+## new neighbour), its shadow takes the new view too.
+func _refresh_sun_shadow() -> void:
+	if _sprite == null:
+		return
+	for child: Node in get_children():
+		var shadow := child as Sprite2D
+		if shadow == null or shadow == _sprite or shadow.z_index != -8:
+			continue
+		if not shadow.texture in [DECOR, TURNED, FENCE_JOINS]:
+			continue
+		shadow.texture = _sprite.texture
+		shadow.vframes = _sprite.vframes
+		shadow.hframes = _sprite.hframes
+		shadow.frame = _sprite.frame
+		shadow.flip_h = _sprite.flip_h
 
 
 ## The decor this prop was made as, whatever view it shows now.
@@ -253,27 +307,40 @@ func base_decor() -> int:
 
 
 ## Joins fences and palisades among `props` into runs: each looks at its
-## neighbours of the same kind and runs east-west, north-south, or stands
-## as a post where the run turns a corner.
+## four neighbours and shows rails toward every one of the same kind, so
+## straight runs, corners, T-junctions and crossings all join up, and a
+## piece left on its own is a lone post. Call it again after one is placed
+## or taken away; every piece is looked at afresh.
 static func join_runs(props: Array) -> void:
 	var cells := {}
 	for node: Variant in props:
 		var prop := node as Prop
-		if prop and prop.base_decor() in [Decor.FENCE, Decor.PALISADE]:
-			cells[Vector2i((prop.position / TILE_STEP).floor())] = prop
+		if prop and prop.base_decor() in JOINED:
+			cells[join_cell(prop.position)] = prop
 	for cell: Vector2i in cells:
 		var prop: Prop = cells[cell]
-		var kind := prop.base_decor()
-		var same := func(step: Vector2i) -> bool:
-			return cells.has(cell + step) and (cells[cell + step] as Prop).base_decor() == kind
-		var across: bool = same.call(Vector2i.LEFT) or same.call(Vector2i.RIGHT)
-		var along: bool = same.call(Vector2i.UP) or same.call(Vector2i.DOWN)
-		if across and along:
-			prop.set_facing(Facing.SOUTH, true)
-		elif along:
-			prop.set_facing(Facing.EAST)
-		elif across:
-			prop.set_facing(Facing.SOUTH)
+		prop.set_join(join_mask(cell, prop.base_decor(), cells))
+
+
+## The tile a piece stands on, for joining.
+static func join_cell(at: Vector2) -> Vector2i:
+	return Vector2i((at / TILE_STEP).floor())
+
+
+## The neighbours of `cell` holding a piece of `kind` (a Decor), as a mask
+## of Join bits. `cells` maps a tile to its Prop, or to the Decor it holds.
+static func join_mask(cell: Vector2i, kind: int, cells: Dictionary) -> int:
+	var mask := 0
+	for i: int in JOIN_STEPS.size():
+		var other: Variant = cells.get(cell + JOIN_STEPS[i])
+		var other_kind := -1
+		if other is Prop:
+			other_kind = (other as Prop).base_decor()
+		elif other is int:
+			other_kind = int(other)
+		if other_kind == kind:
+			mask |= 1 << i
+	return mask
 
 
 const TILE_STEP := 44.0
@@ -317,9 +384,10 @@ func _ready() -> void:
 	var flat: Array[int] = FLAT_DECOR if _sprite.texture == DECOR else FLAT_ART if _sprite.texture == SHEET else NOT_FLAT
 	if not _sprite.frame in flat:
 		SunShadow.cast(_sprite)
-		if is_house() and has_meta("footprint"):
+		var ground: Variant = get_meta("ground", get_meta("footprint", null))
+		if is_house() and ground is Rect2:
 			# A building stands on worn ground in its own shadow.
-			BuildingGround.under(self, get_meta("footprint"), float(get_meta("door", 0.0)))
+			BuildingGround.under(self, ground as Rect2, float(get_meta("door", 0.0)))
 		else:
 			ContactShadow.under(_sprite)
 		# Snow settles on it (unless it was given its own, like a roof's).

@@ -170,7 +170,7 @@ func _find_places(center: Vector2i) -> void:
 		for cy in range(chunk.y - reach, chunk.y + reach + 1):
 			for cx in range(chunk.x - reach, chunk.x + reach + 1):
 				var site := structures.site_for(Vector2i(cx, cy))
-				if not site.is_empty() and (_exploration == null or _exploration.is_tile_seen(site["cell"])):
+				if not site.is_empty() and not structures.is_hidden(site) and (_exploration == null or _exploration.is_tile_seen(site["cell"])):
 					_places.append([_world.cell_to_world(site["cell"]), site["kind"]])
 	var region := Vector2i((Vector2(center) / WorldGenerator.VILLAGE_REGION).floor())
 	for ry in range(region.y - 1, region.y + 2):

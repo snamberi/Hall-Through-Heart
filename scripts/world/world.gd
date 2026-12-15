@@ -35,6 +35,9 @@ var _chunks: Dictionary[Vector2i, TileMapLayer] = {}
 ## Called with a tile; true where a structure or village has levelled the
 ## ground, so cliffs do not cut through it. Set by the game before chunks load.
 var levelled: Callable
+## Called with a levelled tile: the step it is levelled to (a structure
+## stands on the step of its middle). Without it, levelled ground is 0.
+var level_to: Callable
 var _queue: Array[Vector2i] = []
 ## Chunks whose ground is down but whose trees, rocks and the rest are still
 ## to be spawned: done on the next frame, so walking never pays for both at
@@ -360,15 +363,18 @@ func _build_chunk(chunk: Vector2i, announce: bool = true) -> void:
 	for y in span:
 		for x in span:
 			var cell := origin + Vector2i(x - 1, y - 1)
-			# Ground a structure stands on is levelled: no plateau through it.
-			var height := 0 if levelled.is_valid() and levelled.call(cell) else generator.height_at(cell)
+			# Ground a structure stands on is levelled to its own step: no
+			# hill or bank cuts through it.
+			var height := generator.height_at(cell)
+			if levelled.is_valid() and levelled.call(cell):
+				height = int(level_to.call(cell)) if level_to.is_valid() else 0
 			heights[y * span + x] = height
 			has_high = has_high or height > 0
 	if has_high:
 		var cliffs := CliffFaces.new()
 		cliffs.types = types
 		cliffs.heights = heights
-		cliffs.stairs = generator.is_stairs
+		cliffs.gentle = generator.is_gentle
 		cliffs.river = generator.is_river
 		cliffs.span = span
 		cliffs.origin = origin

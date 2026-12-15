@@ -3,10 +3,10 @@ extends Node2D
 ## The ground a building stands on, so it sits in the world instead of
 ## lying over it like a picture:
 ##
-##   under it   a shadow cast down and to the right (the light is from the
-##              upper left), a dark band where the walls meet the ground,
-##              earth trampled bare round the base, and a path of flat
-##              stones worn to the door;
+##   under it   its shadow growing out of its foot along the sun's lean
+##              (GroundShade), a thin dark line where the walls meet the
+##              ground, earth trampled bare round the base, and a path of
+##              flat stones worn to the door;
 ##   in front   (a second layer drawn over the building's foot) the lowest
 ##              course of its walls darkened by the ground's shade, and
 ##              weeds and pebbles growing up against it, so the base line
@@ -44,6 +44,15 @@ func _ready() -> void:
 	_front_layer.z_index = 0
 	_front_layer.draw.connect(_draw_front)
 	add_child(_front_layer)
+	# Its shadow, over the trampled earth: the whole building's when sprites
+	# cast no sun shadows, otherwise only round its foot, joining the
+	# silhouette shadow its picture casts.
+	var shade := GroundShade.new()
+	shade.footprints.append(GroundShade.oval_outline(footprint) if oval else GroundShade.rect_outline(footprint))
+	shade.height = _picture_height()
+	if _casts_silhouette():
+		shade.sun_reach = 14.0
+	add_child(shade)
 
 
 ## Puts the ground under `building` (whose origin is on the ground).
@@ -54,6 +63,35 @@ static func under(building: Node2D, p_footprint: Rect2, p_door: float = NAN, p_o
 	ground.oval = p_oval
 	building.add_child(ground)
 	return ground
+
+
+## How tall the building's picture stands above its foot (for the shadow
+## it throws when sprites cast none of their own).
+func _picture_height() -> float:
+	var top := 0.0
+	var parent := get_parent()
+	if parent != null:
+		for child in parent.get_children():
+			var sprite := child as Sprite2D
+			if sprite == null or sprite.texture == null or sprite.material == SunShadow.shared:
+				continue
+			var rect := sprite.get_rect()
+			top = minf(top, sprite.position.y + rect.position.y * absf(sprite.scale.y))
+	if top >= 0.0:
+		return 60.0
+	return clampf(-top * 0.75, 24.0, 240.0)
+
+
+## Whether the building's picture casts a sun shadow of its own beside it.
+func _casts_silhouette() -> bool:
+	var parent := get_parent()
+	if parent == null:
+		return false
+	for child in parent.get_children():
+		var sprite := child as Sprite2D
+		if sprite != null and sprite.material == SunShadow.shared:
+			return true
+	return false
 
 
 func _roll(i: int, salt: int) -> float:
@@ -106,34 +144,13 @@ func _draw() -> void:
 			draw_rect(Rect2(x0 + (depth * 0.4 if side < 0.0 else 0.0), y, depth * 0.6, 2), Color(EARTH, 0.2))
 			y += 2.0
 			i += 1
-	# The cast shadow: the footprint swept down and to the right, in two
-	# hard steps, darker near the walls.
-	for step: Array in [[38.0, 16.0, 0.12], [24.0, 10.0, 0.18]]:
-		var dx: float = step[0]
-		var dy: float = step[1]
-		var a: float = step[2]
-		if oval:
-			var c := footprint.get_center()
-			var r := footprint.size / 2.0
-			var points := PackedVector2Array()
-			for k in 48:
-				var t := TAU * k / 48.0
-				var away := clampf(cos(t) * 0.7 + sin(t) * 0.7, 0.0, 1.0)
-				points.append((c + Vector2(cos(t), sin(t)) * r + Vector2(dx, dy) * away).round())
-			draw_colored_polygon(points, Color(SHADOW, a))
-		else:
-			var b := footprint.end.y
-			draw_colored_polygon(PackedVector2Array([
-				Vector2(left + dx * 0.4, b), Vector2(right, top + 6.0), Vector2(right + dx, top + 6.0 + dy),
-				Vector2(right + dx, b + dy), Vector2(left + dx * 1.4, b + dy)]), Color(SHADOW, a))
-	# Where the walls meet the ground: a dark band in hard rows.
+	# Where the walls meet the ground: a thin dark line in hard rows.
 	x = left - 3.0
 	while x < right + 3.0:
 		var y := floorf(_front(clampf(x + 1.0, left, right)))
 		var ends := 0.6 if x < left or x > right - 1.0 else 1.0
-		draw_rect(Rect2(x, y, 2, 2), Color(SHADOW, 0.42 * ends))
-		draw_rect(Rect2(x, y + 2.0, 2, 2), Color(SHADOW, 0.26 * ends))
-		draw_rect(Rect2(x, y + 4.0, 2, 2), Color(SHADOW, 0.12 * ends))
+		draw_rect(Rect2(x, y, 2, 1), Color(SHADOW, 0.42 * ends))
+		draw_rect(Rect2(x, y + 1.0, 2, 1), Color(SHADOW, 0.2 * ends))
 		x += 2.0
 	# A path of flat stones worn to the door.
 	if not is_nan(door):

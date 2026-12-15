@@ -1,147 +1,140 @@
 class_name QuestBookMenu
 extends GameMenu
-## The Quest Book: a bar along the top (the views, the chapter to look at,
-## search), every quest as a node on a large map (drag to move, scroll or
-## the buttons to zoom), and the chosen quest's story, objectives and
-## rewards on the right.
+## The Quest Book. On the left, the book's categories (Main Story, Lessons &
+## Skills, Trades, The Wide World), each folding open to its chapters. In the
+## middle, the chosen chapter as a tree of quests joined by the paths between
+## them: a quest opens once the quests it needs are done. Drag to move, scroll
+## (or pinch) to zoom. Clicking a quest opens its page over the tree: what it
+## asks, how far along it is, what it pays and what it needs.
 
-const STEP := Vector2(66.0, 84.0)
+## The room a column and a row of the tree take, in map units.
+const STEP := Vector2(100.0, 80.0)
 const NODE := 44.0
-const BIG := 58.0
-const ZOOM_MIN := 0.25
-const ZOOM_MAX := 1.6
-## Chapters laid out to the right and left of the Main Story, in order.
-const RIGHT: Array[String] = ["lessons", "combat", "magic", "classes", "equipment", "raids", "legends", "side"]
-const LEFT: Array[String] = ["crafting", "mining", "farming", "fishing", "hunting", "exploration", "dead"]
-## The colour of the chapter being read (each category has its own).
-var PURPLE := Color("e0b860")
-const LOCKED := Color(0.32, 0.31, 0.38)
+const BIG := 56.0
+const ZOOM_MIN := 0.2
+const ZOOM_MAX := 2.0
+## Close enough to read: a quest, what it needs and what it leads to.
+const READING_ZOOM := 1.0
+## Labels under every quest show from this zoom on.
+const LABEL_ZOOM := 0.85
 
-static var _layout: Dictionary = {}
-static var _roots: Dictionary = {}
-static var _bounds: Dictionary = {}
+## How each look is drawn: frame colour (the chapter's own colour stands in
+## for "chapter").
+const DONE_METAL := Color("d9a441")
+const IRON := Color("6a6472")
+const IRON_DARK := Color("4a4552")
+const WELL := Color("1a120b")
+const MAP_BACK := Color(0.079, 0.060, 0.044)
+const LINE_BACK := Color("140c07")
+
+## The colour of the chapter being read (each chapter has its own).
+var PURPLE := Color("e0b860")
+
+## Each page's layout: {"pos": {quest id: Vector2}, "bounds": Rect2,
+## "outside": {quest id: [ids it needs on other pages]}}.
+static var _layouts: Dictionary = {}
 
 var _book: QuestBook
 var _canvas: Control
-var _chapter_pick: OptionButton
+var _map_stack: Control
 var _zoom_label: Label
 var _progress_label: Label
 var _progress_bar: ProgressBar
-var _details: VBoxContainer
-var _picture: TextureRect
-var _picture_back: PanelContainer
-var _title: Label
-var _chapter_label: Label
-var _text: Label
-var _objectives: VBoxContainer
-var _rewards: HFlowContainer
-var _status: Label
-var _track: Button
-
-var _list_scroll: ScrollContainer
-var _list: VBoxContainer
 var _crumb: Label
 var _quest_search: LineEdit
 var _view_buttons: Dictionary = {}
 var _tabs: VBoxContainer
 var _tab_buttons: Dictionary = {}
+var _category_rows: Dictionary = {}
+var _collapsed: Dictionary = {}
 var _map_tools: Array[Control] = []
-## "map" shows the chapters as trees; "list" shows everything open now.
-var _view := "pages"
+var _legend_samples: Array[Control] = []
+var _list_scroll: ScrollContainer
+var _list: VBoxContainer
 
-var _chapter := "main"
+# The quest's page, shown over the tree.
+var _popup: PanelContainer
+var _details: VBoxContainer
+var _picture: Control
+var _title: Label
+var _chapter_label: Label
+var _state_badge_box: HBoxContainer
+var _text: Label
+var _hint: Label
+var _objectives: VBoxContainer
+var _rewards: VBoxContainer
+var _overall: Control
+var _overall_label: Label
+var _needs: HFlowContainer
+var _needs_box: VBoxContainer
+var _leads: HFlowContainer
+var _leads_box: VBoxContainer
+var _status: Label
+var _track: Button
+var _map_button: Button
+
+## "map" shows a chapter as its tree; "list" shows everything open now.
+var _view := "map"
+var _page := ""
 var _selected := ""
 var _hover := ""
-var _zoom := 0.6
+var _popup_open := false
+var _zoom := READING_ZOOM
 var _center := Vector2.ZERO
 var _dragging := false
 var _drag_moved := 0.0
 var _textures: Dictionary = {}
-
-
-var _map_button: Button
+## How each quest on the page looks now ("done", "progress", "open",
+## "waiting", "locked"), worked out now and then rather than every frame.
+var _looks: Dictionary = {}
+var _looks_left := 0.0
 
 
 func _build() -> void:
 	title = "Quest Book"
 	content.add_theme_constant_override("separation", 8)
-	# Along the top: the three ways to read the book, and the search.
+	# Along the top: the tree or what is open now, and the search.
 	var top_bar := HBoxContainer.new()
 	top_bar.add_theme_constant_override("separation", 8)
 	content.add_child(top_bar)
-	for view: Array in [["pages", "Chapters", 41], ["list", "Open now", 40], ["map", "Tree", 28]]:
-		var view_button := UITheme.tab(view[1], func() -> void: _set_view(view[0]), 136.0)
+	for view: Array in [["map", "Quest tree", 28], ["list", "Open now", 40]]:
+		var view_id: String = view[0]
+		var view_button := UITheme.tab(view[1], func() -> void: _set_view(view_id), 150.0)
 		view_button.custom_minimum_size.y = 36.0
 		view_button.icon = ItemDB.icon(view[2])
 		view_button.expand_icon = false
 		view_button.add_theme_constant_override("icon_max_width", 22)
 		top_bar.add_child(view_button)
-		_view_buttons[view[0]] = view_button
-	# The chapter picker stays for anything that reads it, unseen: the
-	# chapters are the column on the left.
-	_chapter_pick = OptionButton.new()
-	_chapter_pick.visible = false
-	for chapter in QuestBookDB.CHAPTERS:
-		_chapter_pick.add_icon_item(QuestBookDB.icon_texture(chapter["icon"]), chapter["name"])
-	top_bar.add_child(_chapter_pick)
+		_view_buttons[view_id] = view_button
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_bar.add_child(gap)
 	_quest_search = UITheme.search_box("Search quests...", 300.0, func() -> void:
-		_view = "list" if _quest_search.text.strip_edges() != "" else "pages"
+		_view = "list" if _quest_search.text.strip_edges() != "" else "map"
 		refresh()
 	)
 	top_bar.add_child(_quest_search)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content.add_child(row)
 
-	# Left: every part of the book, with how much of it is done, and the
-	# whole book's progress underneath.
+	# Left: the categories and their chapters, and the whole book's progress.
 	var left_panel := UITheme.section_panel()
 	row.add_child(left_panel)
 	var left := VBoxContainer.new()
 	left.add_theme_constant_override("separation", 8)
 	left_panel.add_child(left)
 	var chapters_scroll := ScrollContainer.new()
-	chapters_scroll.custom_minimum_size = Vector2(226, 0)
+	chapters_scroll.custom_minimum_size = Vector2(244, 0)
 	chapters_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	chapters_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	left.add_child(chapters_scroll)
 	_tabs = VBoxContainer.new()
-	_tabs.add_theme_constant_override("separation", 4)
+	_tabs.add_theme_constant_override("separation", 3)
 	_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	chapters_scroll.add_child(_tabs)
-	for chapter in QuestBookDB.CHAPTERS:
-		var id: String = chapter["id"]
-		var tab := Button.new()
-		tab.toggle_mode = true
-		tab.custom_minimum_size = Vector2(212, 36)
-		tab.pressed.connect(func() -> void: _open_page(id))
-		UITheme.sounds(tab)
-		_tabs.add_child(tab)
-		var picture := TextureRect.new()
-		picture.texture = QuestBookDB.icon_texture(chapter["icon"])
-		picture.position = Vector2(8, 6)
-		picture.size = Vector2(24, 24)
-		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tab.add_child(picture)
-		var name_label := UITheme.label(chapter["name"], 15)
-		name_label.position = Vector2(40, 7)
-		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tab.add_child(name_label)
-		var count := UITheme.label("", 14, UITheme.GOLD)
-		count.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-		count.offset_left = -70.0
-		count.offset_right = -10.0
-		count.offset_top = 8.0
-		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		count.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tab.add_child(count)
-		_tab_buttons[id] = {"button": tab, "count": count, "name": name_label, "color": chapter["color"]}
+	_build_sidebar()
 	var progress_box := VBoxContainer.new()
 	progress_box.add_theme_constant_override("separation", 3)
 	left.add_child(progress_box)
@@ -149,9 +142,9 @@ func _build() -> void:
 	progress_box.add_child(_progress_label)
 	_progress_bar = ProgressBar.new()
 	_progress_bar.show_percentage = false
-	_progress_bar.custom_minimum_size = Vector2(212, 10)
+	_progress_bar.custom_minimum_size = Vector2(228, 10)
 	var fill_style := StyleBoxFlat.new()
-	fill_style.bg_color = Color("d9a441")
+	fill_style.bg_color = DONE_METAL
 	_progress_bar.add_theme_stylebox_override("fill", fill_style)
 	var back_style := StyleBoxFlat.new()
 	back_style.bg_color = Color(0.092, 0.070, 0.051)
@@ -160,7 +153,7 @@ func _build() -> void:
 	_progress_bar.add_theme_stylebox_override("background", back_style)
 	progress_box.add_child(_progress_bar)
 
-	# The map, under a line that says where you are and what the marks mean.
+	# The tree, under a line that says where you are and what the marks mean.
 	var map_frame := UITheme.section_panel()
 	map_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(map_frame)
@@ -168,21 +161,22 @@ func _build() -> void:
 	map_box.add_theme_constant_override("separation", 6)
 	map_frame.add_child(map_box)
 	var where := HBoxContainer.new()
-	where.add_theme_constant_override("separation", 14)
+	where.add_theme_constant_override("separation", 12)
 	map_box.add_child(where)
 	_crumb = UITheme.strong("", 15, PURPLE.lightened(0.35))
 	_crumb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_crumb.clip_text = true
 	where.add_child(_crumb)
-	for entry: Array in [["open", "Current path"], ["done", "Completed"], ["locked", "Locked"]]:
+	for entry: Array in [["done", "Completed"], ["progress", "In progress"], ["open", "Available"], ["locked", "Locked"]]:
 		where.add_child(_legend(entry[0], entry[1]))
-	var map_stack := Control.new()
-	map_stack.custom_minimum_size = Vector2(590, 424)
-	map_stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	map_box.add_child(map_stack)
+	_map_stack = Control.new()
+	_map_stack.custom_minimum_size = Vector2(720, 460)
+	_map_stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_map_stack.clip_contents = true
+	_map_stack.resized.connect(_place_popup)
+	map_box.add_child(_map_stack)
 	_canvas = Control.new()
 	_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_canvas.custom_minimum_size = Vector2(590, 424)
 	_canvas.clip_contents = true
 	_canvas.mouse_filter = Control.MOUSE_FILTER_STOP
 	_canvas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -192,81 +186,17 @@ func _build() -> void:
 		_hover = ""
 		_canvas.queue_redraw()
 	)
-	map_stack.add_child(_canvas)
+	_map_stack.add_child(_canvas)
 	_list_scroll = ScrollContainer.new()
 	_list_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_list_scroll.custom_minimum_size = Vector2(590, 424)
 	_list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_list_scroll.visible = false
-	map_stack.add_child(_list_scroll)
+	_map_stack.add_child(_list_scroll)
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 6)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list_scroll.add_child(_list)
-
-	# Details.
-	var right := UITheme.section_panel()
-	right.custom_minimum_size = Vector2(290, 0)
-	row.add_child(right)
-	_details = VBoxContainer.new()
-	_details.add_theme_constant_override("separation", 6)
-	right.add_child(_details)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 10)
-	_details.add_child(top)
-	_picture_back = PanelContainer.new()
-	_picture_back.custom_minimum_size = Vector2(84, 84)
-	top.add_child(_picture_back)
-	_picture = TextureRect.new()
-	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_picture.custom_minimum_size = Vector2(76, 76)
-	_picture_back.add_child(_picture)
-	var heading := VBoxContainer.new()
-	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(heading)
-	_title = UITheme.heading("", 19)
-	_title.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_title.custom_minimum_size = Vector2(160, 0)
-	heading.add_child(_title)
-	_chapter_label = UITheme.label("", 14, PURPLE.lightened(0.25))
-	heading.add_child(_chapter_label)
-	_text = UITheme.label("", 14)
-	_text.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_text.custom_minimum_size = Vector2(256, 0)
-	_details.add_child(_text)
-	_details.add_child(_rule())
-	_details.add_child(_purple_heading("Objectives"))
-	_objectives = VBoxContainer.new()
-	_objectives.add_theme_constant_override("separation", 3)
-	_details.add_child(_objectives)
-	_details.add_child(_rule())
-	_details.add_child(_purple_heading("Rewards"))
-	_rewards = HFlowContainer.new()
-	_rewards.add_theme_constant_override("h_separation", 10)
-	_rewards.add_theme_constant_override("v_separation", 4)
-	_rewards.custom_minimum_size = Vector2(256, 0)
-	_details.add_child(_rewards)
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_details.add_child(spacer)
-	_status = UITheme.label("", 14, UITheme.DIM)
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_status.custom_minimum_size = Vector2(256, 0)
-	_details.add_child(_status)
-	_track = UITheme.primary_button("Track quest", func() -> void:
-		if _selected != "":
-			_book.toggle_track(_selected)
-			_show_details()
-	, 256.0)
-	_details.add_child(_track)
-	_map_button = UITheme.button("Show on map", func() -> void:
-		if _selected != "" and _book.show_on_map(_selected) != null:
-			Events.announcement.emit("", "Marked on your map")
-	, 256.0)
-	_map_button.tooltip_text = "Set a waypoint to the nearest place for this quest, or the way out to land of its level."
-	_details.add_child(_map_button)
+	_build_popup()
 
 	# Under the tree: where to look and how close.
 	var bar := HBoxContainer.new()
@@ -275,7 +205,7 @@ func _build() -> void:
 	var focus := UITheme.button("Focus active", _recentre, 112.0)
 	focus.tooltip_text = "Centre on the quest you can work on now, close enough to read."
 	bar.add_child(focus)
-	var fit := UITheme.button("Fit chapter", func() -> void: _fit_chapter(), 104.0)
+	var fit := UITheme.button("Fit chapter", func() -> void: _fit_page(), 104.0)
 	fit.tooltip_text = "Pull back until the whole chapter is in view."
 	bar.add_child(fit)
 	bar.add_child(_small_button("−", "Zoom out", func() -> void: _set_zoom(_zoom / 1.25, _canvas.size / 2.0)))
@@ -285,17 +215,364 @@ func _build() -> void:
 	_zoom_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.add_child(_zoom_label)
 	bar.add_child(_small_button("+", "Zoom in", func() -> void: _set_zoom(_zoom * 1.25, _canvas.size / 2.0)))
-	var hint := UITheme.label("Drag to move · scroll to zoom", 14, UITheme.DIM)
+	var hint := UITheme.label("Drag to move · scroll to zoom · click a quest to read it", 14, UITheme.DIM)
 	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hint.clip_text = true
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(hint)
 	# The zoom and focus tools only mean anything on the tree.
 	_map_tools.append(bar)
 
 
+# --- the side column: categories that fold open to their chapters
+
+func _build_sidebar() -> void:
+	var by_category := {}
+	for entry in QuestBookDB.pages():
+		var category: String = entry["category"]
+		if not by_category.has(category):
+			by_category[category] = []
+		(by_category[category] as Array).append(entry)
+	for category in QuestBookDB.CATEGORIES:
+		var category_id: String = category["id"]
+		if not by_category.has(category_id):
+			continue
+		var header := Button.new()
+		header.custom_minimum_size = Vector2(232, 32)
+		header.flat = true
+		header.focus_mode = Control.FOCUS_ALL
+		header.pressed.connect(func() -> void:
+			_collapsed[category_id] = not bool(_collapsed.get(category_id, true))
+			_update_sidebar()
+		)
+		UITheme.sounds(header)
+		_tabs.add_child(header)
+		var arrow := Control.new()
+		arrow.position = Vector2(6, 10)
+		arrow.size = Vector2(12, 12)
+		arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var tone: Color = category["color"]
+		arrow.draw.connect(func() -> void: _draw_arrow(arrow, not bool(_collapsed.get(category_id, true)), tone))
+		header.add_child(arrow)
+		var picture := _icon_rect(QuestBookDB.icon_texture(category["icon"]), 22.0)
+		picture.position = Vector2(22, 5)
+		header.add_child(picture)
+		var name_label := UITheme.strong(category["name"], 15, tone)
+		name_label.position = Vector2(50, 6)
+		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		header.add_child(name_label)
+		var count := UITheme.label("", 13, UITheme.DIM)
+		count.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		count.offset_left = -70.0
+		count.offset_right = -6.0
+		count.offset_top = 8.0
+		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		header.add_child(count)
+		var pages: Array = by_category[category_id]
+		_category_rows[category_id] = {"header": header, "arrow": arrow, "count": count, "pages": pages.map(func(p: Dictionary) -> String: return p["id"])}
+		for entry: Dictionary in pages:
+			_tabs.add_child(_page_tab(entry))
+
+
+func _page_tab(entry: Dictionary) -> Button:
+	var id: String = entry["id"]
+	var tab := Button.new()
+	tab.toggle_mode = true
+	tab.custom_minimum_size = Vector2(232, 32)
+	tab.pressed.connect(func() -> void: _open_page(id))
+	UITheme.sounds(tab)
+	var picture := _icon_rect(_texture(entry["icon"]), 22.0)
+	picture.position = Vector2(18, 5)
+	picture.modulate = QuestBookDB.icon_tint(entry["icon"])
+	tab.add_child(picture)
+	var name_label := UITheme.label(entry["name"], 14)
+	name_label.position = Vector2(46, 6)
+	name_label.size = Vector2(130, 20)
+	name_label.clip_text = true
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tab.add_child(name_label)
+	var count := UITheme.label("", 13, UITheme.GOLD)
+	count.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	count.offset_left = -58.0
+	count.offset_right = -8.0
+	count.offset_top = 7.0
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tab.add_child(count)
+	var lock := TextureRect.new()
+	lock.texture = UITheme.lock_texture()
+	lock.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	lock.offset_left = -76.0
+	lock.offset_right = -62.0
+	lock.offset_top = 9.0
+	lock.offset_bottom = 23.0
+	lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	lock.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tab.add_child(lock)
+	_tab_buttons[id] = {"button": tab, "count": count, "name": name_label, "lock": lock, "picture": picture, "color": entry["color"]}
+	return tab
+
+
+func _icon_rect(texture: Texture2D, side: float) -> TextureRect:
+	var picture := TextureRect.new()
+	picture.texture = texture
+	picture.size = Vector2(side, side)
+	picture.custom_minimum_size = Vector2(side, side)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return picture
+
+
+## A small pixel arrow: pointing right when folded, down when open.
+func _draw_arrow(target: Control, open: bool, color: Color) -> void:
+	var unit := 2.0
+	if open:
+		for index in 3:
+			target.draw_rect(Rect2(Vector2(index, index + 1) * unit, Vector2(5 - index * 2, 1) * unit), color)
+	else:
+		for index in 5:
+			var width := 3 - absi(index - 2)
+			target.draw_rect(Rect2(Vector2(1, index) * unit, Vector2(width, 1) * unit), color)
+
+
+func _update_sidebar() -> void:
+	for category_id: String in _category_rows:
+		var entry: Dictionary = _category_rows[category_id]
+		var open := not bool(_collapsed.get(category_id, true))
+		var done := 0
+		var total := 0
+		for page_id: String in entry["pages"]:
+			var counts := _page_counts(page_id)
+			done += counts.x
+			total += counts.y
+			(_tab_buttons[page_id]["button"] as Button).visible = open
+		(entry["count"] as Label).text = "%d / %d" % [done, total]
+		(entry["arrow"] as Control).queue_redraw()
+	for page_id: String in _tab_buttons:
+		var entry: Dictionary = _tab_buttons[page_id]
+		var showing: bool = page_id == _page
+		var counts := _page_counts(page_id)
+		var sealed := _page_sealed(page_id)
+		(entry["button"] as Button).set_pressed_no_signal(showing)
+		(entry["count"] as Label).text = "%d/%d" % [counts.x, counts.y]
+		(entry["count"] as Label).add_theme_color_override("font_color", UITheme.GOOD if counts.x == counts.y else (UITheme.DIM if sealed else UITheme.GOLD))
+		(entry["lock"] as TextureRect).visible = sealed
+		(entry["picture"] as TextureRect).self_modulate = Color(0.45, 0.43, 0.48) if sealed else Color.WHITE
+		(entry["name"] as Label).add_theme_color_override("font_color", entry["color"] if showing else (UITheme.DIM if sealed else UITheme.TEXT))
+		(entry["button"] as Button).tooltip_text = _sealed_reason(page_id) if sealed else ""
+
+
+## Done and total on a page.
+func _page_counts(page_id: String) -> Vector2i:
+	var ids: Array = QuestBookDB.page(page_id).get("quests", [])
+	var done := 0
+	for id: String in ids:
+		if _book.is_done(id):
+			done += 1
+	return Vector2i(done, ids.size())
+
+
+## A page with nothing done and nothing open yet.
+func _page_sealed(page_id: String) -> bool:
+	for id: String in QuestBookDB.page(page_id).get("quests", []):
+		if _book.state(id) != "locked":
+			return false
+	return true
+
+
+func _sealed_reason(page_id: String) -> String:
+	var needs: PackedStringArray = []
+	var layout := _layout(page_id)
+	var outside: Dictionary = layout["outside"]
+	for id: String in outside:
+		for need: String in outside[id]:
+			if not _book.is_done(need):
+				var title_text := str(QuestBookDB.find(need).get("title", need))
+				if not title_text in needs:
+					needs.append(title_text)
+	if needs.is_empty():
+		return "Sealed: finish the quests before it."
+	return "Sealed: opens after " + ", ".join(needs.slice(0, 3))
+
+
+# --- the quest's page, over the tree
+
+func _build_popup() -> void:
+	_popup = PanelContainer.new()
+	_popup.add_theme_stylebox_override("panel", UITheme.card("card_selected", 14))
+	_popup.visible = false
+	_popup.mouse_filter = Control.MOUSE_FILTER_STOP
+	_map_stack.add_child(_popup)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_popup.add_child(scroll)
+	_details = VBoxContainer.new()
+	_details.add_theme_constant_override("separation", 6)
+	_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_details)
+	# The title bar: the quest's picture, its name, where it is, a close mark.
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	_details.add_child(top)
+	_picture = Control.new()
+	_picture.custom_minimum_size = Vector2(56, 56)
+	_picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_picture.draw.connect(_draw_picture)
+	top.add_child(_picture)
+	var heading := VBoxContainer.new()
+	heading.add_theme_constant_override("separation", 2)
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(heading)
+	_title = UITheme.heading("", 19)
+	_title.autowrap_mode = TextServer.AUTOWRAP_WORD
+	heading.add_child(_title)
+	_chapter_label = UITheme.label("", 14, PURPLE.lightened(0.25))
+	heading.add_child(_chapter_label)
+	_state_badge_box = HBoxContainer.new()
+	heading.add_child(_state_badge_box)
+	var close := Button.new()
+	close.custom_minimum_size = Vector2(34, 34)
+	close.tooltip_text = "Close (Esc)"
+	close.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	close.pressed.connect(_close_popup)
+	UITheme.sounds(close)
+	var cross := Control.new()
+	cross.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cross.draw.connect(func() -> void:
+		var middle := (cross.size / 2.0).floor()
+		for step in range(-4, 5):
+			cross.draw_rect(Rect2(middle + Vector2(step, step) * 1.0 - Vector2(1, 1), Vector2(2, 2)), UITheme.TEXT)
+			cross.draw_rect(Rect2(middle + Vector2(step, -step) * 1.0 - Vector2(1, 1), Vector2(2, 2)), UITheme.TEXT)
+	)
+	close.add_child(cross)
+	top.add_child(close)
+	_details.add_child(_rule())
+	# Two columns, as in the book: what it asks, and what it pays.
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 14)
+	_details.add_child(columns)
+	var tasks := VBoxContainer.new()
+	tasks.add_theme_constant_override("separation", 4)
+	tasks.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tasks.size_flags_stretch_ratio = 1.4
+	columns.add_child(tasks)
+	tasks.add_child(_purple_heading("Tasks"))
+	_objectives = VBoxContainer.new()
+	_objectives.add_theme_constant_override("separation", 3)
+	tasks.add_child(_objectives)
+	var overall_line := HBoxContainer.new()
+	overall_line.add_theme_constant_override("separation", 8)
+	tasks.add_child(overall_line)
+	_overall = Control.new()
+	_overall.custom_minimum_size = Vector2(150, 14)
+	_overall.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_overall.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_overall.draw.connect(_draw_overall)
+	overall_line.add_child(_overall)
+	_overall_label = UITheme.label("", 13, UITheme.DIM)
+	overall_line.add_child(_overall_label)
+	var divider := ColorRect.new()
+	divider.color = Color(0.48, 0.36, 0.2, 0.6)
+	divider.custom_minimum_size = Vector2(1, 0)
+	columns.add_child(divider)
+	var rewards_column := VBoxContainer.new()
+	rewards_column.add_theme_constant_override("separation", 4)
+	rewards_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_child(rewards_column)
+	rewards_column.add_child(_purple_heading("Rewards"))
+	_rewards = VBoxContainer.new()
+	_rewards.add_theme_constant_override("separation", 4)
+	rewards_column.add_child(_rewards)
+	_details.add_child(_rule())
+	_text = UITheme.label("", 15)
+	_text.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_text.custom_minimum_size = Vector2(300, 0)
+	_details.add_child(_text)
+	_hint = UITheme.label("", 14, UITheme.INFO.lightened(0.2))
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_hint.custom_minimum_size = Vector2(300, 0)
+	_details.add_child(_hint)
+	# What it needs, and what it opens.
+	_needs_box = VBoxContainer.new()
+	_needs_box.add_theme_constant_override("separation", 3)
+	_details.add_child(_needs_box)
+	_needs_box.add_child(UITheme.strong("Needs", 14, UITheme.HEADING))
+	_needs = HFlowContainer.new()
+	_needs.add_theme_constant_override("h_separation", 6)
+	_needs.add_theme_constant_override("v_separation", 4)
+	_needs_box.add_child(_needs)
+	_leads_box = VBoxContainer.new()
+	_leads_box.add_theme_constant_override("separation", 3)
+	_details.add_child(_leads_box)
+	_leads_box.add_child(UITheme.strong("Leads to", 14, UITheme.HEADING))
+	_leads = HFlowContainer.new()
+	_leads.add_theme_constant_override("h_separation", 6)
+	_leads.add_theme_constant_override("v_separation", 4)
+	_leads_box.add_child(_leads)
+	_status = UITheme.label("", 14, UITheme.DIM)
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_status.custom_minimum_size = Vector2(300, 0)
+	_details.add_child(_status)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 8)
+	_details.add_child(buttons)
+	_track = UITheme.primary_button("Track quest", func() -> void:
+		if _selected != "":
+			_book.toggle_track(_selected)
+			_show_details()
+	, 170.0)
+	buttons.add_child(_track)
+	_map_button = UITheme.button("Show on map", func() -> void:
+		if _selected != "" and _book.show_on_map(_selected) != null:
+			Events.announcement.emit("", "Marked on your map")
+	, 170.0)
+	_map_button.tooltip_text = "Set a waypoint to the nearest place for this quest, or the way out to land of its level."
+	buttons.add_child(_map_button)
+
+
+## The quest's page sits in the lower part of the tree, so the quest it
+## belongs to still shows above it.
+func _place_popup() -> void:
+	if _popup == null or _map_stack == null:
+		return
+	var room := _map_stack.size if _map_stack.size.x > 10.0 else _map_stack.custom_minimum_size
+	var width := minf(640.0, room.x - 28.0)
+	var height := clampf(room.y * 0.62, 220.0, room.y - 24.0)
+	_popup.size = Vector2(width, height)
+	_popup.position = Vector2(floorf((room.x - width) / 2.0), floorf(room.y - height - 10.0))
+
+
+func _open_popup() -> void:
+	_popup_open = _selected != ""
+	_place_popup()
+	_show_details()
+
+
+func _close_popup() -> void:
+	_popup_open = false
+	_popup.visible = false
+	if _canvas:
+		_canvas.queue_redraw()
+
+
+## Esc closes the quest's page before it closes the book.
+func _input(event: InputEvent) -> void:
+	if _popup_open and is_visible_in_tree() and event.is_action_pressed("ui_cancel"):
+		_close_popup()
+		get_viewport().set_input_as_handled()
+
+
 func _rule() -> ColorRect:
 	var rule := ColorRect.new()
-	rule.color = Color(0.4, 0.3, 0.55, 0.6)
-	rule.custom_minimum_size = Vector2(256, 1)
+	rule.color = Color(0.48, 0.36, 0.2, 0.6)
+	rule.custom_minimum_size = Vector2(200, 1)
 	return rule
 
 
@@ -305,23 +582,27 @@ func _purple_heading(text: String) -> Label:
 	return label
 
 
-## One entry of the key above the map: a small sample of a state and its name.
-func _legend(state: String, text: String) -> HBoxContainer:
+## One entry of the key above the tree: a small node in that look and its name.
+func _legend(look: String, text: String) -> HBoxContainer:
 	var box := HBoxContainer.new()
 	box.add_theme_constant_override("separation", 5)
 	var sample := Control.new()
-	sample.custom_minimum_size = Vector2(18, 18)
+	sample.custom_minimum_size = Vector2(20, 20)
+	sample.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	sample.draw.connect(func() -> void:
-		var rect := Rect2(2, 2, 14, 14)
-		sample.draw_rect(rect, Color(0.17, 0.13, 0.26) if state == "open" else Color(0.18, 0.15, 0.1) if state == "done" else Color(0.154, 0.117, 0.086))
-		sample.draw_rect(rect, PURPLE.lightened(0.3) if state == "open" else Color(0.98, 0.8, 0.38) if state == "done" else Color(0.44, 0.42, 0.52), false, 2.0)
-		if state == "done":
-			sample.draw_polyline(PackedVector2Array([Vector2(5, 9), Vector2(8, 12), Vector2(13, 5)]), Color(0.75, 1.0, 0.65), 2.0)
-		elif state == "locked":
-			sample.draw_texture_rect(UITheme.lock_texture(), Rect2(3, 3, 12, 12), false, Color(0.8, 0.8, 0.86))
+		_draw_frame(sample, Rect2(1, 1, 18, 18), 1.0, look, PURPLE, false, 0.0)
+		if look == "done":
+			_draw_tick(sample, Vector2(13, 13), 1.0)
+		elif look == "progress":
+			sample.draw_rect(Rect2(4, 14, 7, 2), PURPLE.lightened(0.3))
+		elif look == "open":
+			_draw_bang(sample, Vector2(13, 1), 1.0)
 	)
 	box.add_child(sample)
-	box.add_child(UITheme.label(text, 14, UITheme.DIM))
+	_legend_samples.append(sample)
+	var words := UITheme.label(text, 14, UITheme.DIM)
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	box.add_child(words)
 	return box
 
 
@@ -334,206 +615,39 @@ func _small_button(text: String, tip: String, action: Callable) -> Button:
 
 func _set_view(view: String) -> void:
 	_view = view
+	if view == "map":
+		_quest_search.text = ""
 	refresh()
 
 
+## Opens the book at one quest: its chapter, centred, with its page open.
 func open_entry(id: String) -> void:
-	var quest := QuestBookDB.find(id)
-	if not quest.is_empty():
-		_selected = id
-		_focus_chapter(quest["chapter"], false)
+	if not QuestBookDB.find(id).is_empty():
+		_go_to(id)
 
 
-func refresh() -> void:
-	for view: String in _view_buttons:
-		(_view_buttons[view] as Button).set_pressed_no_signal(view == _view)
-	if _canvas:
-		_canvas.visible = _view == "map"
-		_list_scroll.visible = _view != "map"
-		for tool in _map_tools:
-			tool.visible = _view == "map"
-	if _book == null:
-		_book = player.get_parent().get_node("QuestBook")
-		_book.changed.connect(refresh_if_open)
-		_ensure_layout()
-		# Open close in on what can be worked on now, not on the whole tree.
-		_chapter = _first_open_chapter()
-		_selected = _book.tracked[0] if not _book.tracked.is_empty() and _book.is_open(_book.tracked[0]) else _first_open_in(_chapter)
-		_focus_quest(_selected)
-	for index in QuestBookDB.CHAPTERS.size():
-		var chapter: Dictionary = QuestBookDB.CHAPTERS[index]
-		var id: String = chapter["id"]
-		_chapter_pick.set_item_text(index, "%s   %d/%d" % [chapter["name"], _book.count_done(id), _book.count_all(id)])
-		if id == _chapter:
-			_chapter_pick.select(index)
-	PURPLE = QuestBookDB.chapter_color(_chapter)
-	var done := _book.count_done()
-	var total := _book.count_all()
-	_progress_label.text = "Whole book: %d%%   ·   %d / %d" % [roundi(100.0 * done / maxf(total, 1)), done, total]
-	_progress_bar.max_value = total
-	_progress_bar.value = done
-	_zoom_label.text = "%d%%" % roundi(_zoom * 100.0)
-	if _selected == "" or QuestBookDB.find(_selected).is_empty():
-		_selected = _first_open_in(_chapter)
-	var chosen := QuestBookDB.find(_selected)
-	_crumb.text = "%s  /  %s" % [QuestBookDB.chapter_name(_chapter), chosen["title"]] if not chosen.is_empty() else QuestBookDB.chapter_name(_chapter)
-	_show_details()
-	_canvas.queue_redraw()
-	for id: String in _tab_buttons:
-		var entry: Dictionary = _tab_buttons[id]
-		var showing: bool = _view == "pages" and id == _chapter
-		(entry["button"] as Button).set_pressed_no_signal(showing)
-		(entry["count"] as Label).text = "%d / %d" % [_book.count_done(id), _book.count_all(id)]
-		(entry["name"] as Label).add_theme_color_override("font_color", entry["color"] if showing else UITheme.TEXT)
-	if _quest_search.text.strip_edges() != "":
-		_fill_search()
-	elif _view == "list":
-		_fill_list()
-	elif _view == "pages":
-		_fill_page()
-
-
-# --- a page of the book: one category
-
-func _open_page(chapter: String) -> void:
-	_chapter = chapter
-	_view = "pages"
-	_quest_search.text = ""
-	var open := _first_open_in(chapter)
-	_selected = open if open != "" else _selected
-	refresh()
-
-
-func _fill_page() -> void:
-	for child in _list.get_children():
-		child.queue_free()
-	var done := _book.count_done(_chapter)
-	var total := _book.count_all(_chapter)
-	_list.add_child(_section("%s   ·   %d / %d" % [QuestBookDB.chapter_name(_chapter), done, total], "Quests complete themselves the moment their goals are met."))
-	if _chapter == "main":
-		_fill_story()
+func _go_to(id: String) -> void:
+	var page_id := QuestBookDB.page_of(id)
+	if page_id == "":
 		return
-	var open: Array[Dictionary] = []
-	var locked: Array[Dictionary] = []
-	var waiting: Array[Dictionary] = []
-	var finished: Array[Dictionary] = []
-	for quest in QuestBookDB.all():
-		if quest["chapter"] != _chapter:
-			continue
-		match _book.state(quest["id"]):
-			"open":
-				open.append(quest)
-			"done":
-				finished.append(quest)
-			"waiting":
-				waiting.append(quest)
-			_:
-				locked.append(quest)
-	waiting.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["level"]) < int(b["level"]))
-	_list.add_child(_section("Open now  (%d)" % open.size(), ""))
-	if open.is_empty():
-		_list.add_child(UITheme.label("   Nothing open here yet: finish what comes before.", 13, UITheme.DIM))
-	for quest in open:
-		_list.add_child(_quest_row(quest))
-	if not waiting.is_empty():
-		_list.add_child(_section("Opens with your level  (%d)" % waiting.size(), "Ready to go once you reach the level each needs."))
-		for quest in waiting.slice(0, 8):
-			_list.add_child(_small_row(quest, "waiting"))
-		if waiting.size() > 8:
-			_list.add_child(UITheme.label("   ...and %d more further on." % (waiting.size() - 8), 13, UITheme.DIM))
-	if not locked.is_empty():
-		_list.add_child(_section("Still to come  (%d)" % locked.size(), "These open as the quests before them are done."))
-		for quest in locked.slice(0, 6):
-			_list.add_child(_small_row(quest, "locked"))
-		if locked.size() > 6:
-			_list.add_child(UITheme.label("   ...and %d more further on." % (locked.size() - 6), 13, UITheme.DIM))
-	if not finished.is_empty():
-		_list.add_child(_section("Completed  (%d)" % finished.size(), ""))
-		for quest in finished:
-			_list.add_child(_small_row(quest, "done"))
+	_page = page_id
+	_selected = id
+	_view = "map"
+	if _quest_search:
+		_quest_search.text = ""
+	_expand_category_of(page_id)
+	_popup_open = true
+	_place_popup()
+	_focus_quest(id)
+	if _book:
+		_refresh_looks()
+		refresh()
 
 
-## The Main Story, chapter by chapter: each opens once the one before it is
-## finished; those not yet reached stay sealed.
-func _fill_story() -> void:
-	var reached := true
-	for index in QuestBookDB.STORY.size():
-		var part: Array = QuestBookDB.STORY[index]
-		var ids: Array = part[1]
-		var finished := 0
-		for id: String in ids:
-			if _book.state(id) == "done":
-				finished += 1
-		var number: String = QuestBookDB.ROMAN[index]
-		if not reached:
-			var sealed := _row_panel(false)
-			var line := HBoxContainer.new()
-			line.add_theme_constant_override("separation", 10)
-			sealed.add_child(line)
-			var lock := TextureRect.new()
-			lock.texture = UITheme.lock_texture()
-			lock.custom_minimum_size = Vector2(20, 20)
-			lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			line.add_child(lock)
-			line.add_child(UITheme.strong("Chapter %s   ·   sealed" % number, 15, UITheme.DIM))
-			line.add_child(UITheme.label("Finish Chapter %s to open it." % QuestBookDB.ROMAN[index - 1], 13, UITheme.DIM))
-			_list.add_child(sealed)
-			continue
-		var complete := finished == ids.size()
-		if complete and index < QuestBookDB.STORY.size() - 1:
-			# A finished chapter folds to one line.
-			var folded := _row_panel(false)
-			folded.add_child(UITheme.strong("✔  Chapter %s:  %s   ·   all %d done" % [number, part[0], ids.size()], 15, UITheme.GOOD))
-			_list.add_child(folded)
-			continue
-		_list.add_child(_section("Chapter %s:  %s   %s" % [number, part[0], "· complete" if complete else "%d / %d" % [finished, ids.size()]], ""))
-		for id: String in ids:
-			var quest := QuestBookDB.find(id)
-			match _book.state(id):
-				"open":
-					_list.add_child(_quest_row(quest))
-				"done":
-					_list.add_child(_small_row(quest, "done"))
-				"waiting":
-					_list.add_child(_small_row(quest, "waiting"))
-				_:
-					_list.add_child(_small_row(quest, "locked"))
-		reached = complete
-
-
-## A quest on one line: done (ticked) or still to come (locked).
-func _small_row(quest: Dictionary, state: String) -> PanelContainer:
-	var id: String = quest["id"]
-	var panel := _row_panel(id == _selected)
-	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	panel.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			_selected = id
-			refresh()
-	)
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 10)
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(line)
-	var icon := TextureRect.new()
-	icon.texture = _texture(quest["icon"])
-	icon.modulate = QuestBookDB.icon_tint(quest["icon"]) * (Color.WHITE if state == "done" else Color(0.5, 0.5, 0.55))
-	icon.custom_minimum_size = Vector2(24, 24)
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	line.add_child(icon)
-	var title := UITheme.strong(("✔  " if state == "done" else "") + str(quest["title"]), 14, UITheme.GOOD if state == "done" else UITheme.DIM)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line.add_child(title)
-	if state == "waiting":
-		line.add_child(UITheme.badge("Level %d" % int(quest["level"]), "gold"))
-	elif state == "locked":
-		line.add_child(UITheme.label("after " + ", ".join(quest["requires"].map(func(r: String) -> String: return str(QuestBookDB.find(r).get("title", r)))), 12, UITheme.DIM))
-		if int(quest.get("level", 1)) > player.leveling.level:
-			line.add_child(UITheme.badge("Lv %d" % int(quest["level"]), "plain"))
-	return panel
+func _expand_category_of(page_id: String) -> void:
+	var category: String = QuestBookDB.page(page_id).get("category", "")
+	if category != "":
+		_collapsed[category] = false
 
 
 # --- what a search finds
@@ -547,9 +661,9 @@ func _fill_search() -> void:
 		if str(quest["title"]).to_lower().contains(words) or str(quest["text"]).to_lower().contains(words):
 			found.append(quest)
 	# Open first, then done, then locked.
-	var order := {"open": 0, "done": 1, "locked": 2}
+	var order := {"open": 0, "done": 1, "waiting": 2, "locked": 3}
 	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return order[_book.state(a["id"])] < order[_book.state(b["id"])])
-	_list.add_child(_section("Search: %d found" % found.size(), "Click a quest to read it on its page."))
+	_list.add_child(_section("Search: %d found" % found.size(), "Click a quest to see it in its chapter's tree."))
 	for quest in found.slice(0, 40):
 		var id: String = quest["id"]
 		var state := _book.state(id)
@@ -557,11 +671,7 @@ func _fill_search() -> void:
 		panel.mouse_filter = Control.MOUSE_FILTER_STOP
 		panel.gui_input.connect(func(event: InputEvent) -> void:
 			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-				_selected = id
-				_chapter = quest["chapter"]
-				_quest_search.text = ""
-				_view = "pages"
-				refresh()
+				_go_to(id)
 		)
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 10)
@@ -665,9 +775,7 @@ func _quest_row(quest: Dictionary) -> PanelContainer:
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			_selected = id
-			_chapter = quest["chapter"]
-			refresh()
+			_go_to(id)
 	)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -762,105 +870,238 @@ func _progress_line(text: String, have: int, need: int) -> HBoxContainer:
 	return line
 
 
-func _first_open_chapter() -> String:
-	for chapter in QuestBookDB.CHAPTERS:
-		if _first_open_in(chapter["id"]) != "" and _book.state(_first_open_in(chapter["id"])) == "open":
-			return chapter["id"]
-	return "main"
+func refresh() -> void:
+	if _book == null:
+		_book = player.get_parent().get_node("QuestBook")
+		_book.changed.connect(refresh_if_open)
+		# Open close in on what can be worked on now, not on the whole book.
+		var start := _start_quest()
+		if start != "":
+			_page = QuestBookDB.page_of(start)
+			_selected = start
+		else:
+			_page = str(QuestBookDB.pages()[0]["id"])
+		_expand_category_of(_page)
+		if _selected != "":
+			_focus_quest(_selected)
+		else:
+			_fit_page(false)
+	if _page == "" or QuestBookDB.page(_page).is_empty():
+		_page = str(QuestBookDB.pages()[0]["id"])
+		_expand_category_of(_page)
+	var searching := _quest_search.text.strip_edges() != ""
+	var on_map := _view == "map" and not searching
+	for view: String in _view_buttons:
+		(_view_buttons[view] as Button).set_pressed_no_signal(view == _view and not searching)
+	_canvas.visible = on_map
+	_list_scroll.visible = not on_map
+	for tool in _map_tools:
+		tool.visible = on_map
+	var page := QuestBookDB.page(_page)
+	PURPLE = page.get("color", Color("e0b860"))
+	var done := _book.count_done()
+	var total := _book.count_all()
+	_progress_label.text = "Whole book: %d%%   ·   %d / %d" % [roundi(100.0 * done / maxf(total, 1)), done, total]
+	_progress_bar.max_value = total
+	_progress_bar.value = done
+	_zoom_label.text = "%d%%" % roundi(_zoom * 100.0)
+	if _selected != "" and QuestBookDB.page_of(_selected) != _page:
+		_selected = ""
+		_popup_open = false
+	var crumb := "%s  /  %s" % [QuestBookDB.category_name(str(page.get("category", ""))), str(page.get("name", ""))]
+	if _selected != "":
+		crumb += "  /  " + str(QuestBookDB.find(_selected)["title"])
+	_crumb.text = crumb if on_map else ("Search" if searching else "Open quests, jobs and errands")
+	_crumb.add_theme_color_override("font_color", PURPLE.lightened(0.35))
+	_update_sidebar()
+	for sample in _legend_samples:
+		sample.queue_redraw()
+	_refresh_looks()
+	_show_details()
+	_canvas.queue_redraw()
+	if searching:
+		_fill_search()
+	elif not on_map:
+		_fill_list()
 
 
-func _first_open_in(chapter: String) -> String:
-	var fallback := ""
-	for quest in QuestBookDB.all():
-		if quest["chapter"] != chapter:
-			continue
-		if fallback == "":
-			fallback = quest["id"]
-		if _book and _book.is_open(quest["id"]):
-			return quest["id"]
-	return fallback
+## The quest to open the book at: the tracked one, or the first one open.
+func _start_quest() -> String:
+	if not _book.tracked.is_empty() and _book.is_open(_book.tracked[0]):
+		return _book.tracked[0]
+	for entry in QuestBookDB.pages():
+		for id: String in entry["quests"]:
+			if _book.is_open(id):
+				return id
+	return ""
 
 
-# --- layout: every chapter is a tree hanging off a long spine
+func _first_open_in_page(page_id: String) -> String:
+	for id: String in QuestBookDB.page(page_id).get("quests", []):
+		if _book and _book.is_open(id):
+			return id
+	return ""
 
-func _ensure_layout() -> void:
-	if not _layout.is_empty():
+
+func _open_page(page_id: String) -> void:
+	_page = page_id
+	_view = "map"
+	_quest_search.text = ""
+	_close_popup()
+	var open := _first_open_in_page(page_id)
+	if open != "":
+		_selected = open
+		_focus_quest(open)
+	else:
+		_selected = ""
+		_fit_page(false)
+	refresh()
+
+
+## How a quest looks now: "done", "progress" (open and partly done), "open",
+## "waiting" (only the level is missing) or "locked".
+func _look(id: String) -> String:
+	var state := _book.state(id)
+	if state == "open" and _share_done(QuestBookDB.find(id)) > 0.0:
+		return "progress"
+	return state
+
+
+var _shares: Dictionary = {}
+
+
+func _refresh_looks() -> void:
+	_looks_left = 0.5
+	_looks.clear()
+	_shares.clear()
+	if _book == null:
 		return
-	var children := {}
-	var by_chapter := {}
-	for quest in QuestBookDB.all():
-		var chapter: String = quest["chapter"]
-		if not by_chapter.has(chapter):
-			by_chapter[chapter] = []
-		by_chapter[chapter].append(quest["id"])
-		children[quest["id"]] = []
-	for chapter: String in by_chapter:
-		var ids: Array = by_chapter[chapter]
-		_roots[chapter] = ids[0]
-		for id: String in ids.slice(1):
-			var parent: String = ids[0]
-			for need: String in QuestBookDB.find(id)["requires"]:
-				if QuestBookDB.find(need)["chapter"] == chapter:
-					parent = need
-					break
-			children[parent].append(id)
-	var widths := {}
-	var measure := func(id: String, self_ref: Callable) -> float:
+	for id: String in QuestBookDB.page(_page).get("quests", []):
+		var state := _book.state(id)
+		var share := _share_done(QuestBookDB.find(id)) if state == "open" else (1.0 if state == "done" else 0.0)
+		_shares[id] = share
+		_looks[id] = "progress" if state == "open" and share > 0.0 else state
+
+
+# --- layout: each page is a tree, read from left to right
+
+## Lays out a page once: each quest's column is the longest path to it from
+## the page's first quests, so every path runs rightwards; its row comes from
+## the quest it follows most closely, so a chain stays on one line and
+## branches fan out above and below. Quests that need nothing on the page and
+## open nothing on it sit in a grid underneath, by the level they open at.
+func _layout(page_id: String) -> Dictionary:
+	if _layouts.has(page_id):
+		return _layouts[page_id]
+	var ids: Array[String] = []
+	ids.assign(QuestBookDB.page(page_id).get("quests", []))
+	var on_page := {}
+	for id in ids:
+		on_page[id] = true
+	var parents := {}
+	var kids := {}
+	var outside := {}
+	for id in ids:
+		kids[id] = []
+	for id in ids:
+		var inside: Array[String] = []
+		var away: Array[String] = []
+		for need: String in QuestBookDB.find(id).get("requires", []):
+			if on_page.has(need):
+				inside.append(need)
+			else:
+				away.append(need)
+		parents[id] = inside
+		if not away.is_empty():
+			outside[id] = away
+		for need in inside:
+			(kids[need] as Array).append(id)
+	var depth := {}
+	var depth_of := func(id: String, self_ref: Callable) -> int:
+		if depth.has(id):
+			return int(depth[id])
+		depth[id] = 0
+		var best := 0
+		for need: String in parents[id]:
+			best = maxi(best, int(self_ref.call(need, self_ref)) + 1)
+		depth[id] = best
+		return best
+	for id in ids:
+		depth_of.call(id, depth_of)
+	# Each quest hangs under the deepest quest it needs.
+	var tree_kids := {}
+	for id in ids:
+		tree_kids[id] = []
+	var roots: Array[String] = []
+	for id in ids:
+		var inside: Array = parents[id]
+		var primary := ""
+		for need: String in inside:
+			if int(depth[need]) < int(depth[id]) and (primary == "" or int(depth[need]) > int(depth[primary])):
+				primary = need
+		if primary == "":
+			roots.append(id)
+		else:
+			(tree_kids[primary] as Array).append(id)
+	var span := {}
+	var span_of := func(id: String, self_ref: Callable) -> float:
 		var total := 0.0
-		for child: String in children[id]:
-			total += self_ref.call(child, self_ref)
-		widths[id] = maxf(total, 1.0)
-		return widths[id]
-	var place := func(id: String, left: float, depth: int, direction: float, self_ref: Callable) -> void:
-		_layout[id] = Vector2((left + widths[id] / 2.0) * STEP.x, direction * depth * STEP.y)
-		var row_cursor := left
-		for child: String in children[id]:
-			self_ref.call(child, row_cursor, depth + 1, direction, self_ref)
-			row_cursor += widths[child]
-	# Each chapter: its first branches alternate up and down from the spine.
-	var spans := {}
-	for chapter: String in by_chapter:
-		var root: String = _roots[chapter]
-		measure.call(root, measure)
-		var up := 0.0
-		var down := 0.0
-		for index in (children[root] as Array).size():
-			var child: String = children[root][index]
-			if chapter == "main" or index % 2 == 0:
-				up += widths[child]
-			else:
-				down += widths[child]
-		spans[chapter] = [up, down, maxf(maxf(up, down), 2.0)]
-	var lay_chapter := func(chapter: String, center: float) -> void:
-		var root: String = _roots[chapter]
-		_layout[root] = Vector2(center * STEP.x, 0.0)
-		var up_left: float = center - spans[chapter][0] / 2.0
-		var down_left: float = center - spans[chapter][1] / 2.0
-		for index in (children[root] as Array).size():
-			var child: String = children[root][index]
-			if chapter == "main" or index % 2 == 0:
-				place.call(child, up_left, 1, -1.0, place)
-				up_left += widths[child]
-			else:
-				place.call(child, down_left, 1, 1.0, place)
-				down_left += widths[child]
-	lay_chapter.call("main", 0.0)
-	var cursor: float = spans["main"][2] / 2.0 + 2.0
-	for chapter in RIGHT:
-		cursor += spans[chapter][2] / 2.0
-		lay_chapter.call(chapter, cursor)
-		cursor += spans[chapter][2] / 2.0 + 2.0
-	cursor = -spans["main"][2] / 2.0 - 2.0
-	for chapter in LEFT:
-		cursor -= spans[chapter][2] / 2.0
-		lay_chapter.call(chapter, cursor)
-		cursor -= spans[chapter][2] / 2.0 + 2.0
-	for quest in QuestBookDB.all():
-		var chapter: String = quest["chapter"]
-		var point: Vector2 = _layout[quest["id"]]
-		if not _bounds.has(chapter):
-			_bounds[chapter] = Rect2(point, Vector2.ZERO)
-		_bounds[chapter] = (_bounds[chapter] as Rect2).expand(point)
+		for child: String in tree_kids[id]:
+			total += float(self_ref.call(child, self_ref))
+		span[id] = maxf(total, 1.0)
+		return float(span[id])
+	var pos := {}
+	var place := func(id: String, top: float, self_ref: Callable) -> void:
+		var row := top + float(span[id]) / 2.0 - 0.5
+		pos[id] = Vector2(float(depth[id]) * STEP.x, row * STEP.y)
+		var cursor := top
+		for child: String in tree_kids[id]:
+			self_ref.call(child, cursor, self_ref)
+			cursor += float(span[child])
+	var loose: Array[String] = []
+	var row_cursor := 0.0
+	var trees := 0
+	for id in roots:
+		if (kids[id] as Array).is_empty():
+			loose.append(id)
+			continue
+		span_of.call(id, span_of)
+		place.call(id, row_cursor, place)
+		row_cursor += float(span[id]) + 0.5
+		trees += 1
+	for id in ids:
+		if not pos.has(id) and not id in loose:
+			loose.append(id)
+	if not loose.is_empty():
+		var order := {}
+		for index in ids.size():
+			order[ids[index]] = index
+		loose.sort_custom(func(a: String, b: String) -> bool:
+			var level_a := QuestBook.level_of(a)
+			var level_b := QuestBook.level_of(b)
+			if level_a != level_b:
+				return level_a < level_b
+			return int(order[a]) < int(order[b])
+		)
+		var rows := clampi(ceili(sqrt(loose.size() / 2.0)), 1, 6)
+		var columns := ceili(float(loose.size()) / float(rows))
+		var top_row := row_cursor + 0.5 if trees > 0 else 0.0
+		for index in loose.size():
+			var column := index % columns
+			var line := floori(float(index) / float(columns))
+			pos[loose[index]] = Vector2(float(column) * STEP.x, (top_row + float(line)) * STEP.y)
+	var bounds := Rect2()
+	var first := true
+	for id: String in pos:
+		var point: Vector2 = pos[id]
+		if first:
+			bounds = Rect2(point, Vector2.ZERO)
+			first = false
+		else:
+			bounds = bounds.expand(point)
+	var result := {"pos": pos, "bounds": bounds, "outside": outside, "parents": parents}
+	_layouts[page_id] = result
+	return result
 
 
 # --- moving around
@@ -873,6 +1114,10 @@ func _to_map(point: Vector2) -> Vector2:
 	return (point - _canvas.size / 2.0) / _zoom + _center
 
 
+func _room() -> Vector2:
+	return _canvas.size if _canvas and _canvas.size.x > 10.0 else Vector2(720, 460)
+
+
 func _set_zoom(value: float, around: Vector2) -> void:
 	var before := _to_map(around)
 	_zoom = clampf(value, ZOOM_MIN, ZOOM_MAX)
@@ -881,67 +1126,64 @@ func _set_zoom(value: float, around: Vector2) -> void:
 	_canvas.queue_redraw()
 
 
-## Close enough to read: a quest, what it needs and what it leads to.
-const READING_ZOOM := 1.0
-
-
-## Centres on one quest at a readable size.
+## Centres on one quest at a readable size; with its page open, the quest
+## sits above the page.
 func _focus_quest(id: String) -> void:
-	if not _layout.has(id):
+	var pos: Dictionary = _layout(_page)["pos"] if _page != "" else {}
+	if not pos.has(id):
 		return
-	_center = _layout[id]
 	_zoom = READING_ZOOM
+	_center = pos[id]
+	if _popup_open:
+		_center.y += _room().y * 0.3 / _zoom
 	if _zoom_label:
 		_zoom_label.text = "%d%%" % roundi(_zoom * 100.0)
 
 
-## Choosing a chapter goes to what is open in it, close in.
-func _focus_chapter(chapter: String, select: bool = true) -> void:
-	_chapter = chapter
-	_view = "map"
-	if _quest_search:
-		_quest_search.text = ""
-	if select:
-		_selected = _first_open_in(chapter)
-	_focus_quest(_selected if select else _first_open_in(chapter))
-	if _book:
-		refresh()
-
-
-## Pulls back until the whole chapter shows.
-func _fit_chapter() -> void:
-	var bounds: Rect2 = _bounds.get(_chapter, Rect2())
+## Pulls back until the whole page shows.
+func _fit_page(and_refresh: bool = true) -> void:
+	var bounds: Rect2 = _layout(_page)["bounds"]
 	_center = bounds.get_center()
-	var room := _canvas.size if _canvas.size.x > 10.0 else _canvas.custom_minimum_size
-	var fit := minf(room.x / maxf(bounds.size.x + 160.0, 1.0), room.y / maxf(bounds.size.y + 160.0, 1.0))
-	_zoom = clampf(fit, ZOOM_MIN, 1.0)
-	refresh()
-
-
-func _step_chapter(step: int) -> void:
-	var ids: Array = QuestBookDB.CHAPTERS.map(func(c: Dictionary) -> String: return c["id"])
-	_focus_chapter(ids[posmod(ids.find(_chapter) + step, ids.size())])
+	var room := _room()
+	var fit := minf(room.x / maxf(bounds.size.x + STEP.x * 1.6, 1.0), room.y / maxf(bounds.size.y + STEP.y * 1.6, 1.0))
+	_zoom = clampf(fit, ZOOM_MIN, READING_ZOOM)
+	if and_refresh:
+		_close_popup()
+		refresh()
 
 
 func _recentre() -> void:
+	var open := _start_quest()
+	if open == "":
+		return
 	_view = "map"
-	var open: String = _book.tracked[0] if not _book.tracked.is_empty() and _book.is_open(_book.tracked[0]) else _first_open_in(_first_open_chapter())
-	if open != "":
-		_selected = open
-		_chapter = QuestBookDB.find(open)["chapter"]
-		_focus_quest(open)
-		refresh()
+	_page = QuestBookDB.page_of(open)
+	_selected = open
+	_expand_category_of(_page)
+	_close_popup()
+	_focus_quest(open)
+	refresh()
+
+
+## Moves the tree so a quest shows above its open page.
+func _keep_above_popup(id: String) -> void:
+	var pos: Dictionary = _layout(_page)["pos"]
+	if not pos.has(id):
+		return
+	var screen := _to_screen(pos[id])
+	var limit := _popup.position.y - (BIG * _zoom) / 2.0 - 24.0
+	if screen.y > limit:
+		_center.y += (screen.y - maxf(limit * 0.6, 40.0)) / _zoom
 
 
 func _node_at(point: Vector2) -> String:
 	var map_point := _to_map(point)
-	var reach := BIG / 2.0 + 4.0
-	for quest in QuestBookDB.all():
-		var at: Vector2 = _layout[quest["id"]]
-		if absf(at.x - map_point.x) < reach and absf(at.y - map_point.y) < reach:
-			var marker_radius := (BIG if quest["big"] else NODE) / 2.0 + 2.0
-			if absf(at.x - map_point.x) < marker_radius and absf(at.y - map_point.y) < marker_radius:
-				return quest["id"]
+	var pos: Dictionary = _layout(_page)["pos"]
+	for id: String in pos:
+		var at: Vector2 = pos[id]
+		var half := (BIG if QuestBookDB.find(id)["big"] else NODE) / 2.0 + 2.0
+		if absf(at.x - map_point.x) < half and absf(at.y - map_point.y) < half:
+			return id
 	return ""
 
 
@@ -962,8 +1204,11 @@ func _on_map_input(event: InputEvent) -> void:
 					var id := _node_at(button.position)
 					if id != "":
 						_selected = id
-						_chapter = QuestBookDB.find(id)["chapter"]
+						_open_popup()
+						_keep_above_popup(id)
 						refresh()
+					elif _popup_open:
+						_close_popup()
 	elif event is InputEventMouseMotion:
 		var motion := event as InputEventMouseMotion
 		if _dragging:
@@ -975,9 +1220,16 @@ func _on_map_input(event: InputEvent) -> void:
 			if id != _hover:
 				_hover = id
 				_canvas.queue_redraw()
+	elif event is InputEventMagnifyGesture:
+		var pinch := event as InputEventMagnifyGesture
+		_set_zoom(_zoom * pinch.factor, pinch.position)
+	elif event is InputEventPanGesture:
+		var pan := event as InputEventPanGesture
+		_center += pan.delta * 12.0 / _zoom
+		_canvas.queue_redraw()
 
 
-# --- drawing
+# --- drawing: pixel frames and paths, in whole pixels
 
 func _texture(spec: Dictionary) -> Texture2D:
 	var key := str(spec)
@@ -986,318 +1238,532 @@ func _texture(spec: Dictionary) -> Texture2D:
 	return _textures[key]
 
 
+## A filled rectangle snapped to whole pixels.
+func _box(target: CanvasItem, rect: Rect2, color: Color) -> void:
+	var start := rect.position.round()
+	var end := rect.end.round()
+	if end.x > start.x and end.y > start.y:
+		target.draw_rect(Rect2(start, end - start), color)
+
+
+## A quest's frame in its look: an outline in the frame's own deep tone, a
+## bevel lit from the upper left, and a dark well for the picture. Milestones
+## have stepped corners and a stud at each corner.
+func _draw_frame(target: CanvasItem, rect: Rect2, u: float, look: String, color: Color, big: bool, pulse: float) -> void:
+	var base := IRON_DARK
+	match look:
+		"done":
+			base = DONE_METAL
+		"open":
+			base = color.lerp(color.lightened(0.25), pulse * 0.5)
+		"progress":
+			base = color
+		"waiting":
+			base = IRON
+	var outline := base.darkened(0.62)
+	var light := base.lightened(0.3)
+	var shade := base.darkened(0.3)
+	# The outline, its corners cut (stepped twice on a milestone).
+	_notched(target, rect, u * (2.0 if big else 1.0), outline)
+	if big:
+		_box(target, rect.grow(-u), outline)
+	# The rim: lit on its top and left, shaded on its bottom and right.
+	var cut := u if big else 0.0
+	var rim := rect.grow(-u)
+	_notched(target, rim, cut, base)
+	_box(target, Rect2(rim.position + Vector2(cut, 0.0), Vector2(rim.size.x - u - cut, u)), light)
+	_box(target, Rect2(rim.position + Vector2(0.0, cut), Vector2(u, rim.size.y - u - cut)), light)
+	_box(target, Rect2(Vector2(rim.position.x + maxf(u, cut), rim.end.y - u), Vector2(rim.size.x - maxf(u, cut) - cut, u)), shade)
+	_box(target, Rect2(Vector2(rim.end.x - u, rim.position.y + maxf(u, cut)), Vector2(u, rim.size.y - maxf(u, cut) - cut)), shade)
+	# The well the picture sits in, sunk: its top and left edges in shade.
+	var well := rim.grow(-2.0 * u)
+	_box(target, well.grow(u), outline)
+	var fill := WELL.lerp(base, 0.05 if look == "locked" else 0.14)
+	_box(target, well, fill)
+	_box(target, Rect2(well.position, Vector2(well.size.x, u)), fill.darkened(0.4))
+	_box(target, Rect2(well.position, Vector2(u, well.size.y)), fill.darkened(0.4))
+	if big:
+		# A stud at each inner corner.
+		var stud := DONE_METAL.lightened(0.25) if look != "locked" else IRON.lightened(0.15)
+		var inner := rim.grow(-u)
+		for corner: Vector2 in [inner.position, Vector2(inner.end.x - 2.0 * u, inner.position.y), Vector2(inner.position.x, inner.end.y - 2.0 * u), inner.end - Vector2(2.0, 2.0) * u]:
+			_box(target, Rect2(corner, Vector2(2.0, 2.0) * u), stud.darkened(0.35))
+			_box(target, Rect2(corner, Vector2(u, u)), stud)
+
+
+## A rectangle with its corners cut by `cut` pixels.
+func _notched(target: CanvasItem, rect: Rect2, cut: float, color: Color) -> void:
+	if cut <= 0.0:
+		_box(target, rect, color)
+		return
+	_box(target, Rect2(rect.position + Vector2(cut, 0.0), rect.size - Vector2(cut * 2.0, 0.0)), color)
+	_box(target, Rect2(rect.position + Vector2(0.0, cut), rect.size - Vector2(0.0, cut * 2.0)), color)
+
+
+## A small green plate with a tick; `at` is its lower right corner.
+func _draw_tick(target: CanvasItem, at: Vector2, u: float) -> void:
+	var plate := Rect2(at - Vector2(7.0, 7.0) * u, Vector2(7.0, 7.0) * u)
+	_box(target, plate, Color("1d4a1a"))
+	_box(target, plate.grow(-u), Color("3e8a32"))
+	for cell: Vector2 in [Vector2(0, 2), Vector2(1, 3), Vector2(2, 2), Vector2(3, 1), Vector2(4, 0)]:
+		_box(target, Rect2(plate.position + (cell + Vector2(1, 1)) * u, Vector2(u, u)), Color("d8f8b0"))
+
+
+## A small gold plate with "!" for a quest that can be started; `at` is its
+## upper left corner.
+func _draw_bang(target: CanvasItem, at: Vector2, u: float) -> void:
+	var plate := Rect2(at, Vector2(5.0, 7.0) * u)
+	_box(target, plate, Color("6a420c"))
+	_box(target, plate.grow(-u), UITheme.GOLD)
+	_box(target, Rect2(at + Vector2(2.0, 1.0) * u, Vector2(1.0, 3.0) * u), Color("3a2206"))
+	_box(target, Rect2(at + Vector2(2.0, 5.0) * u, Vector2(u, u)), Color("3a2206"))
+
+
+## A small pixel diamond, where a path comes in from another chapter.
+func _draw_pin(target: CanvasItem, at: Vector2, u: float, color: Color) -> void:
+	for line in range(-3, 4):
+		var half := 3 - absi(line)
+		_box(target, Rect2(at + Vector2(-float(half) - 0.5, float(line) - 0.5) * u, Vector2(float(half) * 2.0 + 1.0, 1.0) * u), color.darkened(0.55))
+	for line in range(-2, 3):
+		var half := 2 - absi(line)
+		_box(target, Rect2(at + Vector2(-float(half) - 0.5, float(line) - 0.5) * u, Vector2(float(half) * 2.0 + 1.0, 1.0) * u), color)
+
+
+## An axis-aligned piece of path, solid or dashed.
+func _segment(a: Vector2, b: Vector2, width: float, color: Color, dashed: bool) -> void:
+	var low := Vector2(minf(a.x, b.x), minf(a.y, b.y))
+	var high := Vector2(maxf(a.x, b.x), maxf(a.y, b.y))
+	var across := absf(a.y - b.y) < 0.5
+	var half := width / 2.0
+	if not dashed:
+		_box(_canvas, Rect2(low - Vector2(half, half), high - low + Vector2(width, width)), color)
+		return
+	var dash := maxf(8.0 * _zoom, 3.0)
+	var gap := maxf(6.0 * _zoom, 3.0)
+	var length := (high.x - low.x) if across else (high.y - low.y)
+	var at := 0.0
+	while at < length:
+		var stop := minf(at + dash, length)
+		if across:
+			_box(_canvas, Rect2(Vector2(low.x + at, low.y - half), Vector2(stop - at, width)), color)
+		else:
+			_box(_canvas, Rect2(Vector2(low.x - half, low.y + at), Vector2(width, stop - at)), color)
+		at += dash + gap
+
+
+## A path from a quest to one it opens: along the row, down or up just
+## before the column it reaches, then along again. Square corners keep it
+## crisp.
+func _route(from: Vector2, to: Vector2) -> PackedVector2Array:
+	if absf(from.y - to.y) < 1.0 or absf(from.x - to.x) < 1.0:
+		return PackedVector2Array([from, to])
+	var turn := to.x - STEP.x * _zoom * 0.5
+	if turn <= from.x:
+		turn = (from.x + to.x) / 2.0
+	turn = roundf(turn)
+	return PackedVector2Array([from, Vector2(turn, from.y), Vector2(turn, to.y), to])
+
+
+func _route_on_screen(points: PackedVector2Array, canvas_size: Vector2) -> bool:
+	var low := points[0]
+	var high := points[0]
+	for point in points:
+		low = Vector2(minf(low.x, point.x), minf(low.y, point.y))
+		high = Vector2(maxf(high.x, point.x), maxf(high.y, point.y))
+	return not (high.x < -8.0 or high.y < -8.0 or low.x > canvas_size.x + 8.0 or low.y > canvas_size.y + 8.0)
+
+
+## Which kind of path joins a quest to one it opens: "done" when both are
+## done, "open" when the first is done and the second can be worked on,
+## otherwise "locked".
+func _path_kind(need: String, id: String) -> String:
+	var look: String = _looks.get(id, "locked")
+	if look == "done":
+		return "done"
+	if _book.is_done(need) and (look == "open" or look == "progress"):
+		return "open"
+	return "locked"
+
+
 func _draw_map() -> void:
 	var canvas_size := _canvas.size
-	_canvas.draw_rect(Rect2(Vector2.ZERO, canvas_size), Color(0.079, 0.060, 0.044))
-	# A faint grid of dots, moving with the map.
+	_canvas.draw_rect(Rect2(Vector2.ZERO, canvas_size), MAP_BACK)
+	# A faint grid of dots in the chapter's colour, moving with the map.
 	var grid := 32.0 * _zoom
 	if grid > 6.0:
 		var origin := _to_screen(Vector2.ZERO)
 		var start := Vector2(fposmod(origin.x, grid), fposmod(origin.y, grid))
+		var dot := Color(PURPLE.darkened(0.3), 0.16)
 		var y := start.y
 		while y < canvas_size.y:
 			var x := start.x
 			while x < canvas_size.x:
-				_canvas.draw_rect(Rect2(Vector2(x, y), Vector2(1.5, 1.5)), Color(0.35, 0.3, 0.5, 0.18))
+				_canvas.draw_rect(Rect2(Vector2(x, y).floor(), Vector2(2, 2)), dot)
 				x += grid
 			y += grid
-	if _layout.is_empty():
+	if _book == null or _page == "":
 		return
+	var layout := _layout(_page)
+	var pos: Dictionary = layout["pos"]
+	var parents: Dictionary = layout["parents"]
+	var outside: Dictionary = layout["outside"]
+	var u := maxf(1.0, floorf(2.0 * _zoom))
+	var width := maxf(2.0, roundf(4.0 * _zoom))
 	var font := UITheme.get_theme().default_font
 	var bold := UITheme.bold()
-	# The spine joining every chapter.
-	var xs: Array = _roots.values().map(func(id: String) -> float: return _layout[id].x)
-	_canvas.draw_line(_to_screen(Vector2(xs.min(), 0)), _to_screen(Vector2(xs.max(), 0)), Color(PURPLE, 0.55), maxf(3.0 * _zoom, 1.5))
-	# Lines from each quest to what it needs: elbows down the tree, straight
-	# lines for extra needs.
-	var line_width := maxf(2.5 * _zoom, 1.2)
-	for quest in QuestBookDB.all():
-		var to := _to_screen(_layout[quest["id"]])
-		var first := true
-		for need: String in quest["requires"]:
-			var from_quest := QuestBookDB.find(need)
-			if from_quest["chapter"] != quest["chapter"]:
-				continue
-			var from := _to_screen(_layout[need])
-			if not _visible_segment(from, to, canvas_size):
-				first = false
-				continue
-			var state := _book.state(quest["id"])
-			var color := Color(0.95, 0.78, 0.45, 0.95) if state == "done" else Color(PURPLE, 0.9) if state == "open" else Color(0.42, 0.38, 0.55, 0.85)
-			if quest["chapter"] != _chapter:
-				color.a *= 0.4
-			# Three kinds of line: done is solid gold, the path to what can be
-			# done now is solid and bright, what is still locked is dashed.
-			var points := PackedVector2Array([from, to])
-			if first and absf(from.x - to.x) > 1.0:
-				var mid := from.y + (to.y - from.y) * 0.5
-				points = PackedVector2Array([from, Vector2(from.x, mid), Vector2(to.x, mid), to])
-			var width := line_width if first else line_width * 0.6
-			if state == "locked":
-				for index in points.size() - 1:
-					_canvas.draw_dashed_line(points[index], points[index + 1], color, maxf(width * 0.8, 1.0), maxf(7.0 * _zoom, 3.0))
-			else:
-				_canvas.draw_polyline(points, color, width * (1.25 if state == "open" else 1.0))
-			first = false
-	# The quests themselves.
-	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 300.0)
-	for quest in QuestBookDB.all():
-		var id: String = quest["id"]
-		var center := _to_screen(_layout[id])
-		var half := (BIG if quest["big"] else NODE) * _zoom / 2.0
-		if center.x < -half or center.y < -half or center.x > canvas_size.x + half or center.y > canvas_size.y + half:
+	var now := Time.get_ticks_msec() / 1000.0
+	var pulse := 0.5 + 0.5 * sin(now * 3.3)
+	# The paths: locked ones dashed and dim at the back, done ones in gold,
+	# and the paths to what can be worked on now bright on top.
+	var routes := {"locked": [], "done": [], "open": []}
+	for id: String in pos:
+		for need: String in parents[id]:
+			var points := _route(_to_screen(pos[need]).round(), _to_screen(pos[id]).round())
+			if _route_on_screen(points, canvas_size):
+				(routes[_path_kind(need, id)] as Array).append(points)
+	var colors := {"locked": Color(0.40, 0.36, 0.44), "done": DONE_METAL, "open": PURPLE.lightened(0.15)}
+	for kind: String in ["done", "open"]:
+		for points: PackedVector2Array in routes[kind]:
+			for index in points.size() - 1:
+				_segment(points[index], points[index + 1], width + 2.0 * u, LINE_BACK, false)
+	for kind: String in ["locked", "done", "open"]:
+		var color: Color = colors[kind]
+		for points: PackedVector2Array in routes[kind]:
+			for index in points.size() - 1:
+				_segment(points[index], points[index + 1], width, color, kind == "locked")
+	# Little lights run along the paths to what can be worked on now.
+	var spacing := maxf(26.0 * _zoom, 12.0)
+	for points: PackedVector2Array in routes["open"]:
+		var travelled := fposmod(now * 40.0 * _zoom, spacing)
+		var length := 0.0
+		for index in points.size() - 1:
+			var piece := points[index].distance_to(points[index + 1])
+			while travelled < length + piece:
+				var at := points[index].lerp(points[index + 1], (travelled - length) / maxf(piece, 0.001))
+				_box(_canvas, Rect2(at - Vector2(u, u), Vector2(2.0, 2.0) * u), PURPLE.lightened(0.6))
+				travelled += spacing
+			length += piece
+	# Paths that come in from other chapters end in a small pin.
+	for id: String in outside:
+		var at := _to_screen(pos[id]).round()
+		var half := (BIG if QuestBookDB.find(id)["big"] else NODE) * _zoom / 2.0
+		var all_done := true
+		for need: String in outside[id]:
+			if not _book.is_done(need):
+				all_done = false
+		var stub_end := at - Vector2(roundf(STEP.x * 0.42 * _zoom) + half, 0.0)
+		var stub_color := DONE_METAL if all_done else Color(0.40, 0.36, 0.44)
+		_segment(stub_end, at, width, stub_color, not all_done)
+		_draw_pin(_canvas, stub_end, u, stub_color)
+	# The quests.
+	for id: String in pos:
+		var quest := QuestBookDB.find(id)
+		var big: bool = quest["big"]
+		var side := maxf(roundf((BIG if big else NODE) * _zoom / 2.0) * 2.0, 8.0)
+		var center := _to_screen(pos[id]).round()
+		var rect := Rect2(center - Vector2(side, side) / 2.0, Vector2(side, side))
+		if rect.end.x < -20.0 or rect.end.y < -20.0 or rect.position.x > canvas_size.x + 20.0 or rect.position.y > canvas_size.y + 40.0:
 			continue
-		var state := _book.state(id)
-		var faded: bool = quest["chapter"] != _chapter
-		var rect := Rect2(center - Vector2(half, half), Vector2(half, half) * 2.0)
-		var border := Color(0.98, 0.8, 0.38) if state == "done" else PURPLE.lerp(Color(0.88, 0.75, 1.0), pulse) if state == "open" else Color(0.44, 0.42, 0.52)
-		if faded:
-			border.a = 0.5
-		if state == "open" and not faded:
-			var glow := StyleBoxFlat.new()
-			glow.bg_color = Color(PURPLE, 0.0)
-			glow.shadow_color = Color(PURPLE, 0.35 + 0.25 * pulse)
-			glow.shadow_size = int(8.0 * _zoom + 3.0)
-			glow.set_corner_radius_all(int(8.0 * _zoom))
-			_canvas.draw_style_box(glow, rect)
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color(0.17, 0.13, 0.26) if state == "open" else Color(0.18, 0.15, 0.1) if state == "done" else Color(0.154, 0.117, 0.086)
-		if faded:
-			box.bg_color = box.bg_color.darkened(0.4)
-		box.border_color = border
-		box.set_border_width_all(maxi(roundi(2.5 * _zoom), 1) + (1 if quest["big"] else 0))
-		box.set_corner_radius_all(int((10.0 if quest["big"] else 7.0) * _zoom))
-		box.anti_aliasing = true
-		_canvas.draw_style_box(box, rect)
-		# A lighter top half, like a bevel.
-		_canvas.draw_rect(Rect2(rect.position + Vector2(3, 3) * _zoom, Vector2(rect.size.x - 6.0 * _zoom, rect.size.y * 0.35)), Color(1, 1, 1, 0.05 if not faded else 0.02))
-		var tint := QuestBookDB.icon_tint(quest["icon"])
-		if state == "locked":
-			tint = tint.darkened(0.35).lerp(Color(0.6, 0.6, 0.65), 0.25)
-		if faded:
-			tint.a = 0.45
-		_canvas.draw_texture_rect(_texture(quest["icon"]), rect.grow(-half * 0.22), false, tint)
-		if quest["big"] and not faded:
-			var ring := StyleBoxFlat.new()
-			ring.draw_center = false
-			ring.border_color = Color(border, 0.45)
-			ring.set_border_width_all(1)
-			ring.set_corner_radius_all(int(12.0 * _zoom))
-			_canvas.draw_style_box(ring, rect.grow(4.0 * _zoom + 1.0))
-		if state == "done" and _zoom > 0.3:
-			var badge := rect.position + Vector2(rect.size.x - 2.0, 2.0)
-			_canvas.draw_circle(badge, 7.0 * _zoom + 2.0, Color(0.08, 0.3, 0.1))
-			_canvas.draw_arc(badge, 7.0 * _zoom + 2.0, 0.0, TAU, 16, Color(0.6, 0.95, 0.5), 1.0)
-			_canvas.draw_polyline(PackedVector2Array([badge + Vector2(-3.5, 0) * _zoom, badge + Vector2(-1, 3) * _zoom, badge + Vector2(4, -3.5) * _zoom]), Color(0.75, 1.0, 0.65), maxf(1.8 * _zoom, 1.0))
-		elif state == "locked" and _zoom > 0.45 and not faded:
-			# A little padlock in the corner.
-			var lock := rect.end - Vector2(9, 9) * _zoom
-			_canvas.draw_rect(Rect2(lock - Vector2(4, 2) * _zoom, Vector2(8, 6) * _zoom), Color(0.3, 0.3, 0.36))
-			_canvas.draw_arc(lock - Vector2(0, 2) * _zoom, 2.6 * _zoom, PI, TAU, 8, Color(0.4, 0.4, 0.46), maxf(1.2 * _zoom, 1.0))
-		if id == _selected:
-			var mark := StyleBoxFlat.new()
-			mark.draw_center = false
-			mark.border_color = Color(1, 1, 1, 0.95)
-			mark.set_border_width_all(2)
-			mark.set_corner_radius_all(int(9.0 * _zoom) + 2)
-			_canvas.draw_style_box(mark, rect.grow(5.0))
-		elif id == _hover:
-			var mark := StyleBoxFlat.new()
-			mark.draw_center = false
-			mark.border_color = Color(1, 1, 1, 0.5)
-			mark.set_border_width_all(1)
-			mark.set_corner_radius_all(int(9.0 * _zoom) + 1)
-			_canvas.draw_style_box(mark, rect.grow(3.0))
-	# Names under the chosen quest, what it needs, what it leads to, and
-	# everything that can be worked on now: readable once close enough.
-	if _zoom >= 0.8:
-		var near := {}
-		if _selected != "":
-			near[_selected] = true
-			for need: String in QuestBookDB.find(_selected).get("requires", []):
-				near[need] = true
-		for quest in QuestBookDB.all():
-			if quest["chapter"] != _chapter:
-				continue
-			var id: String = quest["id"]
-			if _selected in quest["requires"] or _book.is_open(id):
-				near[id] = true
-		for id: String in near:
-			var quest := QuestBookDB.find(id)
-			if quest.is_empty() or not _layout.has(id):
-				continue
-			var at := _to_screen(_layout[id])
-			if at.x < -80.0 or at.y < -40.0 or at.x > canvas_size.x + 80.0 or at.y > canvas_size.y + 20.0:
-				continue
-			var state := _book.state(id)
-			var text: String = quest["title"]
-			if state == "open":
-				var have := 0
-				var need_total := 0
-				for objective: Dictionary in quest["objectives"]:
-					have += _book.progress(objective)
-					need_total += _book.goal(objective)
-				text += "  %d/%d" % [have, need_total]
-			# Neighbours stand close together: every other name sits a line lower.
-			var column := roundi(_layout[id].x / STEP.x)
-			var drop := 15.0 if posmod(column, 2) == 1 else 0.0
-			if id in _roots.values():
-				# Clear of the chapter's own banner under its first quest.
-				drop = 24.0
-			var half := (BIG if quest["big"] else NODE) * _zoom / 2.0
-			var max_width := STEP.x * _zoom * 2.0 - 10.0
-			var width := minf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x, max_width) + 10.0
-			var pill := Rect2(at + Vector2(-width / 2.0, half + 5.0 + drop), Vector2(width, 18))
-			_canvas.draw_rect(pill, Color(0.079, 0.060, 0.044, 0.92))
-			if id == _selected:
-				_canvas.draw_rect(pill, Color(1, 1, 1, 0.7), false, 1.0)
-			var color := Color.WHITE if id == _selected else (UITheme.TEXT if state == "open" else Color(0.98, 0.84, 0.5) if state == "done" else UITheme.DIM)
-			_canvas.draw_string(font, pill.position + Vector2(5, 14), text, HORIZONTAL_ALIGNMENT_LEFT, max_width, 14, color)
+		var look: String = _looks.get(id, "locked")
+		_draw_node(rect, u, id, quest, look, pulse)
+		if _zoom >= LABEL_ZOOM or id == _selected:
+			var max_width := STEP.x * _zoom - 8.0
+			var text := _fit_text(font, str(quest["title"]), 13, max_width)
+			var text_width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+			var top := rect.end.y + 2.0 * u
+			if look == "progress":
+				top = rect.end.y + 4.0 * u + 1.0
+			elif look == "waiting" and _zoom >= 0.55:
+				top = rect.end.y + 9.0
+			var pill := Rect2(Vector2(roundf(center.x - text_width / 2.0 - 4.0), roundf(top)), Vector2(roundf(text_width + 8.0), 17.0))
+			_canvas.draw_rect(pill, Color(MAP_BACK, 0.86))
+			var tone := Color.WHITE if id == _selected else (Color(0.98, 0.84, 0.5) if look == "done" else (UITheme.TEXT if look == "open" or look == "progress" else UITheme.DIM))
+			_canvas.draw_string(font, pill.position + Vector2(4, 13), text, HORIZONTAL_ALIGNMENT_LEFT, max_width, 13, tone)
 	_draw_overview(canvas_size)
-	# Chapter names on little banners by their roots.
-	for chapter in QuestBookDB.CHAPTERS:
-		var root: String = _roots.get(chapter["id"], "")
-		if root == "":
-			continue
-		var text: String = chapter["name"]
-		var text_width := bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 18.0
-		var at := _to_screen(_layout[root]) + Vector2(0, (BIG * _zoom / 2.0) + 8.0)
-		var pill := Rect2(at - Vector2(text_width / 2.0, 0), Vector2(text_width, 20))
-		var current: bool = chapter["id"] == _chapter
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color(0.179, 0.136, 0.100, 0.95) if current else Color(0.117, 0.089, 0.065, 0.9)
-		style.border_color = PURPLE if current else Color(0.35, 0.33, 0.42)
-		style.set_border_width_all(1)
-		style.set_corner_radius_all(9)
-		_canvas.draw_style_box(style, pill)
-		_canvas.draw_string(bold, pill.position + Vector2(9, 15), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UITheme.HEADING if current else UITheme.DIM)
-	# The name of the quest under the mouse.
-	if _hover != "":
+	# The name of the quest under the mouse, and how it stands.
+	if _hover != "" and pos.has(_hover):
 		var quest := QuestBookDB.find(_hover)
-		var at := _to_screen(_layout[_hover]) + Vector2(0, -(NODE * _zoom / 2.0) - 10.0)
+		var at := _to_screen(pos[_hover]) + Vector2(0, -((BIG if quest["big"] else NODE) * _zoom / 2.0) - 8.0)
 		var text: String = quest["title"]
-		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 16.0
-		var box := Rect2(at - Vector2(width / 2.0, 20), Vector2(width, 22))
-		_canvas.draw_rect(box, Color(0.088, 0.067, 0.049, 0.95))
-		_canvas.draw_rect(box, PURPLE, false, 1.0)
-		_canvas.draw_string(font, box.position + Vector2(8, 16), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UITheme.TEXT)
-	# A soft dark edge.
-	for i in 4:
-		_canvas.draw_rect(Rect2(Vector2(i * 3, i * 3), canvas_size - Vector2(i * 6, i * 6)), Color(0, 0, 0, 0.12), false, 3.0)
+		var note := _hover_note(_hover)
+		var box_width := maxf(bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x, font.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x) + 18.0
+		var box := Rect2((at - Vector2(box_width / 2.0, 40.0)).round(), Vector2(roundf(box_width), 40.0))
+		box.position.x = clampf(box.position.x, 4.0, maxf(canvas_size.x - box.size.x - 4.0, 4.0))
+		box.position.y = maxf(box.position.y, 4.0)
+		_canvas.draw_rect(box, Color(0.088, 0.067, 0.049, 0.96))
+		_canvas.draw_rect(box, PURPLE.darkened(0.2), false, 2.0)
+		_canvas.draw_string(bold, box.position + Vector2(9, 17), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UITheme.HEADING)
+		_canvas.draw_string(font, box.position + Vector2(9, 33), note, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UITheme.DIM)
+	# A dark edge, two pixels wide, all round.
+	_canvas.draw_rect(Rect2(Vector2.ZERO, canvas_size), Color(0, 0, 0, 0.45), false, 2.0)
 
 
-## A small picture of the whole chapter in the corner: every quest a dot
-## in its state's colour, and a frame round what the map shows now.
+## Text cut to fit a width, with ".." where it was cut.
+func _fit_text(font: Font, text: String, font_size: int, width: float) -> String:
+	if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= width:
+		return text
+	var cut := text
+	while cut.length() > 1 and font.get_string_size(cut + "..", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > width:
+		cut = cut.substr(0, cut.length() - 1)
+	return cut.strip_edges() + ".."
+
+
+## One quest on the tree.
+func _draw_node(rect: Rect2, u: float, id: String, quest: Dictionary, look: String, pulse: float) -> void:
+	var big: bool = quest["big"]
+	# What can be started glows round its frame.
+	if look == "open":
+		var halo := rect.grow(2.0 * u)
+		var glow := Color(PURPLE.lightened(0.35), 0.25 + 0.45 * pulse)
+		_box(_canvas, Rect2(halo.position + Vector2(u, 0.0), Vector2(halo.size.x - 2.0 * u, u)), glow)
+		_box(_canvas, Rect2(Vector2(halo.position.x + u, halo.end.y - u), Vector2(halo.size.x - 2.0 * u, u)), glow)
+		_box(_canvas, Rect2(halo.position + Vector2(0.0, u), Vector2(u, halo.size.y - 2.0 * u)), glow)
+		_box(_canvas, Rect2(Vector2(halo.end.x - u, halo.position.y + u), Vector2(u, halo.size.y - 2.0 * u)), glow)
+	_draw_frame(_canvas, rect, u, look, PURPLE, big, pulse)
+	# The picture, at a whole multiple of its size where there is room.
+	var well := rect.grow(-4.0 * u)
+	var side := well.size.x
+	if side >= 16.0:
+		side = floorf(side / 16.0) * 16.0
+	var picture := Rect2((well.get_center() - Vector2(side, side) / 2.0).round(), Vector2(side, side))
+	var tint := QuestBookDB.icon_tint(quest["icon"])
+	match look:
+		"locked":
+			tint = Color(0.17, 0.15, 0.21, 0.95)
+		"waiting":
+			tint = tint.darkened(0.45)
+	_canvas.draw_texture_rect(_texture(quest["icon"]), picture, false, tint)
+	# The marks: a tick, a "!", a bar of progress, a padlock, a level.
+	if _zoom >= 0.35:
+		match look:
+			"done":
+				_draw_tick(_canvas, rect.end + Vector2(2.0, 2.0) * u, u)
+			"open":
+				_draw_bang(_canvas, Vector2(rect.end.x - 3.0 * u, rect.position.y - 2.0 * u), u)
+			"progress":
+				var bar := Rect2(Vector2(rect.position.x + u, rect.end.y + u), Vector2(rect.size.x - 2.0 * u, 3.0 * u))
+				_box(_canvas, bar, PURPLE.darkened(0.62))
+				var inner := bar.grow(-u)
+				_box(_canvas, inner, WELL)
+				var share: float = clampf(float(_shares.get(id, 0.0)), 0.0, 1.0)
+				_box(_canvas, Rect2(inner.position, Vector2(maxf(inner.size.x * share, u), inner.size.y)), PURPLE.lightened(0.35))
+			"locked":
+				var lock_side := 8.0 * u
+				_canvas.draw_texture_rect(UITheme.lock_texture(), Rect2(rect.end - Vector2(lock_side * 0.75, lock_side * 0.75), Vector2(lock_side, lock_side)), false, Color(0.88, 0.84, 0.92))
+			"waiting":
+				if _zoom >= 0.55:
+					var words := "Lv %d" % QuestBook.level_of(id)
+					var font := UITheme.get_theme().default_font
+					var tag_width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 8.0
+					var tag := Rect2(Vector2(roundf(rect.get_center().x - tag_width / 2.0), rect.end.y - 8.0), Vector2(roundf(tag_width), 15.0))
+					_box(_canvas, tag, Color("3a2a10"))
+					_box(_canvas, tag.grow(-1.0), Color("221708"))
+					_canvas.draw_string(font, tag.position + Vector2(4, 12), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UITheme.GOLD)
+	# The chosen quest, and the one under the mouse, have a ring round them.
+	if id == _selected or id == _hover:
+		var ring := rect.grow(3.0 * u + 1.0)
+		var tone := Color(1.0, 0.95, 0.8, 0.95) if id == _selected else Color(1.0, 0.95, 0.8, 0.45)
+		_box(_canvas, Rect2(ring.position + Vector2(u, 0.0), Vector2(ring.size.x - 2.0 * u, u)), tone)
+		_box(_canvas, Rect2(Vector2(ring.position.x + u, ring.end.y - u), Vector2(ring.size.x - 2.0 * u, u)), tone)
+		_box(_canvas, Rect2(ring.position + Vector2(0.0, u), Vector2(u, ring.size.y - 2.0 * u)), tone)
+		_box(_canvas, Rect2(Vector2(ring.end.x - u, ring.position.y + u), Vector2(u, ring.size.y - 2.0 * u)), tone)
+
+
+func _hover_note(id: String) -> String:
+	var look: String = _looks.get(id, "locked")
+	match look:
+		"done":
+			return "Completed"
+		"progress":
+			return "In progress: %d%%" % roundi(100.0 * float(_shares.get(id, 0.0)))
+		"open":
+			return "Available: click to read it"
+		"waiting":
+			return "Opens at level %d" % QuestBook.level_of(id)
+	var needs: PackedStringArray = []
+	for need: String in QuestBookDB.find(id).get("requires", []):
+		if not _book.is_done(need):
+			needs.append(str(QuestBookDB.find(need).get("title", need)))
+	return "Locked: after " + ", ".join(needs.slice(0, 2)) if not needs.is_empty() else "Locked"
+
+
+## A small picture of the whole page in the corner: every quest a dot in its
+## look's colour, and a frame round what the tree shows now.
 func _draw_overview(canvas_size: Vector2) -> void:
-	var bounds: Rect2 = (_bounds.get(_chapter, Rect2()) as Rect2).grow(60.0)
-	if bounds.size.x < 1.0 or bounds.size.y < 1.0:
+	var layout := _layout(_page)
+	var bounds: Rect2 = (layout["bounds"] as Rect2).grow(60.0)
+	if bounds.size.x < 1.0 or bounds.size.y < 1.0 or canvas_size.x < 300.0:
 		return
-	var box := Rect2(canvas_size - Vector2(150, 92), Vector2(140, 82))
+	var pos: Dictionary = layout["pos"]
+	var box := Rect2(Vector2(canvas_size.x - 150.0, 10.0), Vector2(140, 82))
+	if _popup_open:
+		return
 	_canvas.draw_rect(box, Color(0.050, 0.038, 0.028, 0.92))
-	_canvas.draw_rect(box, Color(0.4, 0.36, 0.52), false, 1.0)
+	_canvas.draw_rect(box, PURPLE.darkened(0.35), false, 2.0)
 	var overview_scale := minf((box.size.x - 8.0) / bounds.size.x, (box.size.y - 8.0) / bounds.size.y)
 	var origin := box.get_center() - bounds.get_center() * overview_scale
-	for quest in QuestBookDB.all():
-		if quest["chapter"] != _chapter:
-			continue
-		var state := _book.state(quest["id"])
-		var dot: Vector2 = origin + (_layout[quest["id"]] as Vector2) * overview_scale
-		var color := Color(0.98, 0.8, 0.38) if state == "done" else PURPLE.lightened(0.3) if state == "open" else Color(0.4, 0.4, 0.48)
-		_canvas.draw_rect(Rect2(dot - Vector2(1.5, 1.5), Vector2(3, 3)), Color.WHITE if quest["id"] == _selected else color)
+	for id: String in pos:
+		var look: String = _looks.get(id, "locked")
+		var dot: Vector2 = origin + (pos[id] as Vector2) * overview_scale
+		var color := DONE_METAL if look == "done" else (PURPLE.lightened(0.3) if look == "open" or look == "progress" else Color(0.4, 0.38, 0.46))
+		_canvas.draw_rect(Rect2((dot - Vector2(1.5, 1.5)).round(), Vector2(3, 3)), Color.WHITE if id == _selected else color)
 	var view := Rect2(origin + _to_map(Vector2.ZERO) * overview_scale, canvas_size / _zoom * overview_scale).intersection(box)
 	if view.size.x > 2.0 and view.size.y > 2.0:
 		_canvas.draw_rect(view, Color(1, 1, 1, 0.75), false, 1.0)
 
 
-func _visible_segment(a: Vector2, b: Vector2, canvas_size: Vector2) -> bool:
-	return not ((a.x < 0 and b.x < 0) or (a.y < 0 and b.y < 0) or (a.x > canvas_size.x and b.x > canvas_size.x) or (a.y > canvas_size.y and b.y > canvas_size.y))
+# --- the quest's page
+
+func _draw_picture() -> void:
+	var quest := QuestBookDB.find(_selected)
+	if quest.is_empty():
+		return
+	var look: String = _looks.get(_selected, "locked")
+	var rect := Rect2(Vector2.ZERO, _picture.size)
+	_draw_frame(_picture, rect, 2.0, look, PURPLE, quest["big"], 0.5)
+	var tint := QuestBookDB.icon_tint(quest["icon"]) if look != "locked" else Color(0.45, 0.43, 0.5)
+	_picture.draw_texture_rect(_texture(quest["icon"]), Rect2((rect.get_center() - Vector2(16, 16)).round(), Vector2(32, 32)), false, tint)
 
 
-# --- the details panel
+var _overall_share := 0.0
+
+
+func _draw_overall() -> void:
+	var rect := Rect2(Vector2(0, 3), Vector2(_overall.size.x, 8))
+	_box(_overall, rect, Color("8a683a"))
+	var inner := rect.grow(-1.0)
+	_box(_overall, inner, Color(0.075, 0.057, 0.042))
+	_box(_overall, Rect2(inner.position, Vector2(inner.size.x * _overall_share, inner.size.y)), UITheme.GOOD if _overall_share >= 1.0 else PURPLE)
+
 
 func _show_details() -> void:
 	var quest := QuestBookDB.find(_selected)
-	_details.visible = not quest.is_empty()
-	if quest.is_empty():
+	if quest.is_empty() or not _popup_open:
+		_popup.visible = false
 		return
+	_popup.visible = _view == "map" and _quest_search.text.strip_edges() == ""
 	if is_visible_in_tree():
 		_book.read_entry(_selected)
 	var state := _book.state(_selected)
-	_picture.texture = _texture(quest["icon"])
-	_picture.modulate = QuestBookDB.icon_tint(quest["icon"]) if state != "locked" else Color(0.45, 0.45, 0.5)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.16, 0.1, 0.26)
-	style.border_color = Color(0.95, 0.78, 0.35) if state == "done" else PURPLE
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(4)
-	style.shadow_color = Color(PURPLE, 0.3)
-	style.shadow_size = 4
-	_picture_back.add_theme_stylebox_override("panel", style)
+	var look: String = _looks.get(_selected, _look(_selected))
+	_picture.queue_redraw()
 	_title.text = quest["title"]
-	_chapter_label.text = QuestBookDB.chapter_name(quest["chapter"])
-	_text.text = quest["text"]
-	for child in _objectives.get_children() + _rewards.get_children():
+	var page := QuestBookDB.page(QuestBookDB.page_of(_selected))
+	_chapter_label.text = "%s   ·   Level %d" % [str(page.get("name", "")), QuestBook.level_of(_selected)]
+	_chapter_label.add_theme_color_override("font_color", PURPLE.lightened(0.25))
+	for child in _state_badge_box.get_children() + _objectives.get_children() + _rewards.get_children() + _needs.get_children() + _leads.get_children():
 		child.queue_free()
+	var badges := {"done": ["Completed", "good"], "progress": ["In progress", "gold"], "open": ["Available", "gold"],
+		"waiting": ["Opens at level %d" % QuestBook.level_of(_selected), "plain"], "locked": ["Locked", "plain"]}
+	var badge: Array = badges.get(look, badges["locked"])
+	_state_badge_box.add_child(UITheme.badge(badge[0], badge[1]))
+	if _selected in _book.tracked:
+		_state_badge_box.add_child(UITheme.badge("Tracked", "info"))
+	# What it asks.
+	var have_all := 0
+	var need_all := 0
 	for objective: Dictionary in quest["objectives"]:
-		var have := _book.progress(objective)
 		var need := _book.goal(objective)
+		var have := need if state == "done" else mini(_book.progress(objective), need)
+		have_all += have
+		need_all += need
+		var met := have >= need
 		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation", 8)
+		line.add_theme_constant_override("separation", 6)
 		var tick := Control.new()
 		tick.custom_minimum_size = Vector2(16, 16)
-		var met := have >= need or state == "done"
+		tick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		tick.draw.connect(func() -> void:
-			tick.draw_rect(Rect2(1, 1, 14, 14), Color(0.092, 0.070, 0.051))
-			tick.draw_rect(Rect2(1, 1, 14, 14), UITheme.GOOD if met else Color(0.5, 0.48, 0.55), false, 1.5)
+			_box(tick, Rect2(1, 1, 14, 14), Color("5a4a30") if not met else Color("1d4a1a"))
+			_box(tick, Rect2(2, 2, 12, 12), Color(0.092, 0.070, 0.051) if not met else Color("3e8a32"))
 			if met:
-				tick.draw_polyline(PackedVector2Array([Vector2(4, 8), Vector2(7, 11), Vector2(12, 4)]), UITheme.GOOD, 2.0)
+				for cell: Vector2 in [Vector2(3, 7), Vector2(4, 8), Vector2(5, 9), Vector2(6, 8), Vector2(7, 7), Vector2(8, 6), Vector2(9, 5), Vector2(10, 4)]:
+					_box(tick, Rect2(cell, Vector2(2, 2)), Color("d8f8b0"))
 		)
 		line.add_child(tick)
-		var text := UITheme.label("%s (%d/%d)" % [_book.describe(objective), need if state == "done" else have, need], 14, UITheme.GOOD if met else UITheme.TEXT)
-		text.autowrap_mode = TextServer.AUTOWRAP_WORD
-		text.custom_minimum_size = Vector2(228, 0)
-		line.add_child(text)
+		var words := UITheme.label(_book.describe(objective), 14, UITheme.GOOD if met else UITheme.TEXT)
+		words.autowrap_mode = TextServer.AUTOWRAP_WORD
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.custom_minimum_size = Vector2(150, 0)
+		line.add_child(words)
+		line.add_child(UITheme.label("%d / %d" % [have, need], 14, UITheme.GOOD if met else UITheme.DIM))
 		_objectives.add_child(line)
+	_overall_share = 1.0 if state == "done" else clampf(float(have_all) / maxf(float(need_all), 1.0), 0.0, 1.0)
+	_overall.queue_redraw()
+	_overall_label.text = "%d%%" % roundi(_overall_share * 100.0)
+	# What it pays.
 	var rewards: Dictionary = quest["rewards"]
 	_rewards.add_child(_xp_chip(rewards["xp"]))
-	_rewards.add_child(_reward_chip(ItemDB.icon(17), "+%d" % rewards["gold"], UITheme.GOLD))
+	_rewards.add_child(_reward_chip(ItemDB.icon(17), "+%d gold" % rewards["gold"], UITheme.GOLD))
 	for entry: Array in rewards.get("items", []):
 		_rewards.add_child(_item_chip(entry))
+	_text.text = quest["text"]
+	_hint.visible = quest.has("hint") and state != "done"
+	_hint.text = "Hint: %s" % str(quest.get("hint", ""))
+	# What it needs, and what it opens: click one to go to it.
+	var requires: Array = quest["requires"]
+	_needs_box.visible = not requires.is_empty()
+	for need: String in requires:
+		_needs.add_child(_quest_link(need))
+	var leads := 0
+	for other in QuestBookDB.all():
+		if _selected in (other["requires"] as Array):
+			if leads < 8:
+				_leads.add_child(_quest_link(other["id"]))
+			leads += 1
+	if leads > 8:
+		_leads.add_child(UITheme.label("and %d more" % (leads - 8), 13, UITheme.DIM))
+	_leads_box.visible = leads > 0
 	match state:
 		"done":
 			_status.text = "Complete. Rewards received."
 			_status.add_theme_color_override("font_color", UITheme.GOOD)
 		"open":
-			_status.text = "Completes by itself when all %d objective%s are met." % [(quest["objectives"] as Array).size(), "" if (quest["objectives"] as Array).size() == 1 else "s"]
+			var count := (quest["objectives"] as Array).size()
+			_status.text = "Completes by itself when %s met." % ("its objective is" if count == 1 else "all %d objectives are" % count)
 			_status.add_theme_color_override("font_color", PURPLE.lightened(0.3))
 		"waiting":
 			_status.text = "Opens at level %d (%d levels to go)." % [QuestBook.level_of(_selected), QuestBook.level_of(_selected) - player.leveling.level]
 			_status.add_theme_color_override("font_color", UITheme.GOLD)
 		_:
 			var needs: PackedStringArray = []
-			for need: String in quest["requires"]:
+			for need: String in requires:
 				if not _book.is_done(need):
-					needs.append(QuestBookDB.find(need)["title"])
+					needs.append(str(QuestBookDB.find(need).get("title", need)))
 			_status.text = "Locked. First finish: " + ", ".join(needs)
 			_status.add_theme_color_override("font_color", UITheme.DIM)
-	# How to go about it, and where.
-	if quest.has("hint") and state != "done":
-		_status.text = "Hint: %s\n\n%s" % [quest["hint"], _status.text]
-	_chapter_label.text = "%s   ·   Level %d" % [QuestBookDB.chapter_name(quest["chapter"]), QuestBook.level_of(_selected)]
 	_track.visible = state == "open"
 	_track.text = "Stop tracking" if _selected in _book.tracked else "Track quest"
 	_map_button.visible = state != "done" and str(quest.get("place", "")) != ""
 
 
-## A round purple "XP" badge and the amount.
+## A quest named as a button: done ones ticked, locked ones dim. It goes to
+## that quest, in its own chapter if need be.
+func _quest_link(id: String) -> Button:
+	var other := QuestBookDB.find(id)
+	var state := _book.state(id)
+	var page_id := QuestBookDB.page_of(id)
+	var words := str(other.get("title", id))
+	if state == "done":
+		words = "✔ " + words
+	var link := UITheme.button(words, func() -> void: _go_to(id), 0.0)
+	link.custom_minimum_size = Vector2(0, 30)
+	link.add_theme_color_override("font_color", UITheme.GOOD if state == "done" else (UITheme.TEXT if state == "open" else UITheme.DIM))
+	link.tooltip_text = str(QuestBookDB.page(page_id).get("name", "")) if page_id != _page else ""
+	if page_id != _page and page_id != "":
+		link.text = words + "  (" + str(QuestBookDB.page(page_id).get("name", "")) + ")"
+	return link
+
+
+## A round "XP" badge and the amount.
 func _xp_chip(amount: int) -> HBoxContainer:
 	var chip := HBoxContainer.new()
-	chip.add_theme_constant_override("separation", 3)
+	chip.add_theme_constant_override("separation", 5)
 	var badge := Control.new()
 	badge.custom_minimum_size = Vector2(22, 22)
 	badge.draw.connect(func() -> void:
 		badge.draw_circle(Vector2(11, 11), 10.5, Color(0.2, 0.1, 0.35))
-		badge.draw_circle(Vector2(11, 11), 9.0, PURPLE)
+		badge.draw_circle(Vector2(11, 11), 9.0, Color(0.55, 0.38, 0.85))
 		badge.draw_arc(Vector2(11, 11), 10.5, 0.0, TAU, 20, Color(0.85, 0.75, 1.0), 1.0)
 		badge.draw_string(UITheme.bold(), Vector2(0, 15), "XP", HORIZONTAL_ALIGNMENT_CENTER, 22, 12, Color.WHITE)
 	)
@@ -1315,7 +1781,7 @@ func _item_chip(entry: Array) -> HBoxContainer:
 		gear_chip.tooltip_text = "A piece of %s gear at your level, rolled when the quest is won." % str(rarity["name"]).to_lower()
 		return gear_chip
 	var item := Item.create(entry[0])
-	var chip := _reward_chip(item.icon(), "x%d" % entry[1], UITheme.TEXT, item.icon_tint())
+	var chip := _reward_chip(item.icon(), "%s x%d" % [item.display_name(), entry[1]], UITheme.TEXT, item.icon_tint())
 	chip.tooltip_text = item.display_name()
 	chip.mouse_filter = Control.MOUSE_FILTER_PASS
 	return chip
@@ -1323,19 +1789,26 @@ func _item_chip(entry: Array) -> HBoxContainer:
 
 func _reward_chip(texture: Texture2D, text: String, color: Color, tint: Color = Color.WHITE) -> HBoxContainer:
 	var chip := HBoxContainer.new()
-	chip.add_theme_constant_override("separation", 3)
+	chip.add_theme_constant_override("separation", 5)
 	var icon := TextureRect.new()
 	icon.texture = texture
 	icon.modulate = tint
-	icon.custom_minimum_size = Vector2(20, 20)
+	icon.custom_minimum_size = Vector2(22, 22)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	chip.add_child(icon)
 	chip.add_child(UITheme.label(text, 14, color))
 	return chip
 
 
-func _process(_delta: float) -> void:
-	# The open quests glow; keep them breathing while the book is open.
-	if is_visible_in_tree():
+func _process(delta: float) -> void:
+	# The open quests glow and their paths run; keep the tree moving while
+	# the book is open, and check how far along each quest is now and then.
+	if not is_visible_in_tree():
+		return
+	_looks_left -= delta
+	if _looks_left <= 0.0:
+		_refresh_looks()
+	if _canvas.visible:
 		_canvas.queue_redraw()

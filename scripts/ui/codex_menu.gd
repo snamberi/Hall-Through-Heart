@@ -170,6 +170,18 @@ func _lore(codex: Codex) -> void:
 			_lore_row(title, "s:" + kind, true)
 	if places.size() < LORE_BOOK.PLACES.size():
 		_left.add_child(UITheme.label("%d more places to find" % (LORE_BOOK.PLACES.size() - places.size()), 13, UITheme.DIM))
+	# The shrine-keepers' tablets, from the vaults of the hidden shrines.
+	var tablets_read := 0
+	for id: String in LORE_BOOK.SHRINE_TABLETS:
+		if int(codex.stats.get("lore:tablet_" + id, 0)) > 0:
+			tablets_read += 1
+	if tablets_read > 0:
+		_left.add_child(UITheme.label("THE SHRINE TABLETS", 14, UITheme.GOLD))
+		for id: String in LORE_BOOK.SHRINE_TABLETS:
+			var tablet: Dictionary = LORE_BOOK.SHRINE_TABLETS[id]
+			var open := int(codex.stats.get("lore:tablet_" + id, 0)) > 0
+			pages["t:" + id] = [tablet["title"], tablet["text"]] if open else []
+			_lore_row(str(tablet["title"]) if open else "???  (in a hidden shrine's vault)", "t:" + id, open)
 	# Bonds: where the game's systems meet (see Bonds).
 	var bonds: Node = player.get_parent().get_node_or_null("Bonds")
 	if bonds:

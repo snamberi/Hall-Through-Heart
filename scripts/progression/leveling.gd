@@ -4,6 +4,12 @@ extends Node
 
 signal xp_changed(xp: int, required: int)
 signal leveled_up(level: int)
+## Experience moves three ways, and each has its own signal so nothing
+## mistakes one for another: earned (Events.xp_gained), paid into reaching
+## a new level (the bar starts again from empty, but nothing is lost), and
+## truly taken away, which only the death penalty does.
+signal xp_spent(amount: int, new_level: int)
+signal xp_lost(amount: int, reason: String)
 
 const MAX_LEVEL := 1200
 const STAT_POINTS_PER_LEVEL := 5
@@ -21,6 +27,10 @@ var level := 1:
 var xp := 0
 ## Unspent talent points. The skill tree will spend these.
 var talent_points := 0
+## Running totals of the three kinds, for this character.
+var total_gained := 0
+var total_spent := 0
+var total_lost := 0
 
 
 func _ready() -> void:
@@ -105,10 +115,15 @@ func add_xp(amount: int, source: String = "") -> void:
 	if holder is Player and (holder as Player).stats:
 		amount = roundi(amount * (1.0 + maxf((holder as Player).stats.get_stat("xp_gain"), 0.0)))
 	xp += amount
+	total_gained += amount
 	Events.xp_gained.emit(amount, source)
 	while not is_max_level() and xp >= xp_to_next():
-		xp -= xp_to_next()
+		# Paying for the level is not a loss: the bar empties and fills again.
+		var cost: int = xp_to_next()
+		xp -= cost
+		total_spent += cost
 		level += 1
+		xp_spent.emit(cost, level)
 		if level % LEVELS_PER_TALENT_POINT == 0:
 			talent_points += 1
 		leveled_up.emit(level)
@@ -122,19 +137,28 @@ func add_xp(amount: int, source: String = "") -> void:
 
 
 ## Removes part of the progress toward the next level. Returns the XP lost.
+## This is the one real loss of experience, so it alone sends xp_lost.
 func apply_death_penalty() -> int:
-	var lost := roundi(xp * float(Difficulty.value("death_loss")))
+	var lost: int = clampi(roundi(xp * float(Difficulty.value("death_loss"))), 0, xp)
 	xp -= lost
+	if lost > 0:
+		total_lost += lost
+		xp_lost.emit(lost, "death")
+		Events.xp_lost.emit(lost, "death")
 	xp_changed.emit(xp, xp_to_next())
 	SaveGame.request_save()
 	return lost
 
 
 func save_data() -> Dictionary:
-	return {"level": level, "xp": xp, "talent_points": talent_points}
+	return {"level": level, "xp": xp, "talent_points": talent_points,
+		"total_gained": total_gained, "total_spent": total_spent, "total_lost": total_lost}
 
 
 func load_data(data: Dictionary) -> void:
 	level = clampi(int(data.get("level", 1)), 1, MAX_LEVEL)
 	xp = maxi(int(data.get("xp", 0)), 0)
 	talent_points = maxi(int(data.get("talent_points", 0)), 0)
+	total_gained = maxi(int(data.get("total_gained", 0)), 0)
+	total_spent = maxi(int(data.get("total_spent", 0)), 0)
+	total_lost = maxi(int(data.get("total_lost", 0)), 0)

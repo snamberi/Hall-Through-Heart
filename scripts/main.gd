@@ -72,6 +72,11 @@ func _ready() -> void:
 	trial.name = "FlightTrial"
 	add_child(trial)
 	trial.setup(_player, _instances, _world, _spawner)
+	# The shrine-keepers' puzzle halls, under the hidden shrines.
+	var shrines := HiddenShrines.new()
+	shrines.name = "HiddenShrines"
+	add_child(shrines)
+	shrines.setup(_player, _instances, _world)
 	# Saint Lull's House for Foundlings, out in the wheat.
 	var lull := SaintLull.new()
 	lull.name = "SaintLull"
@@ -302,6 +307,7 @@ func _ready() -> void:
 	$Npcs.setup(_world)
 	var villages: Villages = $Villages
 	_world.levelled = func(cell: Vector2i) -> bool: return _structures.is_reserved(cell) or villages.is_built_up(cell)
+	_world.level_to = func(cell: Vector2i) -> int: return _structures.ground_level(cell)
 	_place_player_at_start()
 	if saved_world.has("position"):
 		# Carry on from where the game was left.

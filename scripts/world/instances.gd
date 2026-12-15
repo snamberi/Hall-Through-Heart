@@ -138,7 +138,7 @@ func enter_cave(cave_seed: int, level: int, lair: bool, on_chest: Callable, cach
 	Events.codex_event.emit("caves", 1)
 	Events.codex_event.emit("cave_" + theme_key, 1)
 	var size := Vector2i(random.randi_range(30, 44), random.randi_range(20, 30))
-	var open := _grow_cave(random, size)
+	var open := _grow_cave(random, size, "galleries" if theme_key == "mine" else "")
 	var water := {}
 	if theme.get("water", false):
 		for cell: Vector2i in open:
@@ -162,6 +162,15 @@ func enter_cave(cave_seed: int, level: int, lair: bool, on_chest: Callable, cach
 	cave.build(_world.tile_set())
 	enter(cave)
 	cave.cave_exit = cave.add_prop(Prop.create(Prop.Art.LADDER, cave.cell_position(cave.entry) + Vector2(0, -30), 0.0, "Climb out", func(_p: Player) -> void: leave()))
+	# Daylight falls in at the mouth, so the way out reads from across the
+	# cave.
+	var daylight := PointLight2D.new()
+	daylight.texture = Prop.LIGHT
+	daylight.texture_scale = 2.2
+	daylight.energy = 0.7
+	daylight.color = Color(1.0, 0.95, 0.8)
+	daylight.position = cave.cell_position(cave.entry) - cave.position + Vector2(0, -12)
+	cave.add_child(daylight)
 
 	var far := cave.floor_by_distance().filter(func(cell: Vector2i) -> bool: return not water.has(cell))
 	var used := {cave.entry: true}
@@ -236,26 +245,230 @@ func enter_cave(cave_seed: int, level: int, lair: bool, on_chest: Callable, cach
 		cave.enemies.append(_spawner.spawn_at(cave.cell_position(far[mini(2, far.size() - 1)]), level, Enemy.Rank.CHAMPION, options[random.randi_range(0, options.size() - 1)]))
 
 
-func _grow_cave(random: RandomNumberGenerator, size: Vector2i = CAVE_SIZE) -> Dictionary:
-	var open := {}
-	for y in size.y:
-		for x in size.x:
-			if random.randf() > 0.44:
-				open[Vector2i(x, y)] = true
-	for pass_index in 4:
-		var next := {}
+## How a cave is laid out underground, rolled for each cave (a mine is
+## always dug in galleries):
+##   "chambers"  a few rounded chambers joined by winding tunnels
+##   "winding"   one long passage snaking across, side passages off it
+##               ending in pockets
+##   "grand"     one great cavern, pillars of rock standing in it and
+##               alcoves round its edge
+##   "galleries" a dug mine: a straight main gallery, shafts off it each
+##               ending in a small worked room
+## Every cave comes in by a small mouth chamber low on the left.
+const CAVE_LAYOUTS: Array[String] = ["chambers", "chambers", "winding", "grand"]
+
+
+func _grow_cave(random: RandomNumberGenerator, size: Vector2i = CAVE_SIZE, layout: String = "") -> Dictionary:
+	if layout == "":
+		layout = CAVE_LAYOUTS[random.randi_range(0, CAVE_LAYOUTS.size() - 1)]
+	var open: Dictionary = {}
+	match layout:
+		"winding":
+			_carve_winding(open, random, size)
+		"grand":
+			_carve_grand(open, random, size)
+		"galleries":
+			_carve_galleries(open, random, size)
+		_:
+			_carve_chambers(open, random, size)
+	# Worn rock, not a grid: the dug mine only chipped a little.
+	_roughen(open, random, size, layout == "galleries")
+	if layout == "grand":
+		_raise_pillars(open, random, size)
+	# Keep only the largest connected cavern so nothing is walled off.
+	return _largest_region(open)
+
+
+func _cave_inside(cell: Vector2i, size: Vector2i) -> bool:
+	return cell.x >= 1 and cell.y >= 1 and cell.x < size.x - 1 and cell.y < size.y - 1
+
+
+## Opens a rounded chamber: an ellipse whose edge wobbles in and out.
+func _carve_blob(open: Dictionary, random: RandomNumberGenerator, size: Vector2i, center: Vector2, radius: Vector2) -> void:
+	var wobble_a: float = random.randf_range(0.0, TAU)
+	var wobble_b: float = random.randf_range(0.0, TAU)
+	for y in range(floori(center.y - radius.y) - 2, ceili(center.y + radius.y) + 3):
+		for x in range(floori(center.x - radius.x) - 2, ceili(center.x + radius.x) + 3):
+			var cell := Vector2i(x, y)
+			if not _cave_inside(cell, size):
+				continue
+			var off: Vector2 = (Vector2(cell) - center) / radius
+			var angle: float = off.angle()
+			var edge: float = 1.0 + 0.18 * sin(angle * 3.0 + wobble_a) + 0.1 * sin(angle * 5.0 + wobble_b)
+			if off.length() <= edge:
+				open[cell] = true
+
+
+## Opens a square of floor `width` cells across at a cell.
+func _cave_brush(open: Dictionary, size: Vector2i, cell: Vector2i, width: int) -> void:
+	for dy in width:
+		for dx in width:
+			var at := cell + Vector2i(dx, dy)
+			if _cave_inside(at, size):
+				open[at] = true
+
+
+## Opens a tunnel from one point to another, wandering off the straight
+## line as it goes but always making way. At least two cells wide, so it
+## stays joined through every turn.
+func _carve_tunnel(open: Dictionary, random: RandomNumberGenerator, size: Vector2i, from: Vector2, to: Vector2, width: int) -> void:
+	var at: Vector2 = from
+	var steps := 0
+	var limit: int = int(from.distance_to(to) * 3.0) + 20
+	while at.distance_to(to) > 1.0 and steps < limit:
+		var toward: Vector2 = (to - at).normalized()
+		at += toward.rotated(random.randf_range(-0.9, 0.9))
+		_cave_brush(open, size, Vector2i(at.round()), maxi(width, 2))
+		steps += 1
+	_cave_brush(open, size, Vector2i(to.round()), maxi(width, 2))
+
+
+## Opens a rectangle of floor (a gallery, a shaft, a worked room).
+func _cave_rect(open: Dictionary, size: Vector2i, rect: Rect2i) -> void:
+	for y in range(rect.position.y, rect.end.y):
+		for x in range(rect.position.x, rect.end.x):
+			var cell := Vector2i(x, y)
+			if _cave_inside(cell, size):
+				open[cell] = true
+
+
+## Where every cave comes in: low on the left.
+func _cave_mouth(size: Vector2i) -> Vector2:
+	return Vector2(4.0, float(size.y) - 4.0)
+
+
+func _carve_chambers(open: Dictionary, random: RandomNumberGenerator, size: Vector2i) -> void:
+	var count: int = clampi(int(float(size.x * size.y) / 220.0), 3, 6)
+	var centers: Array[Vector2] = [_cave_mouth(size)]
+	var tries := 0
+	while centers.size() < count and tries < 200:
+		tries += 1
+		var spot := Vector2(random.randf_range(6.0, float(size.x) - 6.0), random.randf_range(5.0, float(size.y) - 5.0))
+		var apart := true
+		for other: Vector2 in centers:
+			if other.distance_to(spot) < 9.0:
+				apart = false
+				break
+		if apart:
+			centers.append(spot)
+	for i in centers.size():
+		var radius := Vector2(random.randf_range(3.0, 5.5), random.randf_range(2.5, 4.5))
+		if i == 0:
+			radius = Vector2(3.0, 2.5)
+		_carve_blob(open, random, size, centers[i], radius)
+	# Each chamber joins the nearest one already joined, and the last loops
+	# back to the second, so there is more than one way round.
+	var joined: Array[Vector2] = [centers[0]]
+	for i in range(1, centers.size()):
+		var best: Vector2 = joined[0]
+		for other: Vector2 in joined:
+			if other.distance_to(centers[i]) < best.distance_to(centers[i]):
+				best = other
+		_carve_tunnel(open, random, size, best, centers[i], 2)
+		joined.append(centers[i])
+	if centers.size() > 3:
+		_carve_tunnel(open, random, size, centers[centers.size() - 1], centers[1], 2)
+
+
+func _carve_winding(open: Dictionary, random: RandomNumberGenerator, size: Vector2i) -> void:
+	var segments := 5
+	var phase: float = random.randf_range(0.0, TAU)
+	var points: Array[Vector2] = [_cave_mouth(size)]
+	for i in range(1, segments + 1):
+		var x: float = lerpf(4.0, float(size.x) - 5.0, float(i) / segments)
+		var y: float = float(size.y) * 0.5 + sin(float(i) * 1.3 + phase) * float(size.y) * 0.3
+		points.append(Vector2(x, clampf(y, 3.0, float(size.y) - 4.0)))
+	_carve_blob(open, random, size, points[0], Vector2(3.0, 2.5))
+	for i in segments:
+		_carve_tunnel(open, random, size, points[i], points[i + 1], 3)
+	# Wider bends here and there.
+	for k in 2:
+		_carve_blob(open, random, size, points[random.randi_range(1, segments)], Vector2(3.5, 3.0))
+	# Side passages off it, each ending in a pocket.
+	for k in random.randi_range(2, 4):
+		var from: Vector2 = points[random.randi_range(1, segments - 1)]
+		var to := Vector2(clampf(from.x + random.randf_range(-8.0, 8.0), 4.0, float(size.x) - 5.0), clampf(from.y + (8.0 if random.randf() < 0.5 else -8.0), 3.0, float(size.y) - 4.0))
+		_carve_tunnel(open, random, size, from, to, 2)
+		_carve_blob(open, random, size, to, Vector2(random.randf_range(2.0, 3.5), random.randf_range(2.0, 3.0)))
+
+
+func _carve_grand(open: Dictionary, random: RandomNumberGenerator, size: Vector2i) -> void:
+	var middle: Vector2 = Vector2(size) / 2.0
+	_carve_blob(open, random, size, middle, Vector2(float(size.x) * 0.36, float(size.y) * 0.34))
+	# Alcoves round its edge.
+	for k in random.randi_range(3, 5):
+		var angle: float = random.randf() * TAU
+		var spot: Vector2 = middle + Vector2(cos(angle) * float(size.x) * 0.38, sin(angle) * float(size.y) * 0.36)
+		_carve_blob(open, random, size, spot, Vector2(random.randf_range(2.0, 3.5), random.randf_range(2.0, 3.0)))
+	# The mouth, and a short passage from it into the cavern.
+	var mouth: Vector2 = _cave_mouth(size)
+	_carve_blob(open, random, size, mouth, Vector2(3.0, 2.5))
+	_carve_tunnel(open, random, size, mouth, middle, 2)
+
+
+func _carve_galleries(open: Dictionary, random: RandomNumberGenerator, size: Vector2i) -> void:
+	var row: int = int(float(size.y) * 0.55)
+	# The main gallery, straight across.
+	_cave_rect(open, size, Rect2i(2, row - 1, size.x - 4, 3))
+	# Shafts up and down off it, each ending in a small worked room.
+	var x: int = random.randi_range(6, 9)
+	while x < size.x - 6:
+		var up: bool = random.randf() < 0.5
+		var length: int = random.randi_range(4, 8)
+		var end_y: int = maxi(row - 1 - length, 2) if up else mini(row + 1 + length, size.y - 4)
+		_cave_rect(open, size, Rect2i(x, mini(end_y, row), 2, absi(row - end_y) + 1))
+		_cave_rect(open, size, Rect2i(x - 2, end_y - 1, 6, 4))
+		x += random.randi_range(6, 9)
+	# The way in: a drift up from the mouth.
+	var mouth := Vector2i(_cave_mouth(size).round())
+	_cave_rect(open, size, Rect2i(mouth.x - 2, mini(row, mouth.y - 1), 4, absi(mouth.y - row) + 2))
+
+
+## Chips at the walls, then smooths them, so they read as worn rock and
+## not as a grid. `light`: only a few chips (a mine's walls were dug).
+func _roughen(open: Dictionary, random: RandomNumberGenerator, size: Vector2i, light: bool) -> void:
+	var edge: Array[Vector2i] = []
+	for cell: Vector2i in open:
+		for step: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var near: Vector2i = cell + step
+			if not open.has(near) and _cave_inside(near, size):
+				edge.append(near)
+	for near: Vector2i in edge:
+		if random.randf() < (0.12 if light else 0.35):
+			open[near] = true
+	if light:
+		return
+	for pass_index in 2:
+		var next: Dictionary = {}
 		for y in size.y:
 			for x in size.x:
+				var cell := Vector2i(x, y)
+				if not _cave_inside(cell, size):
+					continue
 				var walls := 0
 				for dy in range(-1, 2):
 					for dx in range(-1, 2):
-						var near := Vector2i(x + dx, y + dy)
-						if not open.has(near):
+						if not open.has(cell + Vector2i(dx, dy)):
 							walls += 1
-				if walls < 5:
-					next[Vector2i(x, y)] = true
-		open = next
-	# Keep only the largest connected cavern so nothing is walled off.
+				if (open.has(cell) and walls < 6) or (not open.has(cell) and walls < 4):
+					next[cell] = true
+		open.clear()
+		open.merge(next)
+
+
+## Pillars of rock standing in a great cavern, one or two cells across.
+func _raise_pillars(open: Dictionary, random: RandomNumberGenerator, size: Vector2i) -> void:
+	var middle: Vector2 = Vector2(size) / 2.0
+	for k in random.randi_range(3, 6):
+		var spot: Vector2 = middle + Vector2(random.randf_range(-0.25, 0.25) * float(size.x), random.randf_range(-0.22, 0.22) * float(size.y))
+		var cell := Vector2i(spot.round())
+		var across: int = 2 if random.randf() < 0.4 else 1
+		for dy in across:
+			for dx in across:
+				open.erase(cell + Vector2i(dx, dy))
+
+
+func _largest_region(open: Dictionary) -> Dictionary:
 	var best := {}
 	var seen := {}
 	for start: Vector2i in open:
@@ -1054,6 +1267,12 @@ func enter_dwelling(kind: String, title: String, level: int, dwelling_seed: int,
 ## A chest in a room, for room events (RoomEvents).
 func add_room_chest(in_room: Room, cell: Vector2i, level: int, richness: float) -> void:
 	_add_chest(in_room, cell, level, richness, func() -> void: pass)
+
+
+## A chest in a room whose contents are rolled once and kept under a key
+## (Structures.chests), so it is still open, with what was left, next time.
+func add_kept_chest(in_room: Room, cell: Vector2i, level: int, richness: float, cache_key: String) -> void:
+	_add_chest(in_room, cell, level, richness, Callable(), cache_key)
 
 
 func _add_chest(in_room: Room, cell: Vector2i, level: int, richness: float, on_open: Callable, cache_key: String = "") -> void:

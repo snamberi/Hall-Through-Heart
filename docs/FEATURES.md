@@ -74,6 +74,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 - **10 skills to level 100:** mining, woodcutting, herbalism, fishing, building, blacksmithing, alchemy, cooking, enchanting, salvaging.
 - **Fishing Journal** (in the Codex): 21 fish on 5 pages. 12 rare fish bite only in their own weather (rain, snow, storm, ash), at their own hour (dawn, midday, night, blood moon) or in their own water (rivers, bogs, caves, deep lakes and sea). A full page pays gold, fishing experience, a better rod or a title; all five make you a Master Angler.
 - **Museum of the Wilds**: a gilded pedestal on every village square is a hall of one shared museum. Give the first of a find to fill four wings: the Aquarium (all 21 journal fish), the Gem Gallery (one gem of each of the 7 kinds), the Reliquary (all 12 relics) and the Hall of the Fallen (a cast of each of the 16 boss trophies; yours stay at home). A full wing pays gold, some a title, and a small lasting bonus; all four make you the Curator. Every gift and wing adds Heartline points. The Museum screen (Collection) shows what is missing from anywhere.
+- **Hearth Dice**: grown-up villagers play five-dice Hearth Dice at dusk and night, or any hour once their village has an inn. Three small stakes that grow with the village, one re-roll, best hand takes the pot. Easygoing players near the start, then Regulars (150), Sharp players (450) and Old Hands who roll twice (800). Three games a villager a day; three wins in a row earn a small prize from that table.
 - **12 professions:** Miner, Woodcutter, Herbalist, Fisher, Cook, Smith, Craftsman, Alchemist, Guard, Hunter, Merchant, Farmer.
   - One main profession (to level 30) and two side professions (to level 20; sides wake at 175).
   - Each levels by doing its work and gives bonuses every level.
@@ -82,7 +83,9 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 
 ## World
 - **Endless world:**
-  - Generated land with biomes, raised ground, cliffs, rivers, lakes and islands.
+  - Generated land with biomes, rolling hills and valleys (up to four steps of hills, foothills rising toward the mountains, rivers in valleys of their own), rivers, lakes and islands.
+  - Most rises are slopes you walk up and down (a little slower uphill, a little quicker down); roads always climb by a slope. Mountains, high drops and stretches of crag stand as cliffs you can only drop down. No ladders on the hillsides.
+  - Caves come in four layouts: chambers joined by winding tunnels, one long winding passage with side pockets, a great cavern with pillars and alcoves, and dug mine galleries. Daylight falls in at the mouth.
   - Weather fronts: rain, thunder, snow, blizzards, sandstorms, ash.
   - A day and night cycle (twelve real minutes of daylight, twelve of night, twenty-four for a blood moon) with smooth dawns and dusks, and seasons that turn the leaves.
   - Blood moon hunts: a while after the red moon rises, the Crimson Host comes in three waves of Moon-Mad Elites (the last led by a Champion), dropping Moonblood Shards; once world bosses open, the Red Herald follows, a boss found nowhere else, whose first fall always leaves the Red Eclipse ring. Fifteen shards set the ring too.
@@ -92,6 +95,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - Goblin camps, ruins, shrines, caves, lairs, void portals, sealed crypts and dungeons (225), boss arenas.
   - Watchtowers, graveyards, standing stones, farmsteads, libraries, dojos, shipwrecks.
   - Fallen colossi, broken arches, the Altar of Magic, the Sky Shrine, and Saint Lull's House (625).
+  - Hidden shrines (15): a moss-grown slab in a ruin, off the map until found, over a shrine-keepers' puzzle hall. Push stone blocks onto pressure plates, turn bronze mirrors to bring a sun lens's beam to the crystals and keep violet ward-stones dark. Six halls by level band (15, 120, 300, 550, 800, 1000), each with a relic, a chest and a lore tablet in its vault; a lever resets the hall.
 - **Travel:** roads with signposts, waystones (125), boats and islands (325), mounts (275: whistles, or wild ponies, horses, sand striders and frost elk tamed with treats).
 - **Living world:**
   - Treasure maps (125), bounties and named marks (175), festivals and the blood-moon bazaar (375).
@@ -101,6 +105,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 
 ## Building and home
 - **Build mode (10):** walls, floors and furniture, beds and a home to recall to, chests, enterable houses and manors.
+  - Home comfort: furniture within seven tiles of your bed (each kind once, chairs twice) raises comfort from Bare (0) to Hearthful (5), shown under a piece while you place it. Sleeping there wakes you Well Rested for longer (10 minutes plus 4 a level) and adds a Comfort buff for 30 minutes (up to +15% experience, +10% health, faster healing).
 - **Farming (75):** plots, seeds and scarecrows. Animal farming (325): lures, pens, breeding and young.
 - **Settlements:**
   - Settlers recruited to your base, with raids against it (400). Each lives in a house you built (with a bed inside); newcomers move into empty houses by themselves each morning. Trades: blacksmith, alchemist, trader, farmer, guard, trainer (a daily drill) and elder (a quest line for growing a village).
@@ -126,7 +131,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - Portrait, name, title, class, race, level, XP and power.
   - The six attributes with + buttons.
   - Ten big buttons for the main screens, and a strip for every other screen.
-- **Quest book:** chapters, lessons, a tree view and a tracker. Also a map with waypoints and pins, the codex, bestiary and achievements, a log, and the wardrobe.
+- **Quest book:** four categories that fold open to their chapters (the Main Story in its nine parts), each chapter a tree of quests joined by their paths, to drag and zoom, with completed, in-progress, available and locked quests each marked their own way; click a quest to read its tasks, progress, rewards and what it needs. Also lessons and a tracker. Also a map with waypoints and pins, the codex, bestiary and achievements, a log, and the wardrobe.
 - **Controls and access:**
   - Phone and touch controls, gamepad support and rebindable keys.
   - Accessibility: text scale, high contrast, reduced flashes.

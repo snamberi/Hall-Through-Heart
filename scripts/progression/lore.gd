@@ -103,6 +103,18 @@ const PLACES := {
 	"arches": "The broken gates of the god's temple roads.",
 	"goblin_camp": "Goblin tents round a fire, the chief's great tent in the middle. Walk in peace and you will be left in peace.",
 	"castle": "A king's castle. His guards stand at the gate; now and then, he is home.",
+	"hidden_shrine": "A slab under the moss, cut with a sun. The shrine-keepers sank their halls out of sight when the god fell, and set puzzles at the doors so only the patient would find what they kept.",
+}
+## The shrine-keepers' tablets, one in the vault of each kind of hidden
+## shrine (HiddenShrines.SHRINES, by id). Each opens Codex stat
+## "lore:tablet_<id>" when read.
+const SHRINE_TABLETS := {
+	"mossy_steps": {"title": "The First Tablet: Weight", "text": "We are the keepers. We kept the god's light while it shone and its stones when it fell. Learn first what we learned: a thing pressed down stays pressed only while something holds it. So with promises. So with the Heart."},
+	"sun_lens": {"title": "The Second Tablet: The Lens", "text": "Before the god fell we caught the sun in glass and carried it under the ground, so the deep halls would never be dark. The lenses still hold that morning. It is the oldest light in the world, and it goes where it is sent."},
+	"weighted_light": {"title": "The Third Tablet: Two Hands", "text": "No keeper opened a vault alone. One stood on the stone while another turned the light; we made the halls so, that no thief could rob them in a night. If you came alone, you were cleverer than we feared, or more stubborn."},
+	"two_suns": {"title": "The Fourth Tablet: The Split", "text": "When the people pulled the god's statues down we argued. Half of us said hide the light; half said give it back to the sky. We built halls with two lenses after that, and neither half got its way."},
+	"warded_hall": {"title": "The Fifth Tablet: The Ward", "text": "The violet stones drink light and wake what sleeps beneath them. We set them where a careless beam would fall, because the careless should not open our doors. What they wake, we did not write down. Do not light them."},
+	"heart_lattice": {"title": "The Last Tablet: The Beat", "text": "We heard it under the deepest hall: one beat, then a long quiet, then another. The god was not dead, only slow. We sealed the lattice and left. If you are reading this, the beats are coming faster. Go down to the Heart, and take the light with you."},
 }
 
 
@@ -121,6 +133,11 @@ static func open_chapters(stats: Dictionary) -> Array[Dictionary]:
 		if chapter["stat"] == "" or int(stats.get(chapter["stat"], 0)) >= int(chapter["goal"]):
 			open.append(chapter)
 	return open
+
+
+## A shrine-keepers' tablet ({"title", "text"}) by its shrine's id, or {}.
+static func shrine_tablet(id: String) -> Dictionary:
+	return SHRINE_TABLETS.get(id, {})
 
 
 ## Places whose stories the player has opened (Codex stat "lore:<kind>").
