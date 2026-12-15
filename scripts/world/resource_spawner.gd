@@ -236,6 +236,15 @@ func _on_chunk_built(chunk: Vector2i) -> void:
 		if memory and memory.count(cell, "kills") >= WorldMemory.BLOODY / 2:
 			continue
 		var kind: String = biome["critters"][random.randi_range(0, biome["critters"].size() - 1)]
+		# Rabbits are real wild hares, so every rabbit can be hunted.
+		if kind == "rabbit":
+			var spawner := get_parent().get_node_or_null("Enemies") as EnemySpawner
+			if spawner == null:
+				continue
+			var hare := spawner.spawn_wild_rabbit(_world.cell_to_world(cell), _world.generator.enemy_level_at(cell), random)
+			if hare != null:
+				placed.append(hare)
+			continue
 		var critter := Critter.create(kind, _world.cell_to_world(cell))
 		add_child(critter)
 		placed.append(critter)

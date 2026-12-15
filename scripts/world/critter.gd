@@ -1,7 +1,9 @@
 class_name Critter
 extends Node2D
-## Harmless wildlife: rabbits and frogs hop about and bolt from the player,
-## birds take off, butterflies flutter by day, fireflies glow at night.
+## Harmless wildlife: frogs hop about and bolt from the player, birds take
+## off, butterflies flutter by day, fireflies glow at night. Rabbits of the
+## land are real wild hares that can be hunted (EnemySpawner.spawn_wild_rabbit);
+## their frames here are kept for the rabbit pet.
 
 const SHEET: Texture2D = preload("res://assets/sprites/critters.png")
 const KINDS := ["rabbit", "bird", "butterfly", "frog"]

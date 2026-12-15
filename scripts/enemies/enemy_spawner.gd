@@ -33,14 +33,40 @@ var _player: Player
 var _next_prime := false
 var _time_left := 0.0
 
+## What the land's rabbits are, and the group they are kept in.
+const WILD_RABBIT := "wild_hare"
+const WILD_RABBITS := "wild_rabbits"
+
 
 func setup(world: World, player: Player) -> void:
 	_world = world
 	_player = player
 
 
+## Monsters about, not counting the rabbits the land itself places (they
+## must not use up the room for monsters).
 func alive_count() -> int:
-	return get_tree().get_nodes_in_group("enemies").size()
+	var count := 0
+	for node in get_tree().get_nodes_in_group("enemies"):
+		if not node.is_in_group(WILD_RABBITS):
+			count += 1
+	return count
+
+
+## A rabbit of the open land, placed with its chunk (see ResourceSpawner).
+## It is a real Wild Hare, so it can be hunted for the same meat and pelt,
+## and it comes and goes with its chunk rather than with distance. In a
+## shared world only the nearest player's game places it, so friends
+## together do not see two of each.
+func spawn_wild_rabbit(world_position: Vector2, land_level: int, random: RandomNumberGenerator) -> Enemy:
+	if SharedWorld.current and not SharedWorld.current.nearest_to(world_position):
+		return null
+	var saved_prime := _next_prime
+	_next_prime = false
+	var hare := spawn_at(world_position, roll_level(land_level, random), Enemy.Rank.NORMAL, WILD_RABBIT)
+	_next_prime = saved_prime
+	hare.add_to_group(WILD_RABBITS)
+	return hare
 
 
 func spawn_at(
@@ -95,6 +121,9 @@ func _physics_process(delta: float) -> void:
 		var enemy := node as Enemy
 		# Copies of other players' monsters come and go with the news.
 		if enemy.net_puppet:
+			continue
+		# The land's rabbits go with their chunk.
+		if enemy.is_in_group(WILD_RABBITS):
 			continue
 		# Lair guardians stay put; their structure removes them with its chunk.
 		# A wounded monster lingers for a few minutes so the player can come
