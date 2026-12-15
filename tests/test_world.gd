@@ -830,3 +830,21 @@ func test_every_terrain_has_its_own_tiles(t: TestContext) -> void:
 	t.equal(TerrainTiles.OVERLAP_ORDER.size(), count, "terrain overlap order")
 	for sheet: Texture2D in [TerrainTiles.ATLAS, TerrainTiles.FRINGES, TerrainTiles.SHORES]:
 		t.equal(sheet.get_height(), count * TerrainTiles.TILE_SIZE, "rows in %s" % sheet.resource_path)
+
+
+## The hand-drawn dusk forest pictures stand on their own textures: each is
+## found, drawn whole, stands on its foot, keeps still in the wind and grows
+## somewhere (Gloomwood, the Withered Fields or the Crimson Moor).
+func test_dusk_flora_stands_whole(t: TestContext) -> void:
+	var grown := {}
+	for biome: Dictionary in Flora.BIOMES.values():
+		for look: int in biome["trees"] + biome["bushes"]:
+			grown[look] = true
+	for look: int in Flora.DUSK:
+		var picture: Texture2D = Flora.tall_texture(look)
+		t.check(picture != null, "dusk picture %d loads" % look)
+		t.equal(Flora.tall_region(look).size, picture.get_size(), "dusk picture %d drawn whole" % look)
+		t.check(Flora.tall_offset(look) + picture.get_height() / 2.0 > 0.0, "dusk picture %d stands on its foot" % look)
+		t.check(Seasons.material_for(look) == Wind.still, "dusk picture %d keeps still" % look)
+		t.check(not look in Flora.WOODEN, "dusk picture %d gives no wood" % look)
+		t.check(grown.has(look), "dusk picture %d grows somewhere" % look)
