@@ -151,7 +151,7 @@ static func craft(player: Player, recipe: Dictionary) -> String:
 		# it stronger still and likelier to be rare.
 		# Past level 100 each level of the skill counts for less.
 		var craft_skill := Professions.effective(skill)
-		var sure := player.trades != null and player.trades.has_power("sure_hammer")
+		var sure: bool = player.trades != null and player.trades.has_power("sure_hammer")
 		var rarity := LootGenerator.roll_rarity(player.stats.get_stat("magic_find"), craft_skill / 20.0 + material_rarity * 1.5 + (1.0 if sure else 0.0))
 		made = LootGenerator.make_equipment(player.leveling.level, rarity, recipe["equipment"], craft_skill / 100.0)
 		if ItemDB.ITEMS[recipe["equipment"]].get("tiered", false):

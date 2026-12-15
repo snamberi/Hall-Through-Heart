@@ -281,7 +281,7 @@ func harvest(player: Player, perfects := 0) -> bool:
 		player.remember_recipe_source(item_id, "Gather in %s" % TerrainTiles.display_name(land.tile_type_at_position(global_position)))
 	Events.resource_gathered.emit({"resource": resource_id, "item": item_id, "count": count, "kind": kind()})
 	# Herbs and grasses sometimes shed seeds.
-	var seedkeeper := player.trades != null and player.trades.has_power("seedkeeper")
+	var seedkeeper: bool = player.trades != null and player.trades.has_power("seedkeeper")
 	if kind() == "herb" and randf() < (0.36 if seedkeeper else 0.12):
 		var world_node := get_tree().get_first_node_in_group("world") as World
 		var tile: int = world_node.tile_type_at_position(global_position) if world_node else -1

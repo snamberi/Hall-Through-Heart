@@ -75,7 +75,7 @@ func _draw() -> void:
 			draw_rect(Rect2(-18, -18, 36, 36), Color(0.15, 0.13, 0.16))
 			draw_rect(Rect2(-18, -18, 36, 36), Color(0.05, 0.05, 0.07), false, 2.0)
 			var up := _raised()
-			var warn := _time > CYCLE["spikes"] - 1.2 and not up
+			var warn: bool = _time > CYCLE["spikes"] - 1.2 and not up
 			for x in [-10, 0, 10]:
 				for y in [-10, 0, 10]:
 					var base := Vector2(x, y + 4)
