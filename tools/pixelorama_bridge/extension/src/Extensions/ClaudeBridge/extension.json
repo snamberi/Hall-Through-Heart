@@ -1,0 +1,10 @@
+{
+	"name": "ClaudeBridge",
+	"display_name": "Claude Bridge",
+	"description": "Lets the Hall Through Heart MCP server draw live in the open Pixelorama window, one undo step per call. Listens on 127.0.0.1 only.",
+	"author": "Hall Through Heart",
+	"version": "1.0",
+	"supported_api_versions": [10],
+	"license": "MIT",
+	"nodes": ["main.tscn"]
+}
