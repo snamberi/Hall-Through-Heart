@@ -208,3 +208,38 @@ func test_wild_mounts_are_tamed_with_treats(t: TestContext) -> void:
 	t.check(player.ride("pony") == "", "the tamed pony can be ridden")
 	t.check(player.offer_treat(horse) != "", "it will not come near a rider")
 	player.dismount()
+
+
+func test_every_rabbit_can_be_hunted(t: TestContext) -> void:
+	var main: Node = await t.game()
+	var player: Player = main.get_node("Player")
+	var spawner: EnemySpawner = main.get_node("Enemies")
+	for node in main.get_tree().get_nodes_in_group("enemies"):
+		node.queue_free()
+	for node in main.get_tree().get_nodes_in_group("critters"):
+		node.queue_free()
+	await t.frames(2)
+	var random := RandomNumberGenerator.new()
+	random.seed = 7
+	var hare: Enemy = spawner.spawn_wild_rabbit(player.global_position + Vector2(60, 0), 1, random)
+	await t.frames(1)
+	t.check(hare != null, "the land places a rabbit")
+	if hare == null:
+		return
+	t.check(hare.is_in_group("combat_targets"), "a rabbit of the land can be struck")
+	t.equal(hare.enemy_id, "wild_hare", "it is a wild hare, with the hare's meat and pelt")
+	t.equal(spawner.alive_count(), 0, "it does not use up the room for monsters")
+	# A treat still makes it the rabbit pet.
+	var pets := player.pets
+	pets.pets.clear()
+	pets.active = -1
+	t.equal(pets.tame(player), "", "a rabbit still comes to a treat")
+	t.equal(pets.pets[0]["species"], "rabbit", "and becomes the rabbit pet")
+	t.equal(pets.pets[0]["kind"], "critter", "the same small companion as before")
+	# Another one is hunted.
+	var second: Enemy = spawner.spawn_wild_rabbit(player.global_position + Vector2(60, 0), 1, random)
+	await t.frames(1)
+	t.check(second != null, "another rabbit is placed")
+	if second:
+		second.health.take_damage(second.health.max_health * 10.0)
+		t.check(second.health.is_dead(), "a rabbit can be killed")

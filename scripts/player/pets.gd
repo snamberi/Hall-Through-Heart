@@ -111,6 +111,14 @@ func tame(player: Player) -> String:
 			var species: String = node.kind
 			node.queue_free()
 			return _adopt(species, "critter", species.capitalize())
+	# The land's rabbits are wild hares now, but still come to a treat as
+	# rabbits always have, and become the same rabbit pet.
+	for node in get_tree().get_nodes_in_group(EnemySpawner.WILD_RABBITS):
+		var hare := node as Enemy
+		if hare and not hare.health.is_dead() and hare.global_position.distance_to(player.global_position) < 90.0:
+			hare.remove_from_group("enemies")
+			hare.queue_free()
+			return _adopt("rabbit", "critter", "Rabbit")
 	for node in get_tree().get_nodes_in_group("enemies"):
 		var enemy := node as Enemy
 		if enemy and enemy.rank == Enemy.Rank.NORMAL and not enemy.health.is_dead() and enemy.boss_id == "" and WildMounts.mount_of(enemy.enemy_id) == "" \
