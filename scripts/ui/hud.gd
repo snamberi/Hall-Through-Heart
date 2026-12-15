@@ -57,8 +57,11 @@ func setup(player: Player) -> void:
 	_bind(_health_bar, Color(0.80, 0.14, 0.17), 35, func() -> float:
 		return player.health.current / player.health.max_health, func() -> String:
 		return "%s / %s" % [InventoryMenu._thousands(ceili(player.health.current)), InventoryMenu._thousands(ceili(player.health.max_health))])
-	_bind(_xp_bar, Color(0.95, 0.76, 0.3), -1, func() -> float:
-		return float(player.leveling.xp) / player.leveling.xp_to_next())
+	# The experience bar empties on every level-up, which is not a loss, so
+	# it leaves no "just lost" trail unless experience is really taken.
+	_xp_trail = _bind(_xp_bar, Color(0.95, 0.76, 0.3), -1, func() -> float:
+		return float(player.leveling.xp) / player.leveling.xp_to_next(), Callable(), false)
+	player.leveling.xp_lost.connect(_on_xp_lost)
 	_bind(_stamina_bar, Color(0.93, 0.72, 0.2), 37, func() -> float:
 		return player.stamina.current / player.stamina.max_value, func() -> String:
 		return "%s / %s" % [InventoryMenu._thousands(roundi(player.stamina.current)), InventoryMenu._thousands(roundi(player.stamina.max_value))])
@@ -296,6 +299,9 @@ func _show_banner(title: String, detail: String) -> void:
 
 func _process(_delta: float) -> void:
 	_flash_xp(_delta)
+	# Keep a real loss's trail moving until it has drained.
+	if not _xp_trail.is_empty() and bool(_xp_trail["loss"]):
+		_xp_bar.queue_redraw()
 	_place_bars()
 	if Input.is_action_just_pressed("build_mode") and not get_tree().paused and not _player.is_dead():
 		_palette.toggle()
@@ -435,12 +441,19 @@ func _draw_reel(cast: FishingCast, font: Font, width: float) -> void:
 var _bar_frame: StyleBoxTexture = UITheme._frame("hud_bar", 10, 0)
 
 
-func _bind(bar: Control, fill: Color, icon: int, fraction: Callable, values: Callable = Callable()) -> void:
-	var trail := {"value": 1.0}
+## With `chip_on_drop` off, a drop leaves no trail unless "loss" is set on
+## the returned trail (a real loss, not a reset). Returns the trail.
+func _bind(bar: Control, fill: Color, icon: int, fraction: Callable, values: Callable = Callable(), chip_on_drop: bool = true) -> Dictionary:
+	var trail := {"value": 1.0, "loss": false}
 	bar.draw.connect(func() -> void:
 		var size := bar.size
 		var share := clampf(fraction.call(), 0.0, 1.0)
-		trail["value"] = maxf(share, move_toward(trail["value"], share, get_process_delta_time() * 0.6))
+		if chip_on_drop or bool(trail["loss"]):
+			trail["value"] = maxf(share, move_toward(float(trail["value"]), share, get_process_delta_time() * 0.6))
+		else:
+			trail["value"] = share
+		if float(trail["value"]) <= share:
+			trail["loss"] = false
 		var framed := size.y >= 16.0
 		var inner := Rect2(Vector2(2, 2), size - Vector2(4, 4)) if framed else Rect2(Vector2.ZERO, size)
 		bar.draw_rect(inner, fill.darkened(0.84))
@@ -482,6 +495,23 @@ func _bind(bar: Control, fill: Color, icon: int, fraction: Callable, values: Cal
 			bar.draw_string_outline(font, Vector2(14.0, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 4, Color(0.08, 0.03, 0.02, 0.9))
 			bar.draw_string(font, Vector2(14.0, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(1, 0.97, 0.9))
 	)
+	return trail
+
+
+## The experience bar's trail (from _bind), lit only by a real loss.
+var _xp_trail: Dictionary = {}
+
+
+## Experience really taken (the death penalty): the bar shows the lost
+## stretch draining away, and "-N XP" rises where the hero fell.
+func _on_xp_lost(amount: int, _reason: String) -> void:
+	if amount <= 0 or _xp_trail.is_empty():
+		return
+	var required := maxf(float(_player.leveling.xp_to_next()), 1.0)
+	_xp_trail["value"] = clampf(float(_player.leveling.xp + amount) / required, 0.0, 1.0)
+	_xp_trail["loss"] = true
+	_xp_bar.queue_redraw()
+	DamageNumber.spawn_text(_player.get_parent(), _player.global_position + Vector2(0, -44), "-%d XP" % amount, Color(0.9, 0.32, 0.28), 13)
 
 
 ## The hero's portrait, top left: their head and shoulders as they look
