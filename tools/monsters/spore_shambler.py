@@ -27,51 +27,64 @@ ROOT = P.ramp("b89c78", "7e6448", "4a3a2c")
 
 
 def _torso(ctx):
+    """A thick stalk for a body, swelling at the belly and knotted, a
+    gaping maw in it; shelf fungi growing out of its sides in brackets."""
     pic, L, T = ctx["pic"], ctx["L"], ctx["T"]
-    hip, neck = L["hip"], L["neck"]
-    # Knotted stalks twisted together.
-    for k, dx in enumerate((-1.8, 0.2, 2.0)):
-        pts = [T((hip[0] + dx, hip[1] + 1)), T(((hip[0] + neck[0]) / 2 + dx * 0.6 + (1 if k == 1 else -0.5), (hip[1] + neck[1]) / 2)),
-               T((neck[0] + dx * 0.9, neck[1]))]
-        pic.tube(pts, 2.6, 2.8, STALK if k else P.far(STALK), bias=0.1, sep=k != 0)
-    # Knots along them.
-    for f, dx in ((0.35, 0.5), (0.7, -1.2)):
-        q = T(P.lerp2(hip, neck, f))
-        pic.px(q[0] + dx, q[1], STALK.r[1])
-    # Shelf fungi wrapping the body.
-    for f, dx, w in ((0.25, 3.0, 3.2), (0.6, -3.2, 2.6), (0.8, 2.8, 2.4)):
-        q = T(P.lerp2(hip, neck, f))
-        pic.poly([(q[0] + dx * 0.3, q[1] - 0.8), (q[0] + dx + (w if dx > 0 else -w) * 0.3, q[1] - 0.2), (q[0] + dx, q[1] + 1.2),
-                  (q[0] + dx * 0.3, q[1] + 0.8)], SHELF, bias=0.2)
+    hx, hy = L["hip"]
+    nx, ny = L["neck"]
+    pts = [(hx - 3.2, hy + 1.2), (hx - 3.8, hy - 3.0), (nx - 3.2, ny + 2.0), (nx - 2.0, ny - 0.4), (nx + 2.4, ny - 0.2),
+           (nx + 3.4, ny + 2.4), (hx + 4.0, hy - 3.6), (hx + 3.6, hy + 1.2)]
+    pic.form([T(q) for q in pts], STALK, bias=0.1)
+    # Fibres running up the stalk.
+    for dx in (-1.6, 1.2):
+        pic.crease([T((hx + dx, hy)), T((nx + dx * 0.8 + 0.4, (hy + ny) / 2)), T((nx + dx * 0.7, ny + 1))], STALK, 1)
+    # The maw: a dark ragged split under the cap.
+    m0, m1 = T((nx + 0.8, ny + 2.6)), T((nx + 3.0, ny + 3.2))
+    pic.line(m0, m1, P.H("2a2018"))
+    pic.line((m0[0] + 0.5, m0[1] + 1), (m1[0] - 0.5, m1[1] + 1), P.H("4a3a28"))
+    # Shelf fungi: half-moon brackets with a pale rim.
+    for f, dx, w in ((0.2, 3.4, 3.6), (0.55, -3.6, 3.0), (0.75, 3.2, 2.6)):
+        q = T(P.lerp2((hx, hy), (nx, ny), f))
+        sgn = 1 if dx > 0 else -1
+        br = [(q[0] + dx * 0.5, q[1] - 1.2), (q[0] + dx + sgn * w * 0.5, q[1] - 0.8), (q[0] + dx + sgn * w * 0.6, q[1] + 0.6),
+              (q[0] + dx * 0.5, q[1] + 1.0)]
+        pic.form(br, SHELF, bias=0.2)
+        pic.line((q[0] + dx * 0.6, q[1] - 1.0), (q[0] + dx + sgn * w * 0.45, q[1] - 0.6), SHELF.r[4])
 
 
 def _head(ctx):
+    """A great domed cap with a wavy rim curled under, big pale spots; under
+    its front the frilled gills, dark, with two eyes glowing in them."""
     pic, L, T, p, s = ctx["pic"], ctx["L"], ctx["T"], ctx["p"], ctx["spec"]
     h = L["head"]
     sq = p.get("squeeze", 0.0)
     c = T((h[0] + 1.0, h[1] + 2.5))
-    w, ht = 8.0 * (1 + sq * 0.12), 7.5 * (1 - sq * 0.25)
-    # The gills under the front of the cap: a dark frilled hollow with a
-    # faint glow, the eyes in it.
-    pic.blob(c[0] + 2.5, c[1] + 1.0, w * 0.75, 3.0, GILL, sep=False, lo=1, hi=2)
-    for k in range(-2, 5):
-        pic.line((c[0] + k * 1.6, c[1] + 0.2), (c[0] + k * 1.6 + 0.8, c[1] + 2.6), GILL.r[0])
+    w, ht = 8.5 * (1 + sq * 0.12), 7.5 * (1 - sq * 0.25)
+    gills = [(c[0] - w * 0.6, c[1] - 0.2), (c[0] + w * 0.9, c[1] - 0.4), (c[0] + w * 0.7, c[1] + 2.4), (c[0] - w * 0.3, c[1] + 2.6)]
+    pic.form(gills, GILL, sep=False, lo=1, hi=2)
+    for k in range(-3, 6):
+        pic.line((c[0] + k * 1.5, c[1] + 0.2), (c[0] + k * 1.5 + 0.6, c[1] + 2.4), GILL.r[0])
     if p["eye"] > 0.5:
-        for ex in (3.0, 5.5):
-            pic.glow(c[0] + ex, c[1] + 1.6, EYE)
-            pic.glow(c[0] + ex, c[1] + 2.6, GLOW)
+        for ex in (3.0, 5.6):
+            pic.glow(c[0] + ex, c[1] + 1.2, EYE)
+            pic.glow(c[0] + ex + 1, c[1] + 1.2, GLOW)
+            pic.glow(c[0] + ex, c[1] + 2.2, GLOW)
     else:
-        pic.px(c[0] + 3.0, c[1] + 2.0, GILL.r[2])
-        pic.px(c[0] + 5.5, c[1] + 2.0, GILL.r[2])
-    # The great domed cap, its rim curled under.
-    pic.blob(c[0], c[1] - ht * 0.45, w, ht, CAP, bias=0.15)
-    pic.tube([(c[0] - w + 0.5, c[1] - 0.2), (c[0], c[1] + 0.9), (c[0] + w - 0.5, c[1] - 0.2)], 1.6, 1.6, CAP, sep=False)
-    for dx, dy, r in ((-4.5, -2.5, 1.2), (-0.5, -4.5, 1.4), (3.5, -3.0, 1.0), (6.0, -1.0, 0.8), (1.5, -1.5, 0.7), (-6.5, -0.5, 0.7)):
+        pic.px(c[0] + 3.0, c[1] + 1.6, GILL.r[2])
+        pic.px(c[0] + 5.6, c[1] + 1.6, GILL.r[2])
+    cap = [(c[0] - w, c[1] + 0.6), (c[0] - w * 0.95, c[1] - ht * 0.45), (c[0] - w * 0.55, c[1] - ht * 0.9), (c[0], c[1] - ht * 1.02),
+           (c[0] + w * 0.55, c[1] - ht * 0.9), (c[0] + w * 0.98, c[1] - ht * 0.4), (c[0] + w * 1.05, c[1] + 0.4), (c[0] + w * 0.6, c[1] - 0.2),
+           (c[0] + w * 0.3, c[1] + 0.5), (c[0] - w * 0.1, c[1] - 0.2), (c[0] - w * 0.5, c[1] + 0.6)]
+    pic.form(cap, CAP, bias=0.15)
+    pic.line((c[0] - w + 1, c[1] - 0.2), (c[0] + w - 1, c[1] - 0.6), CAP.r[1])
+    for dx, dy, r in ((-4.8, -3.0, 2), (-0.5, -5.2, 2), (3.8, -3.6, 2), (6.4, -1.4, 1), (1.6, -2.0, 1), (-6.8, -0.8, 1), (-2.6, -1.4, 1)):
         x, y = c[0] + dx * (1 + sq * 0.1), c[1] + dy * (1 - sq * 0.25)
         pic.px(x, y, SPOT)
         if r > 1:
             pic.px(x + 1, y, SPOT)
             pic.px(x, y - 1, SPOT)
+            pic.px(x + 1, y - 1, SPOT)
+            pic.px(x + 1, y + 1, CAP.r[1])
     if p.get("puff"):
         _cloud(pic, c[0] + 2, c[1] - 2, p["puff"], p["t"])
 

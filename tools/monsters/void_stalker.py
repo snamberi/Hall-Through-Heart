@@ -15,7 +15,7 @@ import monster_paint as P
 from monsters import biped as B
 
 SIZE = 96
-BODY = P.ramp("7a58d0", "2c2252", "140f28")
+BODY = P.ramp("5a44a8", "1e1840", "0c0818")      # night, its lit edge a violet rim
 CLAW = P.ramp("e8dcff", "a894e0", "6a58a8")
 EYE = P.H("f0d0ff")
 VIOLET = P.H("b080ff")
@@ -23,32 +23,51 @@ STAR = P.H("ffffff")
 MOTE = P.H("c8a8ff")
 
 
+def _sky(ctx, pts):
+    """Stars glinting in the dark of its body (only where it is solid)."""
+    pic, T = ctx["pic"], ctx["T"]
+    for k, q in enumerate(pts):
+        x, y = T(q)
+        a = pic.cv.rgba[int(y), int(x)] if 0 <= int(y) < pic.cv.h and 0 <= int(x) < pic.cv.w else None
+        if a is not None and a[3] >= 200 and a[0] < 90:
+            pic.px(x, y, STAR if k % 3 == 0 else MOTE)
+
+
 def _torso(ctx):
+    """A lean, hunched hunter's body: the chest deep and pushed forward,
+    the waist pinched, the back bowed; stars in its dark."""
     pic, L, T = ctx["pic"], ctx["L"], ctx["T"]
-    hip, neck = L["hip"], L["neck"]
-    mid = ((hip[0] + neck[0]) / 2 + 1.0, (hip[1] + neck[1]) / 2)
-    pic.tube([T(hip), T(mid), T(neck)], 3.6, 5.6, BODY, bias=-0.15)
+    hx, hy = L["hip"]
+    nx, ny = L["neck"]
+    pts = [(hx - 2.2, hy + 1.0), (hx - 2.8, hy - 2.0), (nx - 4.4, ny + 3.6), (nx - 3.4, ny - 0.4), (nx + 0.6, ny - 1.2),
+           (nx + 3.6, ny + 1.6), (nx + 4.0, ny + 5.0), (hx + 2.0, hy - 3.6), (hx + 2.0, hy + 0.6)]
+    pic.form([T(q) for q in pts], BODY, bias=0.15)
+    _sky(ctx, [(nx - 1.0, ny + 2.0), (nx + 1.6, ny + 4.0), (hx - 0.6, hy - 4.0), (nx - 2.4, ny + 5.6), (hx + 0.6, hy - 1.0)])
 
 
 def _head(ctx):
+    """A crescent of a head: two long horns sweeping back and up, a hooked
+    chin jutting forward, and in the hollow between them one great violet
+    eye."""
     pic, L, T, p, s = ctx["pic"], ctx["L"], ctx["T"], ctx["p"], ctx["spec"]
     h, r = L["head"], s["head_r"]
-    # Two horns swept back like the tips of a crescent.
-    for k, (dx, ln) in enumerate(((-0.4, 0.8), (0.0, 1.0))):
-        b = (h[0] + r * dx, h[1] - r * 0.5)
-        pts = [b, (b[0] - r * 0.3 * ln, b[1] - r * 1.2 * ln), (b[0] - r * 1.0 * ln, b[1] - r * 2.0 * ln), (b[0] - r * 1.9 * ln, b[1] - r * 2.2 * ln)]
-        pic.tube([T(q) for q in pts], 2.0, 0.6, BODY if k else P.far(BODY), bias=0.2)
-    # The crescent face: the horns curve up and back, the chin hooks
-    # forward and down; between them the hollow where the eye burns.
-    c = T(h)
-    pic.blob(c[0], c[1], r * 0.8, r * 0.75, BODY, bias=0.2)
-    pic.tube([T((h[0] + r * 0.2, h[1] + r * 0.3)), T((h[0] + r * 1.0, h[1] + r * 0.7)), T((h[0] + r * 1.3, h[1] + r * 0.3))], 2.2, 0.8, BODY, bias=0.2)
-    e = T((h[0] + r * 0.45, h[1] - r * 0.05))
+
+    def Q(dx, dy):
+        return T((h[0] + dx * r, h[1] + dy * r))
+
+    for k, (dx, ln) in enumerate(((-0.5, 0.85), (-0.1, 1.15))):
+        pts = [(dx, -0.5), (dx - 0.3 * ln, -1.4 * ln), (dx - 1.1 * ln, -2.3 * ln), (dx - 2.2 * ln, -2.6 * ln)]
+        pic.tube([Q(*q) for q in pts], 2.6, 0.6, BODY if k else P.far(BODY), bias=0.3)
+    head = [(-0.9, 0.3), (-0.8, -0.6), (-0.1, -0.95), (0.7, -0.7), (0.9, -0.2), (0.55, 0.15), (1.0, 0.45), (1.6, 0.4),
+            (1.3, 0.9), (0.6, 1.1), (-0.3, 0.95)]
+    pic.form([Q(*q) for q in head], BODY, bias=0.25)
+    e = Q(0.35, -0.15)
     if p["eye"] > 0.5:
-        pic.glow(e[0], e[1], EYE)
-        pic.glow(e[0] + 1, e[1], VIOLET)
+        for dx, dy, c in ((0, 0, EYE), (1, 0, VIOLET), (0, 1, VIOLET), (1, 1, MOTE), (-1, 0, VIOLET)):
+            pic.glow(e[0] + dx, e[1] + dy, c)
     else:
-        pic.px(e[0], e[1], VIOLET)
+        pic.line((e[0] - 1, e[1] + 1), (e[0] + 1, e[1] + 1), VIOLET)
+    _sky(ctx, [(h[0] - r * 0.4, h[1] + r * 0.4)])
 
 
 def _claws(ctx, near):
@@ -61,8 +80,8 @@ def _claws(ctx, near):
         ln = 9.0 - abs(k - 1.5) * 1.2
         mid = (hd[0] + math.cos(b) * ln * 0.55, hd[1] + math.sin(b) * ln * 0.55)
         tip = (hd[0] + math.cos(b + 0.25) * ln, hd[1] + math.sin(b + 0.25) * ln)
-        pic.line(hd, mid, m.r[2], False)
-        pic.line(mid, tip, m.r[3] if k % 2 else m.r[2], False)
+        pic.line(hd, mid, m.r[3], False)
+        pic.line(mid, tip, m.r[4] if k % 2 else m.r[3], False)
 
 
 def _near_gear_back(ctx):
@@ -91,7 +110,7 @@ def _foot(ctx, ft, near):
     pic.line(ft, (ft[0] + 2.5, ft[1] + 0.3), m.r[2], False)
 
 
-SPEC = dict(leg=14.0, torso_len=12.0, head_r=3.8, arm=16.0, arm_w=1.6, leg_w=2.2, head_fwd=3.0, head_up=1.5, stride=3.8, shadow=10, sh_x=1.0,
+SPEC = dict(leg=14.0, torso_len=12.0, head_r=4.2, arm=16.0, arm_w=2.2, leg_w=2.8, head_fwd=3.0, head_up=1.5, stride=3.8, shadow=10, sh_x=1.0,
             sh_y=2.0, digi=True, skin=BODY, hand_mat=BODY, arm_mat=BODY, leg_mat=BODY, torso=_torso, head_draw=_head, foot=_foot,
             near_gear=_near_gear, near_gear_back=_near_gear_back, fall_dir=-1, lie=3.0)
 

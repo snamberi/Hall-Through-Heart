@@ -1,5 +1,5 @@
 """The cinder imp: a small hovering devil of the Heartbound, skin charred
-dark red and split by glowing orange seams, stubby horns, long pointed
+black as a coal and split by glowing seams, its belly molten, stubby horns, long pointed
 ears, a wide toothy grin, leather bat wings beating hard to hold it up,
 dangling clawed legs and a thin tail tipped with a flame. It cups a
 fireball in its claws, then hurls it; struck, it tumbles in the air; it
@@ -12,8 +12,9 @@ import monster_paint as P
 
 SIZE = 96
 G = P.GROUND
-SKIN = P.ramp("844640", "552a2e", "32181e")
-WING = P.ramp("c26050", "8a3a3a", "562228")
+SKIN = P.ramp("6a5250", "3e2c2e", "201416")      # charred black
+LAVA = P.ramp("ffe08a", "ff8a2a", "c0401c")
+WING = P.ramp("b84a3c", "7e2a2c", "4a161c")
 HORN = P.ramp("e8d6b8", "a48e78", "5e4c44")
 ASH = P.ramp("8a8486", "5e585c", "3a3438")
 SEAM = P.H("ffa030")
@@ -71,7 +72,7 @@ def _wing(pic, root, flap, far):
     pic.poly(pts, mat, sep=True, bias=0.25)
     bone = HORN.r[2] if not far else HORN.r[3]
     for t in tips:
-        pic.line(root, t, mat.r[3])
+        pic.line(root, t, HORN.r[2] if not far else HORN.r[1])
     pic.px(tips[2][0], tips[2][1], bone)
 
 
@@ -145,39 +146,43 @@ def draw(p):
         ft = (kn[0] - 1.0 + p["sit"] * 2.5, kn[1] + 4.0 - p["sit"] * 3.5)
         pic.bone([hip, kn, ft], [2.6, 2.0, 1.6], m)
         pic.line(ft, (ft[0] + 2, ft[1] + 0.5), HORN.r[2] if near else HORN.r[3], False)
-    # Body: a hunched little torso, a round belly with seams glowing.
-    pic.blob(cx, cy, 5.2, 5.4, SKIN, bias=0.05)
-    pic.blob(cx + 1.8, cy + 2.0, 3.2, 3.0, SKIN, sep=False, lo=1)
-    for a, b in (((cx - 2, cy - 2), (cx, cy + 1)), ((cx + 1, cy - 3), (cx + 3, cy - 1)), ((cx + 2, cy + 2), (cx + 3, cy + 4))):
+    # Body: a hunched little torso of coal, the belly molten and glowing,
+    # seams of fire running from it.
+    pic.form([(cx - 4.6, cy + 3.5), (cx - 5.0, cy - 2.0), (cx - 2.0, cy - 5.4), (cx + 2.6, cy - 5.0), (cx + 5.0, cy - 1.0),
+              (cx + 5.0, cy + 3.5), (cx + 1.6, cy + 5.6), (cx - 2.4, cy + 5.4)], SKIN, bias=0.1)
+    pic.form([(cx + 0.4, cy - 1.0), (cx + 4.4, cy - 0.6), (cx + 4.4, cy + 3.4), (cx + 1.6, cy + 5.0), (cx - 0.4, cy + 2.6)], LAVA,
+             bias=0.4, sep=False, lo=2)
+    for a, b in (((cx - 3, cy - 3), (cx - 0.5, cy)), ((cx - 1, cy - 4), (cx + 1.5, cy - 2)), ((cx - 3.5, cy + 2), (cx - 0.5, cy + 2.5))):
         pic.line(a, b, SEAM)
     _wing(pic, (cx + 0.5, cy - 3.5), p["flap"], False)
-    # Head: low, wide, a jutting brow, stubby horns, long ears.
-    hx, hy = cx + 4.0 + tilt * 0.6, cy - 6.5 + abs(tilt) * 0.3
-    for dx, near in ((-2.0, False), (1.0, True)):
+    # Head: big and round, a short snout, curved horns, a long ear, two
+    # burning eyes and a grin full of white teeth.
+    hx, hy = cx + 4.0 + tilt * 0.6, cy - 7.5 + abs(tilt) * 0.3
+    for dx, near in ((-2.5, False), (0.5, True)):
         m = HORN if near else P.far(HORN)
-        b = (hx + dx, hy - 3.2)
-        pic.tube([b, (b[0] - 0.5, b[1] - 2.2), (b[0] - 2.2, b[1] - 3.4)], 1.8, 0.6, m)
-    far_ear = [(hx - 3, hy - 1.5), (hx - 9, hy - 3.5), (hx - 3, hy + 0.5)]
-    pic.poly(far_ear, P.far(SKIN))
-    pic.blob(hx, hy, 4.6, 4.0, SKIN, bias=0.1)
-    pic.blob(hx + 3.0, hy + 1.6, 2.4, 1.8, SKIN, sep=False, lo=1)
-    pic.poly([(hx - 2, hy - 1.0), (hx - 8.5, hy - 2.5 + p["tumble"]), (hx - 2, hy + 1.2)], SKIN, sep=False)
-    pic.line((hx + 0.5, hy - 2.2), (hx + 4.0, hy - 1.6), SKIN.r[3])
-    ex, ey = hx + 2.6, hy - 1.0
-    pic.px(ex, ey, DARK)
-    pic.px(ex + 1, ey, DARK)
+        b = (hx + dx, hy - 3.6)
+        pic.tube([b, (b[0] - 1.6, b[1] - 3.0), (b[0] - 0.4, b[1] - 5.6), (b[0] + 1.6, b[1] - 6.4)], 2.4, 0.8, m, bias=0.2)
+    pic.form([(hx - 3, hy - 1.5), (hx - 10, hy - 4.5), (hx - 7, hy - 1.0), (hx - 3, hy + 1.0)], P.far(SKIN), bias=0.1)
+    head = [(hx - 4.4, hy + 1.6), (hx - 4.6, hy - 2.0), (hx - 2.0, hy - 4.6), (hx + 2.2, hy - 4.4), (hx + 4.4, hy - 2.0),
+            (hx + 6.0, hy + 0.2), (hx + 5.8, hy + 2.4), (hx + 3.6, hy + 4.4), (hx - 0.6, hy + 4.4), (hx - 3.4, hy + 3.6)]
+    pic.form(head, SKIN, bias=0.15)
+    pic.form([(hx - 2, hy - 1.0), (hx - 9.5, hy - 3.2 + p["tumble"]), (hx - 6.5, hy - 0.2), (hx - 2, hy + 1.4)], SKIN, bias=0.2, sep=False)
+    # Glowing cracks over the skull.
+    pic.line((hx - 1.5, hy - 3.6), (hx, hy - 1.8), SEAM)
+    pic.line((hx, hy - 1.8), (hx - 0.5, hy - 0.5), SEAM)
+    ex, ey = hx + 2.4, hy - 1.4
     if p["eye"] > 0.5:
-        pic.glow(ex + 1, ey, EYE)
+        for dx, dy, c in ((0, 0, FIRE), (1, 0, EYE), (0, 1, FIRE_LO), (1, 1, FIRE)):
+            pic.glow(ex + dx, ey + dy, c)
     else:
-        pic.line((ex - 0.5, ey), (ex + 1.5, ey), SKIN.r[3])
-    # The grin: wide, splitting toward the ear, teeth along it.
-    gw = 1 + p["grin"]
-    mx, my = hx + 1.0, hy + 2.0
-    pic.line((mx, my), (mx + 3.5, my - 0.5), DARK)
-    if gw > 1.3:
-        pic.line((mx + 0.5, my + 1), (mx + 3.0, my + 0.5), DARK)
-    for k in range(3):
-        pic.px(mx + 0.8 + k * 1.1, my - (k % 2) * 0, TOOTH if k % 2 == 0 else DARK)
+        pic.line((ex - 0.5, ey + 1), (ex + 1.5, ey + 1), SEAM)
+    pic.line((ex - 0.5, ey - 1), (ex + 2.5, ey - 0.5), SKIN.r[0])
+    # The grin: wide, splitting back toward the ear, white teeth along it.
+    mx, my = hx + 0.4, hy + 2.0
+    pic.line((mx, my - 0.5), (mx + 5.0, my - 0.5), DARK)
+    pic.line((mx + 0.5, my + 0.5 + p["grin"]), (mx + 4.6, my + 0.5 + p["grin"]), DARK)
+    for k in range(5):
+        pic.px(mx + 0.6 + k, my - 0.5 + (k % 2), TOOTH if k % 2 == 0 else P.H("d8ccb4"))
     # Near arm, cupping or hurling the fireball.
     sh = (cx + 1.5, cy - 2.5)
     arm = p["arm"]

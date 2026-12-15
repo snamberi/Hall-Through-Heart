@@ -83,17 +83,24 @@ def _wing(pic, sh, side, raise_, spread, mat, drop=0.0):
     for j, tp in enumerate(tips):
         pts.append(tp)
         if j < len(tips) - 1:
-            pts.append(P.lerp2(P.lerp2(tp, tips[j + 1], 0.5), wrist, 0.18))
+            pts.append(P.lerp2(P.lerp2(tp, tips[j + 1], 0.5), wrist, 0.3))
     pts.append(P.lerp2(tips[-1], hip, 0.5))
     pts.append(hip)
     pic.poly(pts, mat, bias=0.15)
-    # The coverts along the arm, a darker band.
-    pic.line(sh, wrist, mat.r[1], True)
-    pic.line(P.lerp2(sh, tips[1], 0.35), P.lerp2(wrist, tips[0], 0.35), mat.r[2], True)
-    # White edges near the tips.
+    # Each flight feather parted from the next by a dark line from the
+    # notch toward the wrist.
+    for j in range(len(tips) - 1):
+        notch = P.lerp2(P.lerp2(tips[j], tips[j + 1], 0.5), wrist, 0.3)
+        pic.line(notch, P.lerp2(notch, wrist, 0.55), mat.r[1], True)
+    # The coverts: a lighter scalloped band along the arm.
+    for j in range(4):
+        q = P.lerp2(sh, wrist, 0.2 + j * 0.25)
+        c = P.lerp2(q, P.lerp2(tips[1], tips[2], 0.5), 0.22)
+        pic.blob(c[0], c[1], 1.6, 1.4, mat, sep=False, lo=3, hi=4)
+    pic.line(sh, wrist, mat.r[4], True)
+    # White tips on the flight feathers.
     for tp in tips:
-        q = P.lerp2(wrist, tp, 0.85)
-        pic.px(q[0], q[1], EDGE)
+        pic.line(P.lerp2(wrist, tp, 0.8), P.lerp2(wrist, tp, 0.95), EDGE, True)
 
 
 def draw(p):
@@ -142,8 +149,13 @@ def draw(p):
     # Feathered breast and the pale shoulders above it.
     pic.blob(cx, cy + 1, 3.6, 5.0, FEATHER, bias=0.15)
     pic.blob(cx + 0.5, cy - 2.5, 3.0, 2.2, SKIN, sep=False, bias=0.2)
-    for j in range(3):
-        pic.line((cx - 2 + j * 1.5, cy + 1 + j), (cx - 1 + j * 1.5, cy + 2 + j), FEATHER.r[4])
+    # Scalloped rows of breast feathers.
+    for row in range(3):
+        y = cy + 0.5 + row * 1.8
+        for j in range(-1, 2):
+            x = cx + j * 2.0 + (row % 2)
+            pic.px(x, y, FEATHER.r[1])
+            pic.px(x - 1, y - 1, FEATHER.r[4])
     # The head, turned the way it flies, under a wild white mane.
     hx, hy = cx + 1.0 + tilt * 0.7, cy - 7.5 + abs(tilt) * 0.5
     for j in range(5):
@@ -151,7 +163,8 @@ def draw(p):
         ln = 5.5 + (j % 2) * 1.5 + math.sin(t * math.tau + j) * 0.8
         pic.tube([(hx - 0.5, hy - 1), (hx - 0.5 + math.cos(a) * ln * 0.6, hy - 1 + math.sin(a) * ln * 0.6),
                   (hx - 0.5 + math.cos(a + 0.3) * ln, hy - 1 + math.sin(a + 0.3) * ln)], 2.4, 0.8, HAIR)
-    pic.blob(hx, hy, 3.0, 3.2, SKIN, bias=0.2)
+    pic.blob(hx, hy, 3.4, 3.6, SKIN, bias=0.2)
+    pic.blob(hx + 1.2, hy + 2.2, 1.6, 1.2, SKIN, sep=False, lo=2)
     pic.tube([(hx - 2.5, hy - 2.5), (hx + 0.5, hy - 3.6), (hx + 2.5, hy - 2.4)], 2.2, 1.2, HAIR, sep=False)
     ex, ey = hx + 0.6, hy - 0.2
     if p["eye"] > 0.5:
