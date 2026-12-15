@@ -11,7 +11,8 @@ import monster_paint as P
 from monsters import beast_body as BB
 
 SIZE = 96
-THORN = P.ramp("b89a68", "6e5030", "3a2814")
+THORN = P.ramp("d8c090", "7a5a34", "34220e")
+VINE = P.ramp("6a9a40", "3e6428", "1e3416")
 LEAF = P.ramp("a8d070", "6a9a40", "3a5a24")
 
 SPEC = BB.species(fur=("806248", "5c4632", "36281c"), belly="a08868", length=32, height=10, legs=10, leg_w=3, feet="paw", neck=(2, 3),
@@ -19,22 +20,28 @@ SPEC = BB.species(fur=("806248", "5c4632", "36281c"), belly="a08868", length=32,
 
 
 def _hook(pic, x, y, h, mat):
-    """A hooked thorn: up off the back, its tip curling back."""
-    pic.poly([(x - 1.3, y + 1.5), (x - 0.2, y - h), (x - 1.6, y - h + 1.0), (x + 1.3, y + 1.5)], mat, bias=0.2)
+    """A hooked thorn: up off the back, its tip curling back, pale at the point."""
+    pic.poly([(x - 1.6, y + 1.5), (x - 0.4, y - h), (x - 2.2, y - h + 1.4), (x + 1.6, y + 1.5)], mat, bias=0.2)
+    pic.px(x - 0.6, y - h + 0.5, mat.r[4], False)
 
 
 def _over(pic, sh, p):
     raised = 1.0 + (0.5 if p.get("mouth") and not p.get("lying") else 0.0)
     wilt = 0.5 if p.get("lying") else 1.0
-    for k, (x, y) in enumerate(BB.along_back(sh, 0.06, 0.7, 3.6)):
-        h = (2.2 + (k % 2) * 1.0) * raised * wilt
+    back = BB.along_back(sh, 0.04, 0.72, 1.0)
+    # A bramble vine winding along the spine, under the thorns.
+    if len(back) > 3:
+        vine = [(x, y + 1.2 + math.sin(i * 0.8) * 0.9) for i, (x, y) in enumerate(back[::3])]
+        pic.tube(vine, 1.6, 1.4, VINE, sep=False)
+    for k, (x, y) in enumerate(BB.along_back(sh, 0.06, 0.7, 5.0)):
+        h = (3.2 + (k % 2) * 1.4) * raised * wilt
         _hook(pic, x, y + 1, h, THORN)
-    # A few bramble leaves among the thorns.
-    for f in (0.3, 0.55):
+    # Bramble leaves among the thorns.
+    for f in (0.22, 0.44, 0.62):
         pts = BB.along_back(sh, f, f + 0.01, 1.0)
         if pts:
             x, y = pts[0]
-            pic.blob(x + 1, y, 1.6, 1.0, LEAF, sep=True, lo=2)
+            pic.poly([(x - 0.5, y + 1), (x + 2.5, y - 1.5), (x + 3.5, y + 0.5), (x + 1, y + 2)], LEAF, bias=0.3)
 
 
 ANIMS, _draw = BB.make(SPEC, over=_over)

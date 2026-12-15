@@ -16,6 +16,7 @@ SHELL = P.ramp("ecd08c", "c09a58", "7e6034")
 BAND = P.ramp("c09a58", "8e6c3a", "5a4222")
 STING = P.ramp("b0584a", "7a3430", "48201e")
 EYE = P.H("1a1210")
+CLAW = P.ramp("c88a48", "8a5a2c", "4a2e18")
 
 # Tail segment directions in degrees (0 ahead, -90 up), base to tip.
 TAIL_REST = [-120, -88, -55, -20, 25]
@@ -61,17 +62,25 @@ ANIMS = {
 
 def _claw(pic, root, p, near):
     """Arm out ahead, a heavy pincer at the end with two fingers."""
-    mat = SHELL if near else P.far(SHELL)
+    mat = CLAW if near else P.far(CLAW)
     up = p["claws"] * 4
     el = (root[0] + 3, root[1] - 3.0 - up * 0.4)
     hand = (el[0] + 4.0 + p["rub"] * -2, el[1] + 1.0 - up * 0.6 + p["rub"] * -1)
-    pic.bone([root, el, hand], [2.0, 1.8, 1.8], mat)
-    pic.blob(hand[0] + 1.5, hand[1], 3.4, 2.5, mat, bias=0.25)
+    tipm = STING if near else P.far(STING)
+    pic.bone([root, el, hand], [2.4, 2.2, 2.2], mat, bias=0.2)
+    # The palm: a heavy swollen pincer.
+    pic.form([(hand[0] - 0.8, hand[1] - 1.6), (hand[0] + 2.6, hand[1] - 2.6), (hand[0] + 4.6, hand[1] - 1.4), (hand[0] + 4.6, hand[1] + 1.4),
+              (hand[0] + 2.2, hand[1] + 2.2), (hand[0] - 0.8, hand[1] + 1.4)], mat, bias=0.25)
     gap = 0.8 + p["claws"] * 2.0 * (1 - p["pinch"])
-    base = (hand[0] + 4.0, hand[1])
-    # Two fingers, the upper one hooked down at its tip, a gap between.
-    pic.tube([(base[0], base[1] - 1.2), (base[0] + 2.5, base[1] - 1.5 - gap * 0.6), (base[0] + 4.2, base[1] - gap * 0.4)], 1.8, 0.7, mat)
-    pic.tube([(base[0], base[1] + 1.2), (base[0] + 2.2, base[1] + 1.0 + gap * 0.4), (base[0] + 3.4, base[1] + gap * 0.1)], 1.5, 0.6, mat)
+    base = (hand[0] + 4.2, hand[1])
+    # Two fingers, the upper one hooked down at its tip, a gap between,
+    # darkening to red-black at their points.
+    up = [(base[0], base[1] - 1.4), (base[0] + 2.6, base[1] - 1.8 - gap * 0.6), (base[0] + 4.6, base[1] - gap * 0.4)]
+    lo = [(base[0], base[1] + 1.2), (base[0] + 2.4, base[1] + 1.2 + gap * 0.4), (base[0] + 3.8, base[1] + gap * 0.1)]
+    pic.tube(up[:2], 2.4, 1.6, mat, bias=0.2)
+    pic.tube(up[1:], 1.6, 0.7, tipm)
+    pic.tube(lo[:2], 2.0, 1.4, mat, bias=0.2)
+    pic.tube(lo[1:], 1.4, 0.6, tipm)
 
 
 def draw(p):
@@ -85,7 +94,7 @@ def draw(p):
     cu = p["curl"]
     # ---- legs: four a side, the far ones first.
     def leg(k, near):
-        base = (cx + 3 - k * 2.6, by + (1.0 if near else -0.8))
+        base = (cx + 3 - k * 2.6, by + (2.2 if near else -0.8))
         reach = [10, 5, -3, -10][k] + (0 if near else -1)
         foot = [cx + 3 - k * 2.6 + reach, G - (0 if near else 2.5)]
         if p["walk"]:
@@ -93,13 +102,15 @@ def draw(p):
             foot[0] += math.sin(ph) * 2.2
             foot[1] -= max(0.0, math.cos(ph)) * 2.0
         d = 1 if reach > 0 else -1
-        knee = ((base[0] + foot[0]) / 2 + d * 0.5, by - 3.5 * (1 - low * 0.4))
+        # The far legs arch high over the back; the near ones bend out
+        # below the side so they do not stripe the body.
+        knee = ((base[0] + foot[0]) / 2 + d * 0.5, (by - 3.5 * (1 - low * 0.4)) if not near else by + 1.2)
         if cu:
             # Curled in under the body like a closing hand.
             knee = P.lerp2(knee, (base[0] + d * 3.0, base[1] - 2.5), cu)
             foot = [P.lerp(foot[0], base[0] + d * 1.0, cu), P.lerp(foot[1], base[1] + 0.5, cu)]
-        mat = BAND if near else P.far(BAND)
-        pic.bone([base, knee, tuple(foot)], [1.8, 1.4, 0.9], mat)
+        mat = BAND if near else P.far(BAND, 2)
+        pic.bone([base, knee, tuple(foot)], [1.4, 1.1, 0.7], mat, bias=0.2)
     for k in (3, 2, 1, 0):
         leg(k, False)
     _claw(pic, (cx + 6, by - 0.5), p, False)
@@ -114,23 +125,42 @@ def draw(p):
     if p["tail"] < 0:
         # Limp: it lies along the sand.
         pts = [(x, min(y, G - 1.5)) for x, y in pts]
+    # Each segment a bead of shell, smaller toward the tip, a dark joint
+    # between them.
     for j in range(len(pts) - 1):
-        pic.tube([pts[j], pts[j + 1]], 3.4 - j * 0.3, 3.1 - j * 0.3, SHELL if j % 2 else BAND, bias=0.2)
+        m = P.lerp2(pts[j], pts[j + 1], 0.5)
+        r = 2.0 - j * 0.15
+        pic.form([(m[0] - r, m[1]), (m[0] - r * 0.6, m[1] - r), (m[0] + r * 0.6, m[1] - r), (m[0] + r, m[1]),
+                  (m[0] + r * 0.6, m[1] + r), (m[0] - r * 0.6, m[1] + r)], SHELL, bias=0.25)
+    # A dark ring at every joint so the segments read.
+    for j in range(1, len(pts) - 1):
+        a0 = math.atan2(pts[j + 1][1] - pts[j - 1][1], pts[j + 1][0] - pts[j - 1][0]) + math.pi / 2
+        r = 2.0 - j * 0.15
+        q = pts[j]
+        pic.line((q[0] - math.cos(a0) * r, q[1] - math.sin(a0) * r), (q[0] + math.cos(a0) * r, q[1] + math.sin(a0) * r), BAND.r[0])
     # The bulb and the hooked sting.
     tip = pts[-1]
-    pic.blob(tip[0], tip[1], 2.4, 2.0, STING, bias=0.2)
+    pic.form([(tip[0] - 2.8, tip[1]), (tip[0] - 1.6, tip[1] - 2.4), (tip[0] + 1.4, tip[1] - 2.4), (tip[0] + 3.0, tip[1]),
+              (tip[0] + 1.4, tip[1] + 2.4), (tip[0] - 1.6, tip[1] + 2.2)], STING, bias=0.25)
     a = math.radians(_tail_dirs(p)[-1] + 70)
-    sting = (tip[0] + math.cos(a) * 3.6, tip[1] + math.sin(a) * 3.6)
-    pic.tube([tip, sting], 1.4, 0.5, STING)
-    # ---- the body: overlapping plates from the tail end forward.
-    pic.blob(cx - 3.0, by, 8.0, 3.6, SHELL, bias=0.2)
+    sting = (tip[0] + math.cos(a) * 4.6, tip[1] + math.sin(a) * 4.6)
+    mid = (tip[0] + math.cos(a - 0.5) * 2.6, tip[1] + math.sin(a - 0.5) * 2.6)
+    pic.tube([tip, mid, sting], 1.8, 0.5, P.ramp("5a2a26", "34161a", "1c0c10"))
+    # ---- the body: a long abdomen of overlapping plates, the head-shield
+    # before it.
+    abd = [(cx - 12.5, by + 0.6), (cx - 11.5, by - 2.8), (cx - 6.0, by - 4.4), (cx + 1.0, by - 4.2), (cx + 3.0, by - 1.0),
+           (cx + 2.0, by + 2.6), (cx - 6.0, by + 3.2), (cx - 11.0, by + 2.6)]
+    pic.form(abd, SHELL, bias=0.2)
     head = (cx + 5.0, by - 0.3)
-    pic.blob(head[0], head[1], 4.4, 3.2, SHELL, bias=0.25)
-    # The plates: darker bands across the back between lighter ridges.
-    for j in range(5):
-        x = cx - 9 + j * 2.8
-        pic.line((x, by - 2.8), (x + 0.4, by + 2.2), BAND.r[1])
-        pic.line((x + 1, by - 3.0), (x + 1.2, by - 1.5), SHELL.r[4])
+    pic.form([(head[0] - 3.6, head[1] - 3.4), (head[0] + 2.4, head[1] - 3.2), (head[0] + 4.8, head[1] - 1.0), (head[0] + 4.4, head[1] + 2.0),
+              (head[0] - 3.2, head[1] + 2.8)], SHELL, bias=0.3)
+    # The plates: a dark seam and a lit lip on each.
+    for j in range(4):
+        x = cx - 9 + j * 3.2
+        pic.line((x, by - 3.6 + abs(j - 1.5) * 0.3), (x + 0.4, by + 2.4), BAND.r[0])
+        pic.line((x + 1, by - 3.8 + abs(j - 1.5) * 0.3), (x + 1.4, by - 2.0), SHELL.r[4])
+    # The head-shield: a dark seam where it meets the abdomen.
+    pic.line((head[0] - 3.4, head[1] - 3.0), (head[0] - 3.0, head[1] + 2.4), BAND.r[0])
     if p["eye"] > 0.5:
         pic.px(head[0] + 1.5, head[1] - 2.2, EYE)
         pic.px(head[0] + 3.0, head[1] - 1.8, EYE)
