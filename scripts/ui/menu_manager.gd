@@ -38,6 +38,7 @@ const SCREENS: Array[Dictionary] = [
 	{"id": "pets", "title": "Pets", "icon": 95, "text": "Companions, mounts", "side": true, "group": "Collection"},
 	{"id": "town", "title": "Town", "icon": 56, "text": "Your monster citizens", "side": true, "group": "Collection"},
 	{"id": "relics", "title": "Relics", "icon": 102, "text": "Boss relics and powers", "side": true, "group": "Collection"},
+	{"id": "museum", "title": "Museum", "icon": 149, "text": "Finds given, wings filled", "side": true, "group": "Collection"},
 	{"id": "wardrobe", "title": "Wardrobe", "icon": 7, "text": "Looks and colours", "side": true, "group": "Collection"},
 	{"id": "handbook", "title": "Handbook", "icon": 53, "text": "How everything works", "side": true, "group": "System"},
 	{"id": "log", "title": "Log", "icon": 41, "text": "What was said and seen", "side": true, "group": "System"},
@@ -178,6 +179,7 @@ func setup(player: Player) -> void:
 	_add("codex", CodexMenu.new())
 	_add("pets", PetsMenu.new())
 	_add("relics", RelicsMenu.new())
+	_add("museum", MuseumMenu.new())
 	_add("teacher", TeacherMenu.new())
 	_add("villager", VillagerMenu.new())
 	_add("furnace", FurnaceMenu.new())

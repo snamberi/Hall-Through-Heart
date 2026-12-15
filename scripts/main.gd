@@ -141,6 +141,11 @@ func _ready() -> void:
 	heartline.name = "Heartline"
 	add_child(heartline)
 	heartline.setup(_player, codex)
+	# The Museum of the Wilds: finds given at any village's hall (see Museum).
+	var museum := Museum.new()
+	museum.name = "Museum"
+	add_child(museum)
+	museum.setup(_player, codex)
 	var raids := Raids.new()
 	raids.name = "Raids"
 	add_child(raids)
