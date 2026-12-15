@@ -72,6 +72,7 @@ ROOFS = {
     "brown": (mat3("b48c66", "8a6644", "5e442c", out="342414"), "tile"),
 }
 FLOWERS = [D.RED, D.GOLD, D.PURPLE, D.CLOTH]
+MOSS = mat3("8aa850", "5e8038", "3e5a2a", out="22341a")
 
 
 # ------------------------------------------------------------------ roof
@@ -121,7 +122,14 @@ def draw_roof(cv, roof, mat, kind, seed, fascia=TIMBER, edge=3):
     tw, th = {"tile": (8, 10), "slate": (7, 8), "thatch": (9, 0), "leaf": (8, 9), "turf": (10, 0)}[kind]
     course = np.floor(u / tw).astype(int)
     cu = u - course * tw
-    lower = cu > tw - 1.3
+    if th:
+        # Each tile's outer end is rounded: the dark lip under it curls in
+        # at the tile's two corners, so the courses read as rows of
+        # overlapping round-ended tiles, not a grid.
+        tt = ((v + (course % 2) * th / 2) % th) / th
+        lower = cu > tw - 1.3 - 2.2 * (2 * tt - 1) ** 4
+    else:
+        lower = cu > tw - 1.3
     # The slope turns away from the light toward its eaves: its outer
     # quarter a tone deeper, the change broken along the tiles' edges.
     outer = (u > roof.half * 0.74) | ((u > roof.half * 0.64) & (course % 2 == 1))
@@ -149,6 +157,12 @@ def draw_roof(cv, roof, mat, kind, seed, fascia=TIMBER, edge=3):
             bx = roof.cx + side * bu
             blob = np.maximum(blob, 1 - np.hypot((cv.XX - bx) / br, (v - bv) / (br * 0.7)))
         tile_h = (h % 100) / 100.0
+        # Every tile its own fired colour: about one in three a tone off
+        # its neighbours, so the roof has life at game size.
+        off = (h // 7) % 6
+        body = ~lower & ~joint
+        tone = np.where(body & (off == 0), np.minimum(tone + 1, 4), tone)
+        tone = np.where(body & (off == 1), np.maximum(tone - 1, 0), tone)
         # Whole tiles only: a tile is in the patch or not.
         dark_patch = (blob > 0.25 + 0.6 * tile_h) & ~lower & ~joint & (h % 3 == 0)
         tone = np.where(dark_patch, tone - 1, tone)
@@ -164,6 +178,29 @@ def draw_roof(cv, roof, mat, kind, seed, fascia=TIMBER, edge=3):
     tone = np.clip(tone, 0, 4)
     separate(cv, m, mat[0])
     cv.shaded(m, tone, mat.r, mat.out)
+    # Moss and lichen where the roof stays damp: cushions along the shaded
+    # slope's lower courses and in the odd joint, lit on their tops.
+    r_m = rnd("moss", seed, kind)
+    if kind in ("tile", "slate", "leaf") and r_m.random() < 0.75:
+        mossy = np.zeros(m.shape, bool)
+        for _ in range(r_m.randint(3, 6)):
+            # A cushion of three or four lumps, along a course.
+            mu = r_m.uniform(roof.half * 0.4, roof.half - 4)
+            mv = r_m.uniform(roof.run * 0.2, roof.run - edge - 4)
+            side = 1 if r_m.random() < 0.7 else -1
+            for j in range(r_m.randint(2, 4)):
+                mx = roof.cx + side * (mu + r_m.uniform(-2.5, 2.5) - j * 1.5)
+                my = roof.top + roof.fall(abs(mx - roof.cx)) + mv + j * 2.5
+                rr_ = r_m.uniform(2.6, 4.2)
+                mossy |= ((cv.XX - mx) / (rr_ * 1.25)) ** 2 + ((cv.YY - my) / rr_) ** 2 <= 1
+        mossy &= m & (v < roof.run - edge)
+        cv.rgba[mossy] = MOSS[2]
+        top_ = mossy & ~np.roll(mossy, 1, axis=0)
+        cv.rgba[top_] = MOSS[3]
+        bot_ = mossy & ~np.roll(mossy, -1, axis=0)
+        cv.rgba[bot_] = MOSS[1]
+        speck = mossy & (((cv.XX * 3 + cv.YY * 5 + seed) % 7) == 0)
+        cv.rgba[speck] = MOSS[4]
     # The thick front edge: fascia boards under the eave.
     front = m & (v > roof.run - edge)
     cv.rgba[front] = np.where(west[front][:, None], np.array(fascia[2]), np.array(fascia[1]))
@@ -187,12 +224,14 @@ def bargeboards(cv, roof, wood=TIMBER, width=4):
     return m
 
 
-def eave_shadow(cv, roof, x0, x1, depth=5):
+def eave_shadow(cv, roof, x0, x1, depth=7):
     """The roof's shadow on the gable and wall just under its edge."""
     u = np.abs(cv.XX - roof.cx)
     fy = roof.apex + roof.fall(u)
     m = (cv.XX >= x0) & (cv.XX <= x1) & (cv.YY >= fy) & (cv.YY < fy + depth) & (cv.rgba[..., 3] > 200)
-    cv.rgba[m] = (cv.rgba[m].astype(int) * np.array([0.78, 0.76, 0.82, 1])).astype(np.uint8)
+    near = m & (cv.YY < fy + 3)
+    cv.rgba[m] = (cv.rgba[m].astype(int) * np.array([0.8, 0.78, 0.86, 1])).astype(np.uint8)
+    cv.rgba[near] = (cv.rgba[near].astype(int) * np.array([0.86, 0.84, 0.9, 1])).astype(np.uint8)
 
 
 # ------------------------------------------------------------------ walls
@@ -207,16 +246,22 @@ def plaster(cv, m, mat, seed):
     if not len(xs):
         return
     x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
-    for _ in range(3):
-        cx, cy = r.uniform(x0 + 8, x1 - 8), r.uniform(y0 + (y1 - y0) * 0.5, y1 - 4)
-        tint(cv, m & ell(cv, cx, cy, r.uniform(6, 12), r.uniform(3, 5)), mat[2])
+    # The wall's right end turns a little from the light.
+    tint(cv, m & (cv.XX > x1 - (x1 - x0) * 0.16) & ((cv.XX + cv.YY) % 2 == 0), mat[2])
+    tint(cv, m & (cv.XX > x1 - (x1 - x0) * 0.09), mat[2])
+    for _ in range(5):
+        cx, cy = r.uniform(x0 + 8, x1 - 8), r.uniform(y0 + (y1 - y0) * 0.45, y1 - 4)
+        rx_, ry_ = r.uniform(6, 13), r.uniform(3, 6)
+        st = m & ell(cv, cx, cy, rx_, ry_)
+        tint(cv, st & ((cv.XX + cv.YY) % 2 == 0), mat[2])
+        tint(cv, m & ell(cv, cx, cy + 1, rx_ * 0.6, ry_ * 0.55), mat[2])
     # Damp along the foot: two rows, the upper one broken.
     tint(cv, m & (cv.YY >= y1 - 1), mat[2])
     tint(cv, m & (cv.YY == y1 - 2) & ((cv.XX * 7 + seed) % 5 < 3), mat[2])
     # Trowel strokes.
-    for _ in range(int((x1 - x0) * (y1 - y0) / 40)):
+    for _ in range(int((x1 - x0) * (y1 - y0) / 90)):
         sx, sy = r.randint(x0 + 1, max(x0 + 1, x1 - 3)), r.randint(y0 + 1, max(y0 + 1, y1 - 3))
-        c = mat[4] if r.random() < 0.55 else mat[2]
+        c = mat[4] if r.random() < 0.3 else mat[2]
         for k in range(r.randint(2, 3)):
             if m[sy, sx + k] and tuple(cv.rgba[sy, sx + k]) == tuple(mat[3]):
                 cv.rgba[sy, sx + k] = c
@@ -247,14 +292,44 @@ def stone_courses(cv, m, mat, seed, rows=(8, 7), sizes=(12, 22), lip=True):
         while x < xs.max():
             w = r.randrange(*sizes)
             blk = m & rect(cv, x + 1, y0 + 1, x + w, y)
-            tint(cv, blk, mat[3] if r.random() < 0.35 else mat[2])
+            # Each block its own stone: light, mid or dark, a bevel lit on
+            # its top and left, shaded on its bottom and right.
+            t = r.choice((3, 2, 2, 3, 1, 2))
+            tint(cv, blk, mat[t])
             if lip:
-                tint(cv, blk & rect(cv, x + 1, y0 + 1, x + w, y0 + 2), mat[4] if r.random() < 0.5 else mat[3])
+                tint(cv, blk & rect(cv, x + 1, y0 + 1, x + w, y0 + 2), mat[min(t + 1, 4)])
+                tint(cv, blk & rect(cv, x + 1, y0 + 1, x + 2, y), mat[min(t + 1, 4)])
+            if y - y0 >= 4 and w >= 4:
+                tint(cv, blk & rect(cv, x + 1, y - 1, x + w, y), mat[max(t - 1, 0)])
+                tint(cv, blk & rect(cv, x + w - 1, y0 + 1, x + w, y), mat[max(t - 1, 0)])
+                # A chipped corner, a pit, or a hairline crack.
+                roll = r.random()
+                if roll < 0.25:
+                    cx_ = x + w - 1 if r.random() < 0.5 else x + 1
+                    tint(cv, blk & rect(cv, cx_, y0 + 1, cx_ + 1, y0 + 2), mat[1])
+                elif roll < 0.45:
+                    sx, sy = x + r.randint(2, max(2, w - 3)), y0 + r.randint(2, max(2, y - y0 - 2))
+                    tint(cv, blk & rect(cv, sx, sy, sx + 1, sy + 1), mat[max(t - 1, 0)])
+                    tint(cv, blk & rect(cv, sx - 1, sy - 1, sx, sy), mat[min(t + 1, 4)])
+                elif roll < 0.58 and y - y0 >= 5:
+                    sx = x + r.randint(2, max(2, w - 3))
+                    for k in range(1, y - y0 - 1):
+                        tint(cv, blk & rect(cv, sx, y0 + k, sx + 1, y0 + k + 1), mat[max(t - 1, 0)])
+                        if r.random() < 0.4:
+                            sx += r.choice((-1, 1))
             tint(cv, m & rect(cv, x, y0, x + 1, y), mat[1])
             x += w
         tint(cv, m & rect(cv, xs.min(), y0, xs.max() + 1, y0 + 1), mat[1])
         y = y0
         k += 1
+    # Moss in the lowest joints, where the wall stays damp.
+    if ys.max() >= GROUND - 14:
+        for _ in range(max(1, (xs.max() - xs.min()) // 14)):
+            mx = r.randint(xs.min() + 1, max(xs.min() + 1, xs.max() - 4))
+            my = ys.max() - r.randint(0, 3)
+            for kk in range(r.randint(2, 5)):
+                if m[my, mx + kk]:
+                    px(cv, mx + kk, my, MOSS[2] if kk % 2 else MOSS[3])
 
 
 def planks(cv, m, mat, seed, width=6, vertical=True):
@@ -280,17 +355,48 @@ def foundation(cv, x0, x1, h, mat, seed):
     separate(cv, m, mat[0])
     stone_courses(cv, m, mat, seed + 7, rows=(h // 2 + 1, h - h // 2 - 1), sizes=(10, 18))
     hline(cv, x0 - 2, x1 + 3, GROUND - h, mat[4])
+    # Grass growing up against the foot of the wall, in tufts.
+    r = rnd("footgrass", seed)
+    x = x0 - 1
+    while x < x1 + 2:
+        x += r.randint(5, 14)
+        if x >= x1 + 2:
+            break
+        for k, hgt in enumerate(r.choice(((2, 3, 2), (3, 4), (2, 3, 3, 2), (2,)))):
+            for j in range(hgt):
+                px(cv, x + k, GROUND - j, D.LEAF[2 if j < hgt - 1 else 3])
 
 
 def beam(cv, x0, y0, x1, y1, wood=TIMBER):
+    """A hewn timber: lit and shaded edges, grain and drying checks along
+    it, an oak peg near each end."""
     m = rect(cv, x0, y0, x1, y1)
     cv.fill(m, wood[2], wood.out)
-    if x1 - x0 > y1 - y0:
+    r = rnd("beam", int(x0), int(y0), int(x1), int(y1))
+    horiz = x1 - x0 > y1 - y0
+    if horiz:
         hline(cv, x0, x1, y0, wood[3])
         hline(cv, x0, x1, y1 - 1, wood[1])
+        L, T = int(x1 - x0), int(y1 - y0)
     else:
         vline(cv, x0, y0, y1, wood[3])
         vline(cv, x1 - 1, y0, y1, wood[1])
+        L, T = int(y1 - y0), int(x1 - x0)
+    if T >= 3:
+        for _ in range(max(1, L // 7)):
+            a = r.randint(1, max(1, T - 2))
+            b0 = r.randint(0, max(0, L - 6))
+            ln = r.randint(3, 9)
+            c = wood[1] if r.random() < 0.7 else wood[3]
+            for k in range(ln):
+                x, y = (x0 + b0 + k, y0 + a) if horiz else (x0 + a, y0 + b0 + k)
+                if 0 <= int(x) < cv.w and 0 <= int(y) < cv.h and m[int(y), int(x)]:
+                    px(cv, x, y, c)
+        if L >= 16:
+            for e in (2, L - 4):
+                x, y = (x0 + e, y0 + T // 2) if horiz else (x0 + T // 2, y0 + e)
+                px(cv, x, y, wood[0])
+                px(cv, x - (0 if horiz else 1), y - (1 if horiz else 0), wood[4])
     return m
 
 
@@ -320,8 +426,22 @@ def window(cv, x, y, w, h, frame=TIMBER, glass=GLASS, arched=False, shutters=Non
     cv.rgba[inner] = g[2]
     tint(cv, inner & (cv.YY < y + h * 0.45), g[3])
     tint(cv, inner & (cv.XX < x + w * 0.35) & (cv.YY < y + h * 0.75), g[3])
+    # Two diagonal streaks of reflected sky across the glass.
+    d_ = (cv.XX - x) + (cv.YY - y)
+    tint(cv, inner & (np.abs(d_ - w * 0.55) < 1.0), g[4])
+    tint(cv, inner & (np.abs(d_ - w * 0.85) < 0.5), g[4])
     tint(cv, inner & ell(cv, x + w * 0.28, y + h * 0.25 + (w / 3 if arched else 0), w * 0.16, h * 0.12), g[4])
     tint(cv, inner & (cv.YY >= y + h - 2), g[1])
+    if lit:
+        # Curtains drawn back at the sides of a lit window.
+        for cx0 in (x, x + w - 3):
+            cur = inner & (cv.XX >= cx0) & (cv.XX < cx0 + 3) & (cv.YY < y + h - 1)
+            tint(cv, cur, D.RED[2])
+            tint(cv, cur & ((cv.XX - cx0) == (0 if cx0 == x else 2)), D.RED[1])
+            tint(cv, cur & ((cv.XX - cx0) == 1), D.RED[3])
+    # The reveal: the frame's inner top and left in shadow (the wall is thick).
+    tint(cv, inner & (cv.YY < y + 1), frame[0])
+    tint(cv, inner & (cv.XX < x + 1), frame[1])
     if panes:
         tint(cv, inner & (np.abs(cv.XX - (x + w / 2)) < 0.8), frame[2])
         if h > 12:
@@ -377,9 +497,25 @@ def door(cv, cx, floor_y, w, h, wood=OAK, frame=TIMBER, round_top=True, iron=Fal
         tint(cv, hole & rect(cv, x0 + 2, top + w // 2, x0 + 7, floor_y - 10), D.DARKWOOD[1])
     else:
         cv.rgba[hole] = wood[2]
+        rr = rnd("door", cx, floor_y)
+        for x in range(x0, x0 + w, 5):
+            # Each plank its own tone, a grain streak or two down it.
+            tint(cv, hole & rect(cv, x + 1, 0, x + 5, 256), wood[rr.choice((2, 2, 3, 1))])
+            for _ in range(2):
+                gx = x + rr.randint(2, 3)
+                gy = rr.randint(top + 4, floor_y - 6)
+                tint(cv, hole & rect(cv, gx, gy, gx + 1, gy + rr.randint(4, 9)), wood[1])
         for x in range(x0 + 4, x0 + w, 5):
-            tint(cv, hole & rect(cv, x, 0, x + 1, 256), wood[1])
+            tint(cv, hole & rect(cv, x, 0, x + 1, 256), wood[0])
         tint(cv, hole & rect(cv, x0, 0, x0 + 2, 256), wood[3])
+        # The arch's shadow inside the frame's top.
+        tint(cv, hole & (cv.YY < top + (w // 2 if round_top else 0) + 2), wood[1])
+        if not iron:
+            for yy in (top + w // 2 + 5, floor_y - 8):
+                tint(cv, hole & rect(cv, x0, yy, x0 + w * 0.6, yy + 2), D.DARKWOOD[1])
+                tint(cv, hole & rect(cv, x0, yy, x0 + w * 0.6, yy + 1), D.DARKWOOD[2])
+                for nx in range(x0 + 2, int(x0 + w * 0.6), 4):
+                    tint(cv, hole & rect(cv, nx, yy, nx + 1, yy + 1), IRON[3])
         if iron:
             for yy in (top + w // 2 + 4, floor_y - 9):
                 tint(cv, hole & rect(cv, x0, yy, x0 + w, yy + 2), IRON[2])
@@ -473,7 +609,70 @@ def record(people, seed, x0, x1, run, door_x, smoke=None):
         G.CHIMNEYS[(people, seed)] = smoke
 
 
+_DOWN = None
+
+
+def _ramp_down(cv):
+    """Colour -> one tone darker, from every ramp laid on this canvas and
+    every material of the building and decor modules."""
+    global _DOWN
+    if _DOWN is None:
+        _DOWN = {}
+        for mod in (sys.modules[__name__], D):
+            for v in list(vars(mod).values()):
+                mats = v if isinstance(v, (list, tuple)) else [v]
+                for mm in mats:
+                    if isinstance(mm, Mat):
+                        r = [tuple(int(c) for c in t[:3]) for t in mm.r]
+                        for k in range(1, len(r)):
+                            _DOWN.setdefault(r[k], r[k - 1])
+            for v in list(vars(mod).values()):
+                if isinstance(v, dict):
+                    for mm in v.values():
+                        mm = mm[0] if isinstance(mm, tuple) and mm and isinstance(mm[0], Mat) else mm
+                        if isinstance(mm, Mat):
+                            r = [tuple(int(c) for c in t[:3]) for t in mm.r]
+                            for k in range(1, len(r)):
+                                _DOWN.setdefault(r[k], r[k - 1])
+    down = dict(_DOWN)
+    for rr in getattr(cv, "ramps", []):
+        r = [tuple(int(c) for c in t[:3]) for t in rr]
+        for k in range(1, len(r)):
+            down.setdefault(r[k], r[k - 1])
+    return down
+
+
+def relief(cv):
+    """Depth on the walls: every part laid over the wall (beams, frames,
+    sills, signs, the roof's edge) casts a shadow two pixels down and to
+    the right on whatever lies behind it, one tone darker in that
+    material's own ramp. Light comes from the upper left."""
+    lay = cv.layer
+    solid = cv.rgba[..., 3] >= 200
+    h, w = lay.shape
+    shade = np.zeros((h, w), bool)
+    for dy, dx in ((1, 0), (1, 1), (0, 1), (2, 1), (2, 2), (1, 2)):
+        front = np.full_like(lay, -1)
+        front[dy:, dx:] = lay[:h - dy, :w - dx]
+        fs = np.zeros_like(solid)
+        fs[dy:, dx:] = solid[:h - dy, :w - dx]
+        shade |= fs & (front > lay) & (lay >= 0)
+    shade &= solid
+    down = _ramp_down(cv)
+    lum = lambda c: 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+    ys, xs = np.nonzero(shade)
+    for y, x in zip(ys, xs):
+        c = tuple(int(v) for v in cv.rgba[y, x, :3])
+        n = down.get(c)
+        # A pale wall's ramp steps are small: there the shadow is a cooler,
+        # deeper shade of the wall's own colour so it still reads.
+        if n is None or lum(c) - lum(n) < 16:
+            n = (int(c[0] * 0.78), int(c[1] * 0.76), int(c[2] * 0.82))
+        cv.rgba[y, x, :3] = n
+
+
 def finish(cv):
+    relief(cv)
     cv.outline()
     for x, y, c in cv.posts:
         px(cv, x, y, c)
