@@ -13,7 +13,10 @@ import monster_paint as P
 SIZE = 96
 G = P.GROUND
 FUR = P.ramp("6e544a", "463430", "2a1e1e")
-LEATHER = P.ramp("c88e7c", "8e5650", "58303a")
+LEATHER = P.ramp("84505e", "4e2838", "28121e")
+FINGER = P.H("d8b0a0")
+RUFF = P.ramp("d4bca4", "a08670", "5e4a3c")
+EAR = P.H("e89a98")
 BONE = P.H("3a2628")
 EYE = P.H("ff4a3a")
 FANG = P.H("f4ecdc")
@@ -80,10 +83,17 @@ def _wing(pic, sh, side, raise_, spread, mat, torn, drop=0.0):
         pts.append(tips[j + 1])
     pts.append(P.lerp2(P.lerp2(tips[2], hip, 0.5), wrist, 0.22))
     pts.append(hip)
-    pic.poly(pts, mat, bias=0.1)
-    pic.line(sh, wrist, mat.r[1], True)
+    pic.form(pts, mat, bias=0.1)
+    # The arm and finger bones standing out pale through the leather.
+    fb = FINGER if mat is LEATHER else P.darker(FINGER, 0.8)
+    pic.line(sh, wrist, fb, True)
     for tp in tips:
-        pic.line(wrist, P.lerp2(wrist, tp, 0.85), mat.r[1], True)
+        pic.line(wrist, P.lerp2(wrist, tp, 0.92), fb, True)
+    # A ragged hole torn in the near wing.
+    if torn:
+        q = P.lerp2(P.lerp2(tips[0], tips[1], 0.5), wrist, 0.45)
+        pic.px(q[0], q[1], mat.r[0], True)
+        pic.px(q[0] + side, q[1] + 1, mat.r[0], True)
     hook = at(wrist, a + 40, 1.6)
     pic.px(hook[0], hook[1] - 0.5, BONE, False)
 
@@ -111,20 +121,27 @@ def draw(p):
         ft = (bx + dx, by + 6 if not ground else G - 1)
         pic.tube([(bx + dx, by + 3), ft], 1.4, 1.0, m)
         pic.px(ft[0], ft[1], BONE, False)
-    pic.blob(bx, by, 3.6, 4.6, FUR, bias=0.1)
-    pic.line((bx - 0.5, by - 1), (bx + 0.5, by + 3), FUR.r[3])
+    pic.blob(bx, by, 3.8, 4.8, FUR, bias=0.1)
+    # A shaggy pale ruff round the neck.
+    pic.form([(bx - 3.8, by - 3.5), (bx - 1.5, by - 5.0), (bx + 2.0, by - 5.0), (bx + 4.0, by - 3.0), (bx + 3.0, by - 0.5), (bx + 1.5, by + 0.8),
+              (bx, by - 0.2), (bx - 1.5, by + 0.8), (bx - 3.2, by - 0.8)], RUFF, sep=False, bias=0.2)
+    for k in range(3):
+        pic.px(bx - 1.5 + k * 1.5, by - 0.2 + (k % 2), RUFF.r[1])
     # The head, turned the way it flies; tilt lifts or ducks it.
     hx, hy = bx + 1.0 + tilt * 0.6, by - 6.0 + abs(tilt) * 0.6
     for dx, m in ((-2.2, P.far(FUR)), (1.0, FUR)):
-        pic.poly([(hx + dx - 1.3, hy - 1.0), (hx + dx - 0.3 + dx * 0.25, hy - 5.2), (hx + dx + 1.3, hy - 1.4)], m)
-    pic.px(hx + 1.0, hy - 2.6, LEATHER.r[3])
-    pic.blob(hx, hy, 3.0, 2.7, FUR, bias=0.15)
+        pic.form([(hx + dx - 1.8, hy - 1.0), (hx + dx - 0.6 + dx * 0.3, hy - 7.0), (hx + dx + 1.8, hy - 1.4)], m)
+    pic.line((hx + 0.6, hy - 2.0), (hx + 0.7, hy - 4.5), EAR)
+    pic.blob(hx, hy, 3.2, 2.9, FUR, bias=0.15)
     # A pushed-up snout towards the right.
     pic.blob(hx + 1.8, hy + 1.0, 1.6, 1.3, FUR, sep=False, lo=2)
-    pic.px(hx + 2.4, hy + 0.4, MOUTH)
+    # The leaf of the nose, pink.
+    pic.px(hx + 2.4, hy + 0.2, EAR)
+    pic.px(hx + 2.4, hy + 0.9, MOUTH)
     if p["eye"] > 0.5:
-        pic.glow(hx - 0.8, hy - 0.6, EYE)
-        pic.glow(hx + 1.4, hy - 0.8, EYE)
+        for ex in (hx - 1.0, hx + 1.3):
+            pic.glow(ex, hy - 0.8, EYE)
+            pic.glow(ex, hy - 0.1, P.H("a8201e"))
     else:
         pic.line((hx - 1.4, hy - 0.4), (hx - 0.2, hy - 0.4), MOUTH)
         pic.line((hx + 0.8, hy - 0.6), (hx + 2.0, hy - 0.6), MOUTH)
@@ -132,9 +149,11 @@ def draw(p):
     pic.line((hx + 0.2, hy + 2.0), (hx + 2.8, hy + 1.8), MOUTH)
     if m > 0.3:
         pic.line((hx + 0.4, hy + 2.8), (hx + 2.4, hy + 2.8), MOUTH, False)
-        pic.px(hx + 0.6, hy + 2.6, FANG, False)
-        pic.px(hx + 2.2, hy + 2.6, FANG, False)
+        for fx in (hx + 0.6, hx + 2.2):
+            pic.px(fx, hy + 2.4, FANG, False)
+            pic.px(fx, hy + 3.2, FANG, False)
     else:
-        pic.px(hx + 0.8, hy + 2.6, FANG, False)
-        pic.px(hx + 2.2, hy + 2.4, FANG, False)
+        for fx in (hx + 0.8, hx + 2.2):
+            pic.px(fx, hy + 2.4, FANG, False)
+            pic.px(fx, hy + 3.2, FANG, False)
     return pic.finish()

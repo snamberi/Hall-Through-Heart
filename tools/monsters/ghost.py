@@ -23,6 +23,7 @@ EYE = P.H("c8f4ff")
 EYE2 = P.H("6ad0ff")
 BOLT = P.H("e8fcff")
 BOLT2 = P.H("8ad8ff")
+FADE = P.ramp("a6bce4", "7088c0", "40508a")
 
 
 def pose(**kw):
@@ -67,34 +68,48 @@ def draw(p):
             s = j / 3
             sw = math.sin(t * math.tau + k * 1.3 + s * 2.5) * 1.6 * s
             pts.append((cx + x0 - s * ln * (0.8 + lean * 0.08) - lean * s, hem - 1 + s * 3 + sw))
-        pic.tube(pts, 2.6, 0.8, ROBE if k else P.far(ROBE), bias=0.1)
+        pic.tube(pts, 3.0, 0.8, FADE if k else P.far(FADE), bias=0.1)
     # Far arm behind the robe.
     sh = (cx + 1.5 + lean * 0.5, top + 8)
     reach = p["hands"]
     far_hand = (sh[0] + 5 + reach * 3, sh[1] + 5 - reach * 5)
     pic.bone([(sh[0] - 1, sh[1]), (sh[0] + 2.5, sh[1] + 4 - reach * 2), far_hand], [1.8, 1.4, 1.2], P.far(HAND))
     # The robe: narrow at the shoulders, flaring out to a ragged hem.
-    body = [(cx - 3 + lean * 0.6, top + 5), (cx + 4 + lean * 0.6, top + 5), (cx + 6 + lean * 0.2, hem - 4), (cx + 4, hem),
-            (cx + 1.5, hem - 2), (cx - 1, hem + 0.5), (cx - 3.5, hem - 2), (cx - 7, hem - 0.5), (cx - 6.5, hem - 5)]
-    pic.poly(body, ROBE, bias=0.15)
-    # Fold lines down the robe.
-    for x0 in (-2.5, 1.5):
-        pic.line((cx + x0 + lean * 0.5, top + 9), (cx + x0 * 1.3, hem - 3), ROBE.r[2])
-    # The hood, its hollow and the eyes in the dark.
+    sw = math.sin(t * math.tau) * 0.8
+    body = [(cx - 3.5 + lean * 0.6, top + 4), (cx + 4.5 + lean * 0.6, top + 4), (cx + 7 + lean * 0.3, top + 12), (cx + 8 + sw, hem - 2),
+            (cx + 5.5, hem + 1.5), (cx + 3.5, hem - 1.5), (cx + 1, hem + 2), (cx - 1.5, hem - 1), (cx - 4.5 + sw, hem + 1.5),
+            (cx - 6, hem - 2), (cx - 9 + sw, hem), (cx - 7.5, hem - 6), (cx - 5.5, top + 11)]
+    pic.form(body, ROBE, bias=0.15)
+    # The lower robe thins into cold blue, fading out at the hem.
+    low = [(cx - 8.5 + sw, hem - 4.5), (cx + 7.6 + sw * 0.5, hem - 5.5), (cx + 8 + sw, hem - 2), (cx + 5.5, hem + 1.5), (cx + 3.5, hem - 1.5),
+           (cx + 1, hem + 2), (cx - 1.5, hem - 1), (cx - 4.5 + sw, hem + 1.5), (cx - 6, hem - 2), (cx - 9 + sw, hem)]
+    pic.form(low, FADE, sep=False, bias=0.2)
+    # Long fold lines down the robe.
+    for x0 in (-3.0, 0.5, 3.5):
+        pic.crease([(cx + x0 * 0.6 + lean * 0.5, top + 8), (cx + x0, (top + hem) / 2 + 1), (cx + x0 * 1.3, hem - 2)], ROBE, 1)
+    # The hood, deep and peaked, its hollow and the eyes in the dark.
     hx, hy = cx + 1.5 + lean, top + 2.5
-    pic.blob(hx, hy, 5.0, 5.2, ROBE, bias=0.1)
-    pic.poly([(hx - 1, hy - 5), (hx - 6, hy - 7), (hx - 3, hy - 3)], ROBE, sep=False)
-    pic.blob(hx + 2.2, hy + 0.8, 2.6, 3.2, P.mono("1a1e34"), sep=False, lo=1, hi=1)
-    ex, ey = hx + 2.0, hy
+    hood = [(hx - 5.5, hy + 4.5), (hx - 6.0, hy - 1.0), (hx - 3.5, hy - 5.0), (hx - 8.5, hy - 8.0), (hx + 1.0, hy - 6.0), (hx + 5.0, hy - 3.0),
+            (hx + 6.0, hy + 2.0), (hx + 4.0, hy + 5.5)]
+    pic.form(hood, ROBE, bias=0.1)
+    pic.form([(hx - 0.2, hy - 2.8), (hx + 3.8, hy - 2.6), (hx + 5.2, hy + 1.5), (hx + 3.6, hy + 4.8), (hx + 0.2, hy + 4.0), (hx - 1.0, hy + 0.5)],
+             P.mono("1a1e34"), sep=False, lo=1, hi=1)
+    ex, ey = hx + 1.6, hy - 0.4
     if p["eye"] > 0.5:
-        pic.glow(ex, ey, EYE)
-        pic.glow(ex + 2, ey, EYE2)
+        for dx in (0, 2.6):
+            pic.glow(ex + dx, ey, EYE)
+            pic.glow(ex + dx, ey + 1, EYE2)
     else:
-        pic.px(ex, ey + 0.5, INNER.r[3])
-        pic.px(ex + 2, ey + 0.5, INNER.r[3])
-    if p["mouth"] > 0.3:
-        for k in range(int(1 + p["mouth"] * 1.5)):
-            pic.px(ex + 1, ey + 2 + k, INNER.r[3])
+        pic.line((ex - 0.5, ey + 0.5), (ex + 0.5, ey + 0.5), INNER.r[3])
+        pic.line((ex + 2.1, ey + 0.5), (ex + 3.1, ey + 0.5), INNER.r[3])
+    # A wailing mouth, a dark oval, wider as it casts.
+    m = 1 + int(p["mouth"] * 2)
+    for k in range(m):
+        pic.px(ex + 1.3, ey + 2.4 + k, INNER.r[3] if k in (0, m - 1) else INNER.r[1])
+    # Wisps of cold light drifting off it.
+    for k in range(3):
+        a = t * math.tau + k * 2.1
+        pic.glow(cx - 6 + k * 5 + math.cos(a) * 1.5, top - 1 - k * 1.5 + math.sin(a) * 2, EYE2 if k % 2 else EYE)
     # Near arm with long fingers.
     hand = (sh[0] + 6 + reach * 3.5, sh[1] + 6 - reach * 5.5)
     pic.bone([sh, (sh[0] + 3, sh[1] + 4.5 - reach * 2), hand], [2.2, 1.6, 1.4], HAND)
