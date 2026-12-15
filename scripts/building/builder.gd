@@ -190,8 +190,16 @@ func _draw() -> void:
 	if top + 22.0 > view.end.y:
 		top = at.y - half - 24.0
 	top = clampf(top, view.position.y + 18.0, maxf(view.position.y + 18.0, view.end.y - 24.0))
-	for line in 2:
-		var words: String = [first, second][line]
+	var lines: Array[String] = [first, second]
+	# Furniture near a bed: what it does for that home's comfort.
+	if _moving_chest.is_empty() and _problem == "":
+		var comfort := _buildings.comfort_preview(_kind, _target())
+		if comfort != "":
+			lines.append(comfort)
+	if top + 17.0 * lines.size() > view.end.y:
+		top = maxf(view.position.y + 18.0, view.end.y - 17.0 * lines.size() - 6.0)
+	for line in lines.size():
+		var words: String = lines[line]
 		var size := 14 if line == 0 else 12
 		var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		var room := maxf(1.0, view.size.x - 12.0)
@@ -201,7 +209,8 @@ func _draw() -> void:
 		var x := clampf(at.x - width / 2.0, view.position.x + 6.0, maxf(view.position.x + 6.0, view.end.x - width - 6.0))
 		var spot := Vector2(x, top + line * 17.0)
 		draw_string_outline(font, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color.BLACK)
-		draw_string(font, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color if line == 0 else Color(0.85, 0.85, 0.9))
+		var shade := color if line == 0 else UITheme.GOLD if line == 2 else Color(0.85, 0.85, 0.9)
+		draw_string(font, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, shade)
 
 
 func _unhandled_input(event: InputEvent) -> void:

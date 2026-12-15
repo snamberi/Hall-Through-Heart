@@ -1356,7 +1356,7 @@ func _use(player: Player, record: Dictionary) -> void:
 			if comfort > 0:
 				player.buffs.add("home_comfort", "Comfort %d" % comfort, 1800.0, {"xp_gain": {"flat": 0.03 * comfort},
 					"health_regen": {"flat": 0.6 * comfort}, "max_health": {"percent": 0.02 * comfort}})
-			Events.announcement.emit("HOME SET", "Comfort %d / %d%s  -  press H to recall here" % [comfort, COMFORT_MAX,
+			Events.announcement.emit("HOME SET", "Comfort: %s%s  -  press H to recall here" % [comfort_label(comfort),
 				"" if comfort >= COMFORT_MAX else "  (furnish round the bed for more)"])
 			SaveGame.request_save()
 
@@ -1368,17 +1368,32 @@ const COMFORT := {"rug": 1.0, "bookshelf": 1.0, "potted_plant": 1.0, "dining_tab
 	"fountain": 2.0, "trophy_stand": 1.0, "stone_planter": 1.0, "torch": 0.5, "lantern_post": 1.0, "chest": 0.5, "table": 0.5}
 const COMFORT_MAX := 5
 const COMFORT_REACH := 7.0
+## What each comfort level is called, from a bare bed to a full home.
+const COMFORT_NAMES: Array[String] = ["Bare", "Plain", "Snug", "Cosy", "Homely", "Hearthful"]
 
 
 func comfort_of(bed: Dictionary) -> int:
+	return comfort_level(_comfort_points(bed))
+
+
+## Comfort points (half a level each) a bed has from what is round it, and
+## with one more piece of furniture of a kind at a spot (as the record
+## would keep it: a cell in a room, a position outdoors), if one is given.
+func _comfort_points(bed: Dictionary, extra_kind: String = "", extra_at: Vector2 = Vector2.INF) -> float:
 	var points := 0.0
 	var counted := {}
 	var bed_at := Vector2(float(bed["x"]), float(bed["y"]))
 	# Rooms keep cells; the world keeps positions.
 	var reach := COMFORT_REACH if bed["where"] != "world" else COMFORT_REACH * TerrainTiles.TILE_SIZE
+	var pieces: Array[Dictionary] = []
 	for record: Dictionary in records:
+		if record != bed and record["where"] == bed["where"]:
+			pieces.append(record)
+	if extra_kind != "":
+		pieces.append({"kind": extra_kind, "x": extra_at.x, "y": extra_at.y})
+	for record: Dictionary in pieces:
 		var kind: String = record["kind"]
-		if record == bed or record["where"] != bed["where"] or not COMFORT.has(kind):
+		if not COMFORT.has(kind):
 			continue
 		if Vector2(float(record["x"]), float(record["y"])).distance_to(bed_at) > reach:
 			continue
@@ -1387,7 +1402,51 @@ func comfort_of(bed: Dictionary) -> int:
 			continue
 		counted[kind] = seen + 1
 		points += float(COMFORT[kind])
+	return points
+
+
+static func comfort_level(points: float) -> int:
 	return mini(floori(points / 2.0), COMFORT_MAX)
+
+
+static func comfort_label(level: int) -> String:
+	return "%s %d/%d" % [COMFORT_NAMES[clampi(level, 0, COMFORT_MAX)], level, COMFORT_MAX]
+
+
+## While building: what setting a piece of this kind down at a spot does
+## for the comfort of the nearest bed in this place (a new bed: the comfort
+## it would have there). One line, or "" where it changes no bed.
+func comfort_preview(kind: String, at: Vector2) -> String:
+	var where := current_place()
+	var spot := Vector2(_room_cell(at)) if where != "world" else at
+	if kind == "bed":
+		var bed := {"kind": "bed", "where": where, "x": spot.x, "y": spot.y}
+		return "Home comfort here: %s" % comfort_label(comfort_of(bed))
+	if not COMFORT.has(kind):
+		return ""
+	var reach := COMFORT_REACH if where != "world" else COMFORT_REACH * TerrainTiles.TILE_SIZE
+	var nearest: Dictionary = {}
+	var best := INF
+	for record: Dictionary in records:
+		if record["kind"] != "bed" or record["where"] != where:
+			continue
+		var far := Vector2(float(record["x"]), float(record["y"])).distance_to(spot)
+		if far <= reach and far < best:
+			best = far
+			nearest = record
+	if nearest.is_empty():
+		return ""
+	var before := _comfort_points(nearest)
+	var after := _comfort_points(nearest, kind, spot)
+	var now := comfort_level(before)
+	var then := comfort_level(after)
+	if now >= COMFORT_MAX:
+		return "Home comfort: %s (full)" % comfort_label(now)
+	if after <= before:
+		return "Home comfort: %s  ·  already counted here" % comfort_label(now)
+	if then > now:
+		return "Home comfort: %s  ->  %s" % [comfort_label(now), comfort_label(then)]
+	return "Home comfort: %s  ·  closer to %d" % [comfort_label(now), now + 1]
 
 
 # --- a shared world (Net): what is built is built for everyone

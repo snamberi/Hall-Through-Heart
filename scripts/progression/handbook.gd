@@ -132,6 +132,11 @@ const START_PAGES: Array[Dictionary] = [
 
 ## Pages that open at a level of their own (not a feature).
 const LEVEL_PAGES: Array[Dictionary] = [
+	{"id": "home_comfort", "level": 10, "title": "Home Comfort", "icon": ["item", "rug"], "screen": "build",
+		"text": ["A bed you sleep in is your home, and what stands round it makes it comfortable. Furniture within seven tiles of the bed counts, each kind once (chairs twice): rugs, bookshelves, plants, tables, candles, banners, statues, braziers, cupboards, benches, flower beds, planters, trophy stands and lantern posts. A fireplace or a fountain counts double, and a torch, a chest or a crafting table counts half.",
+			"Every two pieces raise comfort one level: Bare (0), Plain, Snug, Cosy, Homely and Hearthful (5). In build mode, the gold line under a piece shows what it would do for the nearest bed.",
+			"Sleep in your bed and you wake Well Rested: 10% more experience and faster healing, for 10 minutes and 4 more for each comfort level (half an hour in a Hearthful home). Any comfort also gives a Comfort buff for 30 minutes, which at level 5 adds 15% experience, 10% health and faster healing."],
+		"tips": ["An inn's rest lasts 20 minutes, so a home at comfort 3 or more rests you longer.", "Furniture in another house does not count: comfort is counted in the room the bed stands in."]},
 	{"id": "blood_moon", "level": 10, "title": "The Blood Moon", "icon": ["item", "moonblood_shard"],
 		"text": ["After the third day, one night in five may rise as a blood moon: twice as long, and red.",
 			"A while after it rises, the Crimson Host comes for you wherever you are out under it: three waves of Moon-Mad Elites, the last led by a Champion. They leave Moonblood Shards.",

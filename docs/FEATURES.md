@@ -103,6 +103,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 
 ## Building and home
 - **Build mode (10):** walls, floors and furniture, beds and a home to recall to, chests, enterable houses and manors.
+  - Home comfort: furniture within seven tiles of your bed (each kind once, chairs twice) raises comfort from Bare (0) to Hearthful (5), shown under a piece while you place it. Sleeping there wakes you Well Rested for longer (10 minutes plus 4 a level) and adds a Comfort buff for 30 minutes (up to +15% experience, +10% health, faster healing).
 - **Farming (75):** plots, seeds and scarecrows. Animal farming (325): lures, pens, breeding and young.
 - **Settlements:**
   - Settlers recruited to your base, with raids against it (400). Each lives in a house you built (with a bed inside); newcomers move into empty houses by themselves each morning. Trades: blacksmith, alchemist, trader, farmer, guard, trainer (a daily drill) and elder (a quest line for growing a village).
