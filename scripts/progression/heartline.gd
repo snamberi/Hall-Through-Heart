@@ -2,9 +2,10 @@ class_name Heartline
 extends Node
 ## One track that everything feeds: quests, Fishing Journal pages, blood
 ## moons, village growth and workshops, bosses, master and joint crafts,
-## pets and mounts all add Heart points. Each rank gives small bonuses to
-## all of it (a little more damage, armour, magic and health), and some
-## ranks give a perk that reaches back into the systems that fed it.
+## pets and mounts, and the museum's wings all add Heart points. Each rank
+## gives small bonuses to all of it (a little more damage, armour, magic
+## and health), and some ranks give a perk that reaches back into the
+## systems that fed it.
 ##
 ## Points are counted from the Codex, so nothing is saved here and an old
 ## save gets credit for everything it already did.
@@ -24,6 +25,8 @@ const SOURCES := {
 	"boss_kinds": {"points": 40, "name": "Kinds of boss defeated"},
 	"pets": {"points": 10, "name": "Pets tamed"},
 	"mounts_tamed": {"points": 10, "name": "Mounts tamed"},
+	"museum_exhibits": {"points": 2, "name": "Finds given to the museum"},
+	"museum_wings": {"points": 40, "name": "Museum wings filled"},
 }
 ## Each different master or joint craft made counts once.
 const MASTER_CRAFT_POINTS := 25

@@ -73,6 +73,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 ## Professions and skills
 - **10 skills to level 100:** mining, woodcutting, herbalism, fishing, building, blacksmithing, alchemy, cooking, enchanting, salvaging.
 - **Fishing Journal** (in the Codex): 21 fish on 5 pages. 12 rare fish bite only in their own weather (rain, snow, storm, ash), at their own hour (dawn, midday, night, blood moon) or in their own water (rivers, bogs, caves, deep lakes and sea). A full page pays gold, fishing experience, a better rod or a title; all five make you a Master Angler.
+- **Museum of the Wilds**: a gilded pedestal on every village square is a hall of one shared museum. Give the first of a find to fill four wings: the Aquarium (all 21 journal fish), the Gem Gallery (one gem of each of the 7 kinds), the Reliquary (all 12 relics) and the Hall of the Fallen (a cast of each of the 16 boss trophies; yours stay at home). A full wing pays gold, some a title, and a small lasting bonus; all four make you the Curator. Every gift and wing adds Heartline points. The Museum screen (Collection) shows what is missing from anywhere.
 - **12 professions:** Miner, Woodcutter, Herbalist, Fisher, Cook, Smith, Craftsman, Alchemist, Guard, Hunter, Merchant, Farmer.
   - One main profession (to level 30) and two side professions (to level 20; sides wake at 175).
   - Each levels by doing its work and gives bonuses every level.

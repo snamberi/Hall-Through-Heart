@@ -20,7 +20,7 @@ const TITLES := {"inventory": "Inventory", "crafting": "Crafting", "abilities": 
 ## The other screens, grouped: [heading, screen ids].
 const GROUPS: Array[Array] = [
 	["Growth", ["progression", "talents", "mastery", "evolution", "runes", "echoes"]],
-	["Collection", ["codex", "pets", "town", "relics", "wardrobe", "titles"]],
+	["Collection", ["codex", "pets", "town", "relics", "museum", "wardrobe", "titles"]],
 	["Fellows & more", ["pact", "clans", "party", "handbook", "log", "settings"]],
 ]
 const TILE := Vector2(150.0, 84.0)

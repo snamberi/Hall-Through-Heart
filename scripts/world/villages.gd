@@ -557,6 +557,21 @@ func _build(center: Vector2i) -> Array:
 	)
 	project_board.sprite().modulate = Color(0.8, 0.9, 1.0)
 	add.call(project_board)
+	# The museum's hall: a gilded pedestal on the square, where finds are
+	# given to the Museum of the Wilds (one collection for every village).
+	var taken_spots: Array = L.values().filter(func(value: Variant) -> bool: return value is Vector2i)
+	for spot: Vector2i in [Vector2i(-6, -5), Vector2i(7, -4), Vector2i(-7, 4), Vector2i(4, -7), Vector2i(-4, 7), Vector2i(7, 3)]:
+		if spot in taken_spots:
+			continue
+		var hall: Prop = decor.call(Prop.Decor.STONE_PEDESTAL, center + spot, 10.0)
+		if hall == null:
+			continue
+		hall.prompt_text = "Visit the museum"
+		hall.on_interact = func(_player: Player) -> void:
+			Events.screen_requested.emit("museum")
+		hall.sprite().modulate = Color(1.0, 0.88, 0.6)
+		hall.add_to_group(Museum.HALL_GROUP)
+		break
 	# The oath stone, where promises are sworn before the village.
 	var oath_stone := Prop.create_decor(Prop.Decor.RUNE_STELE, _at(center + (L["oath"] as Vector2i)), 8.0, "Swear at the oath stone", func(player: Player) -> void:
 		var oaths: Node = player.get_parent().get_node_or_null("Oaths")

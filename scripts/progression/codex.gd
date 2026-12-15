@@ -77,6 +77,12 @@ const ACHIEVEMENTS: Array[Dictionary] = [
 	{"id": "journal_hours", "name": "By the Hour", "text": "Fill the By the Hour page of the Fishing Journal.", "stat": "journal_hours", "goal": 4, "gold": 600, "item": "moonlit_rod"},
 	{"id": "journal_waters", "name": "Strange Waters", "text": "Fill the Strange Waters page of the Fishing Journal.", "stat": "journal_waters", "goal": 4, "gold": 800, "fishing_xp": 1200, "title": "Deepwater"},
 	{"id": "journal_complete", "name": "Master Angler", "text": "Fill every page of the Fishing Journal.", "stat": "journal_pages", "goal": 5, "gold": 2000, "title": "Master Angler"},
+	# The wings of the Museum of the Wilds (see Museum): each goal is the wing's size.
+	{"id": "museum_fish", "name": "The Aquarium", "text": "Donate one of every Fishing Journal fish to the museum.", "stat": "museum_fish", "goal": 21, "gold": 1500, "fishing_xp": 1000},
+	{"id": "museum_gems", "name": "The Gem Gallery", "text": "Donate one gem of every kind to the museum.", "stat": "museum_gems", "goal": 7, "gold": 800},
+	{"id": "museum_relics", "name": "The Reliquary", "text": "Donate every relic to the museum.", "stat": "museum_relics", "goal": 12, "gold": 4000, "title": "Keeper of Relics"},
+	{"id": "museum_trophies", "name": "The Hall of the Fallen", "text": "Have the museum cast every boss trophy.", "stat": "museum_trophies", "goal": 16, "gold": 4000, "title": "the Chronicler"},
+	{"id": "museum_complete", "name": "The Curator", "text": "Fill every wing of the museum.", "stat": "museum_wings", "goal": 4, "gold": 8000, "title": "the Curator"},
 	{"id": "artisan", "name": "Artisan", "text": "Craft 50 things.", "stat": "crafted", "goal": 50, "gold": 200, "title": "Artisan"},
 	{"id": "homeowner", "name": "Homeowner", "text": "Build a house.", "stat": "houses", "goal": 1, "gold": 100},
 	{"id": "lord_of_the_manor", "name": "Lord of the Manor", "text": "Enlarge a house into a manor.", "stat": "manors", "goal": 1, "gold": 500, "title": "Lord of the Manor"},
