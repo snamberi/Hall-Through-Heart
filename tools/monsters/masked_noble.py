@@ -1,6 +1,7 @@
 """The masked noble: a courtier of Saint Lull in a long embroidered coat of
 plum and gold over a waistcoat, a lace ruff and cuffs, white stockings and
-buckled shoes, a powdered wig tied with a ribbon, and a porcelain mask with
+buckled shoes, a powdered wig tied with a ribbon under a black tricorn hat, plum knee
+breeches, and a porcelain mask with
 a painted smile where a face should be. It walks with a mincing grace and
 fights with a slim court sword: a bow, a lunge, a flick. Struck, the mask
 tilts; it dies as the mask drops away to show only darkness beneath, and
@@ -24,66 +25,84 @@ STEEL = P.ramp("eef0f4", "b4bac4", "767e8a")
 RIBBON = P.H("3a2a6a")
 VOID = P.H("0e0a12")
 PAINT = P.H("c83a4a")
+HAT = P.ramp("4a3a52", "2c2234", "1a141e")
+BREECH = P.ramp("7a4a80", "52305a", "321c3a")
 
 
 def _behind(ctx):
-    """The coat's long tails, flaring behind the legs."""
+    """The coat's long skirts flaring out behind the legs, gold at the hem."""
     pic, L, T, p = ctx["pic"], ctx["L"], ctx["T"], ctx["p"]
     h = L["hip"]
     flare = 1.5 + math.sin(p.get("t", 0) * math.tau) * 1.0 * p["walk"] + p.get("flare", 0)
-    pts = [(h[0] - 2.5, h[1] - 3), (h[0] + 1.0, h[1] - 1), (h[0] + 0.5, h[1] + 7.5), (h[0] - 3.0 - flare, h[1] + 8.5), (h[0] - 4.5 - flare, h[1] + 6.0)]
-    pic.poly([T(q) for q in pts], P.far(COAT))
-    pic.line(T((h[0] - 0.5, h[1] + 7.5)), T((h[0] - 3.5 - flare, h[1] + 8.2)), GOLD.r[2])
+    pts = [(h[0] - 3.0, h[1] - 3), (h[0] + 1.0, h[1] - 1), (h[0] + 0.8, h[1] + 7.0), (h[0] - 3.0 - flare, h[1] + 8.4),
+           (h[0] - 5.5 - flare, h[1] + 6.5), (h[0] - 4.2, h[1] + 1.0)]
+    pic.form([T(q) for q in pts], P.far(COAT), bias=0.0)
+    pic.line(T((h[0] + 0.4, h[1] + 7.0)), T((h[0] - 3.4 - flare, h[1] + 8.0)), GOLD.r[2])
 
 
 def _torso(ctx):
+    """The coat cut close at the chest, its front edges gold-laced and open
+    over a gold waistcoat with buttons; the front skirts flaring over the
+    hips."""
     pic, L, T = ctx["pic"], ctx["L"], ctx["T"]
-    hip, neck = L["hip"], L["neck"]
-    pic.tube([T(hip), T(neck)], 6.4, 7.0, COAT, bias=0.0)
-    # Gold waistcoat showing down the front, buttons.
-    w = [(neck[0] + 1.0, neck[1] + 1.5), (neck[0] + 3.4, neck[1] + 1.5), (hip[0] + 3.4, hip[1] - 0.5), (hip[0] + 1.6, hip[1] + 0.5)]
-    pic.poly([T(q) for q in w], GOLD, lo=2)
+    hx, hy = L["hip"]
+    nx, ny = L["neck"]
+    coat = [(hx - 4.0, hy + 3.5), (hx - 3.6, hy - 2.0), (nx - 3.6, ny + 2.4), (nx - 2.2, ny - 0.6), (nx + 2.2, ny - 0.4),
+            (nx + 3.6, ny + 2.4), (hx + 3.4, hy - 1.5), (hx + 5.2, hy + 3.6), (hx + 2.0, hy + 3.0)]
+    pic.form([T(q) for q in coat], COAT, bias=0.05)
+    w = [(nx + 1.2, ny + 1.2), (nx + 3.4, ny + 1.6), (hx + 3.2, hy - 1.2), (hx + 2.6, hy + 1.2), (hx + 1.0, hy - 0.2)]
+    pic.form([T(q) for q in w], GOLD, sep=False, lo=2)
     for k in range(3):
-        q = T((neck[0] + 2.6 + k * 0.15, neck[1] + 3.0 + k * 2.2))
-        pic.px(q[0], q[1], GOLD.r[0])
-    # Gold embroidery on the coat front edge.
-    pic.line(T((neck[0] + 0.8, neck[1] + 1.5)), T((hip[0] + 1.2, hip[1] + 0.5)), GOLD.r[2])
+        pic.px(*T((nx + 2.6 + k * 0.1, ny + 3.0 + k * 2.0)), GOLD.r[0])
+    pic.line(T((nx + 1.0, ny + 1.2)), T((hx + 0.8, hy - 0.2)), GOLD.r[3])
+    pic.line(T((hx + 2.8, hy + 1.2)), T((hx + 5.0, hy + 3.4)), GOLD.r[3])
+    # A pocket flap.
+    pic.line(T((hx - 2.6, hy + 0.4)), T((hx - 0.4, hy + 0.2)), GOLD.r[2])
 
 
 def _head(ctx):
+    """A powdered wig with a roll over the ear and a tail tied in a dark
+    ribbon, a black tricorn hat cocked over it; under the brim a porcelain
+    mask with almond eye-holes, a rouged cheek and a painted red smile."""
     pic, L, T, p, s = ctx["pic"], ctx["L"], ctx["T"], ctx["p"], ctx["spec"]
     h, r = L["head"], s["head_r"]
     n = L["neck"]
-    # Lace ruff round the neck.
-    ruff = T((n[0] + 0.8, n[1] - 0.2))
-    pic.blob(ruff[0], ruff[1], 3.6, 1.8, LACE, bias=0.2)
-    for k in range(3):
-        q = T((n[0] - 1.5 + k * 1.6, n[1] + 0.6))
-        pic.px(q[0], q[1], LACE.r[1])
-    # Powdered wig: rolls over the ears, tied at the back with a ribbon.
-    wc = T((h[0] - r * 0.25, h[1] - r * 0.15))
-    pic.blob(wc[0], wc[1], r * 1.0, r * 1.05, WIG, bias=0.1)
-    roll = T((h[0] - r * 0.2, h[1] + r * 0.55))
-    pic.blob(roll[0], roll[1], r * 0.45, r * 0.38, WIG, sep=True)
-    tail = T((h[0] - r * 1.25, h[1] + r * 0.45))
-    pic.tube([T((h[0] - r * 0.9, h[1] + r * 0.2)), tail], 2.2, 1.6, WIG)
-    pic.px(*T((h[0] - r * 1.0, h[1] + r * 0.25)), RIBBON)
-    pic.px(*T((h[0] - r * 1.1, h[1] + r * 0.4)), RIBBON)
-    # The face: a porcelain mask, or darkness where it fell away.
+
+    def Q(dx, dy):
+        return T((h[0] + dx * r, h[1] + dy * r))
+
+    # Lace jabot at the throat.
+    pic.form([T((n[0] + 0.2, n[1] - 0.6)), T((n[0] + 2.6, n[1] - 0.4)), T((n[0] + 3.2, n[1] + 1.6)), T((n[0] + 1.4, n[1] + 2.6)),
+              T((n[0] + 0.4, n[1] + 1.2))], LACE, bias=0.2)
+    pic.px(*T((n[0] + 1.8, n[1] + 0.8)), LACE.r[1])
+    # The wig: back hair and its queue.
+    pic.tube([Q(-0.8, 0.2), Q(-1.3, 0.6), Q(-1.4, 1.2)], 2.2, 1.6, WIG)
+    pic.px(*Q(-1.05, 0.35), RIBBON)
+    pic.px(*Q(-1.2, 0.5), RIBBON)
+    wig = [(-1.0, 0.7), (-1.05, -0.4), (-0.4, -0.85), (0.4, -0.8), (0.4, 0.2), (0.1, 0.95), (-0.5, 1.0)]
+    pic.form([Q(*q) for q in wig], WIG, bias=0.1)
+    pic.form([Q(-0.45, 0.2), Q(0.15, 0.1), Q(0.2, 0.7), Q(-0.35, 0.8)], WIG, bias=0.3)
     tilt = p.get("mask_tilt", 0.0)
     if p.get("mask_off"):
-        hole = T((h[0] + r * 0.5, h[1] + r * 0.1))
-        pic.blob(hole[0], hole[1], r * 0.55, r * 0.7, P.ramp("2a2032", "1a1420", "0e0a12"), sep=True, lo=0, hi=1)
-        return
-    mc = T((h[0] + r * 0.5, h[1] + r * 0.1 + tilt * 0.5))
-    pic.blob(mc[0], mc[1], r * 0.6, r * 0.78, MASK, bias=0.15, sep=True)
-    for dx in (0.3, 0.75):
-        e = T((h[0] + r * dx, h[1] - r * 0.15 + tilt * (0.3 if dx > 0.5 else 0.7)))
-        pic.px(e[0], e[1], VOID)
-    sm = [T((h[0] + r * 0.3, h[1] + r * 0.4 + tilt * 0.6)), T((h[0] + r * 0.55, h[1] + r * 0.55 + tilt * 0.5)), T((h[0] + r * 0.85, h[1] + r * 0.38 + tilt * 0.3))]
-    pic.line(sm[0], sm[1], PAINT)
-    pic.line(sm[1], sm[2], PAINT)
-    pic.px(*T((h[0] + r * 0.85, h[1] + r * 0.15)), P.H("f0b0b8"))
+        pic.form([Q(0.25, -0.5), Q(1.0, -0.4), Q(1.1, 0.5), Q(0.7, 1.0), Q(0.25, 0.7)], P.ramp("2a2032", "1a1420", "0e0a12"), lo=1, hi=1)
+    else:
+        mask = [(0.2, -0.55), (0.85, -0.5), (1.12, 0.0 + tilt * 0.2), (1.05, 0.6 + tilt * 0.2), (0.7, 1.0 + tilt * 0.15),
+                (0.3, 0.85), (0.15, 0.2)]
+        pic.form([Q(*q) for q in mask], MASK, bias=0.3, lo=2)
+        for dx in (0.45, 0.88):
+            e = Q(dx, -0.1 + tilt * (0.1 if dx > 0.6 else 0.25))
+            pic.px(e[0], e[1], VOID)
+            pic.px(e[0] - 1, e[1], VOID)
+        pic.line(Q(0.4, 0.55 + tilt * 0.2), Q(0.65, 0.68 + tilt * 0.2), PAINT)
+        pic.line(Q(0.65, 0.68 + tilt * 0.2), Q(1.0, 0.5 + tilt * 0.2), PAINT)
+        pic.px(*Q(0.55, 0.25), P.H("f0b0b8"))
+    # The tricorn, cocked forward: a crown and an upturned brim with points
+    # front and back, gold edging.
+    brim = [(-1.5, -0.55), (-0.6, -0.95), (0.4, -0.9), (1.35, -0.55), (1.0, -0.95), (0.4, -1.45), (-0.6, -1.5), (-1.3, -1.05)]
+    pic.form([Q(*q) for q in brim], HAT, bias=0.15)
+    pic.form([Q(-0.7, -1.2), Q(-0.4, -1.9), Q(0.4, -1.95), Q(0.7, -1.2)], HAT, bias=0.2)
+    pic.line(Q(-1.4, -0.6), Q(1.3, -0.58), GOLD.r[2])
+    pic.px(*Q(1.25, -0.62), GOLD.r[4])
 
 
 def _sword(ctx):
@@ -104,17 +123,31 @@ def _sword(ctx):
             pic.glow(g[0] + math.cos(ang) * 15, g[1] + math.sin(ang) * 15, P.H("f4f0ff"))
 
 
+def _leg(ctx, near, hp, kn, ft):
+    """Plum breeches to the knee, buckled there; white stockings below."""
+    pic = ctx["pic"]
+    b = BREECH if near else P.far(BREECH)
+    st = STOCK if near else P.far(STOCK)
+    th = P.lerp2(hp, kn, 0.45)
+    ank = (ft[0], ft[1] - 1.2)
+    calf = P.lerp2(kn, ank, 0.35)
+    pic.limb([(kn[0], kn[1], 1.0, 1.0), (calf[0], calf[1], 1.0, 1.3), (ank[0], ank[1], 0.8, 0.8)], st, bias=0.2)
+    pic.limb([(hp[0], hp[1], 1.6, 1.8), (th[0], th[1], 1.5, 1.6), (kn[0], kn[1] + 0.5, 1.3, 1.3)], b, bias=0.1)
+    pic.px(kn[0] + 1, kn[1] + 0.8, GOLD.r[3])
+
+
 def _foot(ctx, ft, near):
     pic, T, L = ctx["pic"], ctx["T"], ctx["L"]
     lf = L["foot_n" if near else "foot_f"]
-    pic.tube([ft, T((lf[0] + 2.6, lf[1] - 0.2))], 2.2, 1.8, SHOE if near else P.far(SHOE))
+    pic.form([T((lf[0] - 1.4, lf[1] - 1.8)), T((lf[0] + 1.0, lf[1] - 1.8)), T((lf[0] + 3.6, lf[1] - 0.6)), T((lf[0] + 3.4, lf[1] + 0.3)),
+              T((lf[0] - 1.6, lf[1] + 0.3))], SHOE if near else P.far(SHOE), bias=0.1)
     if near:
-        pic.px(*T((lf[0] + 1.2, lf[1] - 0.8)), GOLD.r[3])
+        pic.px(*T((lf[0] + 1.0, lf[1] - 1.2)), GOLD.r[3])
 
 
 SPEC = dict(leg=11.0, torso_len=10.0, head_r=4.6, arm=11.0, arm_w=2.4, leg_w=2.2, head_fwd=1.5, head_up=1.5, stride=3.0, shadow=9, sh_x=1.0,
             sh_y=2.0, skin=MASK, arm_mat=COAT, leg_mat=STOCK, hand_mat=MASK, torso=_torso, head_draw=_head, foot=_foot, behind=_behind,
-            near_gear=_sword, fall_dir=-1, lie=3.0)
+            leg_draw=_leg, near_gear=_sword, fall_dir=-1, lie=3.0)
 
 
 def _heap(p):

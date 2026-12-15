@@ -26,23 +26,24 @@ def local(ctx, base, dx, dy):
 
 
 def torso(ctx):
-    """Hunched body: leather jerkin over a round belly, rope belt and a
-    ragged loincloth."""
+    """Hunched body: a bony back curving into a round pot belly under the
+    leather jerkin, a rope belt under the belly and a ragged loincloth."""
     pic, L, s = ctx["pic"], ctx["L"], ctx["spec"]
-    hip, neck = L["hip"], L["neck"]
+    hx, hy = L["hip"]
+    nx, ny = L["neck"]
     T = ctx["T"]
-    belly = s.get("belly", 1.0)
+    b = s.get("belly", 1.0)
+    w = s["body_w"] * 0.5
     top = s.get("top", LEATHER)
-    pic.tube([T(hip), T(neck)], s["body_w"] + 1.0 * belly, s["body_w"] - 1.0, top, bias=-0.2)
-    # The round belly pushing the jerkin forward.
-    c = T((lerp_x(hip, neck, 0.4) + 1.5 * belly, lerp_y(hip, neck, 0.4)))
-    pic.blob(c[0], c[1], 3.4 * belly + 1, 3.6, s.get("belly_mat", top), sep=False, bias=-0.1)
-    # Rope belt and loincloth.
-    pic.tube([T((hip[0] - 3.8, hip[1] - 1.0)), T((hip[0] + 4.6, hip[1] - 1.4))], 1.8, 1.8, ROPE, sep=True)
+    pts = [(hx - w * 0.8, hy + 0.5), (hx - w * 0.95, hy - 3.0), (nx - w * 0.9, ny + 1.2), (nx - w * 0.5, ny - 0.8), (nx + w * 0.4, ny - 0.6),
+           (nx + w * 0.7, ny + 1.5), (hx + w * 0.7 + 2.2 * b, (hy + ny) / 2 + 1.5), (hx + w * 0.6 + 1.6 * b, hy - 0.8), (hx + w * 0.4, hy + 0.8)]
+    pic.form([T(q) for q in pts], top, bias=0.0)
+    pic.crease([T((nx - w * 0.3, ny + 1.0)), T((hx - w * 0.5, hy - 2.0))], top, 1)
+    # Rope belt under the belly, and loincloth.
+    pic.tube([T((hx - w * 0.9, hy - 0.4)), T((hx + w * 0.6 + 1.4 * b, hy - 0.9))], 1.8, 1.8, ROPE, sep=True)
     loin = s.get("loin", CLOTH)
-    pts = [(hip[0] - 1.0, hip[1] - 0.6), (hip[0] + 4.2, hip[1] - 0.8), (hip[0] + 3.4, hip[1] + 3.6), (hip[0] + 2.0, hip[1] + 2.6),
-           (hip[0] + 0.8, hip[1] + 4.0), (hip[0] - 0.4, hip[1] + 2.4)]
-    pic.poly([T(q) for q in pts], loin, sep=True)
+    pts = [(hx - 1.0, hy), (hx + 4.2, hy - 0.4), (hx + 3.4, hy + 4.0), (hx + 2.0, hy + 3.0), (hx + 0.8, hy + 4.4), (hx - 0.4, hy + 2.8)]
+    pic.form([T(q) for q in pts], loin, bias=0.0)
     if "torso_extra" in s:
         s["torso_extra"](ctx)
 
@@ -56,50 +57,51 @@ def lerp_y(a, b, t):
 
 
 def head(ctx):
+    """A goblin's head in profile: a low skull, a heavy brow, a long hooked
+    nose, a jaw jutting forward in an underbite with a tusk standing up out
+    of it; one bright yellow eye; a long ear swept back and up."""
     pic, L, p, s = ctx["pic"], ctx["L"], ctx["p"], ctx["spec"]
     T = ctx["T"]
     h = L["head"]
     r = s["head_r"]
     skin = s["skin"]
-    farskin = P.far(skin)
-    # Far ear first, peeking up behind the head.
-    pic.poly([T((h[0] - 1.0, h[1] - r * 0.4)), T((h[0] - r * 1.45, h[1] - r * 1.05)), T((h[0] - 1.5, h[1] - r * 0.05))], farskin, sep=True)
+
+    def Q(dx, dy):
+        return T((h[0] + dx * r, h[1] + dy * r))
+
+    # Far ear, peeking up behind.
+    pic.form([Q(-0.3, -0.5), Q(-1.3, -1.25), Q(-1.1, -0.85), Q(-0.5, -0.05)], P.far(skin), bias=0.1)
     if "hair_back" in s:
         s["hair_back"](ctx)
-    # The head: a wide skull, the jaw jutting forward.
-    hc = T(h)
-    pic.blob(hc[0], hc[1], r, r * 0.92, skin, bias=0.05)
-    jaw = T((h[0] + r * 0.35, h[1] + r * 0.55))
-    pic.blob(jaw[0], jaw[1], r * 0.62, r * 0.42, skin, sep=False, lo=2)
-    # Near ear: long, swept back, its inside a warmer tone.
-    ear = [(h[0] - r * 0.35, h[1] - r * 0.35), (h[0] - r * 1.9, h[1] - r * 0.85), (h[0] - r * 0.45, h[1] + r * 0.3)]
-    pic.poly([T(q) for q in ear], skin, sep=True)
-    inner = [(h[0] - r * 0.6, h[1] - r * 0.25), (h[0] - r * 1.45, h[1] - r * 0.6), (h[0] - r * 0.65, h[1] + r * 0.05)]
-    pic.poly([T(q) for q in inner], s.get("ear_in", P.far(skin, 2)), sep=False, light=1)
-    # Hooked nose.
-    n = T((h[0] + r * 0.95, h[1] + r * 0.05))
-    pic.blob(n[0], n[1], r * 0.36, r * 0.3, skin, sep=True)
-    # Eye under a heavy brow, and the brow.
-    e = T((h[0] + r * 0.42, h[1] - r * 0.2))
+    face = [(-0.85, 0.35), (-0.8, -0.45), (-0.3, -0.85), (0.4, -0.8), (0.8, -0.45), (0.9, -0.2), (1.35, 0.05), (1.45, 0.3),
+            (1.15, 0.35), (1.0, 0.45), (1.1, 0.75), (0.85, 0.95), (0.1, 0.95), (-0.5, 0.75)]
+    pic.form([Q(*q) for q in face], skin, bias=0.15)
+    # Near ear: long, pointed, swept back; its inside warmer.
+    ear = [(-0.35, -0.35), (-1.1, -0.85), (-2.0, -1.2), (-1.5, -0.6), (-0.95, -0.05), (-0.4, 0.25)]
+    pic.form([Q(*q) for q in ear], skin, bias=0.2)
+    pic.line(Q(-0.6, -0.2), Q(-1.6, -0.9), s.get("ear_in", P.far(skin, 2)).r[2])
+    # The brow ridge and the nose's lit bridge.
+    pic.line(Q(0.1, -0.42), Q(0.85, -0.3), P.darker(skin.r[1], 0.6))
+    pic.line(Q(0.95, -0.05), Q(1.3, 0.12), skin.r[4])
+    # The eye under the brow.
+    e = Q(0.5, -0.22)
     if p["eye"] > 0.5:
-        pic.px(e[0], e[1], BROW)
+        pic.px(e[0], e[1], s.get("eye", P.H("f4e04a")))
+        pic.px(e[0] + 1, e[1], s.get("eye", P.H("f4e04a")))
         pic.px(e[0] + 1, e[1], BROW)
-        pic.px(e[0], e[1] + 1, s.get("eye", P.H("f4e04a")))
-        pic.px(e[0] + 1, e[1] + 1, BROW)
     else:
-        pic.line((e[0], e[1] + 1), (e[0] + 1.5, e[1] + 1), BROW)
-    b0, b1 = T((h[0] + r * 0.1, h[1] - r * 0.42)), T((h[0] + r * 0.75, h[1] - r * 0.32))
-    pic.line(b0, b1, P.darker(skin.r[1], 0.55))
-    # The mouth: a wide underbite with two tusks.
-    m0, m1 = T((h[0] + r * 0.05, h[1] + r * 0.55)), T((h[0] + r * 0.85, h[1] + r * 0.45))
+        pic.line(e, (e[0] + 1.5, e[1]), BROW)
+    # The mouth: a wide grin, a row of teeth, a tusk.
     dark = P.H("3a1a14")
-    pic.line(m0, m1, dark)
+    pic.line(Q(0.2, 0.55), Q(1.0, 0.5), dark)
     if p["mouth"] > 0.4:
-        m2, m3 = T((h[0] + r * 0.2, h[1] + r * 0.72)), T((h[0] + r * 0.8, h[1] + r * 0.62))
-        pic.line(m2, m3, P.H("6a2a22"))
-    for k, dx in enumerate((0.25, 0.7)):
-        t = T((h[0] + r * dx, h[1] + r * 0.45 - 1))
-        pic.px(t[0], t[1], TOOTH.r[3 - k])
+        pic.line(Q(0.3, 0.7), Q(0.95, 0.66), P.H("6a2a22"))
+    a, b = Q(0.4, 0.55), Q(0.95, 0.5)
+    for k in range(0, int(abs(b[0] - a[0])) + 1, 2):
+        pic.px(a[0] + k, a[1] - 1, TOOTH.r[3])
+    t = Q(0.85, 0.5)
+    pic.px(t[0], t[1] - 1, TOOTH.r[4])
+    pic.px(t[0], t[1] - 2, TOOTH.r[3], False)
     if "hat" in s:
         s["hat"](ctx)
 

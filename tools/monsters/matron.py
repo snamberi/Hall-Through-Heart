@@ -1,5 +1,5 @@
 """The matron of Saint Lull's: a tall, too-thin woman in a long black
-dress with a starched white apron and bonnet, a ring of iron keys at her
+dress with a starched white apron and a great winged bonnet, a ring of iron keys at her
 waist, a pale narrow face with a fixed small smile and eyes always shut.
 She glides more than walks, the hem sweeping. She carries a long brass
 warming pan, lifts it high over her head and brings it down in a slam
@@ -25,53 +25,82 @@ LIP = P.H("a85a5e")
 
 
 def _skirt(ctx, k=1.0):
-    """The long dress from the waist to the floor, the hem sweeping."""
+    """The long dress from the waist to the floor, its hem sweeping, two
+    deep folds down it; the apron over the front, its bib up to the chest
+    and its strings tied behind; the ring of iron keys at her waist."""
     pic, L, T, p = ctx["pic"], ctx["L"], ctx["T"], ctx["p"]
-    h = L["hip"]
+    h, n = L["hip"], L["neck"]
     sway = math.sin(p.get("t", 0) * math.tau) * 1.5 * p["walk"]
     top = h[1] - 2.0
-    pts = [(h[0] - 3.5, top), (h[0] + 3.5, top), (h[0] + 6.5 + sway, G - 0.5), (h[0] + 3.0 + sway, G + 0.5), (h[0] - 1.0 + sway * 0.5, G),
-           (h[0] - 5.0 + sway * 0.3, G + 0.5), (h[0] - 7.5, G - 0.5)]
-    pic.poly([T(q) for q in pts], DRESS, bias=0.0)
-    for dx in (-2.0, 1.5):
-        pic.line(T((h[0] + dx * 0.6, top + 3)), T((h[0] + dx * 1.6 + sway * 0.4, G - 1.5)), DRESS.r[0])
-    # The apron down the front.
-    ap = [(h[0] + 0.5, top - 4.0), (h[0] + 3.4, top - 4.0), (h[0] + 5.5 + sway, G - 2.5), (h[0] + 1.5 + sway * 0.7, G - 2.0)]
-    pic.poly([T(q) for q in ap], APRON, bias=0.1)
-    # The ring of keys at her waist.
-    kc = T((h[0] - 2.5, top + 1.5))
-    pic.blob(kc[0], kc[1], 1.4, 1.4, KEY, sep=True)
+    pts = [(h[0] - 3.4, top), (h[0] + 3.4, top), (h[0] + 5.0 + sway * 0.6, G - 6.0), (h[0] + 6.6 + sway, G + 0.4), (h[0] + 2.0 + sway, G - 0.4),
+           (h[0] - 2.0 + sway * 0.5, G + 0.4), (h[0] - 6.0 + sway * 0.3, G - 0.2), (h[0] - 7.6, G + 0.4), (h[0] - 5.4, G - 6.0)]
+    pic.form([T(q) for q in pts], DRESS, bias=0.0)
+    for dx in (-2.4, 0.6):
+        pic.crease([T((h[0] + dx * 0.5, top + 3)), T((h[0] + dx * 1.5 + sway * 0.4, G - 1.5))], DRESS, 0)
+    # The apron: skirt and bib, starched white.
+    ap = [(h[0] + 0.4, top - 0.5), (h[0] + 3.6, top - 0.5), (h[0] + 5.2 + sway, G - 2.5), (h[0] + 3.0 + sway * 0.8, G - 1.6),
+          (h[0] + 1.0 + sway * 0.7, G - 2.2)]
+    pic.form([T(q) for q in ap], APRON, bias=0.2, lo=2)
+    bib = [(n[0] + 0.6, n[1] + 2.0), (n[0] + 3.0, n[1] + 2.0), (h[0] + 3.4, top - 0.2), (h[0] + 0.8, top - 0.2)]
+    pic.form([T(q) for q in bib], APRON, bias=0.25, lo=2)
+    pic.crease([T((h[0] + 2.0, top + 2)), T((h[0] + 2.8 + sway * 0.6, G - 3))], APRON, 2)
+    pic.line(T((h[0] - 3.4, top - 0.4)), T((h[0] + 0.6, top - 0.4)), APRON.r[2])
+    # The ring of keys.
+    kc = T((h[0] - 2.4, top + 1.2))
+    pic.blob(kc[0], kc[1], 1.5, 1.5, KEY, sep=True)
+    pic.px(kc[0], kc[1], DRESS.r[0])
     for j in range(3):
-        a, b = T((h[0] - 2.5 + (j - 1) * 0.9, top + 2.5)), T((h[0] - 2.8 + (j - 1) * 1.2, top + 5.0))
+        a, b = T((h[0] - 2.4 + (j - 1) * 0.9, top + 2.4)), T((h[0] - 2.8 + (j - 1) * 1.3, top + 5.2))
         pic.tube([a, b], 1.2, 1.0, KEY)
+        pic.px(b[0] + 1, b[1], KEY.r[2])
 
 
 def _torso(ctx):
+    """A narrow bodice, high-shouldered and stiff, buttoned to the throat;
+    a starched collar."""
     pic, L, T = ctx["pic"], ctx["L"], ctx["T"]
-    hip, neck = L["hip"], L["neck"]
-    pic.tube([T((hip[0], hip[1] - 2)), T(neck)], 5.0, 5.6, DRESS, bias=0.0)
-    # Starched white collar.
-    pic.tube([T((neck[0] - 1.5, neck[1] + 0.5)), T((neck[0] + 2.0, neck[1] + 0.8))], 2.2, 2.2, APRON)
+    hx, hy = L["hip"]
+    nx, ny = L["neck"]
+    pts = [(hx - 3.0, hy - 1.5), (hx - 3.2, hy - 4.0), (nx - 3.2, ny + 1.6), (nx - 2.2, ny - 0.4), (nx + 1.8, ny - 0.4),
+           (nx + 3.0, ny + 2.0), (hx + 3.2, hy - 4.0), (hx + 3.0, hy - 1.5)]
+    pic.form([T(q) for q in pts], DRESS, bias=0.05)
+    pic.form([T((nx - 1.8, ny - 0.8)), T((nx + 2.2, ny - 0.6)), T((nx + 2.6, ny + 1.0)), T((nx - 1.6, ny + 1.2))], APRON, bias=0.3, lo=2)
 
 
 def _head(ctx):
+    """A long pale face in profile, the nose thin and sharp, eyes shut in
+    two downward arcs, a small fixed smile; a great starched bonnet whose
+    wings stand out behind and above her head."""
     pic, L, T, p, s = ctx["pic"], ctx["L"], ctx["T"], ctx["p"], ctx["spec"]
     h, r = L["head"], s["head_r"]
-    n0, n1 = T(L["neck"]), T((h[0] - 0.3, h[1] + r * 0.6))
-    pic.tube([n0, n1], 2.4, 2.4, SKIN)
-    # The bonnet behind and over the head, a frill round the face.
-    b = T((h[0] - r * 0.35, h[1] - r * 0.15))
-    pic.blob(b[0], b[1], r * 1.05, r * 1.1, APRON, bias=0.1)
-    c = T((h[0] + r * 0.25, h[1] + r * 0.15))
-    pic.blob(c[0], c[1], r * 0.75, r * 0.95, SKIN, bias=0.15, sep=True)
-    pic.line(T((h[0] - r * 0.25, h[1] - r * 0.95)), T((h[0] - r * 0.55, h[1] + r * 0.9)), APRON.r[1])
-    # Eyes always shut, a small fixed smile.
-    for dx in (0.25, 0.75):
-        e = T((h[0] + r * dx, h[1] - r * 0.05))
+
+    def Q(dx, dy):
+        return T((h[0] + dx * r, h[1] + dy * r))
+
+    pic.tube([T(L["neck"]), Q(-0.1, 0.6)], 2.4, 2.4, SKIN)
+    # The bonnet's wings, behind the head.
+    sway = math.sin(p.get("t", 0) * math.tau) * 0.08
+    wing = [(-0.4, -0.6), (-1.2, -1.6 - sway), (-2.1, -1.9 - sway), (-2.4, -1.2), (-1.7, 0.2), (-2.2, 1.2), (-1.4, 1.3), (-0.6, 0.8)]
+    pic.form([Q(*q) for q in wing], APRON, bias=0.15)
+    pic.crease([Q(-0.7, -0.4), Q(-1.8, -1.4)], APRON, 1)
+    pic.crease([Q(-0.8, 0.3), Q(-1.7, 0.9)], APRON, 1)
+    # The face.
+    face = [(-0.3, 0.4), (-0.2, -0.75), (0.4, -0.9), (0.85, -0.5), (0.95, -0.1), (1.2, 0.2), (0.95, 0.35), (1.0, 0.6),
+            (0.85, 1.05), (0.3, 1.15), (-0.1, 0.9)]
+    pic.form([Q(*q) for q in face], SKIN, bias=0.2, lo=2)
+    # The bonnet's band over the crown, framing the face.
+    band = [(-0.55, 1.0), (-0.65, -0.6), (-0.2, -1.15), (0.55, -1.15), (0.9, -0.85), (0.4, -0.7), (-0.15, -0.5), (-0.2, 0.9)]
+    pic.form([Q(*q) for q in band], APRON, bias=0.2, lo=2)
+    # Eyes shut, a fixed small smile, a dark brow.
+    for dx in (0.45,):
+        e = Q(dx, -0.15)
         pic.px(e[0], e[1], SHUT)
-        pic.px(e[0] + 1, e[1] + 0.5, SHUT)
-    m0, m1 = T((h[0] + r * 0.4, h[1] + r * 0.55)), T((h[0] + r * 0.8, h[1] + r * 0.5))
-    pic.line(m0, m1, LIP)
+        pic.px(e[0] + 1, e[1] + 1, SHUT)
+        pic.px(e[0] - 1, e[1] + 1, SHUT)
+    pic.line(Q(0.25, -0.45), Q(0.75, -0.5), SHUT)
+    pic.line(Q(0.55, 0.72), Q(0.9, 0.62), LIP)
+    pic.px(*Q(0.5, 0.65), LIP)
+    pic.px(*Q(0.35, 0.3), P.H("e8c0b8"))
 
 
 def _pan(ctx):
@@ -96,7 +125,7 @@ def _foot(ctx, ft, near):
     pass
 
 
-SPEC = dict(leg=13.0, torso_len=11.0, head_r=4.2, arm=12.5, arm_w=2.0, leg_w=2.0, head_fwd=1.2, head_up=2.0, stride=2.0, shadow=9, sh_x=0.8,
+SPEC = dict(leg=13.0, torso_len=11.0, head_r=4.4, arm=12.5, arm_w=2.0, leg_w=2.0, head_fwd=1.2, head_up=2.0, stride=2.0, shadow=9, sh_x=0.8,
             sh_y=2.0, skin=SKIN, arm_mat=DRESS, leg_mat=DRESS, hand_mat=SKIN, torso=_torso, head_draw=_head, foot=_foot, over_legs=_skirt,
             near_gear=_pan, fall_dir=-1, lie=3.0, arm_swing=0.3)
 

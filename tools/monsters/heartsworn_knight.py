@@ -1,6 +1,7 @@
 """The heartsworn knight: sworn to the Heart's blood, and given more of it
-than any body can hold. A tall knight in dark crimson plate, a closed helm
-with a slit visor and a crest of red horsehair, a ragged tabard, and set in
+than any body can hold. A tall knight in blackened plate under a crimson
+tabard and cape, a great helm with a slit visor and a crest of red
+horsehair, layered pauldrons edged in gold, and set in
 the breastplate a living heart behind a grille that glows and beats, its
 light leaking red through the visor. It fights with a long greatsword in a
 three-strike combo: a rising cut, a heavy downward chop and a lunging
@@ -14,10 +15,11 @@ import monster_paint as P
 from monsters import biped as B
 
 SIZE = 128
-PLATE = P.ramp("a43a46", "6c2230", "40141e")
-DARKPLATE = P.ramp("6e3a44", "4a242c", "2e161c")
-TRIM = P.ramp("e0b870", "a8823e", "6c5024")
-TABARD = P.ramp("5a3440", "3c222c", "26141c")
+PLATE = P.ramp("8a92a4", "545c70", "2c3044")       # blackened steel
+DARKPLATE = P.ramp("6a7084", "3e4456", "22263a")
+TRIM = P.ramp("f0cc78", "b88a3a", "6c5024")
+TABARD = P.ramp("c8404a", "8a2232", "4e1420")      # crimson cloth
+CAPE = P.ramp("9a3040", "641c2a", "3a1018")
 CREST = P.ramp("ff6a5a", "d0343a", "8a1e26")
 STEEL = P.ramp("e6eaf0", "aab2bc", "6c7480")
 GRIP = P.ramp("7a5a3c", "523c28", "34261a")
@@ -26,54 +28,100 @@ HEART_HI = P.H("ffb0a0")
 SLIT = P.H("1a0a0e")
 
 
-def _torso(ctx):
+def _behind(ctx):
+    """The crimson cape hanging from the shoulders, its hem torn."""
     pic, L, T, p = ctx["pic"], ctx["L"], ctx["T"], ctx["p"]
-    hip, neck = L["hip"], L["neck"]
-    # Ragged tabard hanging to the knees, behind the near leg.
-    pts = [(hip[0] - 3.5, hip[1] - 1), (hip[0] + 4.0, hip[1] - 1), (hip[0] + 4.5, hip[1] + 6.5), (hip[0] + 2.5, hip[1] + 5.0), (hip[0] + 1.0, hip[1] + 7.0),
-           (hip[0] - 0.5, hip[1] + 5.0), (hip[0] - 2.5, hip[1] + 6.5), (hip[0] - 4.0, hip[1] + 4.5)]
-    pic.poly([T(q) for q in pts], TABARD)
-    # Breastplate and the faulds below it.
-    pic.tube([T(hip), T(neck)], 9.0, 9.6, PLATE, bias=0.05)
-    pic.tube([T((hip[0] - 3.8, hip[1] - 1.0)), T((hip[0] + 4.4, hip[1] - 1.2))], 3.0, 3.0, DARKPLATE)
-    # Gold trim down the centre ridge.
-    pic.line(T((neck[0] + 2.2, neck[1] + 1.5)), T((hip[0] + 2.6, hip[1] - 2.6)), TRIM.r[3])
+    n, h = L["neck"], L["hip"]
+    flap = math.sin(p.get("t", 0) * math.tau) * 1.4 * p["walk"]
+    pts = [(n[0] - 2.0, n[1] - 0.5), (n[0] - 5.5, n[1] + 3.0), (h[0] - 7.5 - flap, h[1] + 7.0), (h[0] - 5.5 - flap, h[1] + 6.0),
+           (h[0] - 4.0 - flap * 0.6, h[1] + 8.0), (h[0] - 2.5, h[1] + 5.0), (h[0] - 0.5, h[1] - 1.0), (n[0] + 1.0, n[1] + 2.0)]
+    pic.form([T(q) for q in pts], CAPE, bias=0.0)
+
+
+def _torso(ctx):
+    """A breastplate with a ridge down its middle, swelling at the chest
+    and nipped at the waist; two lames of fauld below it; the heart behind
+    a gold grille in the chest."""
+    pic, L, T, p = ctx["pic"], ctx["L"], ctx["T"], ctx["p"]
+    hx, hy = L["hip"]
+    nx, ny = L["neck"]
+    chest = [(hx - 3.6, hy - 1.0), (hx - 4.2, hy - 5.0), (nx - 4.4, ny + 3.0), (nx - 3.0, ny - 0.5), (nx + 2.0, ny - 0.6),
+             (nx + 4.8, ny + 3.0), (nx + 4.6, ny + 6.5), (hx + 3.6, hy - 4.0), (hx + 3.8, hy - 1.0)]
+    pic.form([T(q) for q in chest], PLATE, bias=0.1)
+    pic.crease([T((nx + 2.6, ny + 0.5)), T((nx + 3.6, ny + 4.0)), T((hx + 2.4, hy - 3.0))], PLATE, 4)
+    pic.crease([T((nx - 2.0, ny + 1.0)), T((nx - 2.4, ny + 5.0)), T((hx - 2.0, hy - 3.0))], PLATE, 1)
+    # Faulds: two lames overlapping down to the hips.
+    for k in range(2):
+        y = hy - 1.6 + k * 1.8
+        pic.tube([T((hx - 4.0 + k * 0.3, y)), T((hx + 4.2 - k * 0.3, y - 0.3))], 2.2, 2.2, DARKPLATE, bias=0.1)
+    pic.line(T((hx - 3.8, hy - 2.6)), T((hx + 4.0, hy - 2.9)), TRIM.r[3])
     # The heart behind its grille, beating.
     beat = p.get("heart", 1.0)
-    c = T((neck[0] + 1.5, neck[1] + 4.5))
-    pic.blob(c[0], c[1], 2.4, 2.2, DARKPLATE, sep=True)
+    c = T((nx + 1.8, ny + 4.0))
+    pic.blob(c[0], c[1], 2.4, 2.3, P.ramp("4a1a22", "30101a", "1c0810"), sep=True, lo=1, hi=2)
     if beat > 0:
         glow = HEART if beat < 1.3 else HEART_HI
-        for dx, dy in ((0, 0), (-1, 0), (0, -1), (-1, -1), (1, 0), (0, 1)):
-            pic.glow(c[0] + dx, c[1] + dy, glow if (dx, dy) != (0, 0) or beat < 1.3 else HEART_HI)
-        pic.glow(c[0] - 0.5, c[1] - 1.5, TRIM.r[2])
-        pic.glow(c[0] + 0.5, c[1] + 1.5, TRIM.r[2])
-    # Pauldron on the near shoulder.
-    sh = T((L["sh_n"][0] - 0.5, L["sh_n"][1] + 0.5))
-    pic.blob(sh[0], sh[1], 3.6, 2.8, PLATE, bias=0.1)
-    pic.px(sh[0] - 1, sh[1] - 2, TRIM.r[3])
+        for dx, dy in ((0, 0), (-1, 0), (0, -1), (-1, -1), (1, 0), (0, 1), (1, -1), (-1, 1)):
+            pic.glow(c[0] + dx, c[1] + dy, HEART_HI if (dx, dy) == (0, -1) and beat >= 1.3 else glow)
+    for dx in (-1.6, 1.6):
+        pic.glow(c[0] + dx, c[1], TRIM.r[3])
+    pic.glow(c[0], c[1] - 2.2, TRIM.r[3])
+    pic.glow(c[0], c[1] + 2.2, TRIM.r[2])
+
+
+def _over_legs(ctx):
+    """The tabard's front panel hanging from the belt between the legs,
+    a heart sewn on it in gold, its hem ragged; knee cops on the knees."""
+    pic, L, T, J, p = ctx["pic"], ctx["L"], ctx["T"], ctx["J"], ctx["p"]
+    hx, hy = L["hip"]
+    sway = math.sin(p.get("t", 0) * math.tau) * 0.8 * p["walk"]
+    pts = [(hx - 1.4, hy - 2.0), (hx + 3.0, hy - 2.2), (hx + 3.6 + sway, hy + 6.0), (hx + 2.4 + sway, hy + 5.0), (hx + 1.4 + sway, hy + 6.6),
+           (hx + 0.2 + sway, hy + 5.0), (hx - 1.0 + sway, hy + 6.2)]
+    pic.form([T(q) for q in pts], TABARD, bias=0.05)
+    pic.line(T((hx - 1.2, hy - 0.4)), T((hx + 3.2, hy - 0.6)), TRIM.r[2])
+    k = T((hx + 1.0, hy + 2.4))
+    for dx, dy in ((-1, 0), (1, 0), (0, 1), (-1, -1), (1, -1)):
+        pic.px(k[0] + dx, k[1] + dy, TRIM.r[3])
+    kn = J["knee_n"]
+    pic.blob(kn[0] + 0.8, kn[1], 1.8, 1.6, PLATE, bias=0.3)
+    pic.px(kn[0] + 1.2, kn[1] - 0.8, PLATE.r[4])
 
 
 def _head(ctx):
+    """A great helm: a flat crown, the face drawn forward to a ridge, a
+    dark slit across it where the heart's light shows, breaths below; a
+    gold cross down the face; a crest of red horsehair sweeping back."""
     pic, L, T, p, s = ctx["pic"], ctx["L"], ctx["T"], ctx["p"], ctx["spec"]
     h, r = L["head"], s["head_r"]
-    # The horsehair crest sweeping back.
-    sway = math.sin(p.get("t", 0) * math.tau) * 0.8
-    crest = [(h[0] + r * 0.2, h[1] - r * 1.0), (h[0] - r * 0.8, h[1] - r * 1.25), (h[0] - r * 1.8 - sway, h[1] - r * 0.4), (h[0] - r * 2.1 - sway, h[1] + r * 0.6)]
-    pic.tube([T(q) for q in crest], 2.8, 1.4, CREST)
-    c = T(h)
-    pic.blob(c[0], c[1], r * 0.95, r * 1.1, PLATE, bias=0.1)
-    # Face plate and the visor slit with the heart's light leaking out.
-    f = [(h[0] + r * 0.15, h[1] - r * 0.7), (h[0] + r * 0.9, h[1] - r * 0.55), (h[0] + r * 0.95, h[1] + r * 0.85), (h[0] + r * 0.2, h[1] + r * 1.0)]
-    pic.poly([T(q) for q in f], DARKPLATE, bias=0.25)
-    s0, s1 = T((h[0] + r * 0.2, h[1] - r * 0.1)), T((h[0] + r * 0.9, h[1] - r * 0.1))
-    pic.line(s0, s1, SLIT)
+
+    def Q(dx, dy):
+        return T((h[0] + dx * r, h[1] + dy * r))
+
+    sway = math.sin(p.get("t", 0) * math.tau) * 0.15
+    pic.tube([Q(0.0, -1.15), Q(-0.9, -1.4), Q(-1.8 - sway, -0.7), Q(-2.2 - sway, 0.5)], 3.0, 1.4, CREST, bias=0.2)
+    helm = [(-0.95, 0.9), (-1.0, -0.6), (-0.7, -1.1), (0.5, -1.15), (0.95, -0.8), (1.15, 0.0), (1.05, 0.9), (0.3, 1.15)]
+    pic.form([Q(*q) for q in helm], PLATE, bias=0.15)
+    pic.crease([Q(0.15, -1.05), Q(0.85, -0.55)], PLATE, 4)
+    # The slit, glowing.
+    pic.line(Q(0.2, -0.15), Q(1.12, -0.15), SLIT)
+    pic.line(Q(0.25, 0.0), Q(1.1, 0.0), SLIT)
     if p.get("heart", 1.0) > 0:
-        pic.glow(*T((h[0] + r * 0.6, h[1] - r * 0.1)), HEART)
-    for k in range(2):
-        q = T((h[0] + r * 0.6, h[1] + r * (0.35 + k * 0.3)))
-        pic.px(q[0], q[1], DARKPLATE.r[1])
-    pic.line(T((h[0] - r * 0.2, h[1] - r * 0.9)), T((h[0] + r * 0.3, h[1] + r * 0.9)), TRIM.r[2])
+        pic.glow(*Q(0.75, -0.15), HEART)
+        pic.glow(*Q(0.95, -0.15), HEART_HI if p.get("heart", 1.0) >= 1.3 else HEART)
+    # Breaths, and the gold cross.
+    for k in range(3):
+        pic.px(*Q(0.75 + (k % 2) * 0.25, 0.45 + k * 0.17), SLIT)
+    pic.line(Q(0.55, -0.95), Q(0.55, 1.0), TRIM.r[2])
+    pic.line(Q(0.1, 0.25), Q(1.05, 0.25), TRIM.r[2])
+
+
+def _pauldron(ctx):
+    """Layered plates over the near shoulder, edged in gold."""
+    pic, J = ctx["pic"], ctx["J"]
+    sh = J["sh_n"]
+    for k, (dy, rx) in enumerate(((-0.6, 4.0), (1.6, 3.4), (3.4, 2.6))):
+        pic.blob(sh[0] - 0.4, sh[1] + dy, rx, 2.2, PLATE if k == 0 else DARKPLATE, bias=0.3)
+    pic.line((sh[0] - 3.6, sh[1] + 0.8), (sh[0] + 3.2, sh[1] + 0.6), TRIM.r[3])
 
 
 def _sword(ctx):
@@ -102,16 +150,23 @@ def _sword(ctx):
             pic.glow(q[0], q[1], P.H("ffd0c8") if k % 2 else HEART)
 
 
+def _near_gear(ctx):
+    _pauldron(ctx)
+    _sword(ctx)
+
+
 def _foot(ctx, ft, near):
+    """A sabaton: pointed, plated."""
     pic, T, L = ctx["pic"], ctx["T"], ctx["L"]
     lf = L["foot_n" if near else "foot_f"]
     m = DARKPLATE if near else P.far(DARKPLATE)
-    pic.tube([ft, T((lf[0] + 2.8, lf[1] - 0.3))], 3.0, 2.4, m)
+    pic.form([T((lf[0] - 1.6, lf[1] - 2.6)), T((lf[0] + 1.4, lf[1] - 2.4)), T((lf[0] + 4.2, lf[1] - 0.8)), T((lf[0] + 4.4, lf[1] + 0.3)),
+              T((lf[0] - 1.8, lf[1] + 0.3))], m, bias=0.1)
 
 
-SPEC = dict(leg=13.0, torso_len=12.5, head_r=4.4, arm=13.0, arm_w=3.0, leg_w=3.4, head_fwd=1.5, head_up=1.0, stride=3.2, shadow=12, sh_x=1.0,
-            sh_y=2.2, skin=PLATE, arm_mat=PLATE, leg_mat=PLATE, hand_mat=DARKPLATE, torso=_torso, head_draw=_head, foot=_foot, near_gear=_sword,
-            fall_dir=-1, lie=4.0)
+SPEC = dict(leg=13.0, torso_len=12.5, head_r=4.6, arm=13.0, arm_w=3.2, leg_w=3.6, head_fwd=1.5, head_up=1.0, stride=3.2, shadow=12, sh_x=1.0,
+            sh_y=2.2, skin=PLATE, arm_mat=PLATE, leg_mat=DARKPLATE, hand_mat=DARKPLATE, torso=_torso, head_draw=_head, foot=_foot,
+            behind=_behind, over_legs=_over_legs, near_gear=_near_gear, fall_dir=-1, lie=4.0)
 
 
 def _anims():
