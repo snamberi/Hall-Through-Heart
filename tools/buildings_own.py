@@ -122,16 +122,37 @@ def draw_roof(cv, roof, mat, kind, seed, fascia=TIMBER, edge=3):
     course = np.floor(u / tw).astype(int)
     cu = u - course * tw
     lower = cu > tw - 1.3
+    # The slope turns away from the light toward its eaves: its outer
+    # quarter a tone deeper, the change broken along the tiles' edges.
+    outer = (u > roof.half * 0.74) | ((u > roof.half * 0.64) & (course % 2 == 1))
+    tone = np.where(outer, tone - 1, tone)
     tone = np.where(lower, tone - 1, tone)
     if th:
         vv = v + (course % 2) * th / 2
         joint = (vv % th) < 1.0
         tone = np.where(joint & ~lower, tone - 1, tone)
-        # The odd tile a tone lighter or darker, picked per tile.
-        tile = course * 1000 + np.floor(vv / th).astype(int)
-        h = ((course * 73856093) ^ (np.floor(vv / th).astype(int) * 19349663) ^ (seed * 83492791)) % 1000
-        tone = np.where((h < 70) & ~lower & ~joint, np.minimum(tone + 1, 4), tone)
-        tone = np.where((h > 960) & ~lower & ~joint, tone - 1, tone)
+        row = np.floor(vv / th).astype(int)
+        # Each tile raised: a lit lip along its edge nearer the ridge and
+        # just under the joint above it, so the courses read as shingles.
+        lip = (cu < 1.0) & ~joint & ((vv % th) < th - 2)
+        tone = np.where(lip & west, np.minimum(tone + 1, 4), tone)
+        under = ((vv % th) >= 1.0) & ((vv % th) < 2.0) & ~lower
+        tone = np.where(under & ~west, np.minimum(tone + 1, 4), tone)
+        # Weathered patches: whole runs of tiles a tone darker or lighter,
+        # in clusters, not lone blotches.
+        h = ((course * 73856093) ^ (row * 19349663) ^ (seed * 83492791)) % 1000
+        r_ = rnd("roofpatch", seed)
+        blob = np.zeros(u.shape)
+        for _ in range(3):
+            bu, bv, br = r_.uniform(6, roof.half * 0.8), r_.uniform(0, roof.run), r_.uniform(6, 10)
+            side = r_.choice((-1, 1))
+            bx = roof.cx + side * bu
+            blob = np.maximum(blob, 1 - np.hypot((cv.XX - bx) / br, (v - bv) / (br * 0.7)))
+        tile_h = (h % 100) / 100.0
+        # Whole tiles only: a tile is in the patch or not.
+        dark_patch = (blob > 0.25 + 0.6 * tile_h) & ~lower & ~joint & (h % 3 == 0)
+        tone = np.where(dark_patch, tone - 1, tone)
+        tone = np.where((h < 45) & ~lower & ~joint & ~dark_patch, np.minimum(tone + 1, 4), tone)
     else:
         # Thatch and turf: soft bundles, a lit streak down each.
         streak = (np.floor(v / 5 + course * 1.7) % 4 == 0) & (cu < 2)
@@ -177,15 +198,36 @@ def eave_shadow(cv, roof, x0, x1, depth=5):
 # ------------------------------------------------------------------ walls
 
 def plaster(cv, m, mat, seed):
-    """Flat plaster with a few soft, large stains low on the wall."""
+    """Plaster: soft stains low on the wall, a damp band along its foot,
+    a little trowel texture (lit and dark specks in short strokes) and a
+    hairline crack or two."""
     cv.fill(m, mat[3], mat.out)
     r = rnd("plaster", seed)
     ys, xs = np.nonzero(m)
     if not len(xs):
         return
+    x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
     for _ in range(3):
-        cx, cy = r.uniform(xs.min() + 8, xs.max() - 8), r.uniform(ys.min() + (ys.max() - ys.min()) * 0.5, ys.max() - 4)
+        cx, cy = r.uniform(x0 + 8, x1 - 8), r.uniform(y0 + (y1 - y0) * 0.5, y1 - 4)
         tint(cv, m & ell(cv, cx, cy, r.uniform(6, 12), r.uniform(3, 5)), mat[2])
+    # Damp along the foot: two rows, the upper one broken.
+    tint(cv, m & (cv.YY >= y1 - 1), mat[2])
+    tint(cv, m & (cv.YY == y1 - 2) & ((cv.XX * 7 + seed) % 5 < 3), mat[2])
+    # Trowel strokes.
+    for _ in range(int((x1 - x0) * (y1 - y0) / 40)):
+        sx, sy = r.randint(x0 + 1, max(x0 + 1, x1 - 3)), r.randint(y0 + 1, max(y0 + 1, y1 - 3))
+        c = mat[4] if r.random() < 0.55 else mat[2]
+        for k in range(r.randint(2, 3)):
+            if m[sy, sx + k] and tuple(cv.rgba[sy, sx + k]) == tuple(mat[3]):
+                cv.rgba[sy, sx + k] = c
+    # A hairline crack from a corner of the wall.
+    for _ in range(r.randint(0, 2)):
+        cx, cy = r.randint(x0 + 3, max(x0 + 3, x1 - 3)), r.randint(y0 + 2, max(y0 + 2, y1 - 8))
+        for k in range(r.randint(4, 7)):
+            cx += r.choice((-1, 0, 1))
+            cy += 1
+            if 0 <= cy < cv.h and 0 <= cx < cv.w and m[cy, cx]:
+                cv.rgba[cy, cx] = mat[1]
 
 
 def stone_courses(cv, m, mat, seed, rows=(8, 7), sizes=(12, 22), lip=True):

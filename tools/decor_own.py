@@ -28,6 +28,69 @@ sys.path.insert(0, HERE)
 from trees_own import Canvas, C, R, darker, bezier, tube, ellipse_mask, lit_tone, separate, _tone  # noqa: E402
 import trees_own as T  # noqa: E402
 
+
+class Canvas(Canvas):
+    """The tree canvas, with a lit rim: after the outline goes on, the pixels
+    just inside it on the upper and left sides step one tone up their own
+    material's ramp. The light comes from the upper left, so every prop's
+    lit edges read against the ground and its form turns at game size.
+    Colours that belong to no ramp (metal glints, flames, glass) are left."""
+
+    def outline(self):
+        super().outline()
+        rim_light(self)
+
+
+_UP = None
+
+
+def _ramp_steps():
+    """Every material ramp in the prop modules: colour -> one tone lighter."""
+    global _UP
+    if _UP is not None:
+        return _UP
+    up = {}
+    mods = [sys.modules.get(m) for m in ("decor_own", "props_kit", "props_own", "decor_redraw")]
+    for mod in mods:
+        if mod is None:
+            continue
+        for v in list(vars(mod).values()):
+            if isinstance(v, Mat):
+                r = [tuple(int(c) for c in t[:3]) for t in v.r]
+                for k in range(len(r) - 1):
+                    up.setdefault(r[k], r[k + 1])
+    _UP = up
+    return up
+
+
+def rim_light(cv):
+    rgba = cv.rgba
+    solid = rgba[..., 3] >= 200
+    h, w = solid.shape
+    edge = np.zeros_like(solid)
+    pad = np.zeros((h + 2, w + 2), bool)
+    pad[1:-1, 1:-1] = solid
+    for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        edge |= solid & ~pad[1 + dy:h + 1 + dy, 1 + dx:w + 1 + dx]
+    inner = solid & ~edge
+    pe = np.zeros((h + 2, w + 2), bool)
+    pe[1:-1, 1:-1] = edge
+    lit = inner & (pe[0:h, 1:w + 1] | pe[1:h + 1, 0:w])          # outline above or to the left
+    up = _ramp_steps()
+    lum = lambda c: 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+    ys, xs = np.nonzero(lit)
+    for y, x in zip(ys, xs):
+        c = tuple(int(v) for v in rgba[y, x, :3])
+        n = up.get(c)
+        if n is None:
+            continue
+        # Never a light pixel against a near-black outline (guide 5).
+        ring = [rgba[yy, xx, :3] for yy, xx in ((y - 1, x), (y, x - 1), (y + 1, x), (y, x + 1))
+                if 0 <= yy < h and 0 <= xx < w and edge[yy, xx]]
+        if lum(n) > 70 and any(lum(r) < 30 for r in ring):
+            continue
+        rgba[y, x, :3] = n
+
 FOOT = 61
 CX = 32
 

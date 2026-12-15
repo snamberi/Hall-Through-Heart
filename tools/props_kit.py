@@ -90,6 +90,11 @@ def planks(cv, mask, mat, n=3, vertical=False, tone=2, seed=0, grain=True, knots
         p0, p1 = cuts[i], cuts[i + 1]
         if p1 - p0 < 2:
             continue
+        # Each plank its own board: some a tone darker or lighter, so the
+        # boards read one by one at game size.
+        pt = min(max(tone + rnd.choice((0, 0, -1, 1)) * (1 if i % 2 else rnd.choice((0, 1))), 1), 3)
+        if pt != tone:
+            tint(cv, band(p0, p1), mat[pt])
         # Every other plank a touch darker; a lit bevel, a shaded underside.
         if i:
             tint(cv, band(p0, p0 + 1), mat[0])
@@ -97,24 +102,33 @@ def planks(cv, mask, mat, n=3, vertical=False, tone=2, seed=0, grain=True, knots
         else:
             tint(cv, band(p0, p0 + 1), mat[min(tone + 1, 4)])
         tint(cv, band(p1 - 1, p1), mat[max(tone - 1, 0)])
-        if grain and p1 - p0 >= 4:
-            for _ in range(max(1, (b1 - b0) // 9)):
-                at = rnd.randint(p0 + 2, p1 - 2)
-                g0 = rnd.randint(b0 + 1, max(b0 + 1, b1 - 5))
-                ln = rnd.randint(2, 5)
-                c = mat[max(tone - 1, 0)]
+        if grain and p1 - p0 >= 3:
+            # Grain: long streaks a tone darker along the board, a few lit
+            # ones, each wandering a pixel across the board once.
+            for _ in range(max(1, (b1 - b0) // 4)):
+                at = rnd.randint(p0 + 1, max(p0 + 1, p1 - 2))
+                g0 = rnd.randint(b0 + 1, max(b0 + 1, b1 - 4))
+                ln = rnd.randint(3, 8)
+                c = mat[max(pt - 1, 0)] if rnd.random() < 0.75 else mat[min(pt + 1, 4)]
+                step_at = rnd.randint(1, ln) if rnd.random() < 0.5 else ln + 1
                 for k in range(ln):
-                    x, y = (at, g0 + k) if vertical else (g0 + k, at)
-                    if mask[y, x]:
+                    a = at + (1 if k >= step_at else 0)
+                    if a >= p1 - 1:
+                        a = at
+                    x, y = (a, g0 + k) if vertical else (g0 + k, a)
+                    if 0 <= x < cv.w and 0 <= y < cv.h and mask[y, x]:
                         px(cv, x, y, c)
-        if knots and p1 - p0 >= 4 and rnd.random() < 0.5 * knots:
+        if knots and p1 - p0 >= 4 and rnd.random() < 0.9 * knots:
+            # A knot: a dark eye with a lit rim above-left and the grain's
+            # shade swept round it.
             at = rnd.randint(p0 + 2, p1 - 2)
             g = rnd.randint(b0 + 2, max(b0 + 2, b1 - 3))
             x, y = (at, g) if vertical else (g, at)
             if mask[y, x]:
                 px(cv, x, y, mat[0])
-                if mask[y - 1, x]:
-                    px(cv, x, y - 1, mat[min(tone + 1, 4)])
+                for (dx, dy, c) in ((-1, 0, mat[min(pt + 1, 4)]), (0, -1, mat[min(pt + 1, 4)]), (1, 0, mat[max(pt - 1, 0)]), (0, 1, mat[max(pt - 1, 0)])):
+                    if 0 <= x + dx < cv.w and 0 <= y + dy < cv.h and mask[y + dy, x + dx]:
+                        px(cv, x + dx, y + dy, c)
     if edge:
         tint(cv, mask & (cv.XX < x0 + 1), mat[min(tone + 1, 4)])
         tint(cv, mask & (cv.XX >= x1 - 1), mat[max(tone - 1, 0)])
@@ -135,13 +149,26 @@ def stones(cv, mask, mat, course=5, block=8, tone=2, seed=0, moss=None, chips=2)
             w = block + rnd.choice((-2, -1, 0, 0, 1, 2))
             cell = mask & rect(cv, x, y, x + w, y + h)
             if cell.any():
-                t = tone + rnd.choice((0, 0, 0, -1, 1)) * (1 if rnd.random() < 0.5 else 0)
+                # Each block its own stone: a tone lighter or darker than
+                # its neighbours more often than not.
+                t = tone + rnd.choice((0, -1, 1, -1, 1, 0))
                 t = min(max(t, 1), 3)
                 tint(cv, cell, mat[t])
                 tint(cv, cell & rect(cv, x, y, x + w, y + 1), mat[min(t + 1, 4)])
                 tint(cv, cell & rect(cv, x, y, x + 1, y + h), mat[min(t + 1, 4)])
                 tint(cv, cell & rect(cv, x, y + h - 1, x + w, y + h), mat[max(t - 1, 0)])
                 tint(cv, cell & rect(cv, x + w - 1, y, x + w, y + h), mat[0])
+                # A crack across some blocks; a pitted speck on others.
+                if w >= 5 and h >= 4 and rnd.random() < 0.3:
+                    cx0, cy0 = x + rnd.randint(1, w - 3), y + 1
+                    for k in range(min(h - 2, rnd.randint(2, 3))):
+                        cxk = cx0 + (k if rnd.random() < 0.6 else k - 1)
+                        if 0 <= cxk < cv.w and cell[cy0 + k, cxk]:
+                            px(cv, cxk, cy0 + k, mat[max(t - 2, 0)])
+                elif w >= 4 and h >= 3 and rnd.random() < 0.4:
+                    sx, sy = x + rnd.randint(1, w - 2), y + rnd.randint(1, h - 2)
+                    if 0 <= sx < cv.w and cell[sy, sx]:
+                        px(cv, sx, sy, mat[max(t - 1, 0)])
             x += w
         if y + h < y1:
             tint(cv, mask & rect(cv, x0, y + h - 1, x1, y + h), mat[0])
@@ -154,11 +181,16 @@ def stones(cv, mask, mat, course=5, block=8, tone=2, seed=0, moss=None, chips=2)
             if cx + 1 < cv.w and mask[cy, cx + 1]:
                 px(cv, cx + 1, cy, mat[1])
     if moss is not None:
-        for _ in range(3):
-            cx, cy = rnd.randint(x0, x1 - 1), y1 - 1 - rnd.randint(0, 2)
-            for dx in range(rnd.randint(2, 4)):
+        # Moss in cushions along the foot and in the joints: two rows,
+        # lit on top.
+        for _ in range(4):
+            cx, cy = rnd.randint(x0, x1 - 1), y1 - 1 - rnd.randint(0, 3)
+            ln = rnd.randint(2, 5)
+            for dx in range(ln):
                 if 0 <= cx + dx < cv.w and mask[cy, cx + dx]:
-                    px(cv, cx + dx, cy, moss[2 + (dx % 2)])
+                    px(cv, cx + dx, cy, moss[2])
+                    if 0 < dx < ln - 1 and mask[cy - 1, cx + dx]:
+                        px(cv, cx + dx, cy - 1, moss[3 + (dx % 2) if len(moss.r if hasattr(moss, 'r') else moss) > 4 else 3])
     return mask
 
 
@@ -209,6 +241,12 @@ def strap(cv, x, y0, y1, w, mat, rivets=3, clip=None):
     tint(cv, m, mat[2])
     tint(cv, m & (cv.XX < x + 1), mat[4])
     tint(cv, m & (cv.XX >= x + w - 1), mat[1])
+    # Worn metal: a darker band low on the strap, a bright glint high up.
+    if y1 - y0 > 6:
+        tint(cv, m & (cv.YY >= y1 - 2) & (cv.XX >= x + 1), mat[1])
+        gy = y0 + 1
+        if 0 <= gy < cv.h and w >= 2 and m[gy, x + 1]:
+            px(cv, x + 1, gy, mat[4])
     if rivets and y1 - y0 > 4:
         for k in range(rivets):
             ry = round(y0 + 2 + (y1 - y0 - 4) * (k / max(1, rivets - 1)))
@@ -270,12 +308,27 @@ def round_post(cv, x, y0, y1, w, mat, cap=True, seed=0):
     t = np.where(u < -0.55, 3, np.where(u < 0.2, 2, 1))
     cv.shaded(m, t.astype(int), mat.r, mat.out)
     rnd = random.Random(seed)
-    for _ in range(max(1, int((y1 - y0) / 6))):
-        gy = rnd.randint(int(y0) + 2, max(int(y0) + 2, int(y1) - 3))
+    # A highlight down the lit side, broken here and there.
+    hx = int(round(x - w / 2 + max(1, w * 0.22)))
+    for yy in range(int(y0) + 1, int(y1) - 1):
+        if m[yy, hx] and rnd.random() < 0.8:
+            px(cv, hx, yy, mat[4])
+    # Bark grain: long streaks running down the post, darker on the shaded
+    # side, the odd split showing the lighter wood inside.
+    for _ in range(max(2, int((y1 - y0) * w / 22))):
+        gy = rnd.randint(int(y0) + 2, max(int(y0) + 2, int(y1) - 4))
         gx = int(x - w / 2 + 1 + rnd.random() * (w - 2))
-        for k in range(rnd.randint(2, 3)):
-            if m[gy + k, gx]:
-                px(cv, gx, gy + k, mat[1])
+        dark = mat[0] if (gx - x) > w * 0.15 else mat[1]
+        for k in range(rnd.randint(3, 6)):
+            if 0 <= gy + k < cv.h and m[gy + k, gx] and gx != hx:
+                px(cv, gx, gy + k, dark)
+    if w >= 4 and y1 - y0 >= 10 and rnd.random() < 0.7:
+        ky = rnd.randint(int(y0) + 4, int(y1) - 4)
+        kx = int(round(x + rnd.uniform(-w * 0.2, w * 0.15)))
+        if m[ky, kx]:
+            px(cv, kx, ky, mat[0])
+            if m[ky - 1, kx - 1]:
+                px(cv, kx - 1, ky - 1, mat[3])
     if cap:
         log_end(cv, x, y0, w / 2, max(1.2, w / 4), mat)
     return m
