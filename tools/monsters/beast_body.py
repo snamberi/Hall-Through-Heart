@@ -1,5 +1,5 @@
-"""The four-legged monsters, painted by the same painter as the approved
-wildlife (tools/animals_own.py) from a species spec in generate_beasts'
+"""The four-legged monsters, painted by the same painter as the
+wildlife (tools/beast_paint.py) from a species spec in generate_beasts'
 terms, on the same nine rows (generate_beasts.ANIMS), so a dire boar and a
 wild pig read as kin. What makes each one a monster is drawn over it by the
 module: ice along a wolf's back, ribs through a hound's hide, the thorns a
@@ -19,7 +19,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import animals_own as A  # noqa: E402
+import beast_paint as A  # noqa: E402
 import generate_beasts as GB  # noqa: E402
 import monster_paint as P  # noqa: E402
 

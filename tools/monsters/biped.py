@@ -12,6 +12,8 @@ Used by the goblins, the minions and the other walking monsters.
 """
 import math
 
+import numpy as np
+
 import monster_paint as P
 from monster_paint import lerp, lerp2
 
@@ -95,24 +97,58 @@ def draw(spec, p):
 
     def arm(near):
         sh, el, hd = (J["sh_n"], J["el_n"], J["hand_n"]) if near else (J["sh_f"], J["el_f"], J["hand_f"])
-        pic.bone([sh, el, hd], [w_arm, w_arm * 0.85, w_arm * 0.8], limb_n if near else limb_f)
+        if "arm_draw" in spec:
+            spec["arm_draw"](ctx, near, sh, el, hd)
+            return
+        w = w_arm / 2
+        # The round of the shoulder, the upper arm narrowing to the elbow,
+        # the forearm swelling just below it and tapering to the wrist.
+        up, fo = lerp2(sh, el, 0.45), lerp2(el, hd, 0.3)
+        wr = lerp2(el, hd, 0.86)
+        pic.limb([(sh[0], sh[1], w * 1.25, w * 1.15), (up[0], up[1], w * 1.0, w * 1.0), (el[0], el[1], w * 0.82, w * 0.88),
+                  (fo[0], fo[1], w * 1.0, w * 0.92), (wr[0], wr[1], w * 0.7, w * 0.7)], limb_n if near else limb_f)
         hand_mat = spec.get("hand_mat", skin)
-        pic.blob(hd[0], hd[1], w_arm * 0.62, w_arm * 0.62, hand_mat if near else P.far(hand_mat), sep=True)
+        hm = hand_mat if near else P.far(hand_mat)
+        # A hand, not a ball: the fist a little longer than wide, turned
+        # along the forearm, the thumb over it.
+        dx, dy = hd[0] - el[0], hd[1] - el[1]
+        d = max(1e-3, math.hypot(dx, dy))
+        ux, uy = dx / d, dy / d
+        a = (hd[0] - ux * 0.6, hd[1] - uy * 0.6)
+        b = (hd[0] + ux * w * 0.9, hd[1] + uy * w * 0.9)
+        pic.limb([(a[0], a[1], w * 1.0, w * 0.95), (b[0], b[1], w * 0.85, w * 0.8)], hm, sep=True)
+        if near:
+            pic.px(hd[0] + uy * w * 0.9 + ux * 0.3, hd[1] - ux * w * 0.9 + uy * 0.3, hm.r[3])
 
     def leg(near):
         hp, kn, ft = (J["hip_n"], J["knee_n"], J["foot_n"]) if near else (J["hip_f"], J["knee_f"], J["foot_f"])
         m = legm if near else P.far(legm)
-        if spec.get("digi"):
+        w = w_leg / 2
+        if "leg_draw" in spec:
+            spec["leg_draw"](ctx, near, hp, kn, ft)
+        elif spec.get("digi"):
             hk = J["hock_n" if near else "hock_f"]
-            pic.bone([hp, kn, hk, ft], [w_leg, w_leg * 0.8, w_leg * 0.6, w_leg * 0.5], m)
+            th, sh_ = lerp2(hp, kn, 0.45), lerp2(kn, hk, 0.4)
+            pic.limb([(hp[0], hp[1], w * 1.25, w * 1.35), (th[0], th[1], w * 1.15, w * 1.2), (kn[0], kn[1], w * 0.85, w * 0.9),
+                      (sh_[0], sh_[1], w * 0.8, w * 0.9), (hk[0], hk[1], w * 0.62, w * 0.62), (ft[0], ft[1], w * 0.55, w * 0.55)], m)
         else:
-            pic.bone([hp, kn, ft], [w_leg, w_leg * 0.85, w_leg * 0.7], m)
+            # The thigh full at the hip, narrowing to the knee; the calf
+            # swelling behind the shin; a slim ankle.
+            th, ca, an = lerp2(hp, kn, 0.45), lerp2(kn, ft, 0.32), lerp2(kn, ft, 0.85)
+            pic.limb([(hp[0], hp[1], w * 1.2, w * 1.25), (th[0], th[1], w * 1.12, w * 1.12), (kn[0], kn[1], w * 0.9, w * 0.82),
+                      (ca[0], ca[1], w * 0.82, w * 1.08), (an[0], an[1], w * 0.62, w * 0.62), (ft[0], ft[1], w * 0.64, w * 0.64)], m)
         if "foot" in spec:
             spec["foot"](ctx, ft, near)
         else:
             fm = spec.get("foot_mat", legm)
-            toe = T((L["foot_n" if near else "foot_f"][0] + 2.0, L["foot_n" if near else "foot_f"][1]))
-            pic.tube([ft, toe], w_leg * 0.8, w_leg * 0.6, fm if near else P.far(fm))
+            # A foot: the heel behind the ankle, the sole flat, the toe
+            # rounded in front.
+            lf = L["foot_n" if near else "foot_f"]
+            w = w_leg / 2
+            pts = [(lf[0] - w * 0.9, lf[1] - w * 1.4), (lf[0] + w * 0.6, lf[1] - w * 1.3), (lf[0] + w * 1.6 + 1.2, lf[1] - w * 0.7),
+                   (lf[0] + w * 1.8 + 1.5, lf[1] + 0.2), (lf[0] - w * 1.0, lf[1] + 0.2)]
+            mask = P.polym(pic.cv, _smooth([T(q) for q in pts])) & (pic.cv.YY <= pic.cv.foot)
+            pic.lay(mask, np.full(mask.shape, 2), fm if near else P.far(fm), True)
 
     if "behind" in spec:
         spec["behind"](ctx)
@@ -131,6 +167,11 @@ def draw(spec, p):
     if "near_gear" in spec:
         spec["near_gear"](ctx)
     return pic.finish()
+
+
+def _smooth(pts):
+    import beast_paint
+    return beast_paint.spline(pts)
 
 
 def spear_line(ctx, grip, angle, back, front):

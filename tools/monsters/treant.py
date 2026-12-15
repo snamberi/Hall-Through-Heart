@@ -24,36 +24,56 @@ CHIP = P.H("8a6a48")
 
 
 def _crown(pic, c, sway, k=1.0):
-    """The crown: a cluster of leafy lobes, lit on the upper left."""
-    lobes = [(-7, 1, 5.0, 4.0), (7, 1, 5.0, 4.0), (-4, -4, 5.5, 4.4), (4, -4.5, 5.5, 4.4), (0, -7, 5.0, 3.6), (0, 0, 6.5, 4.6)]
-    for j, (dx, dy, rx, ry) in enumerate(lobes):
-        pic.blob(c[0] + dx * k + sway * (1 if dy < -3 else 0.5), c[1] + dy * k, rx * k, ry * k, LEAF, bias=0.25, sep=j < 2)
-    # Leaf clumps catching the light, moss, and the nest on the near side.
-    for dx, dy in ((-5, -6), (-1, -9), (3, -7), (-8, -1), (5, -2)):
+    """The crown: one mass of foliage with a scalloped edge of leaf
+    clumps, lit as a dome; clumps of light leaves stacked on the upper
+    left, shadowed hollows under them, moss and a bird's nest."""
+    sw = lambda dy: sway * (1.0 if dy < -3 else 0.5)
+    pts = []
+    n = 14
+    for j in range(n):
+        a = j / n * math.tau
+        rx, ry = 10.5 * k, 8.0 * k
+        bump = 1.0 if j % 2 == 0 else 0.84
+        dy = math.sin(a) * ry * bump - 1.5 * k
+        pts.append((c[0] + math.cos(a) * rx * bump + sw(dy), c[1] + dy))
+    pic.form(pts, LEAF, bias=0.1)
+    # Inner clumps: each a small dome a tone lighter on top, so the crown
+    # reads as leaf masses, not one ball.
+    for dx, dy, rx, ry in ((-4.5, -4.5, 3.6, 2.8), (2.0, -6.5, 3.8, 2.8), (6.0, -2.5, 3.2, 2.6), (-7.0, 0.5, 3.0, 2.4),
+                           (0.0, -1.0, 3.4, 2.6)):
+        x, y = c[0] + dx * k + sw(dy), c[1] + dy * k
+        pic.blob(x, y, rx * k, ry * k, LEAF, bias=0.35, sep=False, lo=2)
+        pic.line((x - rx * k * 0.6, y + ry * k * 0.9), (x + rx * k * 0.7, y + ry * k * 0.8), LEAF.r[1])
+    for dx, dy in ((-5.5, -6.5), (1.0, -8.5), (-8.0, -1.0)):
         pic.px(c[0] + dx * k + sway, c[1] + dy * k, LEAF.r[4])
-        pic.px(c[0] + dx * k + sway + 1, c[1] + dy * k + 1, LEAF.r[3])
-    for dx, dy in ((-3, 3), (2, 2), (6, 3)):
-        pic.px(c[0] + dx * k, c[1] + dy * k, LEAF.r[0])
+    pic.blob(c[0] - 2.5 * k, c[1] + 4.5 * k, 2.6 * k, 1.0 * k, MOSS, sep=False, lo=2)
     n = (c[0] + 6 * k + sway * 0.5, c[1] - 3 * k)
-    pic.blob(n[0], n[1], 2.4, 1.2, NEST, sep=False, lo=1)
+    pic.blob(n[0], n[1], 2.2, 1.1, NEST, sep=False, lo=1, hi=3)
     pic.px(n[0] - 0.5, n[1] - 1, P.H("dfe8f0"))
     pic.px(n[0] + 0.8, n[1] - 1, P.H("c4d4e0"))
 
 
 def _torso(ctx):
+    """The trunk: thick and gnarled, leaning a little, flaring into the
+    roots at its foot; furrows of bark run down it in curves, a knot
+    swelling on its flank, moss on the shaded side."""
     pic, L, T, p = ctx["pic"], ctx["L"], ctx["T"], ctx["p"]
     hip, neck = L["hip"], L["neck"]
-    # The trunk: thick, widening to the roots, furrowed.
-    top = (neck[0], neck[1] - 3)
-    pic.tube([T((hip[0], hip[1] + 2)), T(top)], 9.5, 7.0, BARK, bias=0.15)
-    for k, dx in enumerate((-4, -1, 3)):
-        a = T((P.lerp(hip[0], top[0], 0.1) + dx, hip[1] - 1))
-        b = T((P.lerp(hip[0], top[0], 0.85) + dx * 0.7, P.lerp(hip[1], top[1], 0.85)))
-        pic.line(a, b, BARK.r[0])
-        pic.line((a[0] - 1, a[1] - 2), (b[0] - 1, b[1] + 3), BARK.r[3] if k == 0 else BARK.r[2])
-    # Moss on the shaded side.
-    m = T((hip[0] - 5, (hip[1] + top[1]) / 2 + 2))
-    pic.blob(m[0], m[1], 1.6, 3.0, MOSS, sep=False, lo=1)
+    hx, hy, nx, ny = hip[0], hip[1], neck[0], neck[1]
+    pts = [(hx - 6.5, hy + 3.0), (hx - 5.0, hy - 2.0), (nx - 4.5, ny + 4.0), (nx - 4.0, ny - 3.5), (nx + 0.5, ny - 5.0),
+           (nx + 4.5, ny - 3.0), (nx + 5.0, ny + 3.0), (hx + 5.0, hy - 3.0), (hx + 7.0, hy + 3.0), (hx + 1.0, hy + 2.0)]
+    pic.form([T(q) for q in pts], BARK, bias=0.1)
+    for k, dx in enumerate((-3.0, 0.0, 3.0)):
+        a = (hx + dx * 1.1, hy + 1.0)
+        mid = ((hx + nx) / 2 + dx + (0.8 if k == 1 else -0.4), (hy + ny) / 2)
+        b = (nx + dx * 0.8, ny - 3.0)
+        pic.crease([T(a), T(mid), T(b)], BARK, 0)
+        pic.crease([T((a[0] - 1, a[1] - 1)), T((mid[0] - 1, mid[1])), T((b[0] - 1, b[1] + 1))], BARK, 3 if k == 0 else 2)
+    knot = T((hx - 2.5, (hy + ny) / 2 + 2))
+    pic.blob(knot[0], knot[1], 1.8, 1.5, BARK, bias=0.3, sep=True)
+    pic.px(knot[0], knot[1], BARK.r[0])
+    m = T((hx - 4.5, (hy + ny) / 2 + 3))
+    pic.form([(m[0] - 1.2, m[1] - 3.5), (m[0] + 1.0, m[1] - 2.5), (m[0] + 1.2, m[1] + 3.0), (m[0] - 1.4, m[1] + 2.5)], MOSS, sep=False, lo=1, hi=3)
 
 
 def _head(ctx):

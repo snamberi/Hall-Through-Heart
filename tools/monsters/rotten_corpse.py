@@ -24,10 +24,17 @@ FLY = P.H("1e1a22")
 def _torso(ctx):
     pic, L, T = ctx["pic"], ctx["L"], ctx["T"]
     hip, neck = L["hip"], L["neck"]
-    pic.tube([T(hip), T(neck)], 9.0, 7.0, SHIRT, bias=-0.2)
-    # The swollen belly pushing at the shirt.
-    b = T((hip[0] + 2.0, hip[1] - 3.5))
-    pic.blob(b[0], b[1], 4.2, 3.6, SHIRT, sep=False, bias=-0.15)
+    hx, hy, nx, ny = hip[0], hip[1], neck[0], neck[1]
+    # Bloated: round-shouldered, the swollen belly pushing the filthy
+    # shirt out over the rope, the back bowed.
+    pts = [(hx - 4.0, hy + 1.0), (hx - 4.6, hy - 3.5), (nx - 4.0, ny + 2.5), (nx - 2.0, ny - 1.0), (nx + 2.0, ny - 0.6),
+           (nx + 4.0, ny + 2.5), (hx + 4.6, hy - 5.5), (hx + 5.6, hy - 2.0), (hx + 4.0, hy + 1.0), (hx + 2.0, hy + 2.4),
+           (hx + 0.5, hy + 1.2), (hx - 1.0, hy + 2.6), (hx - 2.6, hy + 1.4)]
+    pic.form([T(q) for q in pts], SHIRT, bias=-0.1)
+    pic.crease([T((hx + 0.5, hy - 1.0)), T((hx + 3.5, hy - 0.8)), T((hx + 5.0, hy - 2.0))], SHIRT, 1)
+    pic.crease([T((nx - 1.0, ny + 1.0)), T((nx - 1.6, ny + 4.5)), T((hx - 1.0, hy - 2.5))], SHIRT, 1)
+    stain = T((hx + 2.0, hy - 4.0))
+    pic.blob(stain[0], stain[1], 1.8, 1.2, P.far(SHIRT, 2), sep=False)
     # A tear across the chest, ribs beneath.
     rip = [(neck[0] + 0.5, neck[1] + 2.5), (neck[0] + 3.8, neck[1] + 2.0), (neck[0] + 3.6, neck[1] + 5.5), (neck[0] + 1.0, neck[1] + 5.0)]
     pic.poly([T(q) for q in rip], SKIN, sep=True, lo=2)
@@ -51,25 +58,33 @@ def _over_legs(ctx):
 def _head(ctx):
     pic, L, T, p, s = ctx["pic"], ctx["L"], ctx["T"], ctx["p"], ctx["spec"]
     h, r = L["head"], s["head_r"]
-    pic.poly([T((h[0] - r * 0.9, h[1] - r * 0.6)), T((h[0] + r * 0.5, h[1] - r * 1.0)), T((h[0] - r * 0.2, h[1] + r * 0.8)),
-              T((h[0] - r * 1.2, h[1] + r * 1.3))], HAIR)
+    m = p["mouth"] * 0.6
+
+    def Q(dx, dy):
+        return T((h[0] + dx * r, h[1] + dy * r))
+
+    pic.poly([Q(-0.9, -0.6), Q(0.4, -1.0), Q(-0.2, 0.8), Q(-0.9, 1.4), Q(-1.25, 0.6)], HAIR)
     n0, n1 = T(L["neck"]), T((h[0] - 0.5, h[1] + r * 0.5))
-    pic.tube([n0, n1], 3.2, 3.2, SKIN)
-    c = T(h)
-    pic.blob(c[0], c[1], r * 0.95, r, SKIN, bias=0.0)
-    jaw = T((h[0] + r * 0.35, h[1] + r * 0.8 + 0.6 + p["mouth"] * 0.6))
-    pic.blob(jaw[0], jaw[1], r * 0.5, r * 0.35, SKIN, sep=True, lo=1)
-    m0, m1 = T((h[0] + r * 0.2, h[1] + r * 0.5)), T((h[0] + r * 0.85, h[1] + r * 0.55))
-    pic.line(m0, m1, DARK)
-    m2 = T((h[0] + r * 0.5, h[1] + r * 0.68))
-    pic.px(m2[0], m2[1], DARK)
-    # One eye clouded white, the other a dark hollow.
-    e = T((h[0] + r * 0.5, h[1] - r * 0.15))
-    pic.px(e[0], e[1], DARK)
-    pic.px(e[0] + 1, e[1], DARK)
-    pic.px(e[0], e[1] + 1, DARK)
+    pic.tube([n0, n1], 3.2, 3.0, SKIN)
+    # A puffy, sagging face in profile: a low brow, a swollen cheek, a
+    # blunt nose, the jaw hanging slack under it.
+    pts = [(-0.9, 0.1), (-0.6, -0.8), (0.15, -1.0), (0.75, -0.7), (0.95, -0.3), (0.85, -0.12), (1.12, 0.25), (0.9, 0.42),
+           (0.95, 0.62), (0.8, 0.75 + m), (0.85, 1.05 + m), (0.25, 1.15 + m), (-0.25, 0.9), (-0.7, 0.6)]
+    pic.form([Q(*q) for q in pts], SKIN, bias=0.05)
+    pic.crease([Q(0.0, 0.25), Q(0.35, 0.62), Q(0.6, 0.66)], SKIN, 1)
+    pic.line(Q(0.45, 0.68), Q(0.85, 0.7), DARK)
+    if m > 0.2:
+        pic.line(Q(0.5, 0.8 + m * 0.5), Q(0.8, 0.8 + m * 0.5), DARK)
+    # One eye clouded white under a heavy lid, the other a dark hollow.
+    e = Q(0.5, -0.2)
+    for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):
+        pic.px(e[0] + dx, e[1] + dy, DARK)
+    pic.line(Q(0.25, -0.45), Q(0.85, -0.42), SKIN.r[1])
     if p["eye"] > 0.5:
         pic.px(e[0], e[1], CLOUD)
+        pic.px(e[0] + 1, e[1], P.H("b8bca8"))
+    sore = Q(-0.3, 0.2)
+    pic.px(sore[0], sore[1], P.H("7a4a3a"))
     # Lank strands over the brow.
     for dx in (-0.1, 0.25):
         a, b = T((h[0] + r * dx - 0.5, h[1] - r * 0.9)), T((h[0] + r * dx + 0.5, h[1] - r * 0.1))

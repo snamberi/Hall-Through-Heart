@@ -1,91 +1,172 @@
-"""The crag golem: a hulk of fitted boulders, a broad cracked chest and a
-small head sunk between massive shoulders, arms of stacked stones ending in
-fists the size of its head, short pillar legs. Moss and small ferns grow
-in its joints, and an amber light glows through the seams between its
-stones, brightest in the chest. It raises both fists high and brings them
-down in a slam that cracks the ground; struck, chips fly; it dies coming
-apart, its stones tumbling into a heap with the light going out.
+"""The crag golem: a hillside that got up. Built like a great ape of
+stone: a huge hump of shoulder rising above a small head set low and
+forward, a deep chest split into plates with a crystal heart burning amber
+through the cracks, long arms thickening into fists like boulders, short
+pillar legs. Grass and a fern grow on the hump. Under a heavy brow two
+amber eyes burn; a glowing crack is its mouth.
+
+It raises both fists high and slams them down, cracking the ground;
+struck, chips fly; it dies coming apart, its stones tumbling into a heap
+with its head on top and the light going out of its eyes and heart.
 Seen as the world is (biped.py), as big as a monster may be: one tile.
 """
 import math
+
+import numpy as np
 
 import monster_paint as P
 from monsters import biped as B
 
 SIZE = 128
 G = P.GROUND
-STONE = P.ramp("b4aa98", "7a7064", "443e3a")
-DARK = P.ramp("8e8478", "5e5650", "34302e")
-MOSS = P.ramp("a8c060", "6e8a38", "3e5222")
-GLOW = P.H("ffc050")
+STONE = P.ramp("c4baa6", "8a8070", "4e4840")      # the lit stone of the body
+DEEP = P.ramp("a49a88", "6e665a", "3c3832")       # legs, far limbs, shaded plates
+MOSS = P.ramp("b4cc68", "6e8e36", "3a5420")
+GLOW = P.H("ffc85a")
 GLOW2 = P.H("ff8a2a")
+HOT = P.H("fff2c0")
 DIM = P.H("6a4a2a")
-CHIP = P.H("8a8070")
+CHIP = P.H("9a907e")
+RECESS = P.H("2a2420")
 
 
 def _lit(p):
     return p.get("light", 1.0)
 
 
-def _seam(pic, a, b, p):
-    """A glowing seam between two stones."""
-    c = GLOW if _lit(p) > 0.6 else GLOW2 if _lit(p) > 0.2 else DIM
-    pic.line(a, b, c)
+def _glow(p, bright=True):
+    l = _lit(p)
+    if l > 0.6:
+        return GLOW if bright else GLOW2
+    return GLOW2 if l > 0.2 else DIM
 
 
 def _torso(ctx):
+    """One great mass: the rump low, the back rising into a hump of
+    shoulder higher than the head, the chest pushed forward and split into
+    plates, the crystal heart burning through the split."""
     pic, L, T, p = ctx["pic"], ctx["L"], ctx["T"], ctx["p"]
-    hip, neck = L["hip"], L["neck"]
-    # Hips: a wide flat stone; chest: a great boulder above it.
-    h = T((hip[0], hip[1] - 1))
-    pic.blob(h[0], h[1], 6.5, 3.6, DARK, bias=0.1)
-    c = T(((hip[0] + neck[0]) / 2 + 1, (hip[1] + neck[1]) / 2 - 1))
-    pic.blob(c[0], c[1], 8.6, 8.0, STONE, bias=0.15)
-    # The cracks across the chest, the light brightest where they meet.
-    _seam(pic, (c[0] - 4, c[1] - 4), (c[0] + 1, c[1] - 0.5), p)
-    _seam(pic, (c[0] + 1, c[1] - 0.5), (c[0] + 5, c[1] - 3), p)
-    _seam(pic, (c[0] + 1, c[1] - 0.5), (c[0] + 0, c[1] + 5), p)
-    _seam(pic, (c[0] - 6, c[1] + 6), (c[0] + 6, c[1] + 6.5), p)
-    if _lit(p) > 0.3:
-        pic.glow(c[0] + 1, c[1] - 0.5, (255, 240, 200, 255))
-        pic.glow(c[0] + 2, c[1] - 0.5, GLOW)
-    # Moss on the top of the chest.
-    pic.blob(c[0] - 3, c[1] - 7, 3.0, 1.3, MOSS, sep=False, lo=2)
+    hx, hy = L["hip"]
+    nx, ny = L["neck"]
+    body = [(hx - 6.0, hy + 1.5), (hx - 8.0, hy - 5.0), (nx - 9.5, ny + 1.5), (nx - 8.0, ny - 4.0), (nx - 5.0, ny - 6.5),
+            (nx - 3.0, ny - 5.8), (nx - 0.5, ny - 7.5), (nx + 3.0, ny - 5.5), (nx + 6.5, ny + 0.5), (nx + 7.0, ny + 7.0),
+            (hx + 5.0, hy - 3.0), (hx + 3.5, hy + 2.0)]
+    bm = pic.form([T(q) for q in body], STONE, bias=0.1)
+    # Moss: a cap along the top of the back and hump, two pixels deep,
+    # its lower edge ragged.
+    cv = pic.cv
+    ys_top = np.where(bm.any(axis=0), np.argmax(bm, axis=0), cv.h)
+    x_lo, x_hi = T((nx - 8.5, ny))[0], T((nx + 2.5, ny))[0]
+    for x in range(int(min(x_lo, x_hi)), int(max(x_lo, x_hi)) + 1):
+        y = ys_top[x]
+        if y >= cv.h:
+            continue
+        depth = 2 + (x * 7 % 3 == 0)
+        for d in range(depth):
+            if bm[y + d, x]:
+                cv.rgba[y + d, x] = MOSS.r[3 if d == 0 else 2 if d == 1 else 1]
+    # The plates: two fissures, from the hump down over the chest, and
+    # across the belly. The heart sits where they meet.
+    c = (nx + 3.0, ny + 4.0)
+    fis = [[(nx - 2.0, ny - 7.5), (nx + 0.5, ny + 0.5), c], [c, (nx + 6.5, ny + 2.0)], [c, (hx + 1.0, hy - 4.0), (hx - 5.0, hy - 3.0)]]
+    for f in fis:
+        pic.crease([T(q) for q in f], STONE, 0)
+    # The lower body a plate deeper in shade.
+    belly = [(hx - 6.0, hy + 1.5), (hx - 7.0, hy - 3.0), (hx + 1.0, hy - 4.0), (hx + 5.0, hy - 3.0), (hx + 3.5, hy + 2.0)]
+    m = P.polym(pic.cv, P._BP.spline([T(q) for q in belly])) & (pic.cv.rgba[..., 3] >= 200)
+    pic.cv.rgba[m & (pic.cv.rgba[..., 0] > DEEP.r[3][0])] = DEEP.r[3]
+    # The crystal heart: a burning shard in the split, its light spilling
+    # along the cracks.
+    hc = T(c)
+    if _lit(p) > 0.05:
+        pic.line(T(P.lerp2(c, fis[0][1], 0.6)), hc, _glow(p, False))
+        pic.line(hc, T(P.lerp2(c, (nx + 6.5, ny + 2.0), 0.7)), _glow(p, False))
+        for dx, dy, col in ((0, -2, _glow(p)), (-1, -1, _glow(p)), (0, -1, _glow(p)), (1, -1, _glow(p, False)), (-1, 0, _glow(p)),
+                            (1, 0, _glow(p, False)), (-1, 1, _glow(p, False)), (0, 1, _glow(p, False)), (1, 1, _glow(p, False)),
+                            (0, 2, _glow(p, False)), (0, 0, HOT if _lit(p) > 0.6 else _glow(p))):
+            pic.glow(hc[0] + dx, hc[1] + dy, col)
+    else:
+        pic.px(hc[0], hc[1], DIM)
 
 
 def _head(ctx):
+    """A small head set low before the hump: a block of stone with a heavy
+    brow overhanging a dark recess where two amber eyes burn, a slab of jaw
+    under it with a glowing crack for a mouth."""
     pic, L, T, p = ctx["pic"], ctx["L"], ctx["T"], ctx["p"]
-    h = T(L["head"])
-    pic.blob(h[0], h[1] + 1.5, 3.4, 3.0, STONE, bias=0.2)
-    pic.line((h[0] - 0.5, h[1] + 0.2), (h[0] + 3, h[1] + 0.6), DARK.r[0])
+    h = L["head"]
+
+    def Q(dx, dy):
+        return T((h[0] + dx, h[1] + dy))
+
+    pic.form([Q(-3.5, -2.0), Q(-1.5, -3.8), Q(2.5, -3.6), Q(4.4, -1.5), Q(4.2, 2.2), Q(2.0, 3.6), Q(-2.5, 3.4), Q(-3.8, 1.0)], STONE, bias=0.15)
+    # The recess under the brow, and the brow's lit ledge over it.
+    pic.line(Q(0.0, -0.6), Q(4.0, -0.6), RECESS)
+    pic.line(Q(0.5, 0.4), Q(3.6, 0.4), RECESS)
+    pic.line(Q(-0.5, -1.8), Q(4.0, -1.8), STONE.r[4])
     if p["eye"] > 0.5 and _lit(p) > 0.3:
-        pic.glow(h[0] + 1.0, h[1] + 1.2, GLOW)
-        pic.glow(h[0] + 2.6, h[1] + 1.4, GLOW)
-    # A fern sprouting from its crown.
-    pic.line((h[0] - 1, h[1] - 1.5), (h[0] - 2.5, h[1] - 4), MOSS.r[2], False)
-    pic.px(h[0] - 3, h[1] - 3.5, MOSS.r[3], False)
-    pic.px(h[0] - 1.5, h[1] - 3.5, MOSS.r[3], False)
+        pic.glow(*Q(1.2, -0.6), _glow(p))
+        pic.glow(*Q(3.2, -0.6), _glow(p))
+        pic.glow(*Q(1.2, 0.4), _glow(p, False))
+        pic.glow(*Q(3.2, 0.4), _glow(p, False))
+    # The jaw slab and its glowing crack.
+    pic.line(Q(0.5, 2.0), Q(4.0, 1.8), _glow(p, False) if _lit(p) > 0.3 else RECESS)
+    pic.px(*Q(-1.5, 1.0), STONE.r[1])
 
 
 def _shoulder(ctx, near):
-    pic, J, p = ctx["pic"], ctx["J"], ctx["p"]
+    pic, J = ctx["pic"], ctx["J"]
     s = J["sh_n"] if near else J["sh_f"]
-    m = STONE if near else P.far(STONE)
-    pic.blob(s[0], s[1] - 0.5, 4.6, 4.0, m, bias=0.2)
-    if near:
-        pic.blob(s[0] - 1.5, s[1] - 4.0, 2.2, 0.9, MOSS, sep=False, lo=2)
+    m = STONE if near else DEEP
+    pic.form([(s[0] - 3.8, s[1] + 1.5), (s[0] - 3.0, s[1] - 3.0), (s[0] + 1.5, s[1] - 4.0), (s[0] + 4.5, s[1] - 1.0),
+              (s[0] + 3.5, s[1] + 3.0), (s[0] - 0.5, s[1] + 3.8)], m, bias=0.25)
+
+
+def _arm(ctx, near, sh, el, hd):
+    """The upper arm a column of stone; the forearm thickening toward the
+    fist, like an ape's."""
+    pic = ctx["pic"]
+    m = STONE if near else DEEP
+    up = P.lerp2(sh, el, 0.5)
+    fo = P.lerp2(el, hd, 0.6)
+    pic.limb([(sh[0], sh[1], 2.6, 2.6), (up[0], up[1], 2.3, 2.3), (el[0], el[1], 2.2, 2.4)], m, bias=0.1)
+    pic.limb([(el[0], el[1], 2.3, 2.5), (fo[0], fo[1], 2.9, 3.0), (hd[0], hd[1], 3.0, 3.0)], m, bias=0.1)
+    pic.line(P.lerp2(el, hd, 0.35), P.lerp2(el, hd, 0.55), m.r[1])
 
 
 def _fist(ctx, near):
-    pic, J, p = ctx["pic"], ctx["J"], ctx["p"]
+    """A fist like a boulder: four knuckles across its front, lit on top."""
+    pic, J = ctx["pic"], ctx["J"]
     el, hd = (J["el_n"], J["hand_n"]) if near else (J["el_f"], J["hand_f"])
-    m = STONE if near else P.far(STONE)
-    # A stone at the elbow, and the fist: as big as its head.
-    pic.blob(el[0], el[1], 3.0, 2.8, m, bias=0.15)
-    pic.blob(hd[0], hd[1], 4.0, 3.6, m, bias=0.25)
-    pic.line((hd[0] - 1, hd[1] - 2), (hd[0] - 1, hd[1] + 2), (m.r[1]))
-    if near:
-        _seam(pic, (el[0] - 1.5, el[1] + 2.5), (el[0] + 1.5, el[1] + 2.8), p)
+    m = STONE if near else DEEP
+    d = (hd[0] - el[0], hd[1] - el[1])
+    n = math.hypot(*d) or 1.0
+    ux, uy = d[0] / n, d[1] / n
+    c = (hd[0] + ux * 1.5, hd[1] + uy * 1.5)
+    ang = math.atan2(uy, ux)
+
+    def R(a, b):
+        return (c[0] + a * math.cos(ang) - b * math.sin(ang), c[1] + a * math.sin(ang) + b * math.cos(ang))
+
+    pic.form([R(-3.0, -3.8), R(1.5, -4.2), R(4.2, -2.6), R(4.6, 1.0), R(3.6, 3.8), R(-1.0, 4.2), R(-3.6, 2.0)], m, bias=0.2)
+    for k in range(3):
+        a, b = R(2.4, -2.0 + k * 1.9), R(4.2, -2.0 + k * 1.9)
+        pic.line(a, b, m.r[1])
+
+
+def _leg(ctx, near, hp, kn, ft):
+    pic = ctx["pic"]
+    m = DEEP if near else P.far(DEEP)
+    pic.limb([(hp[0], hp[1], 3.6, 3.8), (kn[0], kn[1], 3.2, 3.4), (ft[0], ft[1] - 1.0, 3.0, 3.0)], m, bias=0.05)
+
+
+def _foot(ctx, ft, near):
+    pic = ctx["pic"]
+    m = DEEP if near else P.far(DEEP)
+    pic.form([(ft[0] - 3.5, ft[1] - 2.5), (ft[0] + 2.0, ft[1] - 3.0), (ft[0] + 5.0, ft[1] - 1.0), (ft[0] + 5.0, ft[1] + 0.4),
+              (ft[0] - 3.8, ft[1] + 0.4)], m, bias=0.1)
+    for dx in (2.5, 4.0):
+        pic.px(ft[0] + dx, ft[1] - 1.0, m.r[1])
 
 
 def _far_gear(ctx):
@@ -96,58 +177,65 @@ def _behind(ctx):
     pass
 
 
+def _over_legs(ctx):
+    _shoulder(ctx, True)
+
+
 def _near_gear_back(ctx):
     _fist(ctx, False)
-    _shoulder(ctx, True)
 
 
 def _near_gear(ctx):
     _fist(ctx, True)
     p = ctx["p"]
+    pic, J = ctx["pic"], ctx["J"]
     if p.get("crack"):
-        # The ground cracking where the fists came down, chips flying.
-        pic, J = ctx["pic"], ctx["J"]
         x0 = J["hand_n"][0]
         k = p["crack"]
         for j in range(6):
             a = math.radians(200 + j * 28)
             r = 4 + k * 8
             pic.glow(x0 + math.cos(a) * r, G - 2 + math.sin(a) * r * 0.5 - k * 2, CHIP if j % 2 else STONE.r[3])
-        pic.line((x0 - 6, G - 0.5), (x0 + 7, G - 0.5), DARK.r[0])
+        pic.line((x0 - 6, G - 0.5), (x0 + 7, G - 0.5), DEEP.r[0])
     if p.get("chips"):
-        pic, J = ctx["pic"], ctx["J"]
         n = J["neck"]
         for j in range(5):
             pic.glow(n[0] + 7 + j * 1.6, n[1] + 2 - j * 1.5 + (j % 2) * 2, CHIP)
 
 
-def _foot(ctx, ft, near):
-    pic = ctx["pic"]
-    m = DARK if near else P.far(DARK)
-    pic.blob(ft[0] + 1, ft[1] - 1.5, 3.6, 2.0, m, bias=0.1)
-
-
-SPEC = dict(leg=13.0, torso_len=15.0, head_r=3.2, arm=17.0, arm_w=4.6, leg_w=5.4, head_fwd=2.0, head_up=-3.0, stride=2.4, shadow=15, sh_x=3.0,
-            sh_y=1.0, skin=STONE, hand_mat=STONE, arm_mat=P.far(STONE, 0), leg_mat=DARK, torso=_torso, head_draw=_head, foot=_foot,
-            behind=_behind, far_gear=_far_gear, near_gear_back=_near_gear_back, near_gear=_near_gear, fall_dir=-1, lie=6.0)
+SPEC = dict(leg=11.0, torso_len=15.0, head_r=3.2, arm=19.0, arm_w=5.0, leg_w=6.0, head_fwd=6.0, head_up=-3.0, stride=2.4, shadow=16, sh_x=3.0,
+            sh_y=0.0, skin=STONE, hand_mat=STONE, arm_mat=STONE, leg_mat=DEEP, torso=_torso, head_draw=_head, foot=_foot,
+            arm_draw=_arm, leg_draw=_leg, behind=_behind, over_legs=_over_legs, far_gear=_far_gear, near_gear_back=_near_gear_back, near_gear=_near_gear,
+            fall_dir=-1, lie=6.0)
 
 
 def _heap(p):
-    """Come apart: its stones tumbled into a heap, the light dying."""
+    """Come apart: its stones tumbled into a heap, the mossy hump on top
+    and its head rolled to the front, the light dying in eyes and heart."""
     pic = P.Pic()
     k = p["heap"]
-    pic.shadow(46, 16, alpha=70)
-    stones = [(-11, 2.8, 4.2), (-5, 4.0, 5.0), (2, 3.5, 5.6), (9, 2.6, 4.0), (-2, 8.0, 4.6), (5, 7.0, 3.6), (14, 1.6, 2.6), (-15, 1.4, 2.4)]
-    for j, (dx, h, r) in enumerate(stones):
+    pic.shadow(46, 17, alpha=72)
+    stones = [(-12, 2.8, 4.4, DEEP), (-5, 3.6, 5.4, STONE), (3, 3.4, 5.6, STONE), (10, 2.6, 4.2, DEEP), (-3, 8.4, 5.0, STONE),
+              (13, 2.0, 3.2, STONE), (-16, 1.6, 2.6, DEEP)]
+    for j, (dx, h, r, m) in enumerate(stones):
         fall = min(1.0, k * 1.6 - j * 0.06)
         y = G - h - (1 - max(0.0, fall)) * (10 + j * 2)
         x = 46 + dx * (0.7 + 0.3 * max(0.0, fall))
-        pic.blob(x, y, r, r * 0.85, STONE if j % 3 else DARK, bias=0.2)
-    pic.blob(40, G - 9.5, 2.0, 0.9, MOSS, sep=False, lo=2)
-    light = max(0.0, 1 - k * 1.3)
+        pic.rock(x, y, r, r * 0.8, m, seed=50 + j, n=7, angle=fall * (j - 3) * 0.2)
+    top = (46 - 3, G - 8.4 - (1 - min(1.0, k * 1.6)) * 18)
+    pic.form([(top[0] - 4, top[1] - 1.5), (top[0] - 1, top[1] - 4.5), (top[0] + 3, top[1] - 3.5), (top[0] + 2, top[1] - 1.0)], MOSS, sep=False)
+    # The head, rolled to the front of the heap.
+    fall = min(1.0, k * 1.4)
+    hx, hy = 46 + 9 + fall * 4, G - 3.5 - (1 - fall) * 16
+    pic.form([(hx - 3.5, hy - 1.5), (hx - 1.0, hy - 3.6), (hx + 3.0, hy - 3.0), (hx + 4.0, hy + 0.5), (hx + 2.0, hy + 3.4), (hx - 3.0, hy + 3.0)],
+             STONE, bias=0.15)
+    pic.line((hx, hy - 0.5), (hx + 3.5, hy - 0.5), RECESS)
+    light = max(0.0, 1 - k * 1.2)
     if light > 0.05:
-        pic.glow(47, G - 6, GLOW if light > 0.5 else GLOW2)
-        pic.glow(48, G - 6, GLOW2 if light > 0.5 else DIM)
+        col = GLOW if light > 0.5 else GLOW2 if light > 0.2 else DIM
+        pic.glow(hx + 0.8, hy - 0.5, col)
+        pic.glow(hx + 2.8, hy - 0.5, col)
+        pic.glow(46, G - 6, col)
     return pic.finish()
 
 

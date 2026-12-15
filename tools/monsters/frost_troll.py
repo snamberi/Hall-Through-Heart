@@ -15,6 +15,7 @@ from monsters import biped as B
 SIZE = 128
 G = P.GROUND
 HIDE = P.ramp("a4c0d8", "6a88ac", "3a4868")
+BODY = P.ramp("8ca8c4", "5a7698", "34405e")      # the torso, a step deeper so arms and head stand off it
 MANE = P.ramp("ffffff", "d4dce8", "94a0b4")
 FROST = P.H("f4fbff")
 LOIN = P.ramp("a08060", "6e5440", "40301e")
@@ -25,54 +26,74 @@ SHARD = P.H("dff6ff")
 
 
 def _behind(ctx):
-    """The mane, running from its crown down its back."""
+    """The mane: a ridge of white hair from the crown down over the hump,
+    lying in four locks that point back."""
     pic, L, T = ctx["pic"], ctx["L"], ctx["T"]
-    h, neck, hip = L["head"], L["neck"], L["hip"]
-    pts = [T((h[0] - 2, h[1] - 3)), T((neck[0] - 4, neck[1] + 1)), T((hip[0] - 4.5, (neck[1] + hip[1]) / 2 + 2))]
-    pic.tube(pts, 6.0, 3.6, MANE, bias=0.2)
-    for k in range(3):
-        q = P.lerp2(pts[1], pts[2], 0.3 + k * 0.3)
-        pic.px(q[0] - 3, q[1], MANE.r[3], False)
+    h, neck = L["head"], L["neck"]
+    locks = [((h[0] - 1.5, h[1] - 3.5), (h[0] - 4.5, h[1] - 5.5)), ((neck[0] - 1.5, neck[1] - 3.0), (neck[0] - 5.5, neck[1] - 4.0)),
+             ((neck[0] - 4.0, neck[1] - 1.0), (neck[0] - 8.5, neck[1] + 0.5)), ((neck[0] - 5.5, neck[1] + 3.0), (neck[0] - 9.0, neck[1] + 6.0))]
+    for k, (a, b) in enumerate(locks):
+        pic.tube([T(a), T(P.lerp2(a, b, 0.5)), T(b)], 4.2 - k * 0.3, 1.0, MANE, bias=0.3)
 
 
 def _torso(ctx):
+    """One hunched mass: the rump, the long sloping back rising into a
+    great hump of shoulder, the thick neck, a heavy chest and a pot belly
+    hanging forward over the loincloth."""
     pic, L, T = ctx["pic"], ctx["L"], ctx["T"]
     hip, neck = L["hip"], L["neck"]
-    # A stooped back and a hanging pot belly.
-    chest = T(((hip[0] + neck[0]) / 2 + 0.5, (hip[1] + neck[1]) / 2 - 2))
-    pic.tube([T(hip), T(neck)], 9.0, 9.5, HIDE, bias=0.1)
-    belly = T((hip[0] + 3.5, hip[1] - 4))
-    pic.blob(belly[0], belly[1], 5.0, 5.2, HIDE, bias=0.15, sep=False)
-    pic.line((belly[0] + 1, belly[1] + 1), (belly[0] + 2, belly[1] + 2), HIDE.r[1])
-    # The loincloth.
-    h = T(hip)
-    pic.poly([(h[0] - 5, h[1] - 1.5), (h[0] + 6, h[1] - 1.5), (h[0] + 5, h[1] + 4), (h[0] + 1, h[1] + 3), (h[0] - 1, h[1] + 5), (h[0] - 5, h[1] + 3)],
-             LOIN, bias=0.1)
-    pic.line((h[0] - 5, h[1] - 1), (h[0] + 6, h[1] - 1), LOIN.r[0])
-    _ = chest
+    hx, hy, nx, ny = hip[0], hip[1], neck[0], neck[1]
+    pts = [(hx - 4.5, hy + 1.5), (hx - 5.5, hy - 5.0), (nx - 6.5, ny + 4.0), (nx - 3.5, ny - 2.5), (nx + 1.5, ny - 2.0),
+           (nx + 5.0, ny + 2.5), (nx + 5.5, ny + 7.0), (hx + 6.5, hy - 7.0), (hx + 7.5, hy - 3.0), (hx + 5.0, hy + 0.5),
+           (hx + 1.0, hy + 2.0)]
+    pic.form([T(q) for q in pts], BODY, bias=0.05)
+    # The fold under the chest, the round of the belly, the navel.
+    pic.crease([T((hx + 1.0, hy - 2.0)), T((hx + 4.5, hy - 1.0)), T((hx + 6.5, hy - 2.5))], BODY, 1)
+    # Frost crusting the hump.
+    for k in range(4):
+        q = T((nx - 5.0 + k * 1.8, ny - 2.0 + abs(k - 1.5) * 0.9))
+        pic.px(q[0], q[1], FROST)
+    # The loincloth: a hide wrapped round, its hem torn.
+    pts = [(hx - 5, hy - 1.0), (hx + 6.5, hy - 0.5), (hx + 5.5, hy + 4.5), (hx + 3.5, hy + 3.0), (hx + 1.5, hy + 5.5), (hx - 0.5, hy + 3.5),
+           (hx - 3.0, hy + 5.0), (hx - 5.5, hy + 2.5)]
+    pic.poly([T(q) for q in pts], LOIN, bias=0.1)
+    pic.line(T((hx - 5, hy - 0.5)), T((hx + 6.5, hy)), LOIN.r[0])
 
 
 def _head(ctx):
+    """A low heavy head thrust forward: the skull flat on top, a brow
+    ridge jutting over a deep-set eye, a broad flat nose, the lower jaw
+    jutting past the upper with two tusks rising from it."""
     pic, L, T, p = ctx["pic"], ctx["L"], ctx["T"], ctx["p"]
-    h = T(L["head"])
-    # A low heavy head thrust forward, a heavy brow, an underbite with tusks.
-    pic.blob(h[0], h[1], 4.6, 4.2, HIDE, bias=0.2)
-    pic.blob(h[0] + 2.8, h[1] + 2.4, 3.0, 2.2, HIDE, sep=False, lo=2)
-    pic.tube([(h[0] - 2, h[1] - 2.2), (h[0] + 4.5, h[1] - 1.4)], 2.4, 2.0, HIDE, sep=False, lo=3)
-    pic.blob(h[0] + 4.8, h[1] + 0.6, 1.4, 1.2, HIDE, sep=False, lo=2)
-    if p["eye"] > 0.5:
-        pic.glow(h[0] + 2.4, h[1] - 0.6, EYE)
-    else:
-        pic.line((h[0] + 1.8, h[1] - 0.6), (h[0] + 3.2, h[1] - 0.6), HIDE.r[0])
+    h = L["head"]
     m = p["mouth"]
-    pic.line((h[0] + 1.5, h[1] + 3.2 + m), (h[0] + 5, h[1] + 3.0 + m), HIDE.r[0])
-    pic.px(h[0] + 2.5, h[1] + 2.2 + m, TUSK)
-    pic.px(h[0] + 2.5, h[1] + 1.4 + m, TUSK)
-    pic.px(h[0] + 4.5, h[1] + 2.2 + m, TUSK)
-    # Small pointed ear, frost on its crown.
-    pic.poly([(h[0] - 3, h[1] - 0.5), (h[0] - 6, h[1] - 2.5), (h[0] - 2.5, h[1] + 1.5)], HIDE)
-    pic.px(h[0] - 1, h[1] - 4, FROST)
-    pic.px(h[0] + 1, h[1] - 4.3, FROST)
+
+    def Q(dx, dy):
+        return T((h[0] + dx, h[1] + dy))
+
+    # Small pointed ear, behind.
+    pic.poly([Q(-2.0, -1.0), Q(-6.0, -3.0), Q(-4.5, 0.0), Q(-2.0, 1.5)], P.far(HIDE))
+    pts = [(-4.0, 1.0), (-3.0, -3.0), (0.5, -4.2), (3.5, -3.6), (5.6, -2.2), (4.6, -0.6), (5.4, 0.4), (6.6, 1.6), (5.6, 2.4),
+           (6.8, 3.2 + m), (6.4, 5.4 + m), (2.5, 5.6 + m), (-1.5, 4.4), (-3.6, 3.0)]
+    pic.form([Q(*q) for q in pts], HIDE, bias=0.12)
+    # The brow's shadow over the eye, the cheek, the line of the mouth.
+    pic.line(Q(1.5, -1.4), Q(4.2, -1.4), HIDE.r[1])
+    pic.crease([Q(1.0, 1.5), Q(2.5, 2.8), Q(4.0, 3.0)], HIDE, 1)
+    if p["eye"] > 0.5:
+        pic.px(*Q(3.4, -0.6), HIDE.r[0])
+        pic.glow(*Q(3.4, -0.6), EYE)
+    else:
+        pic.line(Q(2.6, -0.6), Q(4.0, -0.6), HIDE.r[0])
+    pic.line(Q(3.0, 3.2 + m), Q(6.6, 3.2 + m), P.H("2a3048"))
+    if m > 0.4:
+        pic.line(Q(3.5, 4.0 + m * 0.5), Q(6.0, 4.0 + m * 0.5), P.H("4a2838"))
+    # Tusks rising from the jutting lower jaw.
+    for dx, hgt in ((5.6, 2.2), (3.6, 1.6)):
+        for k in range(int(hgt + 0.5)):
+            pic.px(*Q(dx, 3.0 + m - k), TUSK, False)
+    pic.px(*Q(5.9, 1.6), HIDE.r[0])
+    for dx in (-1.0, 1.2, 3.0):
+        pic.px(*Q(dx, -4.0 + abs(dx - 1) * 0.15), FROST)
 
 
 def _club(ctx):
@@ -96,12 +117,15 @@ def _club(ctx):
 
 
 def _fists(ctx, near):
+    """A great fist: the knuckles a ridge across the front, frosted."""
     pic, J = ctx["pic"], ctx["J"]
     hd = J["hand_n"] if near else J["hand_f"]
     m = HIDE if near else P.far(HIDE)
-    pic.blob(hd[0], hd[1], 2.6, 2.4, m, bias=0.2)
-    pic.px(hd[0] - 0.5, hd[1] - 2, FROST)
-    pic.px(hd[0] + 1, hd[1] - 2, FROST)
+    pic.form([(hd[0] - 2.6, hd[1] - 1.5), (hd[0] - 0.5, hd[1] - 2.8), (hd[0] + 2.4, hd[1] - 2.0), (hd[0] + 3.0, hd[1] + 0.5),
+              (hd[0] + 1.8, hd[1] + 2.6), (hd[0] - 1.5, hd[1] + 2.4), (hd[0] - 2.8, hd[1] + 0.6)], m, bias=0.15)
+    pic.line((hd[0] + 2.0, hd[1] - 1.2), (hd[0] + 2.0, hd[1] + 1.6), m.r[1])
+    pic.px(hd[0] + 0.5, hd[1] - 2.2, FROST)
+    pic.px(hd[0] + 2.2, hd[1] - 1.6, FROST)
 
 
 def _near_gear_back(ctx):
@@ -109,7 +133,9 @@ def _near_gear_back(ctx):
     # Frost on the shoulders.
     pic, J = ctx["pic"], ctx["J"]
     s = J["sh_n"]
-    pic.blob(s[0], s[1] - 0.5, 4.0, 3.2, HIDE, bias=0.25)
+    # The near shoulder: a round of muscle over the arm's root.
+    pic.form([(s[0] - 3.5, s[1] + 1.0), (s[0] - 2.5, s[1] - 2.5), (s[0] + 1.0, s[1] - 3.2), (s[0] + 3.8, s[1] - 1.0),
+              (s[0] + 3.0, s[1] + 2.5), (s[0] - 0.5, s[1] + 3.2)], HIDE, bias=0.25)
     for k in range(3):
         pic.px(s[0] - 2 + k * 1.6, s[1] - 3.2 + (k % 2) * 0.6, FROST)
 
@@ -136,11 +162,15 @@ def _near_gear(ctx):
 def _foot(ctx, ft, near):
     pic = ctx["pic"]
     m = HIDE if near else P.far(HIDE)
-    pic.tube([ft, (ft[0] + 4, ft[1] - 0.3)], 3.2, 2.2, m)
+    # A broad flat foot, the heel behind the ankle, three blunt toes.
+    pic.form([(ft[0] - 2.5, ft[1] - 2.5), (ft[0] + 1.5, ft[1] - 2.8), (ft[0] + 5.0, ft[1] - 1.2), (ft[0] + 5.5, ft[1] + 0.4),
+              (ft[0] - 2.8, ft[1] + 0.4)], m, bias=0.1)
+    for dx in (2.5, 4.0):
+        pic.px(ft[0] + dx, ft[1] - 0.5, m.r[1])
 
 
 SPEC = dict(leg=13.0, torso_len=15.0, head_r=4.2, arm=21.0, arm_w=3.8, leg_w=5.0, head_fwd=4.0, head_up=-1.5, stride=2.6, shadow=15, sh_x=2.0,
-            sh_y=2.5, skin=HIDE, hand_mat=HIDE, arm_mat=HIDE, leg_mat=HIDE, torso=_torso, head_draw=_head, foot=_foot, behind=_behind,
+            sh_y=2.5, skin=HIDE, hand_mat=HIDE, arm_mat=HIDE, leg_mat=BODY, torso=_torso, head_draw=_head, foot=_foot, behind=_behind,
             near_gear_back=_near_gear_back, near_gear=_near_gear, fall_dir=1, lie=6.0)
 
 
