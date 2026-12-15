@@ -11,6 +11,7 @@ var _words: Label
 var _errand_box: VBoxContainer
 var _message: Label
 var _accuse: Button
+var _dice: Button
 
 
 func _build() -> void:
@@ -60,6 +61,13 @@ func _build() -> void:
 			_accuse.visible = false
 	, 200.0)
 	buttons.add_child(_accuse)
+	# A game of Hearth Dice, after work or at the inn (DiceMenu).
+	_dice = UITheme.button("Play dice", func() -> void:
+		var menus: Node = player.get_parent().get_node("Menus")
+		(menus.call("get_menu", "dice") as DiceMenu).npc = npc
+		menus.open("dice")
+	, 130.0)
+	buttons.add_child(_dice)
 	buttons.add_child(UITheme.button("Goodbye", func() -> void:
 		player.get_parent().get_node("Menus").close()
 	, 140.0))
@@ -87,6 +95,10 @@ func refresh() -> void:
 	_accuse.visible = lull != null and lull.stage >= 2 and lull.stage < 5 and not npc.villager_key in lull.informers_caught
 	if lull:
 		lull.heard_by(npc.villager_key)
+	var why := DiceMenu.plays_now(npc, player)
+	_dice.visible = not VillagerLife.JOBS.get(npc.job, {}).get("small", false)
+	_dice.disabled = why != ""
+	_dice.tooltip_text = why
 	_fill_errand()
 
 

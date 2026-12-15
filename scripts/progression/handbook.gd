@@ -18,6 +18,7 @@ extends Node
 
 const BASICS := "The Basics"
 const SKILLS := "Skills and Trades"
+const VILLAGE_LIFE := "Village Life"
 
 ## Pages open from the first step, in reading order.
 const START_PAGES: Array[Dictionary] = [
@@ -128,6 +129,13 @@ const START_PAGES: Array[Dictionary] = [
 		"text": ["The Fishing Journal, in the Codex, keeps every fish there is: 21 fish on 5 pages.",
 			"The rare ones keep their own conditions: some bite only in rain, snow, storms or falling ash, some only at dawn, midday or night, some only in rivers, deep water, caves or beside bogs, and one only under a blood moon.",
 			"Catch every fish on a page to earn that page's reward."]},
+	{"id": "tavern_dice", "section": VILLAGE_LIFE, "title": "Hearth Dice", "icon": ["item", "ember_ale"],
+		"text": ["Grown-up villagers play Hearth Dice after work, at dusk and at night. Once a village has built its inn, they play at any hour. Talk to one and choose Play dice.",
+			"Pick a stake and you both put it in the pot. You roll five dice, click the ones to keep, then roll the rest once or stand. The villager then takes their turn, and the better hand takes the pot. A draw gives both stakes back. Leaving mid-game stands on what you rolled.",
+			"Hands, best first: five of a kind, four of a kind, a full house (three and a pair), a straight (five in a row), three of a kind, two pairs, a pair. Equal hands go to the higher dice.",
+			"Players get tougher further out. Near villages play for fun (from level 1), Regulars keep good hands (150), Sharp players watch your dice and sneak one more (450), and Old Hands roll twice (800). Stakes grow with the village, and each villager plays three games a day.",
+			"Win three in a row (at any tables) and the villager hands you a small prize from their table. Better tables give better prizes."],
+		"tips": ["Keep both pairs of two pairs, and four dice in a row to chase a straight.", "A loss ends your run of wins. A draw doesn't."]},
 ]
 
 ## Pages that open at a level of their own (not a feature).

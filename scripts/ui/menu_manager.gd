@@ -53,7 +53,7 @@ const SCREEN_FEATURES := {"magic": "magic", "build": "building", "talents": "tal
 ## Screens with a key of their own (rebindable): action -> screen id.
 const SHORTCUTS := {"open_inventory": "inventory", "open_crafting": "crafting", "open_quests": "journal", "open_map": "map", "open_system": "pact", "open_handbook": "handbook"}
 ## Where a screen's Back button leads, when not to the wheel. "" closes.
-const BACK := {"crafting_table": "", "dialogue": "", "cipher": "", "teacher": "", "villager": "", "furnace": "", "shop": "", "quest_board": "", "bounty_board": "", "waystones": "", "recruit": "", "workshop": "", "storage": "", "trophies": "", "projects": "", "rift": "", "heartdeep": "", "festival": "", "trade_board": "shop"}
+const BACK := {"crafting_table": "", "dialogue": "", "cipher": "", "teacher": "", "villager": "", "furnace": "", "shop": "", "quest_board": "", "bounty_board": "", "waystones": "", "recruit": "", "workshop": "", "storage": "", "trophies": "", "projects": "", "rift": "", "heartdeep": "", "festival": "", "trade_board": "shop", "dice": "villager"}
 
 var _menus: Dictionary[String, GameMenu] = {}
 ## "" when closed, "wheel", or a screen id.
@@ -182,6 +182,7 @@ func setup(player: Player) -> void:
 	_add("museum", MuseumMenu.new())
 	_add("teacher", TeacherMenu.new())
 	_add("villager", VillagerMenu.new())
+	_add("dice", DiceMenu.new())
 	_add("furnace", FurnaceMenu.new())
 	_add("crafting_table", CraftingTableMenu.new())
 	_add("magic", MagicMenu.new())
