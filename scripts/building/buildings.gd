@@ -264,7 +264,7 @@ func tend_plot(player: Player, record: Dictionary, seed_id: String = "", replant
 				count *= 2
 		var harvest := Item.create(data["item"], count)
 		# Everbearing: a ripe crop in season replants itself, no seeds needed.
-		var everbearing := player.trades != null and player.trades.has_power("everbearing") and Crops.in_season(crop, _day())
+		var everbearing: bool = player.trades != null and player.trades.has_power("everbearing") and Crops.in_season(crop, _day())
 		if everbearing:
 			replant = true
 			if not player.inventory.has_room_for(harvest):
@@ -282,7 +282,7 @@ func tend_plot(player: Player, record: Dictionary, seed_id: String = "", replant
 		elif not player.inventory.has_room_for(harvest):
 			return "Make room in your bag for the harvest."
 		player.inventory.add(harvest)
-		var saver := player.trades != null and player.trades.has_power("seed_saver")
+		var saver: bool = player.trades != null and player.trades.has_power("seed_saver")
 		if saver or randf() < 0.6:
 			player.inventory.add(Item.create(data["seed"], randi_range(1, 2)))
 		DamageNumber.spawn_text(get_parent(), player.global_position + Vector2(0, -36), "%s x%d" % [ItemDB.ITEMS[data["item"]]["name"], count], Color(0.9, 0.85, 0.5), 13)
