@@ -53,7 +53,7 @@ outline pass and the lighting direction, so the style stays one style.
 - **Character name**: asked for at creation; saved with the character; shown over the player like villagers' names (can be hidden in settings).
 - **Evolutions** (big upgrade): every path gets, per stage, its own look (drawn), one new ability or a big unique effect (e.g. Knight stage 3: a shield wall ability; Wanderer stage 2: no stamina cost to sprint on roads), and a passive only that path has. A full table is written before the code.
 - **Ego**: a big, impossible-to-miss presence: a large crown/aura effect around the player that grows with ego, a heartbeat-like screen edge pulse, a proper ego gauge next to health.
-- **Building rotation**: fences, palisades, walls, benches, beds, tables, banners and more get four facings (drawn for each facing, not flipped); R rotates while placing; fences join into runs with posts and corners. Structure generators use the right facing (graveyard and farm fences go round properly).
+- **Building rotation**: fences, palisades, walls, benches, beds, tables, banners and more get four facings (drawn for each facing, not flipped); R rotates while placing; fences and palisades join their neighbours by themselves: rails (or stakes and rope) run only between pieces side by side, through straights, corners, T-junctions and crossings, and update when one is placed or taken away. Structure generators use the right facing (graveyard and farm fences go round properly).
 - **Houses and builds look 3D when placed**: every placed house uses three-quarter art with a side wall and a roof going back (the same depth the build preview shows).
 
 ## Phase 4: art, redrawn one by one

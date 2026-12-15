@@ -1197,13 +1197,32 @@ func _spawn(record: Dictionary) -> void:
 
 
 ## Joins the player's own fences and palisades into runs again (after one
-## is placed or taken down).
+## is placed or taken down), each place (outdoors, each house) on its own,
+## so a fence in a house never joins one outside that happens to share
+## its numbers.
 func rejoin_runs() -> void:
-	var runs: Array = []
+	var runs: Dictionary = {}
 	for record in records:
 		if record["kind"] in ["fence", "palisade"] and is_instance_valid(_props.get(record["id"])):
-			runs.append(_props[record["id"]])
-	Prop.join_runs(runs)
+			var where := str(record["where"])
+			if not runs.has(where):
+				runs[where] = []
+			(runs[where] as Array).append(_props[record["id"]])
+	for where: String in runs:
+		Prop.join_runs(runs[where])
+
+
+## How a fence or palisade set down at `at` here would join the ones
+## already standing round it (a mask of Prop.Join bits), for the preview.
+func join_preview(kind: String, at: Vector2) -> int:
+	var info: Dictionary = KINDS.get(kind, {})
+	var decor: int = int(info.get("decor", -1))
+	var where := current_place()
+	var cells: Dictionary = {}
+	for record in records:
+		if record["kind"] == kind and record["where"] == where:
+			cells[Prop.join_cell(Vector2(float(record["x"]), float(record["y"])))] = decor
+	return Prop.join_mask(Prop.join_cell(at), decor, cells)
 
 
 ## A waygate joins the waystones as a stone already awake, named for the

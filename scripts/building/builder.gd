@@ -88,6 +88,8 @@ func begin(item: Item) -> void:
 		_ghost.frame = Prop.People.HUMAN * Prop.HOUSE_VARIANTS + int(Buildings.HOUSE_ART[1])
 	_ghost.visible = not _kind in ["floor", "ground", "wall"]
 	_ghost.flip_h = _flip
+	if _ghost.has_meta("join"):
+		_ghost.remove_meta("join")
 	_show_facing()
 	_player.placing = true
 	_touch_at = Vector2.INF
@@ -122,6 +124,8 @@ func _process(_delta: float) -> void:
 			confirm(at)
 			if _item == null:
 				return
+	if _joins() and _moving_chest.is_empty():
+		_show_join(at)
 	_ghost.global_position = at + Vector2(0, Prop.HOUSE_ART.SPRITE_Y if _kind == "house" else -22.0)
 	_material.set_shader_parameter("tint", Color(0.4, 0.8, 1.0) if _problem == "" else Color(1.0, 0.35, 0.3))
 	queue_redraw()
@@ -246,7 +250,31 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _turnable() -> bool:
+	if _joins():
+		return false
 	return Buildings.KINDS.get(_kind, {}).has("decor") and int(Buildings.KINDS[_kind]["decor"]) in Prop.TURNABLE
+
+
+## Fences and palisades join their neighbours by themselves, so they are
+## not turned by hand: the preview shows how this one would join.
+func _joins() -> bool:
+	return Buildings.KINDS.get(_kind, {}).has("decor") and int(Buildings.KINDS[_kind]["decor"]) in Prop.JOINED
+
+
+func _show_join(at: Vector2) -> void:
+	_ghost.flip_h = false
+	var mask := _buildings.join_preview(_kind, at)
+	if _ghost.has_meta("join") and int(_ghost.get_meta("join")) == mask:
+		return
+	_ghost.set_meta("join", mask)
+	var probe := Prop.create_decor(int(Buildings.KINDS[_kind]["decor"]), Vector2.ZERO)
+	probe.set_join(mask)
+	_ghost.texture = probe.sprite().texture
+	_ghost.vframes = probe.sprite().vframes
+	_ghost.hframes = probe.sprite().hframes
+	_ghost.frame = probe.sprite().frame
+	_ghost.flip_h = false
+	probe.free()
 
 
 ## The ghost shows the view of the way it faces now.

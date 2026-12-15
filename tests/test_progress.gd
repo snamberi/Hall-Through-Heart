@@ -462,9 +462,30 @@ func test_fences_join_and_seats_turn(t: TestContext) -> void:
 		props.append(Prop.create_decor(Prop.Decor.FENCE, Vector2(tile * 0.5, tile * (k + 0.5)), 8.0))
 	props.append(Prop.create_decor(Prop.Decor.FENCE, Vector2(tile * 1.5, tile * 2.5), 8.0))
 	Prop.join_runs(props)
-	t.check(props[0].sprite().texture == Prop.TURNED and props[0].sprite().frame == Prop.Turned.FENCE_NS, "a fence in a north-south run runs north-south")
-	t.check(props[2].sprite().frame == Prop.Turned.FENCE_POST, "where the run turns the corner, a post")
-	t.check(props[3].sprite().texture == Prop.DECOR, "the arm going east runs east-west")
+	t.check(props[0].sprite().texture == Prop.FENCE_JOINS and props[0].sprite().frame == Prop.Join.SOUTH, "the north end of a run has rails only to the south")
+	t.check(props[1].sprite().frame == (Prop.Join.NORTH | Prop.Join.SOUTH), "a fence in a north-south run runs north-south")
+	t.check(props[2].sprite().frame == (Prop.Join.NORTH | Prop.Join.EAST), "where the run turns the corner, rails go both ways")
+	t.check(props[3].sprite().frame == Prop.Join.WEST, "the arm going east joins back to the west")
+	# A palisade beside a fence stands alone: only the same kind joins.
+	var stakes := Prop.create_decor(Prop.Decor.PALISADE, Vector2(tile * 2.5, tile * 2.5), 8.0)
+	props.append(stakes)
+	Prop.join_runs(props)
+	t.check(props[3].sprite().frame == Prop.Join.WEST and stakes.sprite().frame == Prop.JOIN_FRAMES, "a palisade does not join a fence")
+	# Taking one away: the pieces either side forget it.
+	var middle: Prop = props[1]
+	props.erase(middle)
+	middle.free()
+	Prop.join_runs(props)
+	t.check(props[0].sprite().frame == 0, "left on its own, a fence is a lone post")
+	t.check(props[1].sprite().frame == Prop.Join.EAST, "and the corner keeps only its rails east")
+	# A crossing: four arms round one post.
+	var cross: Array = []
+	for step: Vector2i in [Vector2i.ZERO, Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]:
+		cross.append(Prop.create_decor(Prop.Decor.FENCE, Vector2(tile * (10.5 + step.x), tile * (10.5 + step.y)), 8.0))
+	Prop.join_runs(cross)
+	t.check(cross[0].sprite().frame == (Prop.Join.NORTH | Prop.Join.EAST | Prop.Join.SOUTH | Prop.Join.WEST), "a crossing joins all four ways")
+	for prop: Prop in cross:
+		prop.free()
 	var bench := Prop.create_decor(Prop.Decor.BENCH, Vector2.ZERO, 8.0)
 	bench.set_facing(Prop.Facing.WEST)
 	t.check(bench.sprite().frame == Prop.Turned.BENCH_E and bench.sprite().flip_h, "a bench turned west shows its side, turned round")
