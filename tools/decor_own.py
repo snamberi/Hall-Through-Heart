@@ -37,11 +37,201 @@ class Canvas(Canvas):
     Colours that belong to no ramp (metal glints, flames, glass) are left."""
 
     def outline(self):
+        flat = self.rgba.copy()
+        prop_relief(self)
         super().outline()
+        _bare_specks(self, flat)
+        _keep_outline_darker(self, flat)
         rim_light(self)
 
 
 _UP = None
+_DN = None
+
+
+def _ramp_down():
+    """Every material ramp in the prop modules: colour -> one tone darker."""
+    global _DN
+    if _DN is not None:
+        return _DN
+    dn = {}
+    for v in _all_mats():
+        r = [tuple(int(c) for c in t[:3]) for t in v.r]
+        for k in range(1, len(r)):
+            dn.setdefault(r[k], r[k - 1])
+    _DN = dn
+    return dn
+
+
+def _all_mats():
+    out = []
+    for name in ("decor_own", "props_kit", "props_own", "decor_redraw", "buildings_own"):
+        mod = sys.modules.get(name)
+        if mod is None:
+            continue
+        for v in list(vars(mod).values()):
+            if isinstance(v, Mat):
+                out.append(v)
+            elif isinstance(v, (list, tuple)):
+                out += [x for x in v if isinstance(x, Mat)]
+    return out
+
+
+def _darker(c, dn):
+    lum = lambda q: 0.299 * q[0] + 0.587 * q[1] + 0.114 * q[2]
+    n = dn.get(c)
+    if n is None or lum(c) - lum(n) < 14:
+        n = (int(c[0] * 0.78), int(c[1] * 0.76), int(c[2] * 0.82))
+    return n
+
+
+def _bare_specks(cv, flat, most=8):
+    """Tiny loose bits (a straw sticking out, a drop of spray) stay bare:
+    no outline ring round a speck of a few pixels, only round real parts."""
+    try:
+        from scipy import ndimage
+    except ImportError:
+        return
+    was = flat[..., 3] >= 200
+    lab, n = ndimage.label(was, structure=np.ones((3, 3)))
+    if not n:
+        return
+    sizes = ndimage.sum(was, lab, range(1, n + 1))
+    small = np.isin(lab, [i + 1 for i, z in enumerate(sizes) if z <= most])
+    big = was & ~small
+    ring = (cv.rgba[..., 3] >= 200) & ~was
+    # A one-pixel tip poking out of a part (a straw, a splinter) is bare
+    # too: the part's own outline runs beside it, but no cap goes round it.
+    n4 = np.zeros(was.shape, int)
+    n4[1:] += was[:-1]
+    n4[:-1] += was[1:]
+    n4[:, 1:] += was[:, :-1]
+    n4[:, :-1] += was[:, 1:]
+    tip = big & (n4 <= 1)
+    # And a one-pixel strand (a hanging straw, a fringe thread): empty on
+    # both its sides.
+    L = np.zeros_like(was); L[:, 1:] = was[:, :-1]
+    R = np.zeros_like(was); R[:, :-1] = was[:, 1:]
+    U = np.zeros_like(was); U[1:] = was[:-1]
+    Dn = np.zeros_like(was); Dn[:-1] = was[1:]
+    tip |= big & ((~L & ~R) | (~U & ~Dn))
+    small = small | tip
+    big = big & ~tip
+    near_small = ndimage.binary_dilation(small, structure=np.ones((3, 3)))
+    near_big = ndimage.binary_dilation(big, structure=np.ones((3, 3)))
+    bare = ring & near_small & ~near_big
+    cv.rgba[bare] = flat[bare]
+    if hasattr(cv, "kind") and cv.kind is not None:
+        try:
+            cv.kind[bare] = 0
+        except Exception:
+            pass
+
+
+def _keep_outline_darker(cv, flat):
+    """Where the relief shade sits against the outline and made the inside
+    darker than the outline allows, give that pixel back its flat tone."""
+    a = cv.rgba
+    lum = 0.299 * a[..., 0] + 0.587 * a[..., 1] + 0.114 * a[..., 2]
+    flum = 0.299 * flat[..., 0] + 0.587 * flat[..., 1] + 0.114 * flat[..., 2]
+    solid = a[..., 3] >= 200
+    was = flat[..., 3] >= 200
+    ring = solid & ~was
+    h, w = solid.shape
+    for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        nb = np.zeros((h, w), bool)
+        nl_ = np.zeros((h, w))
+        ys = slice(max(dy, 0), h + min(dy, 0))
+        yd = slice(max(-dy, 0), h + min(-dy, 0))
+        xs = slice(max(dx, 0), w + min(dx, 0))
+        xd = slice(max(-dx, 0), w + min(-dx, 0))
+        nb[yd, xd] = ring[ys, xs]
+        nl_[yd, xd] = lum[ys, xs]
+        bad = was & nb & (nl_ > lum * 0.92 + 4) & (flum > lum)
+        a[bad] = flat[bad]
+        lum = 0.299 * a[..., 0] + 0.587 * a[..., 1] + 0.114 * a[..., 2]
+
+
+def prop_relief(cv):
+    """Light and depth on a prop, before the outline goes on. Each whole
+    object (not each piece of it) is lit down its left side and along its
+    top, and turns into shade down its right side, the band following the
+    object's own outline row by row so a barrel's shade curves with the
+    barrel and a table's far leg stands in shadow. Pieces laid over others
+    cast a short shadow down and right on what lies behind them, and the
+    object darkens where it meets the ground."""
+    lay = cv.layer
+    rgba = cv.rgba
+    solid = rgba[..., 3] >= 200
+    h, w = lay.shape
+    shade = np.zeros((h, w), bool)
+    for dy, dx in ((1, 0), (1, 1), (0, 1), (2, 1), (1, 2)):
+        front = np.full_like(lay, -1)
+        front[dy:, dx:] = lay[:h - dy, :w - dx]
+        fs = np.zeros_like(solid)
+        fs[dy:, dx:] = solid[:h - dy, :w - dx]
+        shade |= fs & (front > lay) & (lay >= 0)
+    # The foot: the two lowest solid pixels of each column standing on the
+    # ground row (not things that hang in the air).
+    foot = np.zeros_like(solid)
+    for x in range(w):
+        ys = np.nonzero(solid[:, x])[0]
+        if len(ys) and ys.max() >= cv.foot - 3:
+            yb = ys.max()
+            for k in range(2):
+                if yb - k >= 0 and solid[yb - k, x]:
+                    foot[yb - k, x] = True
+    dn = _ramp_down()
+    up = {v: k for k, v in dn.items()}
+    lit = np.zeros_like(solid)
+    dark = np.zeros_like(solid)
+    deep = np.zeros_like(solid)
+    try:
+        from scipy import ndimage
+        lab, n = ndimage.label(solid)
+        objs = [lab == i for i in range(1, n + 1)]
+    except ImportError:
+        objs = [solid]
+    for pm in objs:
+        ys_, xs_ = np.nonzero(pm)
+        if len(xs_) < 30:
+            continue
+        x0, x1, y0, y1 = xs_.min(), xs_.max(), ys_.min(), ys_.max()
+        pw, ph = x1 - x0 + 1, y1 - y0 + 1
+        if pw < 6 or ph < 6:
+            continue
+        bw = int(min(6, max(2, round(pw * 0.2))))
+        bw2 = 1 if pw >= 10 else 0
+        lw = int(min(3, max(1, round(pw * 0.1))))
+        for y in range(y0, y1 + 1):
+            row = np.nonzero(pm[y])[0]
+            if not len(row):
+                continue
+            # Each run of the row (a table's two legs are two runs) gets
+            # its own lit left edge; only the object's far right is shaded.
+            runs = np.split(row, np.nonzero(np.diff(row) > 1)[0] + 1)
+            r_end = row.max()
+            a0 = max(r_end - bw + 1, runs[-1].min() + 1)
+            dark[y, a0:r_end + 1] |= pm[y, a0:r_end + 1]
+            if bw2 and r_end - runs[-1].min() >= 4:
+                deep[y, r_end - bw2 + 1:r_end + 1] |= pm[y, r_end - bw2 + 1:r_end + 1]
+            if y < y0 + ph * 0.8:
+                st = runs[0].min()
+                lit[y, st:st + lw] |= pm[y, st:st + lw]
+        for x in range(x0, x1 + 1):
+            col = np.nonzero(pm[:, x])[0]
+            if len(col) and x < x0 + pw * 0.7:
+                # The top catches the sky.
+                lit[col.min():col.min() + 2, x] |= pm[col.min():col.min() + 2, x]
+    lit &= ~dark & ~shade & ~foot
+    for y, x in zip(*np.nonzero(lit)):
+        c = tuple(int(q) for q in rgba[y, x, :3])
+        if c in up:
+            rgba[y, x, :3] = up[c]
+    for y, x in zip(*np.nonzero((shade | foot | dark) & solid)):
+        rgba[y, x, :3] = _darker(tuple(int(q) for q in rgba[y, x, :3]), dn)
+    for y, x in zip(*np.nonzero(deep & solid)):
+        rgba[y, x, :3] = _darker(tuple(int(q) for q in rgba[y, x, :3]), dn)
 
 
 def _ramp_steps():
@@ -289,8 +479,12 @@ def bump(cv, cx, cy, rx, ry, mat, bias=0.0, sep=True):
 
 
 def shadow(cv, half, ry=2.6, cx=CX, alpha=60):
+    """The prop's shadow on the ground: thrown down and to the right (light
+    from the upper left), wider and deeper than the foot itself, with a
+    dark core where the prop meets the ground."""
     cv.foot = FOOT
-    cv.shadow(cx, half, ry=ry, alpha=alpha, contact=False)
+    room = min(half * 1.15 + 1, cv.w / 2 - 1 - abs(cx + 1 - cv.w / 2))
+    cv.shadow(cx + 1, max(half, room), ry=max(ry * 1.3, 3.0), alpha=min(100, alpha + 25), contact=True)
 
 
 def flame_off(cv):
