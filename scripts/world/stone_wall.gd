@@ -41,6 +41,9 @@ var south := false
 var west := false
 ## A number that fixes this piece's chips and cracks.
 var variation := 0
+## Its shadow on the ground, cast along the sun's lean.
+var _shade: GroundShade
+var _shade_key := -1
 
 
 ## Makes the pieces for a set of wall cells, each joined to its neighbours.
@@ -76,6 +79,25 @@ func _ready() -> void:
 		shape.position = rect.get_center()
 		body.add_child(shape)
 	add_child(body)
+	_shade = GroundShade.new()
+	_shade.refresh = _refresh_shade
+	add_child(_shade)
+
+
+## Sets the shadow's ground and height. Where the wall runs on east or
+## north, the next piece draws the shadow they share, so a run casts one
+## even shadow (its ground there is at least the strip leading here).
+func _refresh_shade() -> void:
+	var half := TILE / 2.0
+	_shade.height = float(STYLES.get(style, STYLES["ruin"])["height"])
+	_shade.footprints.clear()
+	for rect in _footprint():
+		_shade.footprints.append(GroundShade.rect_outline(rect))
+	_shade.neighbours.clear()
+	if east:
+		_shade.neighbours.append(GroundShade.rect_outline(Rect2(half, -THICK, half + THICK / 2.0 + 4.0, THICK)))
+	if north:
+		_shade.neighbours.append(GroundShade.rect_outline(Rect2(-THICK / 2.0, -THICK - TILE, THICK, half - THICK / 2.0 + THICK)))
 
 
 func _process(_delta: float) -> void:
@@ -108,9 +130,16 @@ func _draw() -> void:
 	random.seed = variation
 	var height: float = look["height"]
 	var half := TILE / 2.0
-	# A soft shadow on the ground along the wall's foot.
+	# Its shadow follows the sun (GroundShade); redraw it if this piece's
+	# joins have changed. In front, a thin dark line where the face meets
+	# the ground.
+	var joined := int(north) + int(east) * 2 + int(south) * 4 + int(west) * 8
+	if _shade != null and joined != _shade_key:
+		_shade_key = joined
+		_shade.queue_redraw()
 	for rect in _footprint():
-		draw_rect(Rect2(rect.position + Vector2(2, 3), rect.size + Vector2(3, 2)), Color(0, 0, 0, 0.22))
+		if is_equal_approx(rect.end.y, 0.0):
+			draw_rect(Rect2(rect.position.x, 0.0, rect.size.x, 1.0), Color(0.03, 0.03, 0.08, 0.32))
 	# A wall going north-south: seen from above, a band of capstones, with
 	# its near end showing a short face.
 	if north or south:

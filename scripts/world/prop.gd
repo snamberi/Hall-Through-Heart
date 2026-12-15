@@ -188,6 +188,9 @@ static func create_castle(at: Vector2) -> Prop:
 	prop._sprite.frame = 0
 	prop._sprite.position = Vector2(0.0, 10.0 - (376.0 - 192.0))
 	prop.set_meta("building", -1)
+	# The ground its walls stand on, for the worn earth and shadow round it
+	# (not "footprint", which marks walls for plots and spacing).
+	prop.set_meta("ground", Rect2(-170.0, -148.0, 340.0, 158.0))
 	var body := StaticBody2D.new()
 	# The walls and courtyard: the gate stands in the front wall's middle;
 	# the curtain wall runs 140 either side and 150 back.
@@ -381,9 +384,10 @@ func _ready() -> void:
 	var flat: Array[int] = FLAT_DECOR if _sprite.texture == DECOR else FLAT_ART if _sprite.texture == SHEET else NOT_FLAT
 	if not _sprite.frame in flat:
 		SunShadow.cast(_sprite)
-		if is_house() and has_meta("footprint"):
+		var ground: Variant = get_meta("ground", get_meta("footprint", null))
+		if is_house() and ground is Rect2:
 			# A building stands on worn ground in its own shadow.
-			BuildingGround.under(self, get_meta("footprint"), float(get_meta("door", 0.0)))
+			BuildingGround.under(self, ground as Rect2, float(get_meta("door", 0.0)))
 		else:
 			ContactShadow.under(_sprite)
 		# Snow settles on it (unless it was given its own, like a roof's).

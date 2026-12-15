@@ -82,6 +82,11 @@ it is never noise.
 * Ground contact: a soft ellipse of black at about 30 % (alpha 70-90),
   flat, under the thing's foot, wider than tall. The game adds the long
   sun shadow itself; do not paint one.
+* Buildings and walls stand in a shadow that grows out of their foot along
+  the sun's lean (GroundShade), the same way as the sprites' sun shadows,
+  plus a 1-2 px dark line where the walls meet the ground. Never an offset
+  drop shadow or a blob wider than the footprint: those make a thing look
+  as if it hovers.
 * Glow is concentrated round its source: a pixel or two of the brightest
   tone, then one ring of the next. The engine adds the light.
 
