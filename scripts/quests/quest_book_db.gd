@@ -28,6 +28,17 @@ const CHAPTERS: Array[Dictionary] = [
 	{"id": "side", "color": Color("c8b88a"), "name": "Side Quests", "icon": {"atlas": 53}},
 ]
 
+## The book's categories, as the Quest Book's side column groups them:
+## each holds chapters, and the Main Story's chapter is split into its story
+## parts (see STORY). A chapter left out of every category falls into the
+## last one.
+const CATEGORIES: Array[Dictionary] = [
+	{"id": "story", "name": "Main Story", "icon": {"atlas": 41}, "color": Color("e0b860"), "chapters": ["main"]},
+	{"id": "skills", "name": "Lessons & Skills", "icon": {"atlas": 101}, "color": Color("f0d890"), "chapters": ["lessons", "combat", "magic", "classes", "equipment"]},
+	{"id": "trades", "name": "Trades", "icon": {"atlas": 54}, "color": Color("c89a6a"), "chapters": ["crafting", "mining", "farming", "fishing", "hunting"]},
+	{"id": "world", "name": "The Wide World", "icon": {"atlas": 9}, "color": Color("6ad0a0"), "chapters": ["exploration", "raids", "legends", "dead", "side"]},
+]
+
 ## The Main Story told in chapters, each opening when the one before it
 ## is finished: [title, quest ids].
 const STORY: Array[Array] = [
@@ -100,6 +111,8 @@ const GEAR := "@gear"
 static var _quests: Array[Dictionary] = []
 static var _by_id: Dictionary = {}
 static var _chapter: String = ""
+static var _pages: Array[Dictionary] = []
+static var _page_of: Dictionary = {}
 
 
 static func all() -> Array[Dictionary]:
@@ -112,6 +125,99 @@ static func find(id: String) -> Dictionary:
 	if _quests.is_empty():
 		_build()
 	return _by_id.get(id, {})
+
+
+## The pages of the Quest Book's tree, in order: one per chapter, and one
+## per part of the Main Story. A page: {"id", "chapter", "category", "name",
+## "icon", "color", "quests": [ids in book order]}.
+static func pages() -> Array[Dictionary]:
+	if _pages.is_empty():
+		_build_pages()
+	return _pages
+
+
+static func page(id: String) -> Dictionary:
+	for entry in pages():
+		if entry["id"] == id:
+			return entry
+	return {}
+
+
+## The page a quest is drawn on ("" for none).
+static func page_of(quest_id: String) -> String:
+	if _pages.is_empty():
+		_build_pages()
+	return str(_page_of.get(quest_id, ""))
+
+
+static func category_name(id: String) -> String:
+	for category in CATEGORIES:
+		if category["id"] == id:
+			return category["name"]
+	return id
+
+
+static func _build_pages() -> void:
+	_pages.clear()
+	_page_of.clear()
+	var placed := {}
+	var order: Array[Array] = []
+	for category in CATEGORIES:
+		for chapter: String in category["chapters"]:
+			order.append([category["id"], chapter])
+			placed[chapter] = true
+	var last_category: String = CATEGORIES[CATEGORIES.size() - 1]["id"]
+	for chapter in CHAPTERS:
+		if not placed.has(chapter["id"]):
+			order.append([last_category, chapter["id"]])
+	for entry: Array in order:
+		var category: String = entry[0]
+		var chapter: String = entry[1]
+		var ids: Array[String] = []
+		for quest in all():
+			if quest["chapter"] == chapter:
+				ids.append(quest["id"])
+		if ids.is_empty():
+			continue
+		if chapter != "main":
+			_add_page({"id": chapter, "chapter": chapter, "category": category, "name": chapter_name(chapter),
+				"icon": _chapter_icon(chapter), "color": chapter_color(chapter), "quests": ids})
+			continue
+		# The Main Story: a page for each of its parts.
+		var parts: Array[Array] = []
+		var in_story := {}
+		for index in STORY.size():
+			var part_ids: Array[String] = []
+			for id: String in STORY[index][1]:
+				if _by_id.has(id):
+					part_ids.append(id)
+					in_story[id] = true
+			parts.append(part_ids)
+		# A main quest that no part names goes with the last part.
+		for id in ids:
+			if not in_story.has(id):
+				(parts[parts.size() - 1] as Array).append(id)
+		for index in parts.size():
+			var part_ids: Array[String] = []
+			part_ids.assign(parts[index])
+			if part_ids.is_empty():
+				continue
+			_add_page({"id": "main_part_%d" % index, "chapter": "main", "category": category,
+				"name": "%s. %s" % [ROMAN[index], STORY[index][0]], "icon": find(part_ids[0])["icon"],
+				"color": chapter_color("main"), "quests": part_ids, "part": index})
+
+
+static func _add_page(entry: Dictionary) -> void:
+	_pages.append(entry)
+	for id: String in entry["quests"]:
+		_page_of[id] = entry["id"]
+
+
+static func _chapter_icon(id: String) -> Dictionary:
+	for chapter in CHAPTERS:
+		if chapter["id"] == id:
+			return chapter["icon"]
+	return {"atlas": 53}
 
 
 static func chapter_name(id: String) -> String:
@@ -212,6 +318,8 @@ static func _stat(stat: String, count: int, label: String) -> Dictionary:
 static func _build() -> void:
 	_quests.clear()
 	_by_id.clear()
+	_pages.clear()
+	_page_of.clear()
 	_main()
 	_lessons()
 	_combat()

@@ -128,7 +128,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - Portrait, name, title, class, race, level, XP and power.
   - The six attributes with + buttons.
   - Ten big buttons for the main screens, and a strip for every other screen.
-- **Quest book:** chapters, lessons, a tree view and a tracker. Also a map with waypoints and pins, the codex, bestiary and achievements, a log, and the wardrobe.
+- **Quest book:** four categories that fold open to their chapters (the Main Story in its nine parts), each chapter a tree of quests joined by their paths, to drag and zoom, with completed, in-progress, available and locked quests each marked their own way; click a quest to read its tasks, progress, rewards and what it needs. Also lessons and a tracker. Also a map with waypoints and pins, the codex, bestiary and achievements, a log, and the wardrobe.
 - **Controls and access:**
   - Phone and touch controls, gamepad support and rebindable keys.
   - Accessibility: text scale, high contrast, reduced flashes.
