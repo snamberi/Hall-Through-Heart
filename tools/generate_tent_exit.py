@@ -46,11 +46,18 @@ def main():
     # The canvas wall: vertical panels with seams and a little shading.
     for y in range(top, bottom):
         for x in range(left, right + 1):
+            # Each panel sags between its seams into a soft fold: lit just
+            # right of a seam, falling to shade before the next.
+            k = (x - left) % 11
             colour = FACE
-            if (x - left) % 11 == 0:
+            if k == 0:
                 colour = SEAM
-            elif (x - left) % 11 in (1, 2):
+            elif k in (1, 2):
                 colour = LIGHT
+            elif k == 10:
+                colour = SEAM
+            if y > bottom - 5 and k != 0:
+                colour = SEAM if colour == FACE else FACE   # the hem in shade
             if y < top + 3:
                 colour = RIM if y == top + 1 else LIGHT
             put(x, y, colour)
@@ -60,11 +67,24 @@ def main():
         half = int(3 + t * 12)
         for x in range(middle - half, middle + half + 1):
             # The day outside: sky above, grass below the horizon.
-            if y < 44:
-                k = (y - (top + 10)) / 34.0
-                colour = tuple(int(SKY_TOP[i] + (SKY_LOW[i] - SKY_TOP[i]) * k) for i in range(3))
+            # The day outside: sky in three bands to the haze, a cloud, the
+            # far tree line, then the meadow, lighter far off, with tufts.
+            trees = 42 - (1 if (x * 5) % 7 < 3 else 0) - (1 if (x * 3) % 5 == 0 else 0)
+            if y < trees:
+                k = (y - (top + 10)) / 26.0
+                colour = SKY_TOP if k < 0.4 else ((176, 212, 234) if k < 0.75 else SKY_LOW)
+                if (x - middle + 2) ** 2 / 9.0 + (y - 27) ** 2 / 2.2 < 1 or (x - middle - 2) ** 2 / 6.0 + (y - 26) ** 2 / 2.0 < 1:
+                    colour = (244, 248, 250) if y < 27 else (222, 234, 240)
+            elif y < 44:
+                colour = (70, 104, 66) if y == trees else (84, 120, 74)
+            elif y < 47:
+                colour = (138, 174, 90) if (x + y) % 6 else GRASS
             else:
-                colour = GRASS if (x + y) % 5 else GRASS_DARK
+                colour = GRASS
+                if (x * 7 + y * 3) % 11 == 0:
+                    colour = (138, 174, 90)
+                elif (x * 5 + y * 2) % 13 == 0 or ((x * 7 + (y - 1) * 3) % 11 == 0):
+                    colour = GRASS_DARK
             put(x, y, colour)
         # The inner edges of the flaps, in shade.
         put(middle - half - 1, y, DARK)
@@ -79,7 +99,12 @@ def main():
             depth = int(2 + (1 - abs(t - 0.45) * 2) * 5)
             for k in range(depth):
                 x = edge + side * k
-                put(x, y, DARK if k < depth - 1 else SEAM)
+                # Folds in the gathered lining, running down and outward.
+                fold = (y - k * 2) % 6
+                colour = SEAM if k == depth - 1 else (FACE if fold == 0 else DARK)
+                if side < 0 and k == 0:
+                    colour = SEAM   # the near edge catches the day
+                put(x, y, colour)
         # The tie: a rope band round the folded flap, with a wooden toggle.
         tie_y = top + 30
         tie_x = middle + side * 17
@@ -110,7 +135,9 @@ def main():
     for y in range(bottom, bottom + 4):
         for x in range(middle - 14, middle + 15):
             if abs(x - middle) < 14 - (y - bottom) * 2:
-                put(x, y, GROUND if (x * 3 + y) % 7 else GROUND_DARK)
+                # Day falls in through the gap onto the middle.
+                lit = abs(x - middle) < 8 - (y - bottom) * 2
+                put(x, y, (156, 128, 88) if lit and (x + y) % 4 else GROUND if (x * 3 + y) % 7 else GROUND_DARK)
     # A few light glints of day on the flap edges.
     for y in range(top + 20, top + 40, 4):
         put(middle - 9, y, RIM)

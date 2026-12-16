@@ -115,7 +115,15 @@ def draw():
                     fy = base - h + w * 0.9
                     if y < fy and ell(x, y, x0, fy, w, w * 0.9) > 1:
                         continue
-                    deep = DARK[0] if x < x0 - w * 0.3 else DARK[1] if x < x0 + w * 0.4 else DARK[2]
+                    # Into the vault: the right jamb's inner face catches
+                    # the light, the left lies in its own shadow, and the
+                    # corridor floor shows at the foot.
+                    if x >= x0 + w - 2 and y > fy - 1:
+                        deep = STONE[4] if x >= x0 + w - 1 else STONE[5]
+                    elif y >= base - 1 and x > x0 - w + 1:
+                        deep = STONE[5]
+                    else:
+                        deep = DARK[2] if x < x0 - w * 0.3 else DARK[1] if y > fy else DARK[0] if x > x0 else DARK[1]
                     put(x, y, deep, DARK[2])
                 # The lit edge of the arch's left jamb and the voussoirs.
             for x in range(int(x0 - w) - 1, int(x0 + w) + 2):
@@ -142,9 +150,33 @@ def draw():
                 put(kx, ky - 1, STONE[5])
                 put(kx, ky, STONE[5])
 
+    # Half columns between the arches: a lit edge, a face and a shadowed
+    # side, standing from each tier's ledge to the next.
+    def pilasters(level, height, count):
+        for k in range(1, count):
+            u = -math.cos(math.pi * k / count)
+            if abs(u) > 0.95:
+                continue
+            x0 = int(round(CX + u * RX))
+            dy = RY * math.sqrt(max(0.0, 1 - u * u))
+            top = int(TOP_Y + dy + level)
+            wide = 2 if abs(u) > 0.7 else 3
+            for y in range(top, top + height):
+                for i in range(wide + 1):
+                    c = STONE[0] if i == 0 else STONE[1] if i < wide else STONE[4]
+                    if u > 0.45:
+                        c = STONE[1] if i == 0 else STONE[2] if i < wide else STONE[5]
+                    put(x0 - wide // 2 + i, y, c)
+            # A capital under the ledge above.
+            for i in range(-1, wide + 2):
+                put(x0 - wide // 2 + i, top, STONE[0] if i < wide else STONE[3])
+                put(x0 - wide // 2 + i, top + 1, STONE[2] if i < wide else STONE[4])
+
     ledge(0, 3)
+    pilasters(3, 37, 15)
     arches(8, 26, 9, 15)
     ledge(40, 4)
+    pilasters(44, 46, 13)
     arches(46, 40, 11, 13, gate=True)
 
     # The crenellated rim along the front: merlons, some broken away.
@@ -173,19 +205,52 @@ def draw():
             e = ell(x, y, CX, TOP_Y, inner_rx, inner_ry)
             if e > 1:
                 continue
-            # The sand floor: a smaller ellipse low in the bowl.
+            # The sand floor: a smaller ellipse low in the bowl, behind a
+            # low podium wall.
             s = ell(x, y, CX, TOP_Y + 14, inner_rx * 0.55, inner_ry * 0.42)
+            # Shadow of the left side of the drum, falling right and down
+            # across the bowl as the light comes from the upper left.
+            # (the rim's own outline, moved toward the lower right, bounds
+            # the lit part: what falls outside it lies in the wall's shadow)
+            shade = ell(x, y, CX + 16, TOP_Y + 7, inner_rx, inner_ry) > 1
             if s <= 1:
-                lit = ell(x, y, CX - 30, TOP_Y + 8, inner_rx * 0.4, inner_ry * 0.3)
-                put(x, y, SAND[0] if lit < 1 else SAND[1] if s < 0.8 else SAND[2], (120, 98, 70))
+                if s > 0.86:
+                    # The podium's face, lit on the far side where it faces us.
+                    c = STONE[2] if y < TOP_Y + 14 else STONE[4]
+                    put(x, y, STONE[5] if shade else c, STONE_OUT)
+                    continue
+                rake = int(math.sqrt(s) * 11) % 2 == 0 and hash2(x // 3, y, 11) < 0.7
+                c = SAND[1] if rake else SAND[0]
+                if ell(x, y, CX + 18, TOP_Y + 18, 9, 3) < 1 or ell(x, y, CX - 34, TOP_Y + 12, 6, 2) < 1:
+                    c = SAND[2]   # trampled patches
+                if y < TOP_Y + 14 - inner_ry * 0.42 * 0.62 * math.sqrt(max(0.0, 1 - ((x - CX) / (inner_rx * 0.55)) ** 2)):
+                    c = SAND[2]   # under the far podium wall
+                if shade:
+                    c = SAND[2] if c != SAND[2] else (138, 116, 86)
+                put(x, y, c, (120, 98, 70))
                 continue
-            # The tiers: bands by distance from the sand; the near ones lie
-            # in the front wall's shadow.
-            band = int((e - 0.2) * 9)
-            if y < TOP_Y + 6:
-                c = SEATS[band % 2]
+            # The tiers: steps by distance from the sand, each a lit tread
+            # and a darker riser below it.
+            band = (e - 0.28) * 10
+            step = int(band)
+            frac = band - step
+            tread = frac < 0.55
+            # Which way the stands face: the far side toward us (lit), the
+            # sides across (mid), the near side away (dark). Each ring of
+            # seats turns at its own place, so blocks of seats show.
+            ang = math.atan2((y - TOP_Y - 14) / inner_ry, (x - CX) / inner_rx)
+            face = math.sin(ang) + (hash2(step, int((ang + 4) * 6), 17) - 0.5) * 0.3
+            if face < -0.35:
+                c = SEATS[0] if tread else SEATS[2] if frac > 0.85 else SEATS[1]
+            elif face < 0.3:
+                c = SEATS[1] if tread else SEATS[2]
             else:
-                c = ((92, 82, 84), (72, 64, 70))[band % 2]
+                c = (104, 94, 92) if tread else (82, 74, 78)
+            # Aisles: stairs running down to the sand every so often.
+            if face < 0.3 and abs(((ang / math.pi * 3) % 1) - 0.5) < 0.03 * (1 + e):
+                c = (190, 176, 152) if tread else SEATS[2]
+            if shade:
+                c = tuple(int(v * 0.72) for v in c)
             put(x, y, c, DARK[1])
     # The far wall's rim behind the stands.
     for x in range(CX - RX + 2, CX + RX - 1):
