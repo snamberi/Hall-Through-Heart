@@ -145,6 +145,55 @@ def part(b, faces, m, ao=1, inner=True):
     return whole
 
 
+def clumps(b, tufts, m, ao=1, crevice=2):
+    """Clumps of fur, moss or leaves laid in one go, each (root, tip, width,
+    tone, curl): a lock swelling from its root and drawn to a point (some
+    forked at it), bent by `curl`, lit along its side toward the light and
+    darker toward its tip and where it grows out from under the one above.
+    Each later clump lies over the earlier ones, a crevice where it
+    overlaps them. (The Rime Colossus keeps its own copy.)"""
+    lit = np.full((b.h, b.w), LIT[3])
+    ids = np.full((b.h, b.w), -1, np.int32)
+    whole = np.zeros((b.h, b.w), bool)
+    for g, (root, tip, w, tone, curl) in enumerate(tufts):
+        u = unit(root, tip)
+        L = math.dist(root, tip)
+        n = (-u[1], u[0])
+
+        def P(a, s):
+            s = s + curl * a * a
+            return (root[0] + u[0] * a * L + n[0] * s * w, root[1] + u[1] * a * L + n[1] * s * w)
+
+        if rnd(g * 11 + w) > 0.45:   # forked at its tip, two locks
+            pts = [P(-0.1, 0), P(0.04, -0.52), P(0.42, -0.56), P(0.8, -0.34), P(1.02, -0.14), P(0.74, 0.04), P(0.9, 0.3), P(0.42, 0.5),
+                   P(0.04, 0.5)]
+        else:
+            pts = [P(-0.1, 0), P(0.04, -0.52), P(0.42, -0.56), P(0.76, -0.3), P(1, 0), P(0.76, 0.3), P(0.42, 0.56), P(0.04, 0.52)]
+        mk = pmask(b, pts)
+        if not mk.any():
+            continue
+        (rx, ry), (tx, ty) = b.P(root), b.P(tip)
+        Lp = math.hypot(tx - rx, ty - ry) or 1.0
+        ux, uy = (tx - rx) / Lp, (ty - ry) / Lp
+        X, Y = b.XX[mk] - rx, b.YY[mk] - ry
+        a = (X * ux + Y * uy) / Lp
+        sv = (X * -uy + Y * ux) / b.S(w * 0.56) - curl * a * a / 0.56
+        shade = sv * (-uy * -0.62 + ux * -0.78)
+        lit[mk] = (LIT[tone] + 0.5 * shade - 0.4 * np.clip((a - 0.55) / 0.45, 0, 1) - 0.36 * np.clip((0.16 - a) / 0.16, 0, 1))
+        ids[mk] = g
+        whole |= mk
+    if not whole.any():
+        return
+    b.lay(whole, lit, m, sep=True, ao=ao)
+    e = np.zeros_like(whole)
+    e[:, :-1] |= (ids[:, 1:] > ids[:, :-1]) & whole[:, 1:]
+    e[:, 1:] |= (ids[:, :-1] > ids[:, 1:]) & whole[:, :-1]
+    e[:-1, :] |= (ids[1:, :] > ids[:-1, :]) & whole[1:, :]
+    e[1:, :] |= (ids[:-1, :] > ids[1:, :]) & whole[:-1, :]
+    e &= whole & (b.mid == b._mid(m))
+    b.tone[e] = np.minimum(b.tone[e], crevice)
+
+
 def inlay(b, pts, m, t):
     """A line laid into what is already painted in another material (runes,
     cracks, veins): it keeps the shape under it and takes the new colour."""
