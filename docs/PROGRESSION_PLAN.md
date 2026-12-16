@@ -101,7 +101,7 @@ Each milestone pairs two features that fit together.
 | 775 | Caravans; Echoes | Sponsoring and escorting caravans, Road Standing. Devouring, naming and wearing echoes. |
 | 825 | Shadows; Monster town | The Vigil; Necromancers become Shade Sovereigns. Your named monsters settle a town. |
 | 875 | Oaths; Heartroots | Oath stones, oath ranks, the Oathbreaker brand. Waking roots, veins and the held land. |
-| 925 | The Heart Rift; Flight Awakening | Depth runs into the rift. Puzzlementson, the Trial of Panic, wings and flight. |
+| 925 | Flight Awakening | Puzzlementson, the Trial of Panic, wings and flight. |
 
 ### Act V: Heartbound (levels 975-1200). Reach the heart.
 
@@ -110,7 +110,7 @@ Each milestone pairs two features that fit together.
 | 975 | The Sword Keeper; Trade House | The eight bosses' marks and the mythic sword. Your own caravans, drivers and routes (to be built). |
 | 1025 | Weapon awakening; Mythic gear | The mastery-400 awakening quest (needs both). Mythic drops and crafting. |
 | 1075 | (kept free) | Was the Heart Chamber, which moved to 1200 with the finale. |
-| 1125 | The Heartdeep | An endless shaft by the Heart Rift: floors that grow harder, a guardian every 5th, a world boss every 10th, hoards and a deepest-floor record. |
+| 1125 | The Heartdeep | An endless shaft at the Sanctuary: floors that grow harder, a guardian every 5th, a world boss every 10th, hoards and a deepest-floor record. |
 | 1175 | The Eight Echoes | Stronger echoes of the eight great bosses rise in their own lands (stand there a while). Each falls once and leaves its key; all eight open the Heart's chamber for the final fight at 1200. Nothing resets. |
 | 1200 | The Heart Chamber and the last beat | Max level: a title and a crown look. The Heart Chamber opens far out once all eight echo keys are won: the three-phase fight with the Heart, then the choice of ending (restart it or take its place), its scene, title and the end credits. Nothing is reset. |
 

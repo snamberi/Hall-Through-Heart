@@ -100,7 +100,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 - **Living world:**
   - Treasure maps (125), bounties and named marks (175), festivals and the blood-moon bazaar (375).
   - Caravans to escort (775), Heartroots to wake and bind (875), oaths at village stones (875).
-  - The Heart Rift (925), and the Heartdeep (1125): an endless shaft of floors that grow harder, with a guardian every fifth floor, a world boss every tenth, hoards and a deepest-floor record.
+  - The Heartdeep (1125): an endless shaft of floors that grow harder, with a guardian every fifth floor, a world boss every tenth, hoards and a deepest-floor record.
 - **Story:** written lore for every monster and place, a quest book of about 400 quests in chapters, and lesson quests that teach each feature as it opens.
 
 ## Building and home

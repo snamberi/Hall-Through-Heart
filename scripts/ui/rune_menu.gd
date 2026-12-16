@@ -223,7 +223,7 @@ func _pick_rune(index: int) -> void:
 		menu.add_icon_item(Item.create(rune).icon(), "%s Rune  (%d)" % [Runes.RUNES[rune]["name"], have], ids.size())
 		ids.append(rune)
 	if ids.is_empty():
-		_message.text = "You hold no runes. Elites, bosses and Heart Rifts give them."
+		_message.text = "You hold no runes. Elites and bosses give them."
 		return
 	menu.id_pressed.connect(func(id: int) -> void:
 		_runes[index] = ids[id]

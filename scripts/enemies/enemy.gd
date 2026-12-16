@@ -129,7 +129,7 @@ var lunge_time := 0.22
 var is_fragment := false
 ## Ids from MODIFIERS. Rolled for Elites and Champions unless set beforehand.
 var modifiers: Array[String] = []
-## Modifiers forced on by where the enemy is (a Heart Rift's affixes).
+## Modifiers forced on by where the enemy is (a Heartdeep floor's affixes).
 var extra_modifiers: Array[String] = []
 ## Mini-bosses guard a spot and walk back to it rather than chase forever.
 var lair_home := Vector2.INF

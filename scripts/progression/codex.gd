@@ -18,7 +18,7 @@ const ACHIEVEMENTS: Array[Dictionary] = [
 	{"id": "rootbinder", "name": "Rootbinder", "text": "Wake 5 Heartroots.", "stat": "heartroots", "goal": 5, "gold": 300, "title": "Rootbinder"},
 	{"id": "oathkept", "name": "Oathkept", "text": "Keep 5 oaths sworn at an oath stone.", "stat": "oaths_kept", "goal": 5, "gold": 400, "title": "the Oathkept"},
 	{"id": "wayfarer", "name": "Friend of the Road", "text": "Bring 5 caravans safely in.", "stat": "escorts", "goal": 5, "gold": 400, "title": "Wayfarer"},
-	{"id": "deep_ten", "name": "Below the Rift", "text": "Reach floor 10 of the Heartdeep.", "stat": "heartdeep", "goal": 10, "gold": 2000},
+	{"id": "deep_ten", "name": "Below the Heart", "text": "Reach floor 10 of the Heartdeep.", "stat": "heartdeep", "goal": 10, "gold": 2000},
 	{"id": "deep_twentyfive", "name": "Deeper Still", "text": "Reach floor 25 of the Heartdeep.", "stat": "heartdeep", "goal": 25, "gold": 5000, "title": "the Deepborn"},
 	{"id": "deep_fifty", "name": "Heartdiver", "text": "Reach floor 50 of the Heartdeep.", "stat": "heartdeep", "goal": 50, "gold": 12000, "title": "Heartdiver"},
 	{"id": "deep_hundred", "name": "No Bottom", "text": "Reach floor 100 of the Heartdeep.", "stat": "heartdeep", "goal": 100, "gold": 30000, "title": "the Bottomless"},

@@ -48,12 +48,12 @@ const SCREENS: Array[Dictionary] = [
 ## A locked one shows the Progression page at that feature instead.
 const SCREEN_FEATURES := {"magic": "magic", "build": "building", "talents": "talents", "evolution": "evolution", "runes": "runes",
 	"echoes": "echoes", "pact": "pact", "pets": "pets", "town": "monster_town", "relics": "relics", "waystones": "waystones",
-	"bounty_board": "bounties", "recruit": "settlers", "projects": "village_projects", "festival": "festivals", "rift": "heart_rift", "heartdeep": "heartdeep",
+	"bounty_board": "bounties", "recruit": "settlers", "projects": "village_projects", "festival": "festivals", "heartdeep": "heartdeep",
 	"teacher": "combat_styles"}
 ## Screens with a key of their own (rebindable): action -> screen id.
 const SHORTCUTS := {"open_inventory": "inventory", "open_crafting": "crafting", "open_quests": "journal", "open_map": "map", "open_system": "pact", "open_handbook": "handbook"}
 ## Where a screen's Back button leads, when not to the wheel. "" closes.
-const BACK := {"crafting_table": "", "dialogue": "", "cipher": "", "teacher": "", "villager": "", "furnace": "", "shop": "", "quest_board": "", "bounty_board": "", "waystones": "", "recruit": "", "workshop": "", "storage": "", "trophies": "", "projects": "", "rift": "", "heartdeep": "", "festival": "", "trade_board": "shop", "dice": "villager"}
+const BACK := {"crafting_table": "", "dialogue": "", "cipher": "", "teacher": "", "villager": "", "furnace": "", "shop": "", "quest_board": "", "bounty_board": "", "waystones": "", "recruit": "", "workshop": "", "storage": "", "trophies": "", "projects": "", "heartdeep": "", "festival": "", "trade_board": "shop", "dice": "villager"}
 
 var _menus: Dictionary[String, GameMenu] = {}
 ## "" when closed, "wheel", or a screen id.
@@ -192,7 +192,6 @@ func setup(player: Player) -> void:
 	_add("storage", StorageMenu.new())
 	_add("trophies", TrophyMenu.new())
 	_add("projects", ProjectsMenu.new())
-	_add("rift", RiftMenu.new())
 	_add("heartdeep", DeepMenu.new())
 	_add("festival", FestivalMenu.new())
 	_add("trade_board", TradeBoardMenu.new())

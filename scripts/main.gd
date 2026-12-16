@@ -195,9 +195,6 @@ func _ready() -> void:
 	boss_echoes.name = "EightEchoes"
 	add_child(boss_echoes)
 	boss_echoes.setup(_player, _spawner, _world, _loot)
-	var rifts := HeartRift.new()
-	rifts.name = "HeartRift"
-	add_child(rifts)
 	var deep := HeartDeep.new()
 	deep.name = "HeartDeep"
 	add_child(deep)

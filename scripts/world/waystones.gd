@@ -14,6 +14,9 @@ var _player: Player
 
 ## The cold light of a woken stone's runes.
 const GLOW := Color(0.55, 0.9, 1.0)
+## Where the Sanctuary's stone stands (it moved a tile left; older saves
+## are set right on load).
+const SANCTUARY_CELL := Vector2i(2, 4)
 
 
 func _ready() -> void:
@@ -25,7 +28,7 @@ func setup(world: World, player: Player) -> void:
 	_player = player
 	# The Sanctuary's stone is always awake.
 	if not known.has("sanctuary"):
-		known["sanctuary"] = {"name": "The Sanctuary", "cell": [3, 4]}
+		known["sanctuary"] = {"name": "The Sanctuary", "cell": [SANCTUARY_CELL.x, SANCTUARY_CELL.y]}
 
 
 ## Builds the stone as a prop at a cell.
@@ -104,3 +107,5 @@ func save_data() -> Dictionary:
 func load_data(data: Dictionary) -> void:
 	var saved: Variant = data.get("known", {})
 	known = saved if saved is Dictionary else {}
+	if known.get("sanctuary") is Dictionary:
+		(known["sanctuary"] as Dictionary)["cell"] = [SANCTUARY_CELL.x, SANCTUARY_CELL.y]

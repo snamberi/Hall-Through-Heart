@@ -383,12 +383,11 @@ static func _lessons() -> void:
 		["monster_town", "A Town of Monsters", "Give a monster a name and let it settle.", "Named monsters settle your town.", [_stat("names_given", 1, "Name a monster")], 20.0, ""],
 		["oaths", "On My Word", "Swear an oath at a village stone and keep it.", "Oath stones stand in every village square.", [_stat("oaths_kept", 1, "Keep an oath")], 21.0, "village"],
 		["heartroots", "The God's Veins", "Wake two heartroots and bind them.", "Heartroots break the ground far out, where the land is around level 875.", [_stat("heartroots", 2, "Wake heartroots")], 21.0, ""],
-		["heart_rift", "Down the Rift", "Make a run into the Heart Rift.", "The rift screen opens from its stone.", [_stat("rifts", 1, "Run the rift")], 22.0, ""],
 		["flight", "Wings", "Find Puzzlementson, pass the Trial of Panic and win your wings.", "It stands very far out, where the land is around level 925.", [_o("flight")], 22.0, "sky_shrine"],
 		["sword_keeper", "The Keeper", "Defeat the Sword Keeper.", "Its arena stands where the land is around level 975.", [_o("boss", {"boss": "sword_keeper", "count": 1})], 23.0, "boss"],
 		["weapon_awakening", "Awakened Steel", "Train one weapon to mastery 400.", "Every weapon has its own mastery track.", [_o("mastery_any", {"level": 400})], 24.0, ""],
 		["mythic", "Beyond Legend", "Wear a mythic item.", "Mythic gear drops and can be crafted now.", [_o("equip_rarity", {"rarity": 5})], 25.0, ""],
-		["heartdeep", "Into the Heartdeep", "Reach floor 10 of the Heartdeep and beat its boss.", "The shaft opens beside the Heart Rift at the Sanctuary.", [_stat("heartdeep", 10, "Deepest floor")], 26.0, ""],
+		["heartdeep", "Into the Heartdeep", "Reach floor 10 of the Heartdeep and beat its boss.", "The shaft stands just outside the Sanctuary's pillars.", [_stat("heartdeep", 10, "Deepest floor")], 26.0, ""],
 	]
 	for lesson: Array in lessons:
 		var feature: String = lesson[0]
@@ -411,7 +410,7 @@ const STAT_FEATURES := {
 	"lull_found": "saint_lull", "evolutions": "evolution", "runewords": "runes", "infusions": "runes", "gates": "gates",
 	"red_gates": "gates", "gate_breaks": "gates", "escorts": "caravans", "devoured": "echoes", "echoes": "echoes",
 	"names_given": "monster_town", "citizens": "monster_town", "shadows": "shadows", "oaths_kept": "oaths",
-	"heartroots": "heartroots", "rifts": "heart_rift", "heartdeep": "heartdeep", "heartdeep_floors": "heartdeep", "heartdeep_runs": "heartdeep", "flight": "flight", "harvests": "farming",
+	"heartroots": "heartroots", "heartdeep": "heartdeep", "heartdeep_floors": "heartdeep", "heartdeep_runs": "heartdeep", "flight": "flight", "harvests": "farming",
 }
 ## Objective types that need a feature.
 const TYPE_FEATURES := {

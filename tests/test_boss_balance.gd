@@ -135,16 +135,5 @@ func test_clean_crypt_clear_adds_one_shard_to_the_hoard(t: TestContext) -> void:
 	t.close_game()
 
 
-func test_bounty_pay_and_rift_records_by_depth(t: TestContext) -> void:
+func test_bounty_pay(t: TestContext) -> void:
 	t.check(Bounties.trait_pay(["armored", "regenerating"]) > Bounties.trait_pay(["swift", "giant"]), "tougher traits pay more at the same level")
-	var rifts := HeartRift.new()
-	rifts.record(100.0, true)
-	rifts.record(170.0, false)
-	rifts.record(159.0, false)
-	t.equal(rifts.best_at_depth(1), 100.0, "a timed clear is saved at the cleared depth")
-	t.equal(rifts.best_at_depth(2), 159.0, "a faster retry replaces only that depth")
-	var loaded := HeartRift.new()
-	loaded.load_data(rifts.save_data())
-	t.equal(loaded.best_at_depth(2), 159.0, "depth records round trip")
-	rifts.free()
-	loaded.free()

@@ -276,57 +276,6 @@ func test_roads_lead_out_of_the_sanctuary(t: TestContext) -> void:
 	t.equal(Structures.compass(Vector2(5, 5)), "south-east", "south-east is down and right")
 
 
-func test_heart_rift_turns_weekly(t: TestContext) -> void:
-	var week := HeartRift.week()
-	var affixes := HeartRift.affixes(week)
-	t.equal(affixes.size(), 3, "three affixes a week")
-	t.equal(affixes, HeartRift.affixes(week), "the same all week")
-	t.check(HeartRift.PLAYER_AFFIXES.has(affixes[2]), "the last is on the player")
-	for affix in affixes.slice(0, 2):
-		t.check(Enemy.MODIFIERS.has(affix), "%s is a real monster modifier" % affix)
-	t.check(BossDB.BOSSES.has(HeartRift.boss(week)), "the week's boss is real")
-	var differs := false
-	for other in range(week + 1, week + 6):
-		if HeartRift.affixes(other) != affixes:
-			differs = true
-	t.check(differs, "the affixes change from week to week")
-
-
-func test_heart_rift_run(t: TestContext) -> void:
-	var main: Node = await t.game()
-	var player: Player = main.get_node("Player")
-	var rifts: HeartRift = main.get_node("HeartRift")
-	var instances: Instances = main.get_node("Instances")
-	rifts.depth = 1
-	var week := HeartRift.week()
-	instances.enter_rift(1234, 10, HeartRift.boss(week), HeartRift.affixes(week), rifts)
-	await t.frames(3)
-	t.check(instances.is_inside(), "the rift is entered")
-	var run: RiftRun = instances.room.find_children("*", "RiftRun", true, false)[0]
-	t.check(run != null and run.boss != null, "a run with a boss")
-	var monster_affix: String = HeartRift.affixes(week)[0]
-	var marked := 0
-	for info: Dictionary in run.rooms:
-		for enemy: Enemy in info["enemies"]:
-			if monster_affix in enemy.modifiers:
-				marked += 1
-	t.check(marked > 3, "monsters carry the week's affix (%d)" % marked)
-	t.check(player.stats._modifiers.has("rift"), "the affix on the player holds inside")
-	run.boss.health.take_damage(run.boss.health.max_health * 2.0)
-	await t.frames(3)
-	t.equal(rifts.depth, 2, "a timed clear goes a depth deeper")
-	t.check(player.inventory.count_of("rift_shard") == 0, "shards wait in the hoard")
-	instances.leave()
-	await t.frames(2)
-	t.check(not player.stats._modifiers.has("rift"), "the affix lifts on leaving")
-	t.check((main.get_node("Enemies") as EnemySpawner).forced_modifiers.is_empty(), "monsters outside are plain again")
-	t.equal(rifts.depth, 2, "leaving after a clear keeps the depth")
-	rifts.fall_back()
-	t.equal(rifts.depth, 1, "a failed rift drops a depth")
-	rifts.fall_back()
-	t.equal(rifts.depth, 1, "never below the first")
-
-
 func test_heartdeep_floors(t: TestContext) -> void:
 	t.equal(Unlocks.level_of("heartdeep"), 1125, "the Heartdeep opens at 1125")
 	t.check(HeartDeep.affixes(77, 4).is_empty(), "no affixes in the first four floors")
