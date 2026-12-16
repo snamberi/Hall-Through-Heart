@@ -159,7 +159,7 @@ const LEVEL_PAGES: Array[Dictionary] = [
 		"tips": ["Stuck? The lever by the stairs sets every block and mirror back.", "A block pushed against a wall can't be pulled back out, so look before you push.", "A relic found before level 425 waits in your bag until relics open."], "screen": "codex", "codex_tab": "lore"},
 	{"id": "milestones", "level": 300, "title": "Milestone Rewards", "icon": ["menu", "titles"],
 		"text": ["From level 300 to 600 the climb is slow, so every 50 levels pays out: a title to wear, a whole look for the Wardrobe, or a recipe nobody else can teach.",
-			"Titles: the Grindstone (300), the Unbroken (450), the Unyielding (600). Looks: Ironbound (350), Grave Warden (550), Heartforged (600). Recipes: Grinder's Feast (400), Warden's Draught (500)."],
+			"Titles: the Grindstone (300), the Undaunted (450), the Unyielding (600). Looks: Ironbound (350), Grave Warden (550), Heartforged (600). Recipes: Grinder's Feast (400), Warden's Draught (500)."],
 		"screen": "titles"},
 ]
 

@@ -239,15 +239,23 @@ var _heights: Dictionary = {}
 func height_at(cell: Vector2i) -> int:
 	# Ground the player laid can change a tile's rock to path: never kept.
 	if overrides.has(cell):
-		return floori(hill_value(cell)) + CliffFaces.level(_bed_type(cell))
+		return floori(hill_value(cell)) + _rock_lift(cell)
 	var known: Variant = _heights.get(cell)
 	if known != null:
 		return known
 	if _heights.size() > CACHE_LIMIT:
 		_heights.clear()
-	var height: int = floori(hill_value(cell)) + CliffFaces.level(_bed_type(cell))
+	var height: int = floori(hill_value(cell)) + _rock_lift(cell)
 	_heights[cell] = height
 	return height
+
+
+## How far rock and peaks stand above the land round them; nothing inside
+## HOME_FLAT, where the Sanctuary's home ground stays level whatever lies on it.
+func _rock_lift(cell: Vector2i) -> int:
+	if Vector2(cell).length() < HOME_FLAT:
+		return 0
+	return CliffFaces.level(_bed_type(cell))
 
 
 ## How high the open land rises here, in steps, before it is cut into whole

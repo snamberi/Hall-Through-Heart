@@ -15,10 +15,15 @@ func test_dev_console_commands(t: TestContext) -> void:
 	t.check(MapMenu.waypoint != null, "and sets the map waypoint")
 	t.check(console.run("tp village"), "tp to the nearest village")
 	t.check(not console.run("summon not_a_monster"), "an unknown monster is refused")
-	var before := main.get_tree().get_nodes_in_group("enemies").size()
+	# Count husks, not every enemy: others nearby may wander off or despawn
+	# in the same frame.
+	var husks := func() -> int:
+		return main.get_tree().get_nodes_in_group("enemies").filter(func(e: Node) -> bool:
+			return e is Enemy and (e as Enemy).enemy_id == "husk").size()
+	var before: int = husks.call()
 	t.check(console.run("summon husk 10 elite 3"), "summon works")
 	await main.get_tree().process_frame
-	t.check(main.get_tree().get_nodes_in_group("enemies").size() >= before + 3, "three monsters came")
+	t.check(int(husks.call()) >= before + 3, "three monsters came")
 	t.check(console.run("kill 30"), "kill works")
 	var boss_id: String = BossDB.BOSSES.keys()[0]
 	t.check(console.run("boss %s 50" % boss_id), "a boss can be summoned")

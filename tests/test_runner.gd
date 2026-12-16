@@ -38,7 +38,9 @@ func _run() -> void:
 	var started := Time.get_ticks_msec()
 	for file: String in files:
 		var script: GDScript = load(FOLDER + file)
-		if script == null:
+		# A file that does not parse loads, but cannot be made: count it as
+		# failed and go on, rather than stopping the whole run.
+		if script == null or not script.can_instantiate():
 			print("FAIL  %s  (did not load)" % file)
 			failed += 1
 			continue
@@ -48,6 +50,12 @@ func _run() -> void:
 			if not test_name.begins_with("test_"):
 				continue
 			t.begin()
+			# Each test starts from the same world: a test that ended in the
+			# middle of a slow-motion moment, a pause or with features closed
+			# must not slow or block the next one.
+			Engine.time_scale = 1.0
+			get_tree().paused = false
+			Unlocks.everything_open = true
 			await suite.call(test_name, t)
 			var label := "%s.%s" % [file.get_basename(), test_name]
 			if t.failures.is_empty():
