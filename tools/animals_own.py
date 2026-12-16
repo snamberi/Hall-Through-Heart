@@ -155,6 +155,9 @@ def draw(spec, p):
         hip_y = bottom - min(5, H // 3)
         foot_x = hip_x + foot_dx + (1 if is_far else 0)
         foot_y = GROUND - lift
+        if spec.get("equine"):
+            _equine_leg(cv, spec, marks, mat, hip_x, hip_y, foot_x, foot_y, W, hind, is_far)
+            return
         knee_y = hip_y + (foot_y - hip_y) * (0.5 if hind else 0.58)
         knee_x = (hip_x + foot_x) / 2 + (-2.0 if hind else 0.6)
         thick = W + 2.6 if hind else W + 1.8
@@ -295,6 +298,47 @@ def draw(spec, p):
     return cv.image()
 
 
+def _equine_leg(cv, spec, marks, mat, hip_x, hip_y, foot_x, foot_y, W, hind, is_far):
+    """A horse's leg, jointed as one: in front a muscled forearm down to the
+    knee, behind a full gaskin down to the hock that points back; then a
+    slim cannon, the round of the fetlock, a short pastern sloping forward
+    and a hoof flared at the ground. Lit from the upper left."""
+    span = foot_y - hip_y
+    shin = max(1.4, W * 0.62)
+    fet = (foot_x - 0.6, foot_y - 2.6)
+    if hind:
+        stifle = (hip_x + 1.8, hip_y + span * 0.22)
+        hock = (foot_x - 2.0, hip_y + span * 0.56)
+        # The gaskin: the thigh's full muscle swelling behind and tapering
+        # to the point of the hock.
+        limb(cv, [(hip_x + 0.5, hip_y - 3), stifle, (hock[0] + 0.4, hock[1] - 0.5)], W + 2.0, W - 0.2, mat, sep=not is_far)
+        joint = hock
+        # The point of the hock, a knob standing out behind.
+        cv.put(int(hock[0] - 1), int(hock[1]), mat.r[2], mat.out)
+    else:
+        knee = (foot_x + 0.2 + (hip_x - foot_x) * 0.3, hip_y + span * 0.55)
+        limb(cv, [(hip_x, hip_y - 3), (knee[0] + 0.3, hip_y + span * 0.28), knee], W + 1.4, W - 0.3, mat, sep=not is_far)
+        joint = knee
+    # The cannon: straight and slim from the joint to the fetlock.
+    m, t = limb(cv, [joint, fet], shin + 0.3, shin, mat, sep=False)
+    fm = ell(cv, fet[0] - 0.3, fet[1], shin / 2 + 0.75, 1.3)
+    shape(cv, fm, mat, fet[0] - 0.8, fet[1] - 0.6, shin, 2, sep=False)
+    m2, t2 = limb(cv, [fet, (foot_x + 0.9, foot_y - 1.4)], shin + 0.3, shin, mat, sep=False)
+    sock = spec["feet_col"] or ((42, 36, 32, 255) if "dark_legs" in marks else None)
+    if sock:
+        sm = (m | m2 | fm) & (cv.YY > joint[1] + 2)
+        recolour(cv, sm, np.clip(np.where(m, t, t2), 1, 4), one(sock, None, 0.7))
+    # The hoof: narrow at the coronet, flared at the ground, its front
+    # sloped; a lit wall and a dark sole edge.
+    hx0 = foot_x - shin / 2 - 0.2
+    hm = polym(cv, [(hx0, foot_y - 1.8), (hx0 + shin + 0.8, foot_y - 1.8), (hx0 + shin + 2.2, foot_y + 0.9), (hx0 - 0.8, foot_y + 0.9)])
+    hoof = HOOF if not is_far else shifted(HOOF)
+    separate(cv, hm, HOOF.out)
+    cv.fill(hm, hoof[2], HOOF.out)
+    tint(cv, hm & (cv.YY < foot_y - 0.6), hoof[3])
+    tint(cv, hm & (cv.XX > hx0 + shin + 0.6), hoof[1])
+
+
 def lean(spec):
     """Long-legged, light-built beasts: a tucked-up belly and lean thigh."""
     return spec["legs"] >= spec["height"] * 0.8 and "wool" not in spec["marks"] and "shell" not in spec["marks"]
@@ -326,9 +370,17 @@ def body_mask(cv, spec, x0, x1, top, bottom, L, H, rnd, hind_hip=None, lying=Fal
             # The thigh flows down out of the haunch into the hind leg.
             LL, W = spec["legs"], spec["leg_w"]
             depth = LL * (0.42 if lean(spec) else 0.28)
-            thigh = polym(cv, [(x0 + 0.5, top + hry * 0.9), (x0 + L * 0.42, bottom - H * 0.35),
-                               (hind_hip + W / 2 + 1.5, bottom + depth * 0.55), (hind_hip + W / 2 - 0.5, bottom + depth),
-                               (hind_hip - W / 2 - 1.0, bottom + depth), (x0 + 0.5, bottom - 1)])
+            if spec.get("equine"):
+                # A horse's thigh: shallow, the back of it curving in under
+                # the point of the buttock to the gaskin.
+                depth = LL * 0.22
+                thigh = polym(cv, [(x0 + 0.5, top + hry * 0.9), (x0 + L * 0.4, bottom - H * 0.3),
+                                   (hind_hip + W / 2 + 0.8, bottom + depth * 0.6), (hind_hip + W / 2 - 0.5, bottom + depth),
+                                   (hind_hip - W / 2 - 0.4, bottom + depth), (x0 + L * 0.1, bottom - 1.5), (x0 + 0.5, bottom - H * 0.3)])
+            else:
+                thigh = polym(cv, [(x0 + 0.5, top + hry * 0.9), (x0 + L * 0.42, bottom - H * 0.35),
+                                   (hind_hip + W / 2 + 1.5, bottom + depth * 0.55), (hind_hip + W / 2 - 0.5, bottom + depth),
+                                   (hind_hip - W / 2 - 1.0, bottom + depth), (x0 + 0.5, bottom - 1)])
             thigh &= ell(cv, hind_hip - 0.5, bottom - 1, L * 0.3, H * 0.55 + depth)
             m |= thigh
     if "hump" in marks:

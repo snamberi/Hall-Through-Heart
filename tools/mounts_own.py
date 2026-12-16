@@ -86,6 +86,7 @@ BLANKETS = {
 
 def beast(**kw):
     spec = GB.beast(**kw)
+    spec["equine"] = True       # jointed horse legs (animals_own._equine_leg)
     return spec
 
 
