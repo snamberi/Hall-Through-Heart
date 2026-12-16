@@ -97,6 +97,15 @@ def draw_cobbles(style, variant, worn):
             up = owner[x, (y - 2) % N] != i or owner[(x - 2) % N, y] != i
             down = owner[x, (y + 2) % N] != i or owner[(x + 2) % N, y] != i
             c = mix(tone, light, 0.55) if up and not down else mix(tone, dark, 0.6) if down and not up else tone
+            if not up and not down:
+                # The crown of the cobble catches the light: a soft patch
+                # up and left of its middle, the far side a step darker.
+                sx, sy = seeds[i]
+                dx, dy = (x - sx + N / 2) % N - N / 2, (y - sy + N / 2) % N - N / 2
+                if dx * dx + dy * dy <= 5 and dx + dy < 0:
+                    c = mix(tone, light, 0.28)
+                elif dx + dy > 3:
+                    c = mix(tone, dark, 0.22)
             px[x, y] = c
     # Cracks, lichen spots, and a tuft of grass on some cobbles.
     for i, (sx, sy) in enumerate(seeds):
@@ -122,6 +131,39 @@ def draw_cobbles(style, variant, worn):
     return img
 
 
+RUNES = [
+    [(0, -2), (0, -1), (0, 0), (0, 1), (0, 2), (-1, -1), (1, 1)],
+    [(0, -2), (0, -1), (0, 0), (0, 1), (0, 2), (-1, -2), (1, -2), (-1, 2), (1, 2)],
+    [(-1, -2), (0, -1), (1, 0), (0, 1), (-1, 2), (1, -2)],
+    [(0, -2), (-1, -1), (1, -1), (0, 0), (-1, 1), (1, 1), (0, 2)],
+]
+
+
+def _stones(r, variant):
+    """The stones of one tile as (x0, y0, x1, y1): two courses split in
+    one to three places, staggered; now and then one great slab spans
+    both courses. Mortar runs along the top and left edges only."""
+    if variant % 4 == 3 and r.random() < 0.7:
+        cut = r.randrange(14, 30)
+        top = [(1, 1, cut - 1, 43)]
+        rest = [(cut + 1, 1, N - 1, 21), (cut + 1, 23, N - 1, 43)]
+        return top + rest
+    stones = []
+    for course, (y0, y1) in enumerate([(1, 21), (23, 43)]):
+        n = r.choice([1, 2, 2, 3]) if course else r.choice([1, 2, 2])
+        cuts, last = [], 1
+        for k in range(n):
+            lo, hi = last + 11, N - 11 * (n - k)
+            if lo >= hi:
+                break
+            last = r.randrange(lo, hi)
+            cuts.append(last)
+        edges = [1] + [c + 1 for c in cuts] + [N]
+        for x0, x1 in zip(edges, edges[1:]):
+            stones.append((x0, y0, x1 - 2, y1))
+    return stones
+
+
 def draw(style, variant, worn):
     name, light, mid, dark, mortar, accent, accent_chance = style
     if name == "ruin":
@@ -130,17 +172,7 @@ def draw(style, variant, worn):
     r = random.Random("%s:%d:%d" % (name, variant, worn))
     img = Image.new("RGBA", (N, N), mortar)
     px = img.load()
-    stones = []
-    for course, (y0, y1) in enumerate([(1, 21), (23, 43)]):
-        # Each course split in one or two places, staggered between courses.
-        if r.random() < 0.5:
-            cuts = [r.randrange(12, 33)]
-        else:
-            first = r.randrange(9, 19)
-            cuts = [first, r.randrange(first + 10, 37)]
-        edges = [1] + [c + 1 for c in cuts] + [N]
-        for x0, x1 in zip(edges, edges[1:]):
-            stones.append((x0, y0, x1 - 2, y1))
+    stones = _stones(r, variant)
     holes = set()
     if worn:
         # The rim: one or two stones gone, others chipped at the corners.
@@ -151,63 +183,82 @@ def draw(style, variant, worn):
             for y in range(max(0, y0 - 1), min(N, y1 + 2)):
                 for x in range(max(0, x0 - 1), min(N, x1 + 2)):
                     px[x, y] = (0, 0, 0, 0)
-            # A few pebbles left where the stone was.
-            for _ in range(r.randrange(1, 4)):
-                x, y = r.randrange(x0, x1 + 1), r.randrange(y0, y1 + 1)
-                px[x, y] = mid
-                if x + 1 <= x1:
-                    px[x + 1, y] = dark
+            # Broken bits left where the stone was: a lit top, a dark foot.
+            for _ in range(r.randrange(2, 4)):
+                x, y = r.randrange(x0, x1), r.randrange(y0, y1)
+                px[x, y] = light if r.random() < 0.5 else mid
+                px[x + 1, y] = mid
+                px[x, y + 1] = px[x + 1, y + 1] = dark
             continue
-        tone = shift(mid, r.randrange(-10, 11))
+        tone = shift(mid, r.randrange(-12, 13))
+        w, h = x1 - x0, y1 - y0
+        # One face, lit from the top left: a two-pixel bevel round it and
+        # a calm fall of tone across it, in three broad steps.
         for y in range(y0, y1 + 1):
             for x in range(x0, x1 + 1):
-                c = tone
+                u, v = (x - x0) / max(1, w), (y - y0) / max(1, h)
+                t = u * 0.45 + v * 0.55
+                c = shift(tone, 6) if t < 0.33 else tone if t < 0.72 else shift(tone, -7)
                 if y == y0 or x == x0:
-                    c = mix(tone, light, 0.6)
+                    c = mix(tone, light, 0.7)
+                elif y == y0 + 1 or x == x0 + 1:
+                    c = mix(tone, light, 0.3)
                 elif y == y1 or x == x1:
-                    c = mix(tone, dark, 0.65)
+                    c = mix(tone, dark, 0.75)
+                elif y == y1 - 1 or x == x1 - 1:
+                    c = mix(tone, dark, 0.3)
                 px[x, y] = c
-        # Wear: a soft lighter patch, a crack, and for some styles moss,
-        # gold inlay or a glowing seam.
-        # A soft worn patch: one calm block of a lighter tone.
-        cx, cy = r.randrange(x0 + 4, max(x0 + 5, x1 - 4)), r.randrange(y0 + 4, max(y0 + 5, y1 - 3))
-        for y in range(cy - 2, cy + 2):
-            for x in range(cx - 3 + (y == cy - 2), cx + 3 - (y == cy + 1)):
-                if x0 + 1 < x < x1 - 1 and y0 + 1 < y < y1 - 1:
-                    px[x, y] = shift(tone, 7)
-        if r.random() < 0.15:
-            x, y = r.randrange(x0 + 2, max(x0 + 3, x1 - 1)), y0 + 1
-            for _ in range(r.randrange(4, 9)):
-                if y >= y1:
+        # Wear: a few pits, each a dark dent with a lit lip under it.
+        for _ in range(1 if r.random() < 0.35 else 0):
+            cx, cy = r.randrange(x0 + 4, max(x0 + 5, x1 - 3)), r.randrange(y0 + 4, max(y0 + 5, y1 - 3))
+            size = r.choice([1, 1, 2])
+            for dy in range(size):
+                for dx in range(size + 1):
+                    px[cx + dx, cy + dy] = mix(tone, dark, 0.55)
+            for dx in range(size + 1):
+                px[cx + dx, cy + size] = mix(tone, light, 0.45)
+        # A crack: a dark line with a lit edge on its lower-right side.
+        if r.random() < 0.18 and w > 8:
+            x, y = r.randrange(x0 + 3, max(x0 + 4, x1 - 2)), y0 + 2
+            for _ in range(r.randrange(5, 12)):
+                if y >= y1 - 1:
                     break
-                px[x, y] = mix(tone, mortar, 0.7)
-                x = max(x0 + 1, min(x1 - 1, x + r.choice([-1, 0, 1])))
+                px[x, y] = mix(tone, mortar, 0.8)
+                if x + 1 < x1 - 1:
+                    px[x + 1, y] = mix(tone, light, 0.35)
+                x = max(x0 + 2, min(x1 - 3, x + r.choice([-1, 0, 1, 1])))
                 y += 1
         if worn:
-            # Chip a corner or two away.
+            # Chip a corner or two away, the broken edge darker.
             for (cx, cy, sx, sy) in r.sample([(x0, y0, 1, 1), (x1, y0, -1, 1), (x0, y1, 1, -1), (x1, y1, -1, -1)], 2):
                 size = r.randrange(2, 5)
                 for dy in range(size):
                     for dx in range(size - dy):
                         px[cx + dx * sx, cy + dy * sy] = (0, 0, 0, 0)
+                for dy in range(size):
+                    x, y = cx + (size - dy) * sx, cy + dy * sy
+                    if x0 <= x <= x1 and y0 <= y <= y1:
+                        px[x, y] = mix(tone, dark, 0.5)
         if r.random() < accent_chance:
-            if name == "ruin":
-                # Moss creeping out of the joint along one edge.
-                y = y1 if r.random() < 0.5 else y0
-                for x in range(x0, x1 + 1):
-                    if r.random() < 0.55:
-                        px[x, y] = accent if r.random() < 0.6 else shift(accent, 24)
-            elif name == "shrine":
-                # A small gold rune set into the stone.
+            if name == "shrine":
+                # A gold rune cut into the stone: its groove's shadow first,
+                # down and right, then the gold.
                 gx, gy = (x0 + x1) // 2, (y0 + y1) // 2
-                for (dx, dy) in [(0, -2), (0, -1), (0, 0), (0, 1), (0, 2), (-1, -1), (1, 1)]:
+                rune = r.choice(RUNES)
+                for (dx, dy) in rune:
+                    px[gx + dx + 1, gy + dy + 1] = mix(tone, dark, 0.7)
+                for (dx, dy) in rune:
                     px[gx + dx, gy + dy] = accent
+                px[gx + rune[0][0], gy + rune[0][1]] = shift(accent, 40)
             elif name == "basalt":
-                # An ember-lit seam along the crack.
-                x, y = r.randrange(x0 + 2, max(x0 + 3, x1 - 1)), r.randrange(y0 + 2, max(y0 + 3, y1 - 1))
-                for _ in range(5):
-                    if x0 < x < x1 and y0 < y < y1:
-                        px[x, y] = accent
+                # An ember-lit seam along a crack: a hot core, a dim rim.
+                x, y = r.randrange(x0 + 3, max(x0 + 4, x1 - 2)), r.randrange(y0 + 3, max(y0 + 4, y1 - 2))
+                core = shift(accent, 60)
+                for k in range(r.randrange(5, 9)):
+                    if x0 + 1 < x < x1 - 1 and y0 + 1 < y < y1 - 1:
+                        px[x, y] = core if 1 <= k <= 3 else accent
+                        if y + 1 < y1 - 1 and px[x, y + 1] not in (core, accent):
+                            px[x, y + 1] = mix(tone, accent, 0.3)
                     x += r.choice([1, 1, 0])
                     y += r.choice([-1, 0, 1])
     return img

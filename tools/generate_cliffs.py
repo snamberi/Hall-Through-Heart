@@ -154,17 +154,27 @@ def rock_strip(look, seed):
         shift = int(round(from_top * leans[i]))
         xs = [(j + shift) % W for j in joints[i]]
         block = sum(1 for j in xs if j <= x)
-        return x in xs, (x - 1) % W in xs, (x + 1) % W in xs, block
+        before = [j for j in xs if j <= x]
+        after = [j for j in xs if j > x]
+        start = max(before) if before else (max(xs) - W if xs else -W)
+        end = min(after) if after else (min(xs) + W if xs else W)
+        return x in xs, (x - 1) % W in xs, (x + 1) % W in xs, block, (x - start) / max(1, end - start)
     for yy in range(H):
         for x in range(W):
             i, from_top, to_bottom = bed_at(x, yy)
-            on_joint, right_of, left_of, block = joint_info(i, x, from_top)
+            on_joint, right_of, left_of, block, across = joint_info(i, x, from_top)
             tone = beds[i][4] * 0.6 + hash2(i, block % max(1, len(joints[i])), seed + 3) * 0.4
             # Beds that stand out are lighter, those set back darker.
             body = mix(low, top, 0.35 + tone * 0.65)
             # Toward the foot the face lies in its own shadow.
             depth = max(0.0, (yy - TOP) / (H - TOP))
             body = shade(body, 1.0 - 0.16 * depth)
+            facet = hash2(i, block, seed + 9)
+            span = max(4.0, from_top + to_bottom)
+            if across + from_top / span < 0.55 + facet * 0.5:
+                body = mix(body, lit, 0.16)
+            else:
+                body = mix(body, low, 0.12)
             if from_top < 1:
                 c = seam
             elif from_top < 2:
@@ -204,21 +214,44 @@ def earth_strip(look, seed):
     img = Image.new("RGBA", (W, H), s1)
     px = img.load()
     layers = [(r.uniform(0, math.tau), r.randrange(1, 3)) for _ in range(6)]
+    # Strata: bands of 3 to 10 px, each a step lighter or darker than the
+    # next, so the bank reads as laid-down layers, not stripes.
+    bands, y = [], -4.0
+    while y < H + 6:
+        thick = r.choice((3, 4, 6, 7, 9, 10))
+        bands.append((y, thick, r.choice((0.86, 0.93, 1.0, 1.0, 1.07))))
+        y += thick
     for yy in range(H):
         for x in range(W):
             depth = max(0.0, min(1.0, (yy - TOP) / (H - TOP - 6)))
             c = mix(s0, s1, min(1.0, depth * 1.7)) if depth < 0.6 else mix(s1, s2, (depth - 0.6) / 0.4)
-            # Wavy layers: each a little darker, with a pale line on top.
             band_y = yy + wave(x, 2, layers[0][0], 1.6) + wave(x, 3, layers[1][0], 0.8)
-            band = int(band_y // 7)
-            within = band_y - band * 7
-            if band % 2:
-                c = shade(c, 0.92)
-            if within < 1:
-                c = shade(c, 1.1)
+            for b0, thick, k in bands:
+                if b0 <= band_y < b0 + thick:
+                    within = band_y - b0
+                    c = shade(c, k)
+                    if within < 1:
+                        c = shade(c, 1.12)
+                    elif within >= thick - 1 and thick >= 6:
+                        c = shade(c, 0.84)
+                    break
+            # Just under the lip the overhang casts a shadow.
+            if TOP <= yy < TOP + 3:
+                c = shade(c, 0.82 + 0.06 * (yy - TOP))
             px[x, yy] = c
-    # Stones set in the soil: few, chunky.
-    for _ in range(8):
+    # Runnels: short dark grooves washed down the bank, lit on their left.
+    for _ in range(7):
+        x, yy = r.randrange(W), r.randrange(TOP + 3, H - 16)
+        for k in range(r.randrange(5, 12)):
+            px[x % W, yy] = shade(px[x % W, yy], 0.78)
+            px[(x - 1) % W, yy] = shade(px[(x - 1) % W, yy], 1.08)
+            yy += 1
+            if r.random() < 0.2:
+                x += r.choice((-1, 1))
+            if yy >= H - 2:
+                break
+    # Stones set in the soil: few, chunky, more of them low down.
+    for _ in range(10):
         cx, cy = r.randrange(W), r.randrange(TOP + 4, H - 6)
         w, h = r.randrange(5, 9), r.randrange(3, 6)
         tint = mix(stones[0], stones[1], r.random() * 0.3)
@@ -234,7 +267,7 @@ def earth_strip(look, seed):
                 if u * u + v * v > 1.0:
                     continue
                 lit = -u - v
-                c = stones[1] if lit > 0.8 else tint if lit > -0.6 else stones[2]
+                c = stones[1] if lit > 0.8 else mix(tint, stones[1], 0.3) if lit > 0.1 else tint if lit > -0.7 else stones[2]
                 px[(cx + dx) % W, cy + dy] = c
     # Pebbles: small 2 px chunks.
     for _ in range(10):
