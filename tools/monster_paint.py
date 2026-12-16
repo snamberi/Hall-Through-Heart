@@ -366,3 +366,29 @@ def eye(pic, x, y, iris, shut=False, glow=False, lid=None, big=False):
         pic.px(x, y + 1, darker(iris, 0.35))
         pic.px(x + 1, y + 1, darker(iris, 0.35))
     (pic.glow if glow else pic.px)(x + (1 if big else 0), y, iris)
+
+
+def snap(img, mats, extra=()):
+    """A finished frame with every solid pixel moved to the nearest colour of
+    the creature's own palette (the tones of `mats` and their outlines, plus
+    `extra` colours), so the sheet stays within the colour budget and small
+    marks such as eyes are never merged away by monster_restyle."""
+    from PIL import Image
+    cols = []
+    for m in mats:
+        cols += [tuple(c[:3]) for c in m.r]
+        if getattr(m, "out", None) is not None:
+            cols.append(tuple(m.out[:3]))
+    cols += [tuple(c[:3]) for c in extra]
+    pal = np.array(sorted(set(cols)), float)
+    a = np.array(img)
+    solid = a[..., 3] >= 200
+    px = a[solid][:, :3].astype(float)
+    # Nearest by weighted RGB distance, in chunks to keep memory small.
+    w = np.array([0.8, 1.2, 0.6])
+    out = np.empty(len(px), int)
+    for i in range(0, len(px), 4096):
+        d = (((px[i:i + 4096, None, :] - pal[None]) ** 2) * w).sum(-1)
+        out[i:i + 4096] = d.argmin(1)
+    a[solid, :3] = pal[out].astype(np.uint8)
+    return Image.fromarray(a, "RGBA")

@@ -1,21 +1,28 @@
 """The familiar (a spellcaster's conjured companion): a small floating
-spirit like a cat, deep blue with a paler muzzle and chest, big ears,
-round glowing eyes, little feathered wings that never stop beating and a
-wisp of a tail ending in a spark. It gathers a mote of light between its
-paws and flings it; struck, it tumbles; it fades into sparks. Seen as the
-world is, from the side and a little above, facing right.
+spirit like a cat, deep blue with a pale muzzle and chest, a big round
+head with tall ears pink inside, round glowing eyes, little feathered
+wings that never stop beating and a curling wisp of a tail ending in a
+star. It gathers a mote of light between its front paws and flings it;
+struck, it tumbles; it fades into sparks. Seen as the world is, from the
+side and a little above, facing right.
 """
 import math
+
+import numpy as np
+from PIL import Image
 
 import monster_paint as P
 
 SIZE = 96
 G = P.GROUND
-FUR = P.ramp("7e8cf0", "5260c8", "343c90")
-PALE = P.ramp("d8dcff", "a8b0f0", "7a84d0")
-WING = P.ramp("b8c4ff", "8a98e8", "5c68b8")
+FUR = P.ramp("8492f4", "5462ca", "333c92")
+PALE = P.ramp("e0e4ff", "aab2f2", "7a84d2")
+WING = P.ramp("c8d2ff", "8e9cec", "5c68ba")
+EAR = P.H("f0b4d8")
+NOSE = P.H("f08cbc")
 EYE = P.H("fff6a8")
-MOTE = P.H("e0c8ff")
+EYE2 = P.H("ffd24a")
+MOTE = P.H("e4ccff")
 STAR = P.H("ffffff")
 
 
@@ -26,7 +33,7 @@ def pose(**kw):
 
 
 def _hover(n, fast=False):
-    return [pose(t=k / n, flap=math.sin(k / n * math.tau * (2 if fast else 1)), by=-math.sin(k / n * math.tau) * 1.5, tilt=1.0 if fast else 0.0)
+    return [pose(t=k / n, by=-math.sin(k / n * math.tau) * 1.5, flap=math.sin(k / n * math.tau * (2 if fast else 1)), tilt=(0.6 if fast else 0.0))
             for k in range(n)]
 
 
@@ -46,95 +53,103 @@ ANIMS = {
 
 
 def _wing(pic, root, flap, far):
-    mat = P.far(WING) if far else WING
-    a = math.radians(-120 + flap * 40) if not far else math.radians(-100 + flap * 40)
-    feathers = []
-    for k in range(3):
-        ang = a + (k - 1) * 0.35
-        ln = 7.5 - abs(k - 1) * 1.8
-        feathers.append((root[0] + math.cos(ang) * ln, root[1] + math.sin(ang) * ln))
-    pts = [root] + feathers + [(root[0] + 2.0, root[1] + 1.0)]
-    pic.poly(pts, mat, sep=True, bias=0.15)
+    """A small feathered wing: a leading edge and four feathers fanned back."""
+    mat = WING
+    hi = 2 if far else 4
+    lift = flap * 0.55 + (0.12 if far else 0.0)
+    for k in range(4):
+        a = -2.0 - k * 0.28 + lift
+        ln = [7.5, 9.0, 8.0, 6.0][k] * (0.9 if far else 1.0)
+        tip = (root[0] + math.cos(a) * ln, root[1] + math.sin(a) * ln)
+        pic.tube([root, tip], 2.6, 0.8, mat, bias=0.2, sep=k == 0, hi=hi)
+
+
+def _done(pic, p):
+    img = P.snap(pic.finish(), [FUR, PALE, WING], [EAR, NOSE, EYE, EYE2, MOTE, STAR])
+    if p["fade"] <= 0:
+        return img
+    # Coming apart: pixels go from the bottom up, sparks rise off it.
+    a = np.array(img)
+    rng = np.random.default_rng(5)
+    ys = np.arange(a.shape[0])[:, None] / a.shape[0]
+    gone = rng.random(a.shape[:2]) < np.clip(p["fade"] * 1.6 - (0.85 - ys) * 1.2, 0, 1)
+    a[gone & (a[..., 3] >= 200)] = 0
+    img = Image.fromarray(a, "RGBA")
+    sp = P.Pic()
+    cx = 46 + p["bx"]
+    for k in range(6):
+        life = (p["fade"] * 0.8 + k * 0.15 + p["t"] * 0.3) % 1.0
+        sp.glow(cx - 6 + k * 2.4 + math.sin(life * 6 + k) * 1.5, G - 14 + p["by"] - life * 16, STAR if k % 2 else MOTE)
+    return Image.alpha_composite(img, sp.finish())
 
 
 def draw(p):
     pic = P.Pic()
-    if p["fade"] >= 1.0:
-        # Only sparks drifting up where it was.
-        for k in range(6):
-            x = 46 + math.sin(k * 2.1 + p["t"] * 6) * 6
-            y = G - 22 - k * 3 - p["t"] * 4
-            pic.glow(x, y, STAR if k % 2 else MOTE)
-        return pic.finish()
+    t, fl, sit = p["t"], p["flap"], p["sit"]
     cx = 46 + p["bx"]
-    cy = G - 24 + p["by"] + p["sit"] * 15
-    tilt = p["tilt"] - p["tumble"] * 3
-    pic.shadow(cx, 7 * (1 - p["fade"] * 0.6), alpha=int(50 * (1 - p["fade"] * 0.7)))
-    # Far wing, the tail wisp behind.
-    _wing(pic, (cx - 1, cy - 3), p["flap"], True)
-    tail = [(cx - 5, cy + 1)]
-    for k in range(1, 5):
-        t = k / 4
-        tail.append((cx - 5 - t * 8, cy + 1 - t * 4 + math.sin(t * 3 + p["t"] * math.tau) * 2))
-    pic.tube(tail, 3.0, 1.2, FUR)
-    pic.glow(tail[-1][0] - 1, tail[-1][1], STAR)
-    pic.glow(tail[-1][0] - 1, tail[-1][1] - 1, MOTE)
-    pic.glow(tail[-1][0] - 2, tail[-1][1], MOTE)
-    # Body: a round little torso, pale chest, tucked paws.
-    pic.blob(cx, cy, 6.0, 5.0, FUR, bias=0.05)
-    pic.blob(cx + 3.0, cy + 1.5, 2.8, 3.0, PALE, sep=False)
-    paw_y = cy + 4.5 - p["paws"] * 3.5
-    for dx, near in ((1.5, False), (4.0, True)):
-        m = PALE if near else P.far(PALE)
-        pic.blob(cx + dx + p["paws"] * 1.5, paw_y, 1.6, 1.4, m)
-    # Head: big, round, two tall ears.
-    hx, hy = cx + 4.0 + tilt * 0.5, cy - 7.0 + abs(tilt) * 0.3
-    ear = p["ears"]
-    for dx, near in ((-2.5, False), (1.5, True)):
-        m = FUR if near else P.far(FUR)
-        base = (hx + dx, hy - 3.5)
-        tip = (base[0] - 1.5 - ear * 1.0, base[1] - 5.5 + ear * 0.5)
-        pic.poly([(base[0] - 2.2, base[1] + 1), tip, (base[0] + 2.2, base[1] + 1)], m)
-        if near:
-            pic.poly([(base[0] - 1.0, base[1] + 0.5), (tip[0] + 0.4, tip[1] + 2.0), (base[0] + 1.0, base[1] + 0.5)], PALE, sep=False, light=2)
-    pic.blob(hx, hy, 5.4, 4.8, FUR, bias=0.05)
-    pic.blob(hx + 3.0, hy + 1.8, 2.4, 1.8, PALE, sep=False)
-    pic.px(hx + 5.0, hy + 1.0, P.H("2a2050"))
-    # Eyes: round and shining.
+    cy = G - 17 + p["by"] + sit * 9
+    T = P.Frame(pivot=(cx, cy), angle=p["tumble"] * 1.1 + p["tilt"] * 0.08)
+
+    def at(x, y):
+        return T((cx + x, cy + y))
+
+    pic.shadow(46 + p["bx"], 7, alpha=int(48 * (1 - p["fade"])))
+    # The tail: a wisp curling up behind it, a star at its tip.
+    sway = math.sin(t * math.tau) * 1.2
+    tail = [at(-5, 2), at(-9.5, 1.5), at(-12.5, -2.5 + sway), at(-11, -7)]
+    pic.tube(tail, 2.6, 0.9, FUR, bias=0.1)
+    _wing(pic, at(-1.5, -3.5), fl, True)
+    # Far paw, then the body, chest and the tucked hind paw.
+    pic.tube([at(2.5, 1.0), at(4.5 + p["paws"] * 2, 3.5 - p["paws"] * 4.5)], 2.2, 1.8, FUR, hi=2)
+    pic.form([at(-7, 1.5), at(-6, -2.5), at(-1, -4.5), at(3, -3), at(4.5, 1), at(2, 4.5), at(-3, 5.2), at(-6.5, 4)], FUR, bias=0.15)
+    pic.form([at(1.2, -2.6), at(4.2, -1), at(3.8, 2.6), at(1.4, 4.2), at(0, 1)], PALE, sep=False, lo=2, hi=4)
+    hp = at(-3, 4.8)
+    pic.blob(hp[0], hp[1], 2.6, 1.7, FUR, bias=0.2)
+    # The head: ears first (far, then near), the round skull, the muzzle.
+    hx, hy = at(4.5, -7)
+    e = p["ears"]
+    pic.poly([(hx - 3.4, hy - 3.0), (hx - 0.2, hy - 4.2), (hx - 2.4 - e * 0.8, hy - 9.0 - e * 0.6)], FUR, hi=2)
+    pic.blob(hx, hy, 5.4, 4.8, FUR, bias=0.15)
+    pic.poly([(hx + 0.6, hy - 3.8), (hx + 4.4, hy - 2.6), (hx + 2.8 + e * 0.6, hy - 9.4 - e * 0.8)], FUR, bias=0.2)
+    pic.form([(hx + 1.8, hy - 4.0), (hx + 3.4, hy - 3.4), (hx + 2.7 + e * 0.5, hy - 7.6 - e * 0.6)], P.mono("f0b4d8"), sep=False, lo=2, hi=2)
+    pic.blob(hx + 3.3, hy + 1.8, 2.4, 1.6, PALE, sep=False, lo=2, hi=4)
+    pic.px(hx + 5.4, hy + 1.0, NOSE)
+    pic.px(hx + 4.6, hy + 2.6, FUR.r[1])
     if p["eye"] > 0.5:
-        for dx in (0.8, 3.4):
-            pic.px(hx + dx, hy - 1, P.H("1a1440"))
-            pic.px(hx + dx + 1, hy - 1, P.H("1a1440"))
-            pic.px(hx + dx, hy, P.H("1a1440"))
-            pic.px(hx + dx + 1, hy, P.H("1a1440"))
-            pic.glow(hx + dx, hy - 1, EYE)
+        ex, ey = int(round(hx + 1.6)), int(round(hy - 1.4))
+        for dx in (0, 1):
+            pic.glow(ex + dx, ey, EYE)
+            pic.glow(ex + dx, ey + 1, EYE2)
+        pic.glow(ex, ey, STAR)
+        pic.glow(ex - 3, ey, EYE)
+        pic.glow(ex - 3, ey + 1, EYE2)
     else:
-        for dx in (0.8, 3.4):
-            pic.line((hx + dx, hy), (hx + dx + 1.5, hy), P.H("1a1440"))
-    _wing(pic, (cx + 0.5, cy - 2.5), p["flap"], False)
-    # The mote of light gathered between its paws, or flung ahead.
-    if p["mote"] and not p["shot"]:
-        r = 1 + p["mote"] * 1.5
-        for dx in range(-2, 3):
-            for dy in range(-2, 3):
-                if dx * dx + dy * dy <= r * r:
-                    pic.glow(cx + 7 + dx, paw_y - 2 + dy, STAR if dx * dx + dy * dy <= 1 else MOTE)
-    if p["shot"]:
-        x = cx + 9 + p["shot"] * 22
-        if x + 3 < P.F - 2:
-            for dx in range(-2, 3):
-                for dy in range(-1, 2):
-                    if abs(dx) + abs(dy) <= 2:
-                        pic.glow(x + dx, cy + dy, STAR if abs(dx) + abs(dy) <= 1 else MOTE)
+        pic.line((hx + 1, hy - 0.6), (hx + 2.6, hy - 0.6), FUR.r[0])
+        pic.line((hx - 2.4, hy - 0.6), (hx - 1.4, hy - 0.6), FUR.r[0])
+    # The near paw, raised with the mote of light it gathers.
+    paw = at(4.5 + p["paws"] * 2.5, 3.5 - p["paws"] * 5.5)
+    pic.tube([at(2.5, 0.5), paw], 2.4, 2.0, FUR, bias=0.15)
+    pic.px(paw[0], paw[1], PALE.r[3])
+    if p["mote"] > 0 and p["shot"] <= 0:
+        mx, my = paw[0] + 2.5, paw[1] - 1.5
+        r = 0.6 + p["mote"] * 1.8
+        for dx in range(-3, 4):
+            for dy in range(-3, 4):
+                d = math.hypot(dx, dy)
+                if d <= r:
+                    pic.glow(mx + dx, my + dy, STAR if d < r * 0.5 else MOTE)
+    _wing(pic, at(-0.5, -3.0), fl, False)
+    # The star at the tail's tip, twinkling.
+    tip = tail[-1]
+    pic.glow(tip[0], tip[1] - 1, STAR)
+    for dx, dy in ((-1, -1), (1, -1), (0, -2), (0, 0)):
+        if dx == 0 or int(t * 8) % 2:
+            pic.glow(tip[0] + dx, tip[1] + dy - (1 if dy == 0 else 0), MOTE)
+    if p["shot"] > 0:
+        x, y = cx + 10 + p["shot"] * 30, cy - 4
+        if x + 3 < P.F - 3:
+            for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1), (-1, 0), (0, -1), (2, 1), (1, 2)):
+                pic.glow(x + dx, y + dy, STAR if abs(dx) + abs(dy) <= 1 else MOTE)
             for k in range(4):
-                pic.glow(x - 4 - k * 2, cy + (k % 2), MOTE)
-    img = pic.finish()
-    if p["fade"]:
-        import numpy as np
-        from PIL import Image
-        a = np.array(img)
-        rng = np.random.default_rng(int(p["fade"] * 100))
-        gone = rng.random(a.shape[:2]) < p["fade"]
-        a[gone & (a[..., 3] > 0)] = 0
-        img = Image.fromarray(a, "RGBA")
-    return img
+                pic.glow(x - 3 - k * 2, y + 1 + (k % 2) * 0.5, MOTE)
+    return _done(pic, p)

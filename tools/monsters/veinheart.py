@@ -1,10 +1,13 @@
 """The veinheart: a heart that kept beating after its body was gone, and
-grew veins to walk on. A great dark-red heart, glossy and furrowed, tilted
-as a heart sits, cut arteries rising from its top and dripping, a mesh of
-blue and red veins over its skin, carried on six thick vein-legs that
-writhe like roots. It swells and shrinks with every beat. It rears up on
-its veins and slams down; struck, it spurts; it dies as the beat slows and
-stops and it sags into a dark pool. Seen as the world is, from the side.
+grew veins to walk on. A great dark-red heart, glossy, tilted as a heart
+sits with its point down and forward, a groove down its front and blue
+and red vessels branching over its skin; the cut aorta arches back off its
+top beside two more cut vessels, dripping. It walks on six thick
+vein-legs, red and blue in turn, that bend like roots and spread at the
+foot. It swells and shrinks with every beat. It rears up on its veins and
+slams down; struck, blood spurts from its cut vessels; it dies as the beat
+slows and stops and it sags into a dark pool. Seen as the world is, from
+the side and a little above, facing right.
 """
 import math
 
@@ -12,14 +15,15 @@ import monster_paint as P
 
 SIZE = 96
 G = P.GROUND
-HEART = P.ramp("c4404e", "861e30", "480c18")
-ARTERY = P.ramp("d0606c", "9a3040", "5a1626")
-VEIN = P.ramp("7a8ae0", "4a58b0", "2a3270")
-RED_VEIN = P.H("e8606a")
-BLOOD = P.H("8a1420")
-BLOOD2 = P.H("c02838")
+HEART = P.ramp("cc4654", "8a2032", "4a0e1c")
+ARTERY = P.ramp("e07a84", "a43446", "5c1628")
+VEIN = P.ramp("8494e6", "4c5ab4", "2a3272")
 POOL = P.ramp("8a2030", "5a1420", "320a14")
-GLOSS = P.H("ffd0d4")
+CORONARY = P.H("5a64c8")
+RED_VEIN = P.H("e8707a")
+BLOOD = P.H("5a0c18")
+BLOOD2 = P.H("c42a3a")
+GLOSS = P.H("ffd4d8")
 
 
 def pose(**kw):
@@ -42,92 +46,80 @@ ANIMS = {
     "stretch": [pose(), pose(rear=0.5), pose(rear=0.8, beat=1.0), pose()],
 }
 
+# The heart in its own units round its middle, point down and forward.
+HEART_PTS = [(-8.5, -2), (-7.5, -6.5), (-3.5, -8.6), (1.5, -8.4), (5.5, -6.8), (8.6, -3), (9, 1.5), (7, 5.5), (3.5, 8.2), (1.2, 9.2),
+             (-2.5, 7.6), (-6.5, 4.4)]
 
-def _heart_pts(cx, cy, sx, sy, ang):
-    """The outline of a heart, its point turned down and a little back."""
-    pts = []
-    for k in range(40):
-        t = k / 40 * math.tau
-        x = 16 * math.sin(t) ** 3
-        y = -(13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))
-        x, y = x / 16 * sx, y / 16 * sy
-        c, s = math.cos(ang), math.sin(ang)
-        pts.append((cx + x * c - y * s, cy + x * s + y * c))
-    return pts
+
+def _done(pic):
+    return P.snap(pic.finish(), [HEART, ARTERY, VEIN, POOL], [GLOSS, BLOOD2])
 
 
 def draw(p):
     pic = P.Pic()
-    sag = p["sag"]
-    beat = p["beat"] * (1 - sag)
-    rear = p["rear"] * (1 - p["slam"])
-    slam = p["slam"]
+    beat, rear, slam, sag = p["beat"], p["rear"], p["slam"], p["sag"]
     cx = 46 + p["bx"]
-    lift = 7 * (1 - sag * 0.8) - p["by"] - rear * 4 + slam * 3
-    cy = G - lift - 9
-    sx, sy = 9.0 * (1 + beat * 0.08 + sag * 0.15), 10.0 * (1 + beat * 0.08 - sag * 0.4)
-    ang = math.radians(-18 - rear * 22 + slam * 20)
-    pic.shadow(cx, 12, alpha=60)
-    # The pool it sags into.
-    if p["pool"]:
-        pic.blob(cx, G - 1, 6 + p["pool"] * 9, 1.6 + p["pool"] * 0.8, POOL, bias=0.3)
-    # Six vein-legs writhing down to the ground, far ones first.
-    t = p["legs"]
+    cy = G - 18 + p["by"] - rear * 5 + slam * 2 + sag * 9
+    sw = 1 + beat * 0.07
+    kx, ky = sw * (1 + sag * 0.35), sw * (1 - sag * 0.45)
+    T = P.Frame(pivot=(cx, cy), angle=-0.3 * rear + 0.22 * slam)
+
+    def at(x, y):
+        return T((cx + x * kx, cy + y * ky))
+
+    pic.shadow(cx, 14, alpha=60)
+    if p["pool"] > 0:
+        pic.blob(cx + 1, G - 0.6, 6 + p["pool"] * 11, 1.4 + p["pool"] * 1.3, POOL, bias=0.1, sep=False, lo=1, hi=3)
+    # Six vein-legs, far ones first: each bends out like a root and spreads
+    # at the foot; a walk lifts them three at a time.
+    legs = []
     for k in range(6):
-        near = k % 2 == 1
-        a = (k - 2.5) / 2.5
-        base = (cx + a * 5 - 1, cy + sy * 0.45)
-        sway = math.sin(t * math.tau + k * 1.3) * 1.8
-        foot = (cx + a * 13 + sway + (rear * 3 if a > 0 else 0), G - (0 if near else 2) - (rear * 6 if a > 0.3 else 0))
-        # Out and down like a root: bowed outward, then gripping.
-        mid = (base[0] + (foot[0] - base[0]) * 0.75 + a * 2 + sway * 0.5, base[1] + (foot[1] - base[1]) * 0.35 - 1 + sag * 3)
-        if sag > 0.5:
-            foot = (foot[0] + a * 4 * sag, G - 0.5)
-            mid = ((base[0] + foot[0]) / 2, G - 1.5)
-        mat = (ARTERY if near else P.far(ARTERY)) if k % 3 else (VEIN if near else P.far(VEIN))
-        pic.tube([base, mid, foot], 2.6, 1.2, mat, bias=0.1)
-        # Root-like fingers where it grips the ground.
-        if sag < 0.5:
-            for d in (-1, 1):
-                pic.px(foot[0] + d, foot[1] + 0.5, mat.r[1], False)
-    # Arteries cut off at the top, rising from the heart.
-    top = (cx - 1, cy - sy * 0.55)
-    for k, (dx, h, bend, m) in enumerate(((-3.5, 7, -2, ARTERY), (0.5, 9, 2, ARTERY), (3.5, 5.5, 3, VEIN))):
-        b = (top[0] + dx, top[1] + 2)
-        e = (b[0] + bend, b[1] - h * (1 - sag * 0.5))
-        pic.tube([b, (b[0] + bend * 0.3, b[1] - h * 0.6), e], 3.0 if k < 2 else 2.4, 2.6 if k < 2 else 2.0, m, bias=0.2)
-        # The cut end, dark inside, a drop of blood forming.
+        far = k % 2 == 1
+        side = (k // 2) - 1                       # -1 back, 0 middle, 1 front
+        root = at(side * 4.5 + (1.5 if far else 0), 5.5)
+        lift = 2.5 if ((p["legs"] * 2 + k * 0.5) % 1.0) < 0.3 and p["legs"] > 0 else 0.0
+        reach = 1 + p["slam"] * 0.5 + sag * 0.6
+        foot = (root[0] + side * 6 * reach + (1 if side == 0 else 0) * 2, G - lift)
+        if side > 0 and rear > 0:
+            foot = (foot[0] + rear * 2, foot[1] - rear * 6)
+        knee = ((root[0] + foot[0]) / 2 + side * 2.5, min(root[1], foot[1]) - 2.5 + sag * 4)
+        legs.append((far, k, root, knee, foot))
+    for far, k, root, knee, foot in sorted(legs, key=lambda l: not l[0]):
+        mat = VEIN if k in (0, 3, 4) else ARTERY
+        pic.tube([root, knee, foot], 3.6 if not far else 3.0, 1.6, mat, bias=0.1, hi=2 if far else 4)
+        if foot[1] >= G - 0.5:
+            for dx in (-1.6, 1.6):
+                pic.line(foot, (foot[0] + dx, G), mat.r[1], False)
+    # The cut vessels off its top: the aorta arching back, the pulmonary
+    # trunk forward and a blue vein behind; all drawn under the heart.
+    ends = []
+    for pts, w, mat in (([at(-1.5, -7.0), at(-1.0, -12.5), at(-4.0, -15.0), at(-7.5, -14.0)], 3.8, ARTERY),
+                        ([at(3.5, -7.0), at(5.0, -11.5), at(7.5, -13.0)], 3.2, ARTERY),
+                        ([at(-6.5, -5.0), at(-9.5, -9.0)], 3.0, VEIN)):
+        pic.tube(pts, w, w * 0.85, mat, bias=0.15)
+        ends.append(pts[-1])
+    pic.form([at(x, y) for x, y in HEART_PTS], HEART, bias=0.15)
+    for e in ends:
         pic.px(e[0], e[1], BLOOD)
-        pic.px(e[0] + 0.8, e[1], BLOOD)
-        if k < 2:
-            dl = (p["drip"] * 3 + k * 1.5) % 3
-            pic.px(e[0] + 1.5, e[1] + 1 + dl, BLOOD2, False)
-    # The heart itself.
-    pts = _heart_pts(cx, cy, sx, sy, ang)
-    pic.poly(pts, HEART, bias=0.0, hi=3)
-    # The furrow between the chambers, and the veins over its skin.
-    pic.line((cx - 1, cy - sy * 0.35), (cx + 2.5, cy + sy * 0.55), HEART.r[1])
-    for (a, b, c) in (((cx - 5, cy - 3), (cx - 3, cy + 1), (cx - 4, cy + 5)), ((cx + 2, cy - 4), (cx + 5, cy - 1), (cx + 4, cy + 3))):
-        pic.line(a, b, VEIN.r[3])
-        pic.line(b, c, VEIN.r[2])
-    pic.line((cx - 2, cy + 3), (cx + 1, cy + 5), RED_VEIN)
-    pic.line((cx + 3, cy - 2), (cx + 6, cy + 0), RED_VEIN)
-    # Gloss on the lit shoulder.
-    if sag < 0.7:
-        pic.px(cx - 5, cy - sy * 0.35, GLOSS)
-        pic.px(cx - 4, cy - sy * 0.45, GLOSS)
-        pic.px(cx - 5.5, cy - sy * 0.2, HEART.r[4])
-    # Spurting when struck.
-    if p["spurt"]:
-        for k in range(int(3 + p["spurt"] * 5)):
-            a = math.radians(-60 - k * 14)
-            r = 4 + k * 1.3 * p["spurt"]
-            pic.glow(cx + 5 + math.cos(a) * r, cy - 2 + math.sin(a) * r, BLOOD2 if k % 2 else BLOOD)
-    # The slam: a ring of dust where it lands.
-    if slam > 0.7:
-        for k in range(14):
-            a = k / 14 * math.tau
-            x, y = cx + math.cos(a) * 15, G - 1 + math.sin(a) * 3
-            if k % 3:
-                pic.glow(x, y, POOL.r[2] if k % 2 else HEART.r[2])
-    return pic.finish()
+        pic.px(e[0] - 1, e[1], BLOOD)
+    # Its groove, the vessels branching over it and the wet shine.
+    pic.crease([at(0.5, -7.5), at(2.6, 0), at(2.2, 7.5)], HEART, 1)
+    pic.crease([at(-0.5, -6.5), at(1.2, -1), at(1.0, 6)], P.mono("5a64c8"), 2)
+    pic.crease([at(1.2, -2), at(4.5, 1), at(6.2, 4)], P.mono("5a64c8"), 2)
+    pic.crease([at(-3, -7.5), at(-5.6, -3), at(-6, 2)], P.mono("e8707a"), 2)
+    for (x, y) in ((-5, -5), (-4, -6), (-3, -6.6)):
+        g = at(x, y)
+        pic.px(g[0], g[1], GLOSS)
+    # Blood: a drip off the aorta, or spurting from every cut end.
+    a = ends[0]
+    if p["drip"] > 0 and p["spurt"] == 0 and sag < 0.5:
+        d = (p["drip"] * 12) % 12
+        pic.glow(a[0], a[1] + 1 + d, BLOOD2)
+        pic.glow(a[0], a[1] + 2 + d, BLOOD2)
+    if p["spurt"] > 0:
+        s = p["spurt"]
+        for e, dirx in zip(ends, (-1, 1, -1)):
+            for k in range(5):
+                f = k / 4
+                pic.glow(e[0] + dirx * f * 7 * s, e[1] - math.sin(f * math.pi) * 5 * s - f * 1.5, BLOOD2 if k % 2 else HEART.r[3])
+    return _done(pic)
