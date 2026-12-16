@@ -25,6 +25,7 @@ Run from the repository root:  python3 tools/generate_people.py
 import json
 import math
 import os
+import re
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -167,14 +168,14 @@ SKULL_SIDE = [
     "..ooSSSSSSSSoo...",
     ".oSSSSSSSSSSSso..",
     "oSSSSSSSSSSSSsso.",
-    "oSSSSSSSSSSSSsso.",
-    "oSSSSShSSSSSSsso.",
-    "oSSSShSSSSSSSsso.",
-    "oSSSShSSSSSSeSso.",
-    "oSSSShSSSSSSeSSSo",
-    "oSSSSShSSSSSsssoo",
-    ".oSSSSSSSSSssso..",
-    "..oosSSSSsssoo...",
+    "oSSSSSSSSSSSSsho.",
+    "oSSSSShSSSSSSsho.",
+    "oSSSShsSSSSSSsho.",
+    "oSSSShsSSSSSeSso.",
+    "oSSSShsSSSSSeSSSo",
+    "osSSSShSSSSSsshoo",
+    ".osSSSSSSSSskho..",
+    "..oohSSSSsssoo...",
     "....oooooooo.....",
 ]
 # The eye's place in profile.
@@ -217,10 +218,10 @@ TORSOS = [
         ".oooooooo.",
         "oTTffffTto",
         "oTTTffTtto",
-        "oTTTTTTfto",
-        "oTTTTTTfto",
+        "oTTTTTttfo",
+        "otTTTtttfo",
         "oLLLGgLllo",
-        "oTfTTTLlto",
+        "otfTTtLlfo",
         "ouuuuuLluo",
         "oooooooooo",
     ],
@@ -228,10 +229,10 @@ TORSOS = [
         ".oooooooooo.",
         "oTTTffffTtto",
         "oTTTTffTTtto",
-        "oTTTTTTTftto",
-        "oTTTTTTTftto",
+        "oTTTTTTTttfo",
+        "otTTTTTtttfo",
         "oLLLLGgLLllo",
-        "oTTfTTTTLlto",
+        "otTfTTttLlfo",
         "ouuuuuuuLluo",
         "oooooooooooo",
     ],
@@ -239,10 +240,10 @@ TORSOS = [
         ".oooooooooooo.",
         "oTTTTffffTTtto",
         "oTTTTTffTTTtto",
-        "oTTTTTTTTTftto",
-        "oTTTTTTTTTftto",
+        "oTTTTTTTTTttfo",
+        "otTTTTTTTtttfo",
         "oLLLLLGgLLLllo",
-        "oTTTfTTTTTLlto",
+        "otTTfTTTttLlfo",
         "ouuuuuuuuuLluo",
         "oooooooooooooo",
     ],
@@ -250,7 +251,7 @@ TORSOS = [
 # Left edge of the torso by build, and how far each arm moves out.
 TORSO_X = [17, 16, 15]
 # From behind: the belt runs round without its buckle, no collar folds.
-TORSOS_BACK = [[row.replace("G", "L").replace("g", "l").replace("f", "T") for row in torso] for torso in TORSOS]
+TORSOS_BACK = [[re.sub("f(?!o)", "T", row.replace("G", "L").replace("g", "l")) for row in torso] for torso in TORSOS]
 # In profile the torso is narrower: its back three columns and its front
 # (two to four, by build) are kept, the middle taken out (whole columns,
 # nothing resampled), and it stands centred over the legs.
@@ -286,12 +287,12 @@ TORSO_Y = 24
 ARMS = {
     "down": ([
         ".oo.",
-        "oTto",
+        "oTTo",
         "oTto",
         "oTto",
         "ouuo",
         "oSso",
-        "oSso",
+        "osso",
         ".oo.",
     ], 1, 0, 2, 6),
     "fwd": ([
@@ -302,12 +303,12 @@ ARMS = {
     ], 0, 1, 6, 2),
     "up": ([
         ".oo.",
-        "oSso",
+        "oSSo",
         "oSso",
         "ouuo",
         "oTto",
         "oTto",
-        "oTto",
+        "otto",
         ".oo.",
     ], 1, 7, 2, 2),
     "fwd_down": ([
@@ -352,7 +353,15 @@ LEG_X_SIDE = {"l": 19, "r": 21}
 LEG_X_Q = {"l": 18, "r": 23}
 
 
-DEFAULT_BOOT = ["occco", "oBBbo", "oBbbo", "ooooo"]
+def trouser_tone(index, n):
+    """A plain trouser row: in the tunic's shadow at the top, lit down the
+    shin, darker again where the boot's cuff meets it."""
+    if n > 2 and index == 0:
+        return "oppo"
+    return "oPpo" if index < n - 1 else "oPqo"
+
+
+DEFAULT_BOOT = ["occco", "oBcbo", "oBbbo", "ooooo"]
 
 
 def leg(side, trouser_rows, lift=0, dx=0, trouser=None, boot=None, parts=("trouser", "boot"), view="front"):
@@ -371,7 +380,7 @@ def leg(side, trouser_rows, lift=0, dx=0, trouser=None, boot=None, parts=("trous
         for index, y in enumerate(range(top, boot_top)):
             # The lower half carries the step's sideways shift.
             shift = dx if index >= trouser_rows // 2 else (dx // 2 if dx else 0)
-            row = trouser(index, trouser_rows) if trouser else ("oPpo" if index < trouser_rows - 1 else "oppo")
+            row = trouser(index, trouser_rows) if trouser else trouser_tone(index, trouser_rows)
             for col, ch in enumerate(row):
                 if ch != ".":
                     out[(x + col + shift, y)] = ch
@@ -743,7 +752,7 @@ def _race_leg(race, side, rows, lift, dx, view):
     """One leg drawn for a race: its own trouser rows and feet."""
     def trouser(index, n):
         own = RACES.trouser_row(race, index, n, side)
-        return own or ("oPpo" if index < n - 1 else "oppo")
+        return own or trouser_tone(index, n)
     feet = RACES.FEET.get(race)
     if feet is None:
         return leg(side, rows, lift, dx, trouser=trouser, view=view)
@@ -811,6 +820,9 @@ def body_pixels(frame, height, build, race="human"):
         own = RACES.SKULLS.get(race, RACES.SKULLS["human"])
         skull = RACES.skull_back(own) if view in ("back", "bq") else own
         head = grid(skull, RACES.SKULL_X + hx, RACES.SKULL_Y + hy, {c: c for c in set("".join(skull)) - {"."}})
+    if view == "fq" and race == "human":
+        # (Other races' faces carry brows and snouts of their own, left as drawn.)
+        head = _face_turned(head, hx)
     behind_head = []
     if race == "vampire" and view not in ("side",):
         behind_head.append(RACES.collar(hx, hy))
@@ -818,6 +830,27 @@ def body_pixels(frame, height, build, race="human"):
         # The far arm behind the body, the near one over it.
         return layers + [arm_layers[0], torso] + arm_layers[1:] + behind_head + [head]
     return layers + [torso] + arm_layers + behind_head + [head]
+
+
+def _face_turned(head, hx):
+    """Three-quarter front: the eyes and mouth moved toward the near side as
+    the eye layer and face looks are (fq_shift), skin left behind them."""
+    moves = {}
+    # The mouth moves as one piece, as far as its left end does.
+    mouth = [x - hx for (x, y), ch in head.items() if ch == "k" and x - hx >= HEAD_X + 3]
+    mouth_by = fq_shift(min(mouth)) - min(mouth) if mouth else 0
+    for (x, y), ch in head.items():
+        local = x - hx
+        if ch in "ek" and local >= HEAD_X + 3:
+            to = ((fq_shift(local) if ch == "e" else local + mouth_by) + hx, y)
+            if head.get(to, "o") not in "o.":
+                moves[(x, y)] = (to, ch)
+    out = dict(head)
+    for at in moves:
+        out[at] = "S"
+    for to, ch in moves.values():
+        out[to] = ch
+    return out
 
 
 def coloured_outline(pixel_layers):
