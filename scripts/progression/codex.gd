@@ -207,11 +207,16 @@ func setup(player: Player) -> void:
 	_player = player
 	Events.enemy_killed.connect(_on_kill)
 	Events.boss_defeated.connect(func(id: String) -> void:
+		# Features that open with the first boss (Unlocks "after"), still shut.
+		var waiting: Array = Unlocks.after_deed("first_boss").filter(func(f: Dictionary) -> bool: return not Unlocks.is_open(_player, f["id"]))
 		boss_kills[id] = boss_kills.get(id, 0) + 1
 		count("bosses")
 		# The Heart is the finale, not one of the world bosses.
 		stats["boss_kinds"] = boss_kills.keys().filter(func(boss: String) -> bool: return not BossDB.BOSSES.get(boss, {}).get("finale", false)).size()
 		_check()
+		for entry: Dictionary in waiting:
+			if Unlocks.is_open(_player, entry["id"]):
+				Events.feature_opened.emit(str(entry["id"]))
 	)
 	Events.resource_gathered.connect(func(info: Dictionary) -> void:
 		gathered[info["resource"]] = gathered.get(info["resource"], 0) + 1

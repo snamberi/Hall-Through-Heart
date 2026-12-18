@@ -372,7 +372,7 @@ static func _lessons() -> void:
 		["world_bosses", "A Throne in the Wild", "Defeat a world boss in its arena.", "Arenas of basalt and braziers stand where the land is around level 575.", [_stat("bosses", 1, "Defeat a world boss")], 15.0, "boss"],
 		["graveyard_rite", "Rest Them", "Put down the risen of a graveyard and the Corpse of Roots.", "Graveyards wake at night now.", [_stat("graveyards_cleansed", 1, "Cleanse a graveyard")], 15.0, "graveyard"],
 		["saint_lull", "The House on the Hill", "Find Saint Lull's House.", "It stands far out, where the land is around level 625.", [_stat("lull_found", 1, "Find the house")], 16.0, "orphanage"],
-		["evolution", "Becoming", "Take your race's first evolution.", "Open Evolution in the menu to see what each stage asks.", [_stat("evolutions", 1, "Evolve")], 16.0, ""],
+		["evolution", "Becoming", "Take your race's first evolution.", "Evolution opens when your first boss falls; then open it in the menu to see what each stage asks.", [_stat("evolutions", 1, "Evolve")], 16.0, ""],
 		["trinkets", "Small Treasures", "Wear a trinket.", "Trinkets grow through three levels as you do their work.", [_o("trinket")], 17.0, ""],
 		["runes", "Words in Steel", "Bind runes into a runeword.", "The rune screen is in the menu's Character list.", [_stat("runewords", 1, "Bind a runeword")], 17.0, ""],
 		["pact", "The Pact", "A crimson gate opens near you. Survive the Drowned Chapel.", "The chapel's gate opens close by once the Pact opens.", [_o("pact")], 18.0, ""],

@@ -87,7 +87,8 @@ func refresh() -> void:
 		var span := maxf(float(next - previous), 1.0)
 		var within := float(level - previous) + float(player.leveling.xp) / maxf(float(player.leveling.xp_to_next()), 1.0)
 		_bar.value = clampf(within / span, 0.0, 1.0) * 1000.0
-	_count.text = "%d of %d features open  ·  %d levels to the next" % [Unlocks.opened_count(level), Unlocks.FEATURES.size(), maxi(next - level, 0)] if next > 0 else "%d of %d features open" % [Unlocks.opened_count(level), Unlocks.FEATURES.size()]
+	var open_now := Unlocks.FEATURES.filter(func(f: Dictionary) -> bool: return Unlocks.reached(player, f, level)).size()
+	_count.text = "%d of %d features open  ·  %d levels to the next" % [open_now, Unlocks.FEATURES.size(), maxi(next - level, 0)] if next > 0 else "%d of %d features open" % [open_now, Unlocks.FEATURES.size()]
 	# The act shown: the one holding the feature asked for, else your own.
 	if focus_id != "":
 		_act = _act_index(Unlocks.level_of(focus_id))
@@ -114,7 +115,7 @@ func _build_tabs(level: int) -> void:
 	for index in Unlocks.ACTS.size():
 		var act: Dictionary = Unlocks.ACTS[index]
 		var inside: Array = Unlocks.FEATURES.filter(func(f: Dictionary) -> bool: return int(f["level"]) >= int(act["from"]) and int(f["level"]) <= int(act["to"]))
-		var open := inside.filter(func(f: Dictionary) -> bool: return int(f["level"]) <= level).size()
+		var open := inside.filter(func(f: Dictionary) -> bool: return Unlocks.reached(player, f, level)).size()
 		var label := "%s\n%d / %d" % [str(act["name"]).get_slice(": ", 1), open, inside.size()]
 		var i := index
 		var tab := UITheme.tab(label, func() -> void:
@@ -190,8 +191,8 @@ func _build_track(level: int) -> void:
 		if milestone == 1:
 			cards.add_child(_start_card())
 			continue
-		for feature: Dictionary in Unlocks.opening_at(milestone):
-			var card := _card(feature, level, milestone == next)
+		for feature: Dictionary in Unlocks.shown_at(milestone):
+			var card := _card(feature, level, milestone == next and str(feature.get("after", "")) == "")
 			cards.add_child(card)
 			if feature["id"] == focus_id:
 				_focus_card = card
@@ -212,7 +213,7 @@ func _start_card() -> Control:
 
 
 func _card(feature: Dictionary, level: int, is_next: bool) -> Control:
-	var open := int(feature["level"]) <= level
+	var open := Unlocks.reached(player, feature, level)
 	var coming: bool = feature.get("coming", false)
 	var panel := PanelContainer.new()
 	var focused: bool = feature["id"] == focus_id
@@ -256,7 +257,7 @@ func _card(feature: Dictionary, level: int, is_next: bool) -> Control:
 		said = "Next  ·  %d levels to go" % (int(feature["level"]) - level)
 		colour = UITheme.GOLD
 	else:
-		said = "Opens at level %d" % int(feature["level"])
+		said = Unlocks.opens_text(feature["id"])
 	status.add_child(UITheme.label(said, 14, colour))
 	if open and feature.has("screen") and not coming:
 		panel.mouse_filter = Control.MOUSE_FILTER_STOP

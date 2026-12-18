@@ -104,7 +104,7 @@ func _row(entry: Dictionary, book: Handbook) -> void:
 	var open := Handbook.is_open(player, entry["id"])
 	var text := str(entry["title"])
 	if not open:
-		text = "Opens at level %d" % int(entry["level"])
+		text = Unlocks.opens_text(str(entry["feature"])) if entry.has("feature") else "Opens at level %d" % int(entry["level"])
 	elif book and int(entry["level"]) > 1 and not book.read.has(entry["id"]):
 		text += "   (new)"
 	var button := UITheme.button(text, func() -> void:
@@ -144,6 +144,8 @@ func _page(entry: Dictionary, book: Handbook) -> void:
 	head.add_child(names)
 	names.add_child(UITheme.heading(entry["title"], 24))
 	var when := "Open from the start" if int(entry["level"]) <= 1 else "Opened at level %d" % int(entry["level"])
+	if entry.has("feature") and Unlocks.after_of(str(entry["feature"])) == "first_boss":
+		when = "Opened when your first boss fell"
 	if entry.get("coming", false):
 		when += "  ·  still being built"
 	names.add_child(UITheme.label("%s  ·  %s" % [entry["section"], when], 13, UITheme.DIM))

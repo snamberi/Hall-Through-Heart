@@ -90,7 +90,7 @@ Each milestone pairs two features that fit together.
 | 475 | Legendary hunts | Legendary items and full sets drop. |
 | 525 | Village projects; Root tech | Helping villages build. Root machines and automation. |
 | 575 | World bosses; The graveyard rite | World boss arenas appear; minibosses roam. Rotten corpses, the Corpse of Roots, ghosts. |
-| 625 | Saint Lull's House; Race evolution | The orphanage story arc. Evolution paths, first stage. |
+| 625 | Saint Lull's House | The orphanage story arc. (Race evolution now opens when the first boss falls, not at a level.) |
 | 675 | Trinkets and artifacts; Runes and infusions | Accessory slots, artifacts levels 1-3. Rune carving and infusing gear. |
 
 ### Act IV: Awakened (levels 725-925). The heart notices you.
@@ -121,7 +121,7 @@ Steps inside one feature keep at least 25 levels apart:
 | Feature | Steps |
 |---|---|
 | Gate ranks | E 725, D 775, C 825, B 900, A 1000, S 1100 (and the clears to rise, as now). |
-| Race evolution | Stage 1 625, stage 2 725, stage 3 850, stage 4 975 (with the bosses and items each already needs). |
+| Race evolution | Stage 1 once the first boss falls, stage 2 725, stage 3 850, stage 4 975 (with the bosses and items each already needs). |
 | Item rarity in drops | Common/uncommon 1, rare 50, epic 225, legendary 475, mythic 1025. |
 | Gem tiers | Chipped 275, flawed 325, flawless 375, perfect 450. |
 | Oath rank | Rank 2 offers from 925, rank 3 from 975 (as well as the oaths kept). |
@@ -201,7 +201,7 @@ character, old or new, follows the new levels.
   Sword Keeper, the graveyard rite, Saint Lull's House, flight, the Heart
   Rift, settlers' raids, the Pact, gates (ranks E-S at 725-1100), the
   Vigil, echoes, the second class, oaths, heartroots and caravans.
-- Inner ladders: drop rarity by level, evolution stages at 625/725/850/975.
+- Inner ladders: drop rarity by level, evolution stages after the first boss, then 725/850/975.
 - The Progression page (menu, first in the Character list): the five acts
   as tabs, a milestone track with level medallions, a card per feature
   (open, next, or locked).

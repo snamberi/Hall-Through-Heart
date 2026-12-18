@@ -164,3 +164,34 @@ func test_ctrl_previews_abilities(t: TestContext) -> void:
 	t.equal(GameSettings.EXTRA_ACTIONS.get("ability_preview", KEY_NONE), KEY_CTRL, "preview key")
 	t.check(InputMap.has_action("ability_preview"), "the preview action exists")
 	t.check(GameSettings.REBINDABLE.any(func(entry: Array) -> bool: return entry[0] == "ability_preview"), "the preview key can be rebound")
+
+
+func test_tab_follows_the_chosen_set_order(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var abilities: AbilityUser = player.abilities
+	var saved_order := GameSettings.ability_set_order
+	var saved_hidden := GameSettings.ability_sets_hidden
+	var saved_skip := GameSettings.ability_skip_empty
+	player.class_id = "necromancer"
+	GameSettings.ability_skip_empty = false
+	GameSettings.ability_sets_hidden = ""
+	GameSettings.ability_set_order = "class,weapon,universal"
+	abilities.active_set = 0
+	abilities.switch_set()
+	t.equal(abilities.active_set, 1, "after Weapon comes Universal")
+	abilities.switch_set()
+	t.equal(abilities.active_set, 2, "then round to Class, first in the order")
+	abilities.switch_set()
+	t.equal(abilities.active_set, 0, "then Weapon again")
+	abilities.switch_set_back()
+	t.equal(abilities.active_set, 2, "the switch-back key goes the other way")
+	GameSettings.ability_sets_hidden = "universal"
+	abilities.active_set = 0
+	abilities.switch_set()
+	t.equal(abilities.active_set, 2, "a set taken out of the cycle is passed by")
+	GameSettings.ability_set_order = "nonsense"
+	t.equal(GameSettings.ability_set_order_list().size(), 3, "a broken order still lists all three sets")
+	GameSettings.ability_set_order = saved_order
+	GameSettings.ability_sets_hidden = saved_hidden
+	GameSettings.ability_skip_empty = saved_skip

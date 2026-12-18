@@ -89,6 +89,8 @@ func wear_set(index: int) -> String:
 		var id := str(saved[slot])
 		_player.abilities.loadout[slot] = id if id == "" or AbilityDB.ABILITIES.has(id) else ""
 	_player.abilities.active_set = clampi(int(data.get("active_set", 0)), 0, AbilityDB.SETS - 1)
+	if not _player.abilities.active_set in GameSettings.ability_set_cycle():
+		_player.abilities.active_set = GameSettings.ability_set_cycle()[0]
 	_player.abilities.changed.emit()
 	# Relics: take off what is not in the set, then wear what is.
 	var wanted: Array = data.get("relics", [])

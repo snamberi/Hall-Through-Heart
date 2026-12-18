@@ -16,7 +16,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 - **Progression:** five Acts with features opening at milestones from level 10 to 1200 (mostly two per milestone). The Progression page shows every unlock, and an "unlock card" pops up when you reach one.
 - **Passive talent tree:** a large web around the Awakened Heart (opens at 50).
 - **Second class:** opens at 425. Half its strengths and its weapons; its first 3 abilities on your Class set, a 4th at 600 and a 5th at 800; and its passive tree at half strength, with a point when taken up and one every 45 levels after.
-- **Race evolution:** opens at 625. Stages per race path, each with new looks, powers and passives.
+- **Race evolution:** opens when your first boss falls (a crypt's master or a world boss), with a card to say so; old saves with a boss beaten have it open. Stages per race path, each with new looks, powers and passives (stage 1 at once, then 725, 850 and 975).
 - **Weapon mastery:** every weapon item has its own mastery track up to 600, with milestone passives. Weapon awakening opens at 1025.
 - **Power rating:** one number built from level, attributes, talents, gear, combat stats, mastery, class rank and evolution. It has a breakdown and a grade (Fledgling to Mythic).
 - **Titles:** 69 titles from achievements, levels, power, professions, clans and parties.
@@ -37,6 +37,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 - **Abilities:**
   - Per-weapon ability sets; Tab switches to universal abilities unlocked by level.
   - A third tab for class abilities.
+  - The Tab order is yours (Settings, Comfort, or "Tab order" in the Abilities screen): move each set up or down, take a set out of the cycle, skip empty sets, and bind a key to switch backwards.
   - Relic powers and belts.
 - **Combat styles:** 6 styles taught by rare teachers, fists by default (25).
 - **Magic:** 5 schools (Pyromancy, Stormcalling, Shadowcraft, Radiance, Cryomancy) with 4 spells each, taken up at the Altar of Magic (250).

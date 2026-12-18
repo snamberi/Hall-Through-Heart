@@ -1616,6 +1616,8 @@ func evolution_blocked(path: int) -> String:
 		return "You have already taken another path."
 	if evolution_stage >= 4:
 		return "You have gone as far as this path goes."
+	if not Unlocks.is_open(self, "evolution"):
+		return "Defeat your first boss: a crypt's master or a world boss."
 	var need := EvolutionDB.cost(race(), path, evolution_stage + 1)
 	if leveling.level < int(need["level"]):
 		return "Reach level %d." % need["level"]

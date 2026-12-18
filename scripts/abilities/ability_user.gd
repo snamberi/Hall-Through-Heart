@@ -60,6 +60,8 @@ func _ready() -> void:
 		changed.emit()
 	)
 	changed.connect(_fill_empty_slots)
+	# The Tab order is a setting (GameSettings.ability_set_order).
+	GameSettings.changed.connect(_on_settings_changed)
 	if _player != null:
 		var preview := AbilityPreview.new()
 		preview.setup(self)
@@ -145,10 +147,43 @@ func other_slots() -> Array[String]:
 
 
 func _next_set(from: int) -> int:
-	var next := (from + 1) % AbilityDB.SETS
-	if next == 2 and not has_class_set():
-		next = 0
-	return next
+	return _step_set(from, 1)
+
+
+## The set `step` places on (1 the next, -1 the one before) in the order
+## chosen in the settings, past hidden sets, the Class set without a class,
+## and (if asked) empty universal and class sets.
+func _step_set(from: int, step: int) -> int:
+	var cycle := GameSettings.ability_set_cycle()
+	var at := cycle.find(from)
+	if at == -1:
+		# From a hidden set: forward lands on the first, back on the last.
+		at = -1 if step > 0 else cycle.size()
+	for offset: int in range(1, cycle.size() + 1):
+		var candidate: int = cycle[posmod(at + offset * step, cycle.size())]
+		if _set_usable(candidate):
+			return candidate
+	# Nothing in the cycle can be used now: the weapon set always can.
+	return 0
+
+
+## Whether Tab may land on a set.
+func _set_usable(index: int) -> bool:
+	if index == 2 and not has_class_set():
+		return false
+	if index != 0 and GameSettings.ability_skip_empty:
+		for id: String in _set_ids(index):
+			if id != "":
+				return true
+		return false
+	return true
+
+
+func _on_settings_changed() -> void:
+	# The set in use was taken out of the cycle: move on to the next one.
+	if not active_set in GameSettings.ability_set_cycle():
+		active_set = _step_set(active_set, 1)
+		changed.emit()
 
 
 func _set_ids(index: int) -> Array[String]:
@@ -167,9 +202,16 @@ func casting() -> bool:
 	return _player != null and _player.magic_school != "" and _player.holding_magic()
 
 
-## Tab: weapon, universal, class, and round again.
+## Tab: weapon, universal, class, and round again (or the order chosen in
+## the settings).
 func switch_set() -> void:
 	active_set = _next_set(active_set)
+	changed.emit()
+
+
+## The switch-back key: the set before, in the same order.
+func switch_set_back() -> void:
+	active_set = _step_set(active_set, -1)
 	changed.emit()
 
 
@@ -408,6 +450,9 @@ func try_use_pressed() -> bool:
 	if Input.is_action_just_pressed("ability_swap"):
 		switch_set()
 		return false
+	if InputMap.has_action("ability_swap_back") and Input.is_action_just_pressed("ability_swap_back"):
+		switch_set_back()
+		return false
 	if previewing():
 		# Ctrl and an ability key only show it (AbilityPreview).
 		return false
@@ -474,6 +519,8 @@ func load_data(data: Dictionary) -> void:
 			if AbilityDB.is_class_ability(id):
 				class_loadout[index] = id
 	active_set = clampi(int(data.get("active_set", 0)), 0, AbilityDB.SETS - 1)
+	if not active_set in GameSettings.ability_set_cycle():
+		active_set = GameSettings.ability_set_cycle()[0]
 	mastery.clear()
 	var saved_mastery: Variant = data.get("mastery", {})
 	if saved_mastery is Dictionary:

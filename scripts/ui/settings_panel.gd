@@ -16,7 +16,7 @@ const FRAME := Vector2(760.0, 400.0)
 ## Controls, grouped: [heading, actions].
 const GROUPS := [
 	["Movement", ["move_up", "move_down", "move_left", "move_right", "dodge", "sprint", "mount"]],
-	["Combat", ["attack", "parry", "ability_1", "ability_2", "ability_3", "ability_4", "ability_swap", "ability_preview", "relic_ability", "quick_use", "loadout_next", "release_aura", "shadow_swap", "raise_shadow"]],
+	["Combat", ["attack", "parry", "ability_1", "ability_2", "ability_3", "ability_4", "ability_swap", "ability_swap_back", "ability_preview", "relic_ability", "quick_use", "loadout_next", "release_aura", "shadow_swap", "raise_shadow"]],
 	["World", ["interact", "build_mode", "recall_home"]],
 	["Interface", ["photo_mode", "mark_junk", "lock_item"]],
 	["Hotbar", ["hotbar_1", "hotbar_2", "hotbar_3", "hotbar_4", "hotbar_5", "hotbar_6", "hotbar_7", "hotbar_8", "hotbar_9", "hotbar_10"]],
@@ -51,6 +51,8 @@ const KEYWORDS := {
 	"show_minimap": "map",
 	"hud_layout": "hud abilities",
 	"combat_text": "damage numbers floating text",
+	"ability_set_order": "tab switch swap ability abilities set sets weapon universal class order cycle hide",
+	"ability_skip_empty": "tab switch swap ability abilities set sets weapon universal class empty skip",
 }
 
 var _pages: Dictionary[String, Control] = {}
@@ -184,6 +186,7 @@ func _ready() -> void:
 		_check(page, "pause_unfocused", "Pause when the game window loses focus")
 		_check(page, "auto_eat", "Eat the food in hotbar slot 0 by itself when peckish (never in a fight)")
 		_check(page, "keep_gathering", "Keep gathering: hold the button to move on to the next tree, rock or plant in reach")
+		_ability_sets(page)
 	)
 	_pages["Controls"] = _controls_page(holder)
 	_no_match = UITheme.label("No setting matches that search.", 17, UITheme.DIM)
@@ -446,6 +449,69 @@ func _check(page: Control, setting: String, title: String) -> CheckBox:
 	page.add_child(box)
 	_searchable([box], title, setting)
 	return box
+
+
+## The order the switch key (Tab) goes through the weapon, universal and
+## class sets: each set's place, Up and Down to move it, whether Tab stops on
+## it, and a line saying the whole round.
+func _ability_sets(page: Control) -> void:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	page.add_child(box)
+	var heading := UITheme.heading("Ability sets: the order Tab switches them in", 17)
+	box.add_child(heading)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 4)
+	box.add_child(rows)
+	var round_line := UITheme.label("", 15, UITheme.DIM)
+	round_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(round_line)
+	var fill := func() -> void:
+		for child in rows.get_children():
+			rows.remove_child(child)
+			child.queue_free()
+		var order := GameSettings.ability_set_order_list()
+		for place: int in order.size():
+			var index: int = order[place]
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 8)
+			rows.add_child(row)
+			var name_label := UITheme.label("%d.  %s set" % [place + 1, GameSettings.ability_set_title(index)], 17)
+			name_label.custom_minimum_size.x = 220.0
+			row.add_child(name_label)
+			var up := UITheme.button("Up", func() -> void: GameSettings.move_ability_set(index, -1), 70.0)
+			up.disabled = place == 0
+			up.tooltip_text = "Tab reaches this set earlier."
+			row.add_child(up)
+			var down := UITheme.button("Down", func() -> void: GameSettings.move_ability_set(index, 1), 70.0)
+			down.disabled = place == order.size() - 1
+			down.tooltip_text = "Tab reaches this set later."
+			row.add_child(down)
+			var shown := CheckBox.new()
+			shown.text = "Tab stops here"
+			UITheme.font_size(shown, 15)
+			shown.focus_mode = Control.FOCUS_ALL
+			shown.button_pressed = GameSettings.ability_set_shown(index)
+			# The last set still in the cycle cannot be taken out.
+			shown.disabled = shown.button_pressed and GameSettings.ability_set_cycle().size() <= 1
+			shown.tooltip_text = "Off: Tab passes this set by. You can still fill it in the Abilities screen."
+			shown.toggled.connect(func(on: bool) -> void: GameSettings.show_ability_set(index, on))
+			row.add_child(shown)
+		var names := PackedStringArray()
+		for in_cycle: int in GameSettings.ability_set_cycle():
+			names.append(GameSettings.ability_set_title(in_cycle))
+		if names.size() == 1:
+			round_line.text = "Tab stays on the %s set." % names[0]
+		else:
+			round_line.text = "Tab goes %s, then back to %s. The Class set is passed by until you have a class." % [", ".join(names), names[0]]
+	# Rebuilt after the change, not inside the button press that made it.
+	_listeners.append(func() -> void: fill.call_deferred())
+	fill.call()
+	var reset := UITheme.button("Reset order", GameSettings.reset_ability_sets, 140.0)
+	reset.tooltip_text = "Back to Weapon, Universal, Class, with Tab stopping at each."
+	box.add_child(reset)
+	_searchable([box], "Ability sets order Tab switch", "ability_set_order")
+	_check(page, "ability_skip_empty", "Tab passes by a universal or class set with nothing put in it")
 
 
 func _combat_numbers(page: Control) -> void:
