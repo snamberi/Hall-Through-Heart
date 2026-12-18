@@ -392,6 +392,32 @@ func _fishing_control(aimed: bool) -> String:
 	return GameSettings.describe(action).split(" / ")[0]
 
 
+## The rare fish of the journal that could take this cast's hook, as one
+## line ("Could bite here: Riverrunner (new), Moonfish"), looked at again
+## every RARE_LOOK_MS while the float waits; "" for none.
+const RARE_LOOK_MS := 2000
+var _rare_cast := 0
+var _rare_at := 0
+var _rare_line := ""
+
+
+func _rare_line_for(cast: FishingCast) -> String:
+	var now := Time.get_ticks_msec()
+	if cast.get_instance_id() == _rare_cast and now - _rare_at < RARE_LOOK_MS:
+		return _rare_line
+	_rare_cast = cast.get_instance_id()
+	_rare_at = now
+	var ids := FishJournal.rare_here(FishJournal.place_at(_player, cast.global_position), _player.professions.level("fishing"))
+	var codex: Node = _player.get_parent().get_node_or_null("Codex")
+	var caught: Dictionary = codex.get("caught") if codex and "caught" in codex else {}
+	var names: PackedStringArray = []
+	for id: String in ids:
+		var name_text := str(ItemDB.ITEMS.get(id, {}).get("name", id))
+		names.append(name_text + ("" if int(caught.get(id, 0)) > 0 else " (new)"))
+	_rare_line = "Could bite here: " + ", ".join(names) if not names.is_empty() else ""
+	return _rare_line
+
+
 func _draw_fishing(font: Font, width: float) -> void:
 	var cast := _player.fishing_cast
 	var left := cast.bite_left()
@@ -409,6 +435,11 @@ func _draw_fishing(font: Font, width: float) -> void:
 		_gather.draw_rect(meter, UITheme.METAL, false, 1.0)
 	_gather.draw_string_outline(font, Vector2(0, -5), text, HORIZONTAL_ALIGNMENT_CENTER, width, 16, 4, Color.BLACK)
 	_gather.draw_string(font, Vector2(0, -5), text, HORIZONTAL_ALIGNMENT_CENTER, width, 16, color)
+	# The rare fish this water, weather and hour allow, under the prompt.
+	var rare := _rare_line_for(cast) if GameSettings.fish_hints else ""
+	if rare != "":
+		_gather.draw_string_outline(font, Vector2(0, 26), rare, HORIZONTAL_ALIGNMENT_CENTER, width, 13, 3, Color.BLACK)
+		_gather.draw_string(font, Vector2(0, 26), rare, HORIZONTAL_ALIGNMENT_CENTER, width, 13, UITheme.ON_WORLD_GOLD)
 
 
 ## The reel: the line's tension, with its green band and red end, and

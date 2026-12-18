@@ -161,6 +161,46 @@ static func bites_here(fish_id: String, place: Dictionary) -> bool:
 	return true
 
 
+## The weather and hour where the player stands, without the water: what
+## the heads-up looks at to say which rare fish are biting now.
+static func sky_at(player: Player) -> Dictionary:
+	var place := {"weather": Atmosphere.weather, "phase": "", "blood_moon": false, "river": false, "deep": false, "cave": player.indoors, "shore": {}}
+	if player.indoors:
+		place["weather"] = ""
+		return place
+	var day_night: DayNight = player.get_parent().get_node_or_null("DayNight") if player.get_parent() else null
+	if day_night:
+		place["phase"] = day_night.phase()
+		place["blood_moon"] = DayNight.blood_moon and day_night.is_night()
+	return place
+
+
+## Whether a rare fish keeps to a time (weather, hour or blood moon) rather
+## than to one kind of water.
+static func is_timed(fish_id: String) -> bool:
+	var data: Dictionary = RARE.get(fish_id, {})
+	return data.has("weather") or data.has("phase") or data.get("blood_moon", false)
+
+
+## The timed rare fish biting now, in any water, for this much skill.
+static func timed_now(place: Dictionary, skill: int) -> Array[String]:
+	var result: Array[String] = []
+	for id: String in rare_here(place, skill):
+		if is_timed(id):
+			result.append(id)
+	return result
+
+
+## "Stormscale", "Rain Loach and Rimefin", "A, B and C".
+static func names_of(ids: Array) -> String:
+	var names: PackedStringArray = []
+	for id: String in ids:
+		names.append(str(ItemDB.ITEMS.get(id, {}).get("name", id)))
+	if names.size() <= 1:
+		return "".join(names)
+	return ", ".join(names.slice(0, names.size() - 1)) + " and " + names[names.size() - 1]
+
+
 ## The rare fish that could take the hook here for this much skill.
 static func rare_here(place: Dictionary, skill: int) -> Array[String]:
 	var result: Array[String] = []

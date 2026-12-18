@@ -1,6 +1,6 @@
 class_name HeadsUp
 extends Node
-## Two small heads-ups that save a trip to a menu:
+## Three small heads-ups that save a trip to a menu:
 ##
 ##   * Bag nearly full (Settings > Interface, on by default): once the bag
 ##     is down to its last BAG_SPACES free spaces, a banner says so before
@@ -10,6 +10,11 @@ extends Node
 ##     chime the moment the bag, the satchel and your chests nearby hold
 ##     everything it needs. Nothing is said for a recipe that was already
 ##     ready when it was pinned or when the game was loaded.
+##   * Rare fish biting (Settings > Interface, on by default): when the
+##     weather or the hour turns right for a rare fish of the Fishing
+##     Journal you have the skill for and have not caught yet, and you
+##     carry a rod, a banner says it is biting now. Fish that keep to one
+##     kind of water are told while fishing, under the float (see the HUD).
 
 ## Free spaces left in the bag when the warning is given.
 const BAG_SPACES := 10
@@ -25,6 +30,11 @@ var _bag_warned := false
 var _pin_seen := ""
 var _pin_ready := false
 var _look_left := 0.0
+## Seconds between looks at the weather and hour for the rare fish.
+const FISH_EVERY := 3.0
+## The timed rare fish biting at the last look.
+var _fish_seen: Array[String] = []
+var _fish_left := 0.0
 ## False until the first look, so loading a save says nothing.
 var _settled := false
 
@@ -61,7 +71,39 @@ func _process(delta: float) -> void:
 	if not _settled:
 		_settled = true
 		_bag_warned = _player.inventory.free_slots() <= BAG_SPACES
+		_fish_seen = FishJournal.timed_now(FishJournal.sky_at(_player), _player.professions.level("fishing"))
 	check_pin()
+	_fish_left -= LOOK_EVERY
+	if _fish_left <= 0.0:
+		_fish_left = FISH_EVERY
+		check_fish()
+
+
+## Looks at the weather and hour; returns the rare fish told of (if any).
+func check_fish() -> Array[String]:
+	var now := FishJournal.timed_now(FishJournal.sky_at(_player), _player.professions.level("fishing"))
+	var fresh: Array[String] = []
+	for id: String in now:
+		if not id in _fish_seen and not caught(id):
+			fresh.append(id)
+	_fish_seen = now
+	if fresh.is_empty() or not GameSettings.fish_hints or _player.equipment.tool("rod") == null:
+		fresh.clear()
+		return fresh
+	var detail := "%s are biting now, in any water. The Fishing Journal says where each one bites." % FishJournal.names_of(fresh)
+	if fresh.size() == 1:
+		detail = "%s is biting now, in any water. %s" % [FishJournal.names_of(fresh), FishJournal.hint(fresh[0])]
+	Events.announcement.emit("RARE FISH BITING", detail)
+	Audio.play_note("ui_click", 1.4, -12.0)
+	return fresh
+
+
+## Whether a fish is already in the Fishing Journal.
+func caught(fish_id: String) -> bool:
+	var codex: Node = _player.get_parent().get_node_or_null("Codex") if _player.get_parent() else null
+	if codex == null or not "caught" in codex:
+		return false
+	return int((codex.get("caught") as Dictionary).get(fish_id, 0)) > 0
 
 
 ## Looks at the pinned recipe; returns whether the banner was given.

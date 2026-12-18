@@ -136,3 +136,10 @@ func test_server_settings_reach_the_rules(t: TestContext) -> void:
 	t.check(Net.referee != null, "and the server keeps a referee")
 	Net.leave("")
 	t.check(Net.referee == null and Net.rules.is_empty(), "closed, nothing is left behind")
+
+
+func test_party_pings_say_how_far_and_which_way(t: TestContext) -> void:
+	var tile := float(TerrainTiles.TILE_SIZE)
+	t.equal(Party.where_from(Vector2.ZERO, Vector2(tile, 0)), "right here", "a tile away is right here")
+	t.equal(Party.where_from(Vector2.ZERO, Vector2(0, -40 * tile)), "about 40 tiles to the north", "up the screen is north")
+	t.equal(Party.where_from(Vector2.ZERO, Vector2(20 * tile, 20 * tile)), "about 28 tiles to the south-east", "down and right is south-east")

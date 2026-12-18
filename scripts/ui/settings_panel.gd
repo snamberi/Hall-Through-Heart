@@ -20,7 +20,7 @@ const GROUPS := [
 	["World", ["interact", "build_mode", "recall_home"]],
 	["Interface", ["photo_mode", "mark_junk", "lock_item"]],
 	["Hotbar", ["hotbar_1", "hotbar_2", "hotbar_3", "hotbar_4", "hotbar_5", "hotbar_6", "hotbar_7", "hotbar_8", "hotbar_9", "hotbar_10"]],
-	["Menus", ["toggle_menu", "open_inventory", "open_crafting", "open_quests", "open_map", "open_handbook", "open_system", "open_chat"]],
+	["Menus", ["toggle_menu", "open_inventory", "open_crafting", "open_quests", "open_map", "open_handbook", "open_system", "open_chat", "ping"]],
 ]
 ## Pairs that share a key on purpose (one works in a menu, one in the world).
 const SHARED_OK := [["attack", "interact"]]
@@ -169,6 +169,7 @@ func _ready() -> void:
 		_check(page, "loot_quality_sound", "Quiet chime for legendary and mythic drops")
 		_check(page, "auto_junk", "Mark plain common gear as junk when it is picked up")
 		_check(page, "bag_warning", "Warn when the bag has only a few free spaces left")
+		_check(page, "fish_hints", "Say when a rare fish you have not caught starts biting")
 	)
 	_pages["Comfort"] = _scroll_page(holder, "Comfort", func(page: VBoxContainer) -> void:
 		_choice(page, "sprint_mode", "Sprint key", [["toggle", "Press to toggle"], ["hold", "Hold to sprint"]])

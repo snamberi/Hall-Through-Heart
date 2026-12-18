@@ -14,6 +14,8 @@ const CLOCK_EVERY := 2.0
 ## Felled within this of a friend, they share in it.
 const SHARE_RANGE := 900.0
 const SHARE := 0.3
+## A ping at most this often (seconds), so a held or mashed key is not spam.
+const PING_EVERY := 1.5
 
 var players: Dictionary = {}
 var chat: ChatBox
@@ -29,6 +31,7 @@ var _gear_left := 1.0
 ## Gear heard before the figure was made.
 var _gear_heard: Dictionary = {}
 var _world_name := ""
+var _ping_left := 0.0
 
 
 func setup(player: Player, day_night: DayNight, instances: Instances) -> void:
@@ -147,6 +150,7 @@ func _process(delta: float) -> void:
 		if _clock_left <= 0.0:
 			_clock_left = CLOCK_EVERY
 			Net.send_clock(_day_night.day, _day_night.time, Atmosphere._storminess)
+	_ping_left -= delta
 	_gear_left -= delta
 	if _gear_left <= 0.0:
 		_gear_left = 1.0
@@ -190,7 +194,63 @@ func _tell_gear(again: bool) -> void:
 		Net.sync_all("gear", {"w": gear})
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if not InputMap.has_action("ping") or not event.is_action_pressed("ping"):
+		return
+	if not Net.online() or _player == null or ChatBox.typing or get_tree().paused:
+		return
+	get_viewport().set_input_as_handled()
+	ping(_player.get_global_mouse_position())
+
+
+## Marks a spot on the ground for this player's party: they see the mark
+## and a line in the chat saying how far and which way it is. Returns
+## whether it went out.
+func ping(at: Vector2) -> bool:
+	if _ping_left > 0.0:
+		return false
+	if Clans.current == null or Clans.current.my_party().is_empty():
+		DamageNumber.spawn_text(_player.get_parent(), _player.global_position + Vector2(0, -58), "Join a party to ping a spot for them", UITheme.DIM, 12)
+		return false
+	_ping_left = PING_EVERY
+	var here := SharedWorld.current.instance_key() if SharedWorld.current else ""
+	Net.sync_all("ping", {"at": at, "ik": here})
+	PingMark.place(_player.get_parent(), at, "", Net.colour_of(Net.my_id()))
+	Audio.play_note("ui_click", 1.2, -12.0)
+	return true
+
+
+## A ping from someone else: shown only to their party, in the same place.
+func _on_ping(data: Dictionary, from: int) -> void:
+	var who := Net.name_of(from)
+	if Clans.current == null or not Clans.current.same_party(who):
+		return
+	if not data.get("at") is Vector2:
+		return
+	var here := SharedWorld.current.instance_key() if SharedWorld.current else ""
+	if str(data.get("ik", "")) != here:
+		return
+	var at: Vector2 = data["at"]
+	PingMark.place(_player.get_parent(), at, who, Net.colour_of(from))
+	Audio.play_note("ui_click", 1.2, -10.0)
+	chat.add_line("", "%s pinged a spot %s." % [who, where_from(_player.global_position, at)], Net.colour_of(from))
+
+
+## "about 40 tiles to the north-east", or "right here".
+static func where_from(from: Vector2, at: Vector2) -> String:
+	var gap := at - from
+	var tiles := roundi(gap.length() / TerrainTiles.TILE_SIZE)
+	if tiles < 3:
+		return "right here"
+	var names := ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"]
+	var index := posmod(roundi(gap.angle() / (PI / 4.0)), 8)
+	return "about %d tiles to the %s" % [tiles, names[index]]
+
+
 func _on_world_msg(kind: String, data: Variant, from: int) -> void:
+	if kind == "ping" and data is Dictionary:
+		_on_ping(data, from)
+		return
 	if kind != "gear" or not data is Dictionary:
 		return
 	var gear: Array = data.get("w", []) if data.get("w") is Array else []

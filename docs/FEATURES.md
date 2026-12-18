@@ -72,7 +72,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 
 ## Professions and skills
 - **10 skills to level 100:** mining, woodcutting, herbalism, fishing, building, blacksmithing, alchemy, cooking, enchanting, salvaging.
-- **Fishing Journal** (in the Codex): 21 fish on 5 pages. 12 rare fish bite only in their own weather (rain, snow, storm, ash), at their own hour (dawn, midday, night, blood moon) or in their own water (rivers, bogs, caves, deep lakes and sea). A full page pays gold, fishing experience, a better rod or a title; all five make you a Master Angler.
+- **Fishing Journal** (in the Codex): 21 fish on 5 pages. 12 rare fish bite only in their own weather (rain, snow, storm, ash), at their own hour (dawn, midday, night, blood moon) or in their own water (rivers, bogs, caves, deep lakes and sea). A full page pays gold, fishing experience, a better rod or a title; all five make you a Master Angler. When the weather or hour turns right for a rare fish you have the skill for and have not caught, and you carry a rod, a banner says it is biting; while you fish, a line under the float names the rare fish that could bite there, new ones marked (Settings > Interface).
 - **Museum of the Wilds**: a gilded pedestal on every village square is a hall of one shared museum. Give the first of a find to fill four wings: the Aquarium (all 21 journal fish), the Gem Gallery (one gem of each of the 7 kinds), the Reliquary (all 12 relics) and the Hall of the Fallen (a cast of each of the 16 boss trophies; yours stay at home). A full wing pays gold, some a title, and a small lasting bonus; all four make you the Curator. Every gift and wing adds Heartline points. The Museum screen (Collection) shows what is missing from anywhere.
 - **Hearth Dice**: grown-up villagers play five-dice Hearth Dice at dusk and night, or any hour once their village has an inn. Three small stakes that grow with the village, one re-roll, best hand takes the pot. Easygoing players near the start, then Regulars (150), Sharp players (450) and Old Hands who roll twice (800). Three games a villager a day; three wins in a row earn a small prize from that table.
 - **12 professions:** Miner, Woodcutter, Herbalist, Fisher, Cook, Smith, Craftsman, Alchemist, Guard, Hunter, Merchant, Farmer.
@@ -106,7 +106,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 ## Building and home
 - **Build mode (10):** walls, floors and furniture, beds and a home to recall to, chests, enterable houses and manors.
   - Home comfort: furniture within seven tiles of your bed (each kind once, chairs twice) raises comfort from Bare (0) to Hearthful (5), shown under a piece while you place it. Sleeping there wakes you Well Rested for longer (10 minutes plus 4 a level) and adds a Comfort buff for 30 minutes (up to +15% experience, +10% health, faster healing).
-- **Farming (75):** plots, seeds and scarecrows. Animal farming (325): lures, pens, breeding and young.
+- **Farming (75):** plots, seeds and scarecrows. Ripe crops glint with small gold sparkles. Animal farming (325): lures, pens, breeding and young.
 - **Settlements:**
   - Settlers recruited to your base, with raids against it (400). Each lives in a house you built (with a bed inside); newcomers move into empty houses by themselves each morning. Trades: blacksmith, alchemist, trader, farmer, guard, trainer (a daily drill) and elder (a quest line for growing a village).
   - Village projects (525) and root-tech machines (525).
@@ -123,6 +123,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 - **Parties:**
   - Quick-invite anyone on the server, up to 5 per party.
   - Each member fighting near you gives +10% XP (up to +40%), and members share more of each other's kills.
+  - Ping a spot (middle mouse by default, rebindable): your party sees a mark there for a few seconds and a chat line saying how far and which way.
   - Party members cannot hurt each other. Clan tags and green party names show on name plates.
 
 ## Interface

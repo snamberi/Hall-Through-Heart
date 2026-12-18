@@ -67,6 +67,7 @@ const DEFAULTS := {
 	"auto_eat": true,
 	"keep_gathering": true,
 	"bag_warning": true,
+	"fish_hints": true,
 }
 
 ## The four graphics presets. Each sets these; changing any one alone makes
@@ -103,14 +104,16 @@ const REBINDABLE: Array[Array] = [
 	["loadout_next", "Wear next saved set"],
 	["photo_mode", "Photo mode (hide the interface)"], ["mark_junk", "Mark hovered item as junk"], ["lock_item", "Lock hovered item"],
 	["release_aura", "Release your aura (scares weaker monsters)"], ["open_system", "Open the System window"], ["shadow_swap", "Swap places with a shadow"], ["raise_shadow", "Raise a fallen foe as a shadow"],
-	["open_chat", "Chat (in a shared game)"],
+	["open_chat", "Chat (in a shared game)"], ["ping", "Ping a spot for your party (in a shared game)"],
 	["auto_run", "Auto-run (walk on until you steer or stop)"], ["craft_again", "Craft the last recipe again"],
 	["hotbar_back", "Back to the hotbar slot used before"],
 	["dev_console", "Dev console (when Dev mode is on)"],
 ]
 ## Actions the game adds itself when it starts (not in the project file):
 ## action -> default physical key (KEY_NONE for pad-only actions).
-const EXTRA_ACTIONS := {"toggle_flight": KEY_T, "open_inventory": KEY_I, "open_crafting": KEY_NONE, "open_quests": KEY_J, "open_map": KEY_N, "open_handbook": KEY_F1, "hotbar_prev": KEY_NONE, "hotbar_next": KEY_NONE, "loadout_next": KEY_L, "photo_mode": KEY_F10, "mark_junk": KEY_DELETE, "lock_item": KEY_K, "release_aura": KEY_U, "open_system": KEY_P, "shadow_swap": KEY_Y, "raise_shadow": KEY_E, "open_chat": KEY_ENTER, "auto_run": KEY_O, "craft_again": KEY_PERIOD, "hotbar_back": KEY_COMMA, "dev_console": KEY_SLASH, "ability_preview": KEY_CTRL}
+const EXTRA_ACTIONS := {"toggle_flight": KEY_T, "open_inventory": KEY_I, "open_crafting": KEY_NONE, "open_quests": KEY_J, "open_map": KEY_N, "open_handbook": KEY_F1, "hotbar_prev": KEY_NONE, "hotbar_next": KEY_NONE, "loadout_next": KEY_L, "photo_mode": KEY_F10, "mark_junk": KEY_DELETE, "lock_item": KEY_K, "release_aura": KEY_U, "open_system": KEY_P, "shadow_swap": KEY_Y, "raise_shadow": KEY_E, "open_chat": KEY_ENTER, "auto_run": KEY_O, "craft_again": KEY_PERIOD, "hotbar_back": KEY_COMMA, "dev_console": KEY_SLASH, "ability_preview": KEY_CTRL, "ping": KEY_NONE}
+## Extra actions that start on a mouse button instead: action -> button.
+const EXTRA_MOUSE := {"ping": MOUSE_BUTTON_MIDDLE}
 ## Gamepad layout, kept alongside whatever keys are bound: action ->
 ## [JOY_BUTTON_*] or ["axis", JOY_AXIS_*, direction].
 const PAD := {
@@ -237,6 +240,8 @@ var auto_eat := true
 var keep_gathering := true
 ## A heads-up when the bag is down to its last few free spaces.
 var bag_warning := true
+## A heads-up when the weather or hour turns right for a rare fish not yet caught.
+var fish_hints := true
 ## action -> saved events, each {"key": physical keycode} or {"mouse": button}.
 var bindings: Dictionary = {}
 
@@ -259,6 +264,11 @@ func _ready() -> void:
 				var key := InputEventKey.new()
 				key.physical_keycode = EXTRA_ACTIONS[action]
 				InputMap.action_add_event(action, key)
+	for action: String in EXTRA_MOUSE:
+		if InputMap.has_action(action) and InputMap.action_get_events(action).is_empty():
+			var button := InputEventMouseButton.new()
+			button.button_index = EXTRA_MOUSE[action]
+			InputMap.action_add_event(action, button)
 	for action: String in PAD:
 		_add_pad(action)
 	# Menus answer the left stick as well as the D-pad.
