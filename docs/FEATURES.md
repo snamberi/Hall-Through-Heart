@@ -134,6 +134,10 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - The six attributes with + buttons.
   - Ten big buttons for the main screens, and a strip for every other screen.
 - **Quest book:** four categories that fold open to their chapters (the Main Story in its nine parts), each chapter a tree of quests joined by their paths, to drag and zoom, with completed, in-progress, available and locked quests each marked their own way; click a quest to read its tasks, progress, rewards and what it needs. Also lessons and a tracker. Also a map with waypoints and pins, the codex, bestiary and achievements, a log, and the wardrobe.
+- **First steps:**
+  - A screen tour in a new world: the game pauses and each part of the screen is framed in gold with a card beside it (health, mana and stamina, experience, the Menu button, the minimap, the quest tracker, the abilities with Tab switching sets, the hotbar), then the Menu opens and its main screens are shown one by one (inventory, crafting, abilities, class and character, quests, map, evolution, the Handbook, settings). Next, Back and Skip tour on every card, or Enter, the arrows and Esc. Worlds already under way never get it.
+  - Then the guided tutorial: ten cards above the hotbar (moving, the dash, attacking, the parry, gathering, crafting torches, the bag, the hotbar, the Quest Book, the Handbook), each moving on once you have done it.
+  - Settings > Interface plays either again, and the Handbook's Your Screen page has a button for the tour.
 - **Controls and access:**
   - Phone and touch controls, gamepad support and rebindable keys.
   - Accessibility: text scale, high contrast, reduced flashes.

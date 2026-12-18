@@ -5,6 +5,9 @@ extends Control
 
 var _player: Player
 var _book: QuestBook
+## The panel as last drawn, in this control's own space (empty when
+## nothing is shown); the screen tour frames it.
+var drawn_panel := Rect2()
 
 
 func setup(player: Player) -> void:
@@ -89,6 +92,7 @@ var _plate := UITheme.hud_plate()
 ## A panel under the minimap: each quest's title by a diamond (filled gold
 ## when you chose to track it), and its steps with tick boxes and counts.
 func _draw() -> void:
+	drawn_panel = Rect2()
 	if _player == null:
 		return
 	if GameSettings.tracker_mode == "off":
@@ -108,6 +112,7 @@ func _draw() -> void:
 	var top := 248.0 if GameSettings.show_minimap else 14.0
 	height += 12.0
 	var panel := Rect2(size.x - WIDTH - 10.0, top, WIDTH, height)
+	drawn_panel = panel
 	# The gold HUD frame, as round the minimap.
 	draw_style_box(_plate, panel)
 	var y := top + 14.0

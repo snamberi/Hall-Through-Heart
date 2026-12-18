@@ -406,6 +406,12 @@ func _ready() -> void:
 	tutorial.name = "Tutorial"
 	add_child(tutorial)
 	tutorial.setup(_player)
+	# Before it, a look round the screen and the Menu (after the tutorial,
+	# so it can tell a new world, and so its keys come first).
+	var tour := ScreenTour.new()
+	tour.name = "ScreenTour"
+	add_child(tour)
+	tour.setup(_player)
 	_debug_hud.setup(_world, _player)
 	# Dev mode's command console ("/").
 	var console := DevConsole.new()

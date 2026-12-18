@@ -419,6 +419,7 @@ func _text_size(page: Control) -> void:
 
 ## "Replay the tutorial": in a world it starts again from its first step
 ## once the menus close; on the title screen, in the next world played.
+## "Show me around the screen" does the same for the screen tour.
 func _replay_tutorial(page: Control) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -433,6 +434,15 @@ func _replay_tutorial(page: Control) -> void:
 			note.text = "It starts in the next world you play."
 	, 190.0)
 	row.add_child(button)
+	var tour := UITheme.button("Show me around the screen", func() -> void:
+		if ScreenTour.current:
+			ScreenTour.current.restart()
+			note.text = "The tour starts when you go back to the game."
+		else:
+			ScreenTour.replay_pending = true
+			note.text = "The tour plays in the next world you play."
+	, 230.0)
+	row.add_child(tour)
 	row.add_child(note)
 
 

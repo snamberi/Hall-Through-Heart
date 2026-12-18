@@ -257,6 +257,11 @@ func open_id() -> String:
 	return _open_id
 
 
+## The Menu's own page (what the menu key opens).
+func hub() -> MenuHub:
+	return _hub
+
+
 func get_menu(id: String) -> GameMenu:
 	return _menus[id]
 

@@ -5,7 +5,8 @@ extends CanvasLayer
 ## gathering, crafting, the bag, the hotbar, the Quest Book and the
 ## Handbook) and moves on by itself the moment the player has done it.
 ##
-## It starts by itself in a new world while Settings > Interface > "Show the
+## It starts by itself in a new world, after the look round the screen
+## (ScreenTour), while Settings > Interface > "Show the
 ## tutorial in new worlds" is on, and the same page has a button to play it
 ## again. Every card can skip its step or end the tutorial. It keeps out of
 ## the way: hidden while a menu is open, the game is paused, in photo mode
@@ -109,6 +110,11 @@ func _exit_tree() -> void:
 		current = null
 
 
+## True in a world with no tutorial saved yet: a new one.
+func is_new() -> bool:
+	return not _loaded
+
+
 ## Plays the tutorial again from its first step.
 func restart() -> void:
 	_begin(0)
@@ -210,6 +216,9 @@ func _place() -> void:
 ## Whether the card may show now: in play, with nothing else in the way.
 func _in_play() -> bool:
 	if get_tree().paused or _player.is_dead():
+		return false
+	# The look round the screen comes first.
+	if ScreenTour.current and ScreenTour.current.is_active():
 		return false
 	if _menus and _menus.is_open():
 		return false

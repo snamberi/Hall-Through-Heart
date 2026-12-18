@@ -8,7 +8,8 @@ extends Node
 ## A page: {"id", "title", "section", "icon": [kind, key] (as Unlocks),
 ##   "text": [paragraphs], "keys": [[action, what it does]], "tips": [lines],
 ##   "screen": a menu screen the page can open, "codex_tab": the Codex tab
-##   that screen opens on}, and either "feature" (an Unlocks id: the page
+##   that screen opens on, "tour": true for a button that plays the screen
+##   tour (ScreenTour)}, and either "feature" (an Unlocks id: the page
 ##   opens with it and takes its level, name, icon and one-line text from
 ##   there) or "level" (1 for the basics).
 ## Words may name a key as {action} (e.g. {attack}): the page shows the key
@@ -27,6 +28,13 @@ const START_PAGES: Array[Dictionary] = [
 			"New parts of the game open at milestone levels (the first, Building, at level 10). A card rises at the top of the screen when something opens, and this Handbook gains a page for it.",
 			"Experience comes from nearly everything: monsters, gathering, crafting, quests and finding new places. The land grows harder the further you go from the Sanctuary."],
 		"tips": ["The Progression page lists what opens at every level.", "The Main Story in the Quest Book always shows the next step."]},
+	{"id": "screen", "section": BASICS, "title": "Your Screen", "icon": ["menu", "inventory"], "tour": true,
+		"keys": [["toggle_menu", "Menu"], ["open_inventory", "Bag"], ["open_quests", "Quest Book"], ["open_map", "Map"], ["open_handbook", "Handbook"]],
+		"text": ["Top left: your face, with health (red), mana (blue) and stamina (gold) beside it and your level at their end. The thin gold line under them is your experience.",
+			"Under those, the Menu button opens every screen, with the bag, the Quest Book and the map beside it. A number on it means something waits for you. Buffs and effects show below it.",
+			"Top right: the minimap, and under it the quests you track. Along the bottom: the hotbar, with your four abilities beside it (or in a column on the left).",
+			"The Menu's big tiles open the main screens, and the number keys 1 to 0 open them too. The rest are listed below them in three groups."],
+		"tips": ["The button below plays the look round the screen again.", "Settings > Interface moves the abilities, hides the minimap and sets how much the quest tracker shows."]},
 	{"id": "moving", "section": BASICS, "title": "Moving", "icon": ["menu", "map"],
 		"keys": [["move_up", "Up"], ["move_left", "Left"], ["move_down", "Down"], ["move_right", "Right"], ["sprint", "Sprint"], ["dodge", "Dash"], ["auto_run", "Auto-run"], ["interact", "Talk, open, use"]],
 		"text": ["Sprinting uses stamina, which comes back while you walk. A dash throws you a few steps, and nothing can hurt you while it lasts.",

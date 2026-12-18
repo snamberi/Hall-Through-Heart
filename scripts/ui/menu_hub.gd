@@ -398,6 +398,19 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+## Whether the screen tour (ScreenTour) can frame this: "window" (the
+## whole Menu) or a screen id with a way in on the Menu.
+func has_tour_target(id: String) -> bool:
+	return id == "window" or _buttons.has(id)
+
+
+## Where the Menu, or a screen's way in on it, is on the screen now.
+func tour_rect(id: String) -> Rect2:
+	if id == "window":
+		return ScreenTour.screen_rect(_window)
+	return ScreenTour.screen_rect(_buttons.get(id) as Control)
+
+
 func _press(id: String) -> void:
 	if id == "exit":
 		closing.emit()

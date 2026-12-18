@@ -37,6 +37,7 @@ func setup(player: Player) -> void:
 		(entry[0] as Control).position = Vector2(STATUS_LEFT, entry[1])
 		(entry[0] as Control).size = Vector2(STATUS_WIDTH, entry[2])
 	var ego_bar := EgoBar.new()
+	_ego_bar = ego_bar
 	ego_bar.position = Vector2(16.0, 88.0)
 	ego_bar.setup(player, STATUS_RIGHT - ego_bar.position.x)
 	_xp_bar.position = Vector2(ego_bar.position.x + EgoBar.TEXT_X, 115.0)
@@ -146,6 +147,7 @@ func setup(player: Player) -> void:
 	# The shortcuts follow experience, with buffs tucked below their key caps.
 	_buff_label.visible = false
 	var menu_button := HudMenuButton.new()
+	_menu_button = menu_button
 	menu_button.setup(player)
 	menu_button.position = Vector2(14.0, 130.0)
 	add_child(menu_button)
@@ -170,6 +172,45 @@ var _hidden_for_build: Dictionary = {}
 var _ability_bar: ActionBar
 var _item_bar: ActionBar
 var _relic_slot: RelicSlot
+## For the screen tour (ScreenTour).
+var _portrait_holder: Control
+var _ego_bar: EgoBar
+var _menu_button: HudMenuButton
+
+
+## Where a part of the game screen is, for the screen tour to frame:
+## "status" (the portrait, the three pools and the level), "experience",
+## "menu" (the Menu button and its quick buttons), "minimap", "tracker"
+## (the quest list as drawn now), "abilities" or "hotbar". Empty when that
+## part is not showing.
+func tour_rect(part: String) -> Rect2:
+	var parts: Array[Control] = []
+	match part:
+		"status":
+			parts = [_portrait_holder, _health_bar, _mana_bar, _stamina_bar, _level_label]
+		"experience":
+			parts = [_ego_bar, _xp_bar]
+		"menu":
+			parts = [_menu_button]
+		"minimap":
+			parts = [$Minimap as Control]
+		"abilities":
+			parts = [_ability_bar]
+		"hotbar":
+			parts = [_item_bar]
+		"tracker":
+			var tracker: Control = $QuestTracker
+			var drawn: Rect2 = tracker.get("drawn_panel")
+			if not tracker.is_visible_in_tree() or not drawn.has_area():
+				return Rect2()
+			return tracker.get_global_transform_with_canvas() * drawn
+	var result := Rect2()
+	for control: Control in parts:
+		var rect := ScreenTour.screen_rect(control)
+		if not rect.has_area():
+			continue
+		result = rect if not result.has_area() else result.merge(rect)
+	return result
 
 
 func _show_sprint(active: bool) -> void:
@@ -556,6 +597,7 @@ func _portrait_frame(player: Player) -> void:
 	holder.size = frame_art.get_size()
 	holder.scale = Vector2(0.86, 0.86)
 	add_child(holder)
+	_portrait_holder = holder
 	# The face shows only inside the ring: a dark disc that clips it.
 	var disc := Control.new()
 	disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
