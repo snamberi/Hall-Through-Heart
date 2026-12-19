@@ -1,7 +1,7 @@
 """What the walking, weapon-holding bosses share (hth-boss-design).
 
-The Hollow King (hollow_king.py) is the approved template; this module
-holds his machinery made general, so another humanoid boss only brings its
+The Hollow King's machinery made general (his approved poses are in
+king_poses.py), so a humanoid boss, the king among them, only brings its
 own proportions (Rig), materials and parts:
 
   Rig        leg, chest, arm and weapon lengths in design units
@@ -19,7 +19,7 @@ onto them.
 import copy
 import math
 
-from bosses import hollow_king as KING
+from bosses import king_poses as KING
 from bosses import kit
 
 SIZE = 384
