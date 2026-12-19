@@ -37,6 +37,7 @@ func setup(player: Player) -> void:
 		(entry[0] as Control).position = Vector2(STATUS_LEFT, entry[1])
 		(entry[0] as Control).size = Vector2(STATUS_WIDTH, entry[2])
 	var ego_bar := EgoBar.new()
+	_ego_bar = ego_bar
 	ego_bar.position = Vector2(16.0, 88.0)
 	ego_bar.setup(player, STATUS_RIGHT - ego_bar.position.x)
 	_xp_bar.position = Vector2(ego_bar.position.x + EgoBar.TEXT_X, 115.0)
@@ -146,6 +147,7 @@ func setup(player: Player) -> void:
 	# The shortcuts follow experience, with buffs tucked below their key caps.
 	_buff_label.visible = false
 	var menu_button := HudMenuButton.new()
+	_menu_button = menu_button
 	menu_button.setup(player)
 	menu_button.position = Vector2(14.0, 130.0)
 	add_child(menu_button)
@@ -170,6 +172,45 @@ var _hidden_for_build: Dictionary = {}
 var _ability_bar: ActionBar
 var _item_bar: ActionBar
 var _relic_slot: RelicSlot
+## For the screen tour (ScreenTour).
+var _portrait_holder: Control
+var _ego_bar: EgoBar
+var _menu_button: HudMenuButton
+
+
+## Where a part of the game screen is, for the screen tour to frame:
+## "status" (the portrait, the three pools and the level), "experience",
+## "menu" (the Menu button and its quick buttons), "minimap", "tracker"
+## (the quest list as drawn now), "abilities" or "hotbar". Empty when that
+## part is not showing.
+func tour_rect(part: String) -> Rect2:
+	var parts: Array[Control] = []
+	match part:
+		"status":
+			parts = [_portrait_holder, _health_bar, _mana_bar, _stamina_bar, _level_label]
+		"experience":
+			parts = [_ego_bar, _xp_bar]
+		"menu":
+			parts = [_menu_button]
+		"minimap":
+			parts = [$Minimap as Control]
+		"abilities":
+			parts = [_ability_bar]
+		"hotbar":
+			parts = [_item_bar]
+		"tracker":
+			var tracker: Control = $QuestTracker
+			var drawn: Rect2 = tracker.get("drawn_panel")
+			if not tracker.is_visible_in_tree() or not drawn.has_area():
+				return Rect2()
+			return tracker.get_global_transform_with_canvas() * drawn
+	var result := Rect2()
+	for control: Control in parts:
+		var rect := ScreenTour.screen_rect(control)
+		if not rect.has_area():
+			continue
+		result = rect if not result.has_area() else result.merge(rect)
+	return result
 
 
 func _show_sprint(active: bool) -> void:
@@ -392,6 +433,32 @@ func _fishing_control(aimed: bool) -> String:
 	return GameSettings.describe(action).split(" / ")[0]
 
 
+## The rare fish of the journal that could take this cast's hook, as one
+## line ("Could bite here: Riverrunner (new), Moonfish"), looked at again
+## every RARE_LOOK_MS while the float waits; "" for none.
+const RARE_LOOK_MS := 2000
+var _rare_cast := 0
+var _rare_at := 0
+var _rare_line := ""
+
+
+func _rare_line_for(cast: FishingCast) -> String:
+	var now := Time.get_ticks_msec()
+	if cast.get_instance_id() == _rare_cast and now - _rare_at < RARE_LOOK_MS:
+		return _rare_line
+	_rare_cast = cast.get_instance_id()
+	_rare_at = now
+	var ids := FishJournal.rare_here(FishJournal.place_at(_player, cast.global_position), _player.professions.level("fishing"))
+	var codex: Node = _player.get_parent().get_node_or_null("Codex")
+	var caught: Dictionary = codex.get("caught") if codex and "caught" in codex else {}
+	var names: PackedStringArray = []
+	for id: String in ids:
+		var name_text := str(ItemDB.ITEMS.get(id, {}).get("name", id))
+		names.append(name_text + ("" if int(caught.get(id, 0)) > 0 else " (new)"))
+	_rare_line = "Could bite here: " + ", ".join(names) if not names.is_empty() else ""
+	return _rare_line
+
+
 func _draw_fishing(font: Font, width: float) -> void:
 	var cast := _player.fishing_cast
 	var left := cast.bite_left()
@@ -409,6 +476,11 @@ func _draw_fishing(font: Font, width: float) -> void:
 		_gather.draw_rect(meter, UITheme.METAL, false, 1.0)
 	_gather.draw_string_outline(font, Vector2(0, -5), text, HORIZONTAL_ALIGNMENT_CENTER, width, 16, 4, Color.BLACK)
 	_gather.draw_string(font, Vector2(0, -5), text, HORIZONTAL_ALIGNMENT_CENTER, width, 16, color)
+	# The rare fish this water, weather and hour allow, under the prompt.
+	var rare := _rare_line_for(cast) if GameSettings.fish_hints else ""
+	if rare != "":
+		_gather.draw_string_outline(font, Vector2(0, 26), rare, HORIZONTAL_ALIGNMENT_CENTER, width, 13, 3, Color.BLACK)
+		_gather.draw_string(font, Vector2(0, 26), rare, HORIZONTAL_ALIGNMENT_CENTER, width, 13, UITheme.ON_WORLD_GOLD)
 
 
 ## The reel: the line's tension, with its green band and red end, and
@@ -525,6 +597,7 @@ func _portrait_frame(player: Player) -> void:
 	holder.size = frame_art.get_size()
 	holder.scale = Vector2(0.86, 0.86)
 	add_child(holder)
+	_portrait_holder = holder
 	# The face shows only inside the ring: a dark disc that clips it.
 	var disc := Control.new()
 	disc.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -63,7 +63,7 @@ const DEFAULTS := {
 
 ## Sections of a world that belong to the world, not to a character.
 const WORLD_SECTIONS: Array[String] = ["world", "meta", "buildings", "structures", "waystones", "memory", "exploration", "map", "treasure",
-	"bounties", "settlers", "raids", "monster_town", "village_projects", "rifts", "gates", "factions", "saint_lull", "trade", "quest_book", "quests", "errands"]
+	"bounties", "settlers", "raids", "monster_town", "village_projects", "gates", "factions", "saint_lull", "trade", "quest_book", "quests", "errands"]
 
 
 static func dir_of(id: String) -> String:

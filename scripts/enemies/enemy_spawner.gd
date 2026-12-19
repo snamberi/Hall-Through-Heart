@@ -8,7 +8,7 @@ extends Node2D
 const SharedWorld := preload("res://scripts/net/net_world.gd")
 
 @export var enemy_scene: PackedScene
-## Modifiers every new enemy gets while they are set (a Heart Rift's affixes).
+## Modifiers every new enemy gets while they are set (a Heartdeep floor's affixes).
 var forced_modifiers: Array[String] = []
 @export var max_alive := 8
 ## Seconds between spawn attempts.

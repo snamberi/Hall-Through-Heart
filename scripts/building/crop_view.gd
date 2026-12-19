@@ -1,9 +1,14 @@
 class_name CropView
 extends Node2D
 ## Draws what is growing in a farm plot: rows of sprouts, then leaves, then
-## the crop itself, with a dark patch of wet earth when it is watered.
+## the crop itself, with a dark patch of wet earth when it is watered. A
+## ripe crop glints, small gold crosses winking in turn over it, like a rich
+## ore node, so a field ready to harvest shows from a way off.
 
 var record: Dictionary
+
+## Where the glints of a ripe crop wink, over its tile.
+const GLINT_SPOTS := [Vector2(-12, -18), Vector2(11, -12), Vector2(0, -4)]
 
 
 func _ready() -> void:
@@ -19,7 +24,8 @@ func _process(delta: float) -> void:
 	_left -= delta
 	if _left > 0.0:
 		return
-	_left = 0.15
+	# A ripe plot glints, so it is redrawn more often than one still growing.
+	_left = 0.05 if Crops.stage(record.get("growth", 0.0)) == 3 and record.get("crop", "") != "" else 0.15
 	var view := get_viewport_rect().grow(64.0)
 	if view.has_point(get_global_transform_with_canvas().origin):
 		queue_redraw()
@@ -72,6 +78,22 @@ func _draw() -> void:
 								for k in 3:
 									draw_circle(base + Vector2(-3 + k * 3 + sway, -tall * 0.6 - k % 2 * 3), 1.8, fruit)
 	if stage == 3:
+		_draw_glint()
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 250.0)
 		draw_string_outline(UITheme.get_theme().default_font, Vector2(-30, -26), "Ripe", HORIZONTAL_ALIGNMENT_CENTER, 60, 13, 3, Color.BLACK)
 		draw_string(UITheme.get_theme().default_font, Vector2(-30, -26), "Ripe", HORIZONTAL_ALIGNMENT_CENTER, 60, 13, Color(1.0, 0.9, 0.5, 0.6 + 0.4 * pulse))
+
+
+## Three small crosses that wink in turn over the ripe crop.
+func _draw_glint() -> void:
+	var clock := Time.get_ticks_msec() / 1000.0 + position.x * 0.013
+	for index in GLINT_SPOTS.size():
+		var phase := fposmod(clock * 0.7 + index * 0.37, 1.0)
+		if phase > 0.35:
+			continue
+		var size := roundf(sin(phase / 0.35 * PI) * 3.0)
+		var at: Vector2 = GLINT_SPOTS[index]
+		var glow := Color(1.0, 0.86, 0.4, 0.95)
+		draw_rect(Rect2(at.x - size, at.y, size * 2.0 + 1.0, 1.0), glow)
+		draw_rect(Rect2(at.x, at.y - size, 1.0, size * 2.0 + 1.0), glow)
+		draw_rect(Rect2(at.x, at.y, 1.0, 1.0), Color.WHITE)

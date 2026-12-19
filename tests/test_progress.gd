@@ -499,9 +499,12 @@ func test_fences_join_and_seats_turn(t: TestContext) -> void:
 func test_the_progression_ladder_keeps_its_rules(t: TestContext) -> void:
 	var levels: Dictionary = {}
 	for feature: Dictionary in Unlocks.FEATURES:
+		t.check(Unlocks.icon(feature["id"]) != null, "%s has a picture" % feature["id"])
+		# A feature opened by a deed (evolution: the first boss) is not a milestone.
+		if str(feature.get("after", "")) != "":
+			continue
 		var level := int(feature["level"])
 		levels[level] = int(levels.get(level, 0)) + 1
-		t.check(Unlocks.icon(feature["id"]) != null, "%s has a picture" % feature["id"])
 	for level: int in levels:
 		t.check(int(levels[level]) <= 2, "at most two features open at level %d" % level)
 	var ordered := Unlocks.milestones()
@@ -581,3 +584,21 @@ func test_quests_follow_the_progression(t: TestContext) -> void:
 	t.check(at != null and MapMenu.waypoint != null, "a lesson can point the way on the map")
 	Unlocks.everything_open = true
 	t.close_game()
+
+
+func test_evolution_opens_with_the_first_boss(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var codex: Node = player.get_parent().get_node("Codex")
+	Unlocks.everything_open = false
+	(codex.get("boss_kills") as Dictionary).clear()
+	(codex.get("stats") as Dictionary)["bosses"] = 0
+	player.evolution_path = -1
+	player.evolution_stage = 0
+	t.check(not Unlocks.is_open(player, "evolution"), "evolution waits for the first boss")
+	t.check(player.evolution_blocked(0) != "", "no stage can be taken before it")
+	t.check(Unlocks.opening_at(Unlocks.level_of("evolution")).filter(func(f: Dictionary) -> bool: return f["id"] == "evolution").is_empty(), "it is not a level milestone")
+	Events.boss_defeated.emit("weeping_shade")
+	t.check(Unlocks.is_open(player, "evolution"), "the first boss falling opens it")
+	t.check(int(EvolutionDB.cost(player.race(), 0, 1)["level"]) < 625, "stage 1 no longer waits for level 625")
+	Unlocks.everything_open = true

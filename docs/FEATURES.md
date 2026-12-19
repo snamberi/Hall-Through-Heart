@@ -16,7 +16,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 - **Progression:** five Acts with features opening at milestones from level 10 to 1200 (mostly two per milestone). The Progression page shows every unlock, and an "unlock card" pops up when you reach one.
 - **Passive talent tree:** a large web around the Awakened Heart (opens at 50).
 - **Second class:** opens at 425. Half its strengths and its weapons; its first 3 abilities on your Class set, a 4th at 600 and a 5th at 800; and its passive tree at half strength, with a point when taken up and one every 45 levels after.
-- **Race evolution:** opens at 625. Stages per race path, each with new looks, powers and passives.
+- **Race evolution:** opens when your first boss falls (a crypt's master or a world boss), with a card to say so; old saves with a boss beaten have it open. Stages per race path, each with new looks, powers and passives (stage 1 at once, then 725, 850 and 975).
 - **Weapon mastery:** every weapon item has its own mastery track up to 600, with milestone passives. Weapon awakening opens at 1025.
 - **Power rating:** one number built from level, attributes, talents, gear, combat stats, mastery, class rank and evolution. It has a breakdown and a grade (Fledgling to Mythic).
 - **Titles:** 69 titles from achievements, levels, power, professions, clans and parties.
@@ -37,6 +37,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 - **Abilities:**
   - Per-weapon ability sets; Tab switches to universal abilities unlocked by level.
   - A third tab for class abilities.
+  - The Tab order is yours (Settings, Comfort, or "Tab order" in the Abilities screen): move each set up or down, take a set out of the cycle, skip empty sets, and bind a key to switch backwards.
   - Relic powers and belts.
 - **Combat styles:** 6 styles taught by rare teachers, fists by default (25).
 - **Magic:** 5 schools (Pyromancy, Stormcalling, Shadowcraft, Radiance, Cryomancy) with 4 spells each, taken up at the Altar of Magic (250).
@@ -72,7 +73,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 
 ## Professions and skills
 - **10 skills to level 100:** mining, woodcutting, herbalism, fishing, building, blacksmithing, alchemy, cooking, enchanting, salvaging.
-- **Fishing Journal** (in the Codex): 21 fish on 5 pages. 12 rare fish bite only in their own weather (rain, snow, storm, ash), at their own hour (dawn, midday, night, blood moon) or in their own water (rivers, bogs, caves, deep lakes and sea). A full page pays gold, fishing experience, a better rod or a title; all five make you a Master Angler.
+- **Fishing Journal** (in the Codex): 21 fish on 5 pages. 12 rare fish bite only in their own weather (rain, snow, storm, ash), at their own hour (dawn, midday, night, blood moon) or in their own water (rivers, bogs, caves, deep lakes and sea). A full page pays gold, fishing experience, a better rod or a title; all five make you a Master Angler. When the weather or hour turns right for a rare fish you have the skill for and have not caught, and you carry a rod, a banner says it is biting; while you fish, a line under the float names the rare fish that could bite there, new ones marked (Settings > Interface).
 - **Museum of the Wilds**: a gilded pedestal on every village square is a hall of one shared museum. Give the first of a find to fill four wings: the Aquarium (all 21 journal fish), the Gem Gallery (one gem of each of the 7 kinds), the Reliquary (all 12 relics) and the Hall of the Fallen (a cast of each of the 16 boss trophies; yours stay at home). A full wing pays gold, some a title, and a small lasting bonus; all four make you the Curator. Every gift and wing adds Heartline points. The Museum screen (Collection) shows what is missing from anywhere.
 - **Hearth Dice**: grown-up villagers play five-dice Hearth Dice at dusk and night, or any hour once their village has an inn. Three small stakes that grow with the village, one re-roll, best hand takes the pot. Easygoing players near the start, then Regulars (150), Sharp players (450) and Old Hands who roll twice (800). Three games a villager a day; three wins in a row earn a small prize from that table.
 - **12 professions:** Miner, Woodcutter, Herbalist, Fisher, Cook, Smith, Craftsman, Alchemist, Guard, Hunter, Merchant, Farmer.
@@ -100,13 +101,13 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 - **Living world:**
   - Treasure maps (125), bounties and named marks (175), festivals and the blood-moon bazaar (375).
   - Caravans to escort (775), Heartroots to wake and bind (875), oaths at village stones (875).
-  - The Heart Rift (925), and the Heartdeep (1125): an endless shaft of floors that grow harder, with a guardian every fifth floor, a world boss every tenth, hoards and a deepest-floor record.
+  - The Heartdeep (1125): an endless shaft of floors that grow harder, with a guardian every fifth floor, a world boss every tenth, hoards and a deepest-floor record.
 - **Story:** written lore for every monster and place, a quest book of about 400 quests in chapters, and lesson quests that teach each feature as it opens.
 
 ## Building and home
 - **Build mode (10):** walls, floors and furniture, beds and a home to recall to, chests, enterable houses and manors.
   - Home comfort: furniture within seven tiles of your bed (each kind once, chairs twice) raises comfort from Bare (0) to Hearthful (5), shown under a piece while you place it. Sleeping there wakes you Well Rested for longer (10 minutes plus 4 a level) and adds a Comfort buff for 30 minutes (up to +15% experience, +10% health, faster healing).
-- **Farming (75):** plots, seeds and scarecrows. Animal farming (325): lures, pens, breeding and young.
+- **Farming (75):** plots, seeds and scarecrows. Ripe crops glint with small gold sparkles. Animal farming (325): lures, pens, breeding and young.
 - **Settlements:**
   - Settlers recruited to your base, with raids against it (400). Each lives in a house you built (with a bed inside); newcomers move into empty houses by themselves each morning. Trades: blacksmith, alchemist, trader, farmer, guard, trainer (a daily drill) and elder (a quest line for growing a village).
   - Village projects (525) and root-tech machines (525).
@@ -123,6 +124,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 - **Parties:**
   - Quick-invite anyone on the server, up to 5 per party.
   - Each member fighting near you gives +10% XP (up to +40%), and members share more of each other's kills.
+  - Ping a spot (middle mouse by default, rebindable): your party sees a mark there for a few seconds and a chat line saying how far and which way.
   - Party members cannot hurt each other. Clan tags and green party names show on name plates.
 
 ## Interface
@@ -132,11 +134,16 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - The six attributes with + buttons.
   - Ten big buttons for the main screens, and a strip for every other screen.
 - **Quest book:** four categories that fold open to their chapters (the Main Story in its nine parts), each chapter a tree of quests joined by their paths, to drag and zoom, with completed, in-progress, available and locked quests each marked their own way; click a quest to read its tasks, progress, rewards and what it needs. Also lessons and a tracker. Also a map with waypoints and pins, the codex, bestiary and achievements, a log, and the wardrobe.
+- **First steps:**
+  - A screen tour in a new world: the game pauses and each part of the screen is framed in gold with a card beside it (health, mana and stamina, experience, the Menu button, the minimap, the quest tracker, the abilities with Tab switching sets, the hotbar), then the Menu opens and its main screens are shown one by one (inventory, crafting, abilities, class and character, quests, map, evolution, the Handbook, settings). Next, Back and Skip tour on every card, or Enter, the arrows and Esc. Worlds already under way never get it.
+  - Then the guided tutorial: ten cards above the hotbar (moving, the dash, attacking, the parry, gathering, crafting torches, the bag, the hotbar, the Quest Book, the Handbook), each moving on once you have done it.
+  - Settings > Interface plays either again, and the Handbook's Your Screen page has a button for the tour.
 - **Controls and access:**
   - Phone and touch controls, gamepad support and rebindable keys.
   - Accessibility: text scale, high contrast, reduced flashes.
 - **Settings:** graphics presets, performance options and photo mode.
 - **Dev mode:** "/" opens a command console with tp, locate, summon, boss, give, gold, xp, level, heal, god, speed, kill, time, weather, unlock and pos. Tab completes and Up/Down recalls earlier commands.
+- **Dev test mode:** F9 (while Dev mode is on) opens a test panel beside the game, which keeps running. Mobs: spawn any monster, animal, named foe or boss at any level and rank, frozen or not, and a gallery of every monster in rows. Areas: go to the nearest of every kind of place and every land, to any level of the world, and set the time and weather. Animate: play every player animation and every animation of a monster. Actions: strike, dash, parry, flinch, eat, fly, boat, ride each mount, put any weapon in hand, cast any ability for free; god mode, endless stamina and mana, no cooldowns. Perf: an fps overlay with a graph, a 10-second benchmark (avg, 1% low, worst frame), crowds of 25 to 200 monsters, game speed, frame cap and v-sync. Balance: damage per second dealt and taken, a time-to-kill test, an endless target, and the nearest monster's numbers against yours.
 
 ## Art and feel
 - **Pixel art:** hand-drawn monsters, animals, items, props, trees and buildings at whole-pixel scale.

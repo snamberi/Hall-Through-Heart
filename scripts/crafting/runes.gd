@@ -117,7 +117,7 @@ static func problem(player: Player, item: Item, runes: Array) -> String:
 			return "You do not hold the %s rune." % RUNES[rune]["name"]
 	var price := cost(item, runes)
 	if player.inventory.count_of("rift_shard") < int(price["shards"]):
-		return "Needs %d Rift Shards (from Heart Rifts)." % price["shards"]
+		return "Needs %d Rift Shards (from the Heartdeep's hoards)." % price["shards"]
 	if player.inventory.gold < int(price["gold"]):
 		return "Needs %d gold." % price["gold"]
 	return ""

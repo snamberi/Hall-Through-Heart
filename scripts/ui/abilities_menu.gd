@@ -86,6 +86,15 @@ func _build() -> void:
 	hand_head.add_child(_hand_badge)
 	# Which set the ability keys use is switched in play.
 	hand_head.add_child(UITheme.key_hint(_key("ability_swap"), "switches set in play"))
+	# The order it switches in is a setting (Settings, Comfort).
+	var order_button := UITheme.button("Tab order", func() -> void:
+		GameSettings.remember_settings_tab("Comfort")
+		var menus: Node = player.get_parent().get_node_or_null("Menus")
+		if menus:
+			menus.open("settings")
+	, 110.0)
+	order_button.tooltip_text = "Choose which set comes after which when you switch, and which sets Tab stops on."
+	hand_head.add_child(order_button)
 	middle.add_child(_slot_row(_hand_slots, _hand_names, "hand"))
 	middle.add_child(UITheme.rule())
 	var universal_head := HBoxContainer.new()

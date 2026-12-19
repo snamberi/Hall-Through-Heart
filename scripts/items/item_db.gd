@@ -805,7 +805,7 @@ const ITEMS := {
 	"bottomless_satchel": {"name": "Bottomless Satchel", "icon": 164, "material_rarity": 5, "satchel": true, "value": 25000,
 		"text": "Sewn from rift-cloth around a heartstone clasp. Use it to bind it to you: every material you carry goes into it, and it never fills."},
 	"rift_shard": {"name": "Rift Shard", "icon": 154, "material_rarity": 3, "value": 120,
-		"text": "A splinter of a closed Heart Rift, still beating faintly. Runes are bound with it."},
+		"text": "A splinter of the deep below the Sanctuary, still beating faintly. Runes are bound with it."},
 	# --- more walls
 	"sandstone_wall": {"name": "Sandstone Wall", "icon": 42, "tint": Color("e0c088"), "wall": "sandstone", "material_rarity": 0, "place": "wall", "value": 9, "text": "Warm cut sandstone in long slabs. Walls join their neighbours."},
 	"dark_brick_wall": {"name": "Dark Brick Wall", "icon": 126, "tint": Color("7a6878"), "wall": "dark_brick", "material_rarity": 1, "place": "wall", "value": 14, "text": "Smoke-dark bricks in pale mortar. Walls join their neighbours."},

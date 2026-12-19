@@ -8,6 +8,12 @@ extends RefCounted
 ## 1200, where the Heart Chamber opens with the last beat. Every system asks
 ## `allow(player, id)` (or `is_open`) before letting the player in.
 ##
+## A feature with "after" opens with a deed instead of a level:
+## "first_boss" when the player's first boss falls (a crypt's master, a
+## world boss, any of them). Its "level" only says where it sits on the
+## Progression page, in the Handbook and the Quest Book: the first level
+## that deed can be done at. It is not one of the level milestones.
+##
 ## "icon" is [kind, key]: "menu" a menu screen's icon, "map" a map icon,
 ## "item" an item's own icon.
 
@@ -45,6 +51,10 @@ const FEATURES := [
 		"text": "Tame creatures with treats; they level up and fight beside you.", "screen": "pets"},
 	{"id": "dungeons", "level": 225, "name": "Crypts and dungeons", "icon": ["map", "dungeon"],
 		"text": "Sealed crypts and dungeon runs, ending at a great boss door."},
+	# Opens with your first boss, not a level (crypts, where the first bosses
+	# wait, open at 225).
+	{"id": "evolution", "level": 225, "after": "first_boss", "name": "Race evolution", "icon": ["menu", "evolution"],
+		"text": "Your race's paths: stages with new looks, powers and passives. Opens when your first boss falls.", "screen": "evolution"},
 	{"id": "magic", "level": 250, "name": "Magic", "icon": ["menu", "magic"],
 		"text": "The Altar of Magic, the magic slot, its schools and spells.", "screen": "magic"},
 	{"id": "gems", "level": 275, "name": "Gems and sockets", "icon": ["item", "ruby_2"],
@@ -77,8 +87,6 @@ const FEATURES := [
 		"text": "Rotten corpses, the Corpse of Roots and the ghosts of old graves."},
 	{"id": "saint_lull", "level": 625, "name": "Saint Lull's House", "icon": ["map", "orphanage"],
 		"text": "The orphanage on the hill, and what it hides."},
-	{"id": "evolution", "level": 625, "name": "Race evolution", "icon": ["menu", "evolution"],
-		"text": "Your race's paths: stages with new looks, powers and passives.", "screen": "evolution"},
 	{"id": "trinkets", "level": 675, "name": "Trinkets and artifacts", "icon": ["item", "relic_moonlit_bell"],
 		"text": "Accessory slots, and artifacts that grow through three levels."},
 	{"id": "runes", "level": 675, "name": "Runes and infusions", "icon": ["menu", "runes"],
@@ -99,8 +107,6 @@ const FEATURES := [
 		"text": "Swear oaths at village stones; keep them, or wear the brand."},
 	{"id": "heartroots", "level": 875, "name": "Heartroots", "icon": ["map", "heartroot"],
 		"text": "Wake the god's roots and bind them; the held land is kinder."},
-	{"id": "heart_rift", "level": 925, "name": "The Heart Rift", "icon": ["item", "rift_shard"],
-		"text": "Runs down into the rift, deeper each time."},
 	{"id": "flight", "level": 925, "name": "Flight Awakening", "icon": ["item", "harpy_feather"],
 		"text": "Puzzlementson, the Trial of Panic, and wings."},
 	{"id": "sword_keeper", "level": 975, "name": "The Sword Keeper", "icon": ["map", "castle"],
@@ -112,7 +118,7 @@ const FEATURES := [
 	{"id": "mythic", "level": 1025, "name": "Mythic gear", "icon": ["item", "orb_of_awakening"],
 		"text": "Mythic items drop and can be crafted."},
 	{"id": "heartdeep", "level": 1125, "name": "The Heartdeep", "icon": ["map", "dungeon"],
-		"text": "An endless shaft by the Heart Rift: floor after floor, harder each time, with hoards, bosses and a deepest-floor record."},
+		"text": "An endless shaft at the Sanctuary: floor after floor, harder each time, with hoards, bosses and a deepest-floor record."},
 	{"id": "eight_echoes", "level": 1175, "name": "The Eight Echoes", "icon": ["map", "boss"],
 		"text": "Stronger echoes of the eight great bosses wait in their own lands. Each leaves a key; all eight open the Heart's chamber."},
 	{"id": "heart_chamber", "level": 1200, "name": "The Heart Chamber", "icon": ["item", "heart_shard"],
@@ -143,15 +149,88 @@ static func level_of(id: String) -> int:
 	return int(feature(id).get("level", 1))
 
 
+## Whether a level alone opens a feature. One opened by a deed ("after")
+## never opens by level; ask `is_open` with the player for it.
 static func is_open_at(id: String, level: int) -> bool:
-	return everything_open or level >= level_of(id)
+	if everything_open:
+		return true
+	if after_of(id) != "":
+		return false
+	return level >= level_of(id)
 
 
 static func is_open(player: Node, id: String) -> bool:
 	if everything_open:
 		return true
+	var after := after_of(id)
+	if after != "":
+		return player == null or deed_done(player, after) or _already_used(player, id)
 	var leveling: Variant = player.get("leveling") if player else null
 	return leveling == null or is_open_at(id, int(leveling.level))
+
+
+## An old save that already took a stage of evolution keeps it open.
+static func _already_used(player: Node, id: String) -> bool:
+	if id == "evolution":
+		var stage: Variant = player.get("evolution_stage")
+		return stage != null and int(stage) > 0
+	return false
+
+
+## The deed a feature waits for ("first_boss"), or "" for one opened by level.
+static func after_of(id: String) -> String:
+	return str(feature(id).get("after", ""))
+
+
+## Whether the player has done a deed a feature waits for.
+static func deed_done(player: Node, deed: String) -> bool:
+	match deed:
+		"first_boss":
+			return first_boss_beaten(player)
+	return false
+
+
+## Whether any boss has fallen to this player (the Codex keeps the count, so
+## an old save with bosses beaten counts too).
+static func first_boss_beaten(player: Node) -> bool:
+	if player == null or player.get_parent() == null:
+		return false
+	var codex: Node = player.get_parent().get_node_or_null("Codex")
+	if codex == null:
+		return false
+	var kills: Variant = codex.get("boss_kills")
+	if kills is Dictionary and not (kills as Dictionary).is_empty():
+		return true
+	var counts: Variant = codex.get("stats")
+	return counts is Dictionary and int((counts as Dictionary).get("bosses", 0)) > 0
+
+
+## Whether a feature counts as open on the Progression page: by level, or
+## by its deed.
+static func reached(player: Node, entry: Dictionary, level: int) -> bool:
+	var after := str(entry.get("after", ""))
+	if after != "":
+		return everything_open or deed_done(player, after)
+	return int(entry["level"]) <= level
+
+
+## The features opened by level: the milestone ladder.
+static func ladder() -> Array:
+	return FEATURES.filter(func(f: Dictionary) -> bool: return str(f.get("after", "")) == "")
+
+
+## Features opened by a deed, waiting for this one ("first_boss").
+static func after_deed(deed: String) -> Array:
+	return FEATURES.filter(func(f: Dictionary) -> bool: return str(f.get("after", "")) == deed)
+
+
+## How a locked feature says when it opens: "Opens at level 250", or
+## "Opens when your first boss falls".
+static func opens_text(id: String) -> String:
+	match after_of(id):
+		"first_boss":
+			return "Opens when your first boss falls"
+	return "Opens at level %d" % level_of(id)
 
 
 ## Whether the player may use a feature; if not, says so (a short card)
@@ -160,12 +239,15 @@ static func allow(player: Node, id: String) -> bool:
 	if is_open(player, id):
 		return true
 	var info := feature(id)
-	Events.announcement.emit("OPENS AT LEVEL %d" % int(info.get("level", 1)), "%s: %s" % [info.get("name", id), locked_line(id)])
+	var heading := "DEFEAT YOUR FIRST BOSS" if after_of(id) == "first_boss" else "OPENS AT LEVEL %d" % int(info.get("level", 1))
+	Events.announcement.emit(heading, "%s: %s" % [info.get("name", id), locked_line(id)])
 	return false
 
 
 ## One line for a locked feature's prompt.
 static func locked_line(id: String) -> String:
+	if after_of(id) == "first_boss":
+		return "It opens when your first boss falls: a crypt's master or a world boss."
 	return "Come back at level %d." % level_of(id)
 
 
@@ -173,6 +255,8 @@ static func locked_line(id: String) -> String:
 static func prompt(player: Node, id: String, prompt_text: String) -> String:
 	if is_open(player, id):
 		return prompt_text
+	if after_of(id) == "first_boss":
+		return "%s (opens when your first boss falls)" % prompt_text
 	return "%s (opens at level %d)" % [prompt_text, level_of(id)]
 
 
@@ -187,15 +271,21 @@ static func rarity_cap(level: int) -> int:
 	return cap
 
 
-## Features opening at exactly this level.
+## Features opening at exactly this level (not those opened by a deed).
 static func opening_at(level: int) -> Array:
+	return ladder().filter(func(f: Dictionary) -> bool: return int(f["level"]) == level)
+
+
+## Every feature shown at this level on the Progression page, those opened
+## by a deed included.
+static func shown_at(level: int) -> Array:
 	return FEATURES.filter(func(f: Dictionary) -> bool: return int(f["level"]) == level)
 
 
 ## The milestone levels, in order.
 static func milestones() -> Array:
 	var levels: Array = []
-	for entry: Dictionary in FEATURES:
+	for entry: Dictionary in ladder():
 		if not int(entry["level"]) in levels:
 			levels.append(int(entry["level"]))
 	levels.sort()
@@ -211,7 +301,7 @@ static func next_milestone(level: int) -> int:
 
 
 static func opened_count(level: int) -> int:
-	return FEATURES.filter(func(f: Dictionary) -> bool: return int(f["level"]) <= level).size()
+	return ladder().filter(func(f: Dictionary) -> bool: return int(f["level"]) <= level).size()
 
 
 static func act_of(level: int) -> Dictionary:

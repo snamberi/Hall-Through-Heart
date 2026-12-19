@@ -129,7 +129,7 @@ var lunge_time := 0.22
 var is_fragment := false
 ## Ids from MODIFIERS. Rolled for Elites and Champions unless set beforehand.
 var modifiers: Array[String] = []
-## Modifiers forced on by where the enemy is (a Heart Rift's affixes).
+## Modifiers forced on by where the enemy is (a Heartdeep floor's affixes).
 var extra_modifiers: Array[String] = []
 ## Mini-bosses guard a spot and walk back to it rather than chase forever.
 var lair_home := Vector2.INF
@@ -457,6 +457,24 @@ func adopt_add(add: Enemy) -> void:
 func wake_from_dormancy() -> void:
 	_engaged = true
 	lock_boss_health()
+
+
+## Dev test mode's readout: what this foe fights with.
+func dev_stats() -> Dictionary:
+	return {"damage": _damage, "speed": _speed, "windup": windup_time, "recover": float(_attack.get("recover", 0.0)),
+		"attack": str(_attack.get("kind", "")), "range": float(_attack.get("range", 0.0)), "traits": _traits.duplicate()}
+
+
+## Dev test mode: plays one of its animations; returns how long it shows.
+func dev_preview(animation_name: String, seconds: float = 0.0) -> float:
+	return _animator.preview(animation_name, seconds)
+
+
+## Dev test mode: the animations its sheet has.
+func dev_animations() -> PackedStringArray:
+	if _animator.sprite_frames == null:
+		return PackedStringArray()
+	return _animator.sprite_frames.get_animation_names()
 
 
 func lock_boss_health() -> void:

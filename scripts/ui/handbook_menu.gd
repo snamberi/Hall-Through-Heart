@@ -104,7 +104,7 @@ func _row(entry: Dictionary, book: Handbook) -> void:
 	var open := Handbook.is_open(player, entry["id"])
 	var text := str(entry["title"])
 	if not open:
-		text = "Opens at level %d" % int(entry["level"])
+		text = Unlocks.opens_text(str(entry["feature"])) if entry.has("feature") else "Opens at level %d" % int(entry["level"])
 	elif book and int(entry["level"]) > 1 and not book.read.has(entry["id"]):
 		text += "   (new)"
 	var button := UITheme.button(text, func() -> void:
@@ -144,6 +144,8 @@ func _page(entry: Dictionary, book: Handbook) -> void:
 	head.add_child(names)
 	names.add_child(UITheme.heading(entry["title"], 24))
 	var when := "Open from the start" if int(entry["level"]) <= 1 else "Opened at level %d" % int(entry["level"])
+	if entry.has("feature") and Unlocks.after_of(str(entry["feature"])) == "first_boss":
+		when = "Opened when your first boss fell"
 	if entry.get("coming", false):
 		when += "  ·  still being built"
 	names.add_child(UITheme.label("%s  ·  %s" % [entry["section"], when], 13, UITheme.DIM))
@@ -168,6 +170,22 @@ func _page(entry: Dictionary, book: Handbook) -> void:
 			_say("•  " + Handbook.words(str(tip)))
 	_lesson(entry)
 	_screen_button(entry)
+	_tour_button(entry)
+
+
+## "Show me around the screen": closes the Handbook and plays the tour.
+func _tour_button(entry: Dictionary) -> void:
+	if not entry.get("tour", false):
+		return
+	var menus: Node = player.get_parent().get_node_or_null("Menus")
+	var button := UITheme.primary_button("Show me around the screen", func() -> void:
+		if menus:
+			menus.close()
+		if ScreenTour.current:
+			ScreenTour.current.restart()
+	, 260.0)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_right.add_child(button)
 
 
 ## The feature's lesson in the Quest Book: what it asks, its hint, and a

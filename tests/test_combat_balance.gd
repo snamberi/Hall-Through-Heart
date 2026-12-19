@@ -189,6 +189,7 @@ func test_sanctuary_practice_and_summon_collision(t: TestContext) -> void:
 	var player: Player = main.get_node("Player")
 	var dummy := t.tree.get_first_node_in_group("practice_dummies") as Enemy
 	t.check(is_instance_valid(dummy), "the Sanctuary builds a practice target")
+	t.equal(t.tree.get_nodes_in_group("practice_dummies").size(), 3, "three practice dummies stand in the training ring")
 	if not is_instance_valid(dummy):
 		return
 	t.check(not dummy.is_in_group("enemies") and dummy.is_in_group("combat_targets"), "the dummy is hittable without affecting the enemy population")

@@ -372,7 +372,7 @@ static func _lessons() -> void:
 		["world_bosses", "A Throne in the Wild", "Defeat a world boss in its arena.", "Arenas of basalt and braziers stand where the land is around level 575.", [_stat("bosses", 1, "Defeat a world boss")], 15.0, "boss"],
 		["graveyard_rite", "Rest Them", "Put down the risen of a graveyard and the Corpse of Roots.", "Graveyards wake at night now.", [_stat("graveyards_cleansed", 1, "Cleanse a graveyard")], 15.0, "graveyard"],
 		["saint_lull", "The House on the Hill", "Find Saint Lull's House.", "It stands far out, where the land is around level 625.", [_stat("lull_found", 1, "Find the house")], 16.0, "orphanage"],
-		["evolution", "Becoming", "Take your race's first evolution.", "Open Evolution in the menu to see what each stage asks.", [_stat("evolutions", 1, "Evolve")], 16.0, ""],
+		["evolution", "Becoming", "Take your race's first evolution.", "Evolution opens when your first boss falls; then open it in the menu to see what each stage asks.", [_stat("evolutions", 1, "Evolve")], 16.0, ""],
 		["trinkets", "Small Treasures", "Wear a trinket.", "Trinkets grow through three levels as you do their work.", [_o("trinket")], 17.0, ""],
 		["runes", "Words in Steel", "Bind runes into a runeword.", "The rune screen is in the menu's Character list.", [_stat("runewords", 1, "Bind a runeword")], 17.0, ""],
 		["pact", "The Pact", "A crimson gate opens near you. Survive the Drowned Chapel.", "The chapel's gate opens close by once the Pact opens.", [_o("pact")], 18.0, ""],
@@ -383,12 +383,11 @@ static func _lessons() -> void:
 		["monster_town", "A Town of Monsters", "Give a monster a name and let it settle.", "Named monsters settle your town.", [_stat("names_given", 1, "Name a monster")], 20.0, ""],
 		["oaths", "On My Word", "Swear an oath at a village stone and keep it.", "Oath stones stand in every village square.", [_stat("oaths_kept", 1, "Keep an oath")], 21.0, "village"],
 		["heartroots", "The God's Veins", "Wake two heartroots and bind them.", "Heartroots break the ground far out, where the land is around level 875.", [_stat("heartroots", 2, "Wake heartroots")], 21.0, ""],
-		["heart_rift", "Down the Rift", "Make a run into the Heart Rift.", "The rift screen opens from its stone.", [_stat("rifts", 1, "Run the rift")], 22.0, ""],
 		["flight", "Wings", "Find Puzzlementson, pass the Trial of Panic and win your wings.", "It stands very far out, where the land is around level 925.", [_o("flight")], 22.0, "sky_shrine"],
 		["sword_keeper", "The Keeper", "Defeat the Sword Keeper.", "Its arena stands where the land is around level 975.", [_o("boss", {"boss": "sword_keeper", "count": 1})], 23.0, "boss"],
 		["weapon_awakening", "Awakened Steel", "Train one weapon to mastery 400.", "Every weapon has its own mastery track.", [_o("mastery_any", {"level": 400})], 24.0, ""],
 		["mythic", "Beyond Legend", "Wear a mythic item.", "Mythic gear drops and can be crafted now.", [_o("equip_rarity", {"rarity": 5})], 25.0, ""],
-		["heartdeep", "Into the Heartdeep", "Reach floor 10 of the Heartdeep and beat its boss.", "The shaft opens beside the Heart Rift at the Sanctuary.", [_stat("heartdeep", 10, "Deepest floor")], 26.0, ""],
+		["heartdeep", "Into the Heartdeep", "Reach floor 10 of the Heartdeep and beat its boss.", "The shaft stands just outside the Sanctuary's pillars.", [_stat("heartdeep", 10, "Deepest floor")], 26.0, ""],
 	]
 	for lesson: Array in lessons:
 		var feature: String = lesson[0]
@@ -411,7 +410,7 @@ const STAT_FEATURES := {
 	"lull_found": "saint_lull", "evolutions": "evolution", "runewords": "runes", "infusions": "runes", "gates": "gates",
 	"red_gates": "gates", "gate_breaks": "gates", "escorts": "caravans", "devoured": "echoes", "echoes": "echoes",
 	"names_given": "monster_town", "citizens": "monster_town", "shadows": "shadows", "oaths_kept": "oaths",
-	"heartroots": "heartroots", "rifts": "heart_rift", "heartdeep": "heartdeep", "heartdeep_floors": "heartdeep", "heartdeep_runs": "heartdeep", "flight": "flight", "harvests": "farming",
+	"heartroots": "heartroots", "heartdeep": "heartdeep", "heartdeep_floors": "heartdeep", "heartdeep_runs": "heartdeep", "flight": "flight", "harvests": "farming",
 }
 ## Objective types that need a feature.
 const TYPE_FEATURES := {

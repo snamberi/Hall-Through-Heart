@@ -98,3 +98,15 @@ func test_a_catch_fills_the_journal_and_a_full_page_pays(t: TestContext) -> void
 	t.check(menu._right.get_child_count() > 3, "an uncaught fish shows where to look for it")
 	menus.close()
 	t.close_game()
+
+
+func test_timed_fish_are_told_apart_from_water_fish(t: TestContext) -> void:
+	t.check(FishJournal.is_timed("stormscale") and FishJournal.is_timed("dawn_dace") and FishJournal.is_timed("blood_koi"), "weather, hour and blood-moon fish keep to a time")
+	t.check(not FishJournal.is_timed("riverrunner") and not FishJournal.is_timed("blindfish"), "river and cave fish keep to their water")
+	var storm := {"weather": "Thunderstorm", "phase": "Night", "blood_moon": false, "river": true, "deep": false, "cave": false, "shore": {}}
+	var now := FishJournal.timed_now(storm, 100)
+	t.check("stormscale" in now and "moonfish" in now, "a stormy night tells of the stormscale and the moonfish")
+	t.check(not "riverrunner" in now, "but not of the riverrunner, which is told at the water")
+	t.equal(FishJournal.names_of(["stormscale"]), "Stormscale", "one name stands alone")
+	t.equal(FishJournal.names_of(["rain_loach", "stormscale", "moonfish"]), "Rain Loach, Stormscale and Moonfish", "several names read as a list")
+

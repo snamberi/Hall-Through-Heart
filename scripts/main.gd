@@ -5,6 +5,7 @@ const TRADES := preload("res://scripts/progression/trades.gd")
 
 ## Loaded by path, so a game whose script cache predates these still runs.
 const SharedWorld := preload("res://scripts/net/net_world.gd")
+const DEV_LAB := preload("res://scripts/ui/dev_lab.gd")
 
 const START_NAME := "the Sanctuary"
 
@@ -195,9 +196,6 @@ func _ready() -> void:
 	boss_echoes.name = "EightEchoes"
 	add_child(boss_echoes)
 	boss_echoes.setup(_player, _spawner, _world, _loot)
-	var rifts := HeartRift.new()
-	rifts.name = "HeartRift"
-	add_child(rifts)
 	var deep := HeartDeep.new()
 	deep.name = "HeartDeep"
 	add_child(deep)
@@ -409,12 +407,24 @@ func _ready() -> void:
 	tutorial.name = "Tutorial"
 	add_child(tutorial)
 	tutorial.setup(_player)
+	# Before it, a look round the screen and the Menu (after the tutorial,
+	# so it can tell a new world, and so its keys come first).
+	var tour := ScreenTour.new()
+	tour.name = "ScreenTour"
+	add_child(tour)
+	tour.setup(_player)
 	_debug_hud.setup(_world, _player)
 	# Dev mode's command console ("/").
 	var console := DevConsole.new()
 	console.name = "DevConsole"
 	add_child(console)
 	console.setup(self)
+	# Dev mode's test panel (F9): spawn, travel, animations, moves, speed
+	# and balance at a click.
+	var lab: CanvasLayer = DEV_LAB.new()
+	lab.name = "DevLab"
+	add_child(lab)
+	lab.call("setup", self)
 	_player.died.connect(_on_player_died)
 	# Before a boss fight, a save: dying in it never costs the walk there.
 	Events.boss_engaged.connect(func(_boss: Node) -> void: SaveGame.request_save())

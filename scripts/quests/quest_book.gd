@@ -615,7 +615,9 @@ func load_data(data: Dictionary) -> void:
 		done[str(id)] = true
 	tracked.clear()
 	for id: Variant in data.get("tracked", []):
-		tracked.append(str(id))
+		# A quest taken out of the game (the old Heart Rift lesson) is let go.
+		if not QuestBookDB.find(str(id)).is_empty():
+			tracked.append(str(id))
 	_lessons_seen.clear()
 	for id: Variant in data.get("lessons_seen", []):
 		_lessons_seen[str(id)] = true

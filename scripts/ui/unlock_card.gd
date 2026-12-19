@@ -5,7 +5,8 @@ extends CanvasLayer
 ## what it does. It stays a few seconds; clicking it opens the Progression
 ## page at those features. The grind's milestone rewards (MilestoneRewards,
 ## every 50 levels from 300 to 600) rise the same way: "MILESTONE REWARD
-## AT LEVEL 300".
+## AT LEVEL 300". A feature opened by a deed (Race evolution, when the
+## first boss falls) gets a card of its own, and clicking it opens its screen.
 
 const SHOW_FOR := 8.0
 
@@ -14,10 +15,13 @@ var _panel: PanelContainer
 var _list: VBoxContainer
 var _title: Label
 var _hint: Label
-## Cards waiting: [level, true for milestone rewards, false for features].
+## Cards waiting: [level, true for milestone rewards, false for features],
+## or [0, false, feature id] for a feature opened by a deed.
 var _queue: Array = []
 var _left := 0.0
 var _focus := ""
+## The screen a click opens instead of the Progression page, or "".
+var _screen := ""
 
 
 func setup(player: Player) -> void:
@@ -45,6 +49,15 @@ func setup(player: Player) -> void:
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_hint)
 	Events.level_up.connect(_on_level_up)
+	Events.feature_opened.connect(_on_feature_opened)
+
+
+func _on_feature_opened(id: String) -> void:
+	if Unlocks.feature(id).is_empty():
+		return
+	_queue.append([0, false, id])
+	if not _panel.visible:
+		_show_next.call_deferred()
 
 
 var _last_level := -1
@@ -76,6 +89,10 @@ func _show_next() -> void:
 	var rewards: bool = next[1]
 	for child in _list.get_children():
 		child.queue_free()
+	_screen = ""
+	if next.size() > 2:
+		_show_opened(str(next[2]))
+		return
 	if rewards:
 		_show_rewards(milestone)
 		return
@@ -99,6 +116,31 @@ func _show_next() -> void:
 		row.add_child(words)
 		words.add_child(UITheme.strong(feature["name"], 18, UITheme.HEADING))
 		words.add_child(UITheme.paragraph(feature["text"], 380.0, 14, UITheme.TEXT))
+	_rise()
+
+
+## A feature that a deed opened, such as Race evolution after the first boss.
+func _show_opened(id: String) -> void:
+	var feature := Unlocks.feature(id)
+	_title.text = "YOUR FIRST BOSS HAS FALLEN" if str(feature.get("after", "")) == "first_boss" else "NEW: %s" % str(feature["name"]).to_upper()
+	_focus = id
+	_screen = str(feature.get("screen", ""))
+	_hint.text = "Click to open it" if _screen != "" else "Click to see it on the Progression page"
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	_list.add_child(row)
+	var picture := TextureRect.new()
+	picture.texture = Unlocks.icon(id)
+	picture.custom_minimum_size = Vector2(48, 48)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	row.add_child(picture)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 0)
+	row.add_child(words)
+	words.add_child(UITheme.strong("%s is open" % feature["name"], 18, UITheme.GOLD))
+	words.add_child(UITheme.paragraph(str(feature["text"]).replace(" Opens when your first boss falls.", ""), 380.0, 14, UITheme.TEXT))
 	_rise()
 
 
@@ -161,7 +203,9 @@ func _hide() -> void:
 func _on_click(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var menus: Node = _player.get_parent().get_node_or_null("Menus")
-		if menus:
+		if menus and _screen != "":
+			menus.open(_screen)
+		elif menus:
 			var page: ProgressionMenu = menus.get_menu("progression")
 			page.focus_id = _focus
 			menus.open("progression")

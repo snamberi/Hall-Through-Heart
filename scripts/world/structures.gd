@@ -370,6 +370,10 @@ static func compass(step: Vector2) -> String:
 func is_reserved(cell: Vector2i) -> bool:
 	if Vector2(cell).length() < 10.0:
 		return true
+	# The training ring and the Heartdeep's shaft, just outside the pillars.
+	if Vector2(cell).length() < 18.0 and _world != null:
+		if Vector2(cell - training_ring_cell()).length() <= TRAINING_RING_REACH + 1.5 or Vector2(cell - heartdeep_shaft_cell()).length() <= SHAFT_REACH + 1.5:
+			return true
 	if _story_grounds(cell):
 		return true
 	var chunk := Vector2i((Vector2(cell) / World.CHUNK_SIZE).floor())
@@ -402,9 +406,9 @@ func ground_level(cell: Vector2i) -> int:
 func _on_chunk_built(chunk: Vector2i) -> void:
 	var placed: Array = []
 	var bounds := Rect2i(chunk * World.CHUNK_SIZE, Vector2i(World.CHUNK_SIZE, World.CHUNK_SIZE))
-	var practice_stand: Prop
+	var practice_stands: Array[Prop] = []
 	if bounds.has_point(Vector2i.ZERO):
-		practice_stand = _build_temple(placed)
+		practice_stands = _build_temple(placed)
 	var site := site_for(chunk)
 	if not site.is_empty():
 		var random := RandomNumberGenerator.new()
@@ -421,7 +425,9 @@ func _on_chunk_built(chunk: Vector2i) -> void:
 	if not placed.is_empty():
 		PropSpacing.untangle(placed, {}, func(c: Vector2i) -> bool: return _world.generator.is_dry_land(c))
 		Prop.join_runs(placed)
-	if is_instance_valid(practice_stand):
+	for practice_stand: Prop in practice_stands:
+		if not is_instance_valid(practice_stand):
+			continue
 		var dummy := _spawner.enemy_scene.instantiate() as Enemy
 		dummy.set_script(preload("res://scripts/enemies/practice_dummy.gd"))
 		dummy.position = practice_stand.position
@@ -507,7 +513,7 @@ func _decor(placed: Array, art: Prop.Decor, cell: Vector2i, solid: float = 0.0, 
 
 
 ## The Sanctuary: paving, a ring of pillars, statues, braziers, and the altar.
-func _build_temple(placed: Array) -> Prop:
+func _build_temple(placed: Array) -> Array[Prop]:
 	_floor(placed, Vector2i(0, -1), 3, "temple")
 	for index in 10:
 		var angle := TAU * index / 10.0 + 0.3
@@ -522,24 +528,101 @@ func _build_temple(placed: Array) -> Prop:
 	_decor(placed, Prop.Decor.BANNER, Vector2i(-5, 1), 4.0)
 	_decor(placed, Prop.Decor.BANNER, Vector2i(5, 1), 4.0)
 	placed.append(_rest_spot(Prop.Art.ALTAR, Vector2i(0, -3), "the Sanctuary"))
-	placed.append(_waystones().make_stone("sanctuary", "The Sanctuary", Vector2i(3, 4)))
-	# The Heart Rift: a red tear beside the way out, opened anew each week.
-	var rift := Prop.create(Prop.Art.PORTAL, _at(Vector2i(-3, 4)), 0.0, "Look into the Heart Rift", func(_p: Player) -> void:
-		Events.screen_requested.emit("rift")
-	)
-	rift.sprite().modulate = Color(1.0, 0.45, 0.5)
-	rift.add_light(0.9, 1.6, Color(1.0, 0.3, 0.4))
-	placed.append(rift)
-	# The Heartdeep: a shaft beside the rift, dropping toward the heart.
-	var shaft := Prop.create(Prop.Art.LADDER, _at(Vector2i(-5, 5)), 0.0, "Look down the Heartdeep", func(_p: Player) -> void:
+	placed.append(_waystones().make_stone("sanctuary", "The Sanctuary", Waystones.SANCTUARY_CELL))
+	# (A new character's first weapon now comes in its class's starter kit.)
+	_build_heartdeep_shaft(placed)
+	return _build_training_ring(placed)
+
+
+## Where the training ring and the Heartdeep's shaft stand, worked out once
+## per world: just outside the Sanctuary's pillars, on dry ground off the
+## road and clear of the roadside cave.
+var _training_ring := NO_SPOT
+var _heartdeep_shaft := NO_SPOT
+## Places the ring may take, nearest first: east of the pillars, then west.
+const TRAINING_RING_SPOTS: Array[Vector2i] = [Vector2i(11, 1), Vector2i(11, -2), Vector2i(11, 4), Vector2i(-11, 1), Vector2i(-11, -2), Vector2i(-11, 4)]
+## Tiles the ring reaches from its middle (a ring seven tiles across).
+const TRAINING_RING_REACH := 3
+## Places the Heartdeep's shaft may take: across from the ring first, then behind the temple.
+const SHAFT_SPOTS: Array[Vector2i] = [Vector2i(-10, 0), Vector2i(-10, -3), Vector2i(10, 0), Vector2i(10, -3), Vector2i(-4, -10), Vector2i(4, -10)]
+const SHAFT_REACH := 2
+
+
+func training_ring_cell() -> Vector2i:
+	if _training_ring == NO_SPOT:
+		_training_ring = _open_spot(TRAINING_RING_SPOTS, TRAINING_RING_REACH, [])
+	return _training_ring
+
+
+func heartdeep_shaft_cell() -> Vector2i:
+	if _heartdeep_shaft == NO_SPOT:
+		_heartdeep_shaft = _open_spot(SHAFT_SPOTS, SHAFT_REACH, [training_ring_cell()])
+	return _heartdeep_shaft
+
+
+## The first of `spots` whose ground, `reach` tiles round, is dry, off the
+## road and away from the roadside cave and from `taken`; else the first.
+func _open_spot(spots: Array[Vector2i], reach: int, taken: Array) -> Vector2i:
+	var cave := starter_cave_cell()
+	for spot: Vector2i in spots:
+		var open := Vector2(spot - cave).length() > reach + 4.0
+		for other: Variant in taken:
+			if Vector2(spot - (other as Vector2i)).length() <= reach + TRAINING_RING_REACH + 2.0:
+				open = false
+		for dy in range(-reach - 1, reach + 2):
+			for dx in range(-reach - 1, reach + 2):
+				var cell := spot + Vector2i(dx, dy)
+				if not open:
+					break
+				if not _world.generator.is_dry_land(cell) or _world.generator.on_road(cell):
+					open = false
+		if open:
+			return spot
+	return spots[0]
+
+
+## The Heartdeep: a lit shaft on a little worn floor just outside the
+## pillars, dropping toward the heart.
+func _build_heartdeep_shaft(placed: Array) -> void:
+	var cell := heartdeep_shaft_cell()
+	_floor(placed, cell, 1, "basalt")
+	_decor(placed, Prop.Decor.BRAZIER, cell + Vector2i(-2, -1), 8.0, true)
+	_decor(placed, Prop.Decor.BRAZIER, cell + Vector2i(2, -1), 8.0, true)
+	var shaft := Prop.create(Prop.Art.LADDER, _at(cell), 0.0, "Look down the Heartdeep", func(_p: Player) -> void:
 		Events.screen_requested.emit("heartdeep")
 	)
 	shaft.add_light(0.8, 1.4, Color(1.0, 0.3, 0.4))
 	placed.append(shaft)
-	# (A new character's first weapon now comes in its class's starter kit.)
-	var stand := Prop.create_decor(Prop.Decor.SCARECROW, _at(Vector2i(4, 2)), 0.0, "Practice dummy · train without XP")
-	placed.append(stand)
-	return stand
+
+
+## A small round fence with three practice dummies inside, its gap facing
+## the Sanctuary. Returns the dummies' stands.
+func _build_training_ring(placed: Array) -> Array[Prop]:
+	var center := training_ring_cell()
+	# Which way the gap faces: toward the Sanctuary.
+	var side := -1 if center.x > 0 else 1
+	# A ring of fence seven tiles across, stepped at the corners so every
+	# piece touches the next and the rails join all the way round.
+	var ring: Array[Vector2i] = [
+		Vector2i(-1, -3), Vector2i(0, -3), Vector2i(1, -3),
+		Vector2i(-2, -2), Vector2i(-1, -2), Vector2i(1, -2), Vector2i(2, -2),
+		Vector2i(-3, -1), Vector2i(-2, -1), Vector2i(2, -1), Vector2i(3, -1),
+		Vector2i(-3, 0), Vector2i(3, 0),
+		Vector2i(-3, 1), Vector2i(-2, 1), Vector2i(2, 1), Vector2i(3, 1),
+		Vector2i(-2, 2), Vector2i(-1, 2), Vector2i(1, 2), Vector2i(2, 2),
+		Vector2i(-1, 3), Vector2i(0, 3), Vector2i(1, 3),
+	]
+	var gap := Vector2i(3 * side, 0)
+	for offset: Vector2i in ring:
+		if offset != gap:
+			_decor(placed, Prop.Decor.FENCE, center + offset, 8.0)
+	# The dummies stand along the far side, facing the way in.
+	var stands: Array[Prop] = []
+	for offset: Vector2i in [Vector2i(-side, -1), Vector2i(-2 * side, 0), Vector2i(-side, 1)]:
+		var stand := Prop.create_decor(Prop.Decor.SCARECROW, _at(center + offset), 0.0, "Practice dummy · train without XP")
+		placed.append(stand)
+		stands.append(stand)
+	return stands
 
 
 ## Somewhere to rest: heals, and becomes where the player wakes after dying.

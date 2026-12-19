@@ -191,6 +191,15 @@ func print_line(text: String) -> void:
 	_log.text = "\n".join(_lines.slice(maxi(0, _lines.size() - LOG_LINES * 4)))
 
 
+## The last line printed, without its colour marks (for the Dev test mode
+## panel, which shows it as its own line).
+func last_line() -> String:
+	if _lines.is_empty():
+		return ""
+	var marks := RegEx.create_from_string("\\[[^\\]]*\\]")
+	return marks.sub(_lines[_lines.size() - 1], "", true)
+
+
 func _ok(text: String) -> void:
 	print_line("[color=#8fd66a]%s[/color]" % text)
 
@@ -322,6 +331,11 @@ func _tp(args: PackedStringArray) -> bool:
 	_teleport(_world.cell_to_world(found["cell"]) + Vector2(0, 48))
 	_ok("Teleported to %s at %d, %d." % [found["name"], found["cell"].x, found["cell"].y])
 	return true
+
+
+## Moves the player to a world position (out of any cave or house first).
+func teleport(at: Vector2) -> void:
+	_teleport(at)
 
 
 func _teleport(at: Vector2) -> void:

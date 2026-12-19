@@ -1,6 +1,6 @@
 class_name HeartDeep
 extends Node
-## The Heartdeep: an endless shaft beside the Heart Rift at the Sanctuary,
+## The Heartdeep: an endless shaft at the Sanctuary,
 ## dropping toward the heart. Opens at level 1125.
 ##
 ## A run goes floor by floor. Clear a floor's monsters and the stairs down
@@ -29,6 +29,13 @@ const GUARDIAN_EVERY := 5
 const BOSS_EVERY := 10
 ## The land below changes every this many floors.
 const BAND := 5
+## Affixes a floor's monsters may carry: ids from Enemy.MODIFIERS.
+const MONSTER_AFFIXES: Array[String] = ["swift", "vampiric", "armored", "explosive", "regenerating", "shielded", "thorns", "burning",
+	"poisonous", "bloodletter", "teleporting", "molten"]
+## World bosses that may hold a tenth floor (not the Sword Keeper, whose
+## fight is its own story).
+const BOSSES: Array[String] = ["weeping_shade", "hollow_king", "rot_mother", "cinderlord", "frostwarden", "pale_matron", "sunless_prophet",
+	"briar_queen", "dune_tyrant", "rime_colossus", "molten_heart", "mire_leviathan", "elder_grove", "unblinking_eye"]
 
 var best_floor := 0
 var runs := 0
@@ -87,7 +94,7 @@ static func affix_count(at_floor: int) -> int:
 static func affixes(for_seed: int, at_floor: int) -> Array[String]:
 	var random := RandomNumberGenerator.new()
 	random.seed = hash(["heartdeep_affixes", for_seed])
-	var pool := HeartRift.MONSTER_AFFIXES.duplicate()
+	var pool := MONSTER_AFFIXES.duplicate()
 	var result: Array[String] = []
 	for index in affix_count(at_floor):
 		var pick: String = pool[random.randi_range(0, pool.size() - 1)]
@@ -116,7 +123,7 @@ static func theme(for_seed: int, at_floor: int) -> String:
 static func boss_of(for_seed: int, at_floor: int) -> String:
 	var random := RandomNumberGenerator.new()
 	random.seed = hash(["heartdeep_boss", for_seed, at_floor])
-	return HeartRift.BOSSES[random.randi_range(0, HeartRift.BOSSES.size() - 1)]
+	return BOSSES[random.randi_range(0, BOSSES.size() - 1)]
 
 
 ## The floors a run may start from: the top, and the floor after the

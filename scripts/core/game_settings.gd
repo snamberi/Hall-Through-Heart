@@ -67,6 +67,10 @@ const DEFAULTS := {
 	"auto_eat": true,
 	"keep_gathering": true,
 	"bag_warning": true,
+	"fish_hints": true,
+	"ability_set_order": "weapon,universal,class",
+	"ability_sets_hidden": "",
+	"ability_skip_empty": false,
 }
 
 ## The four graphics presets. Each sets these; changing any one alone makes
@@ -94,7 +98,7 @@ const REBINDABLE: Array[Array] = [
 	["attack", "Attack / break / gather"], ["interact", "Interact / open / talk"], ["parry", "Parry"], ["dodge", "Dash"],
 	["sprint", "Sprint"],
 	["ability_1", "Ability 1"], ["ability_2", "Ability 2"], ["ability_3", "Ability 3"], ["ability_4", "Ability 4"],
-	["ability_swap", "Switch ability set"], ["ability_preview", "Show ability range (hold with an ability key)"], ["quick_use", "Quick-use potion or food"],
+	["ability_swap", "Switch ability set"], ["ability_swap_back", "Switch ability set backwards"], ["ability_preview", "Show ability range (hold with an ability key)"], ["quick_use", "Quick-use potion or food"],
 	["hotbar_1", "Hotbar 1"], ["hotbar_2", "Hotbar 2"], ["hotbar_3", "Hotbar 3"], ["hotbar_4", "Hotbar 4"], ["hotbar_5", "Hotbar 5"],
 	["hotbar_6", "Hotbar 6"], ["hotbar_7", "Hotbar 7"], ["hotbar_8", "Hotbar 8"], ["hotbar_9", "Hotbar 9"], ["hotbar_10", "Hotbar 10"],
 	["toggle_menu", "Menu wheel"], ["build_mode", "Build mode"], ["mount", "Mount / dismount"], ["recall_home", "Recall home"],
@@ -103,14 +107,17 @@ const REBINDABLE: Array[Array] = [
 	["loadout_next", "Wear next saved set"],
 	["photo_mode", "Photo mode (hide the interface)"], ["mark_junk", "Mark hovered item as junk"], ["lock_item", "Lock hovered item"],
 	["release_aura", "Release your aura (scares weaker monsters)"], ["open_system", "Open the System window"], ["shadow_swap", "Swap places with a shadow"], ["raise_shadow", "Raise a fallen foe as a shadow"],
-	["open_chat", "Chat (in a shared game)"],
+	["open_chat", "Chat (in a shared game)"], ["ping", "Ping a spot for your party (in a shared game)"],
 	["auto_run", "Auto-run (walk on until you steer or stop)"], ["craft_again", "Craft the last recipe again"],
 	["hotbar_back", "Back to the hotbar slot used before"],
 	["dev_console", "Dev console (when Dev mode is on)"],
+	["dev_lab", "Dev test panel (when Dev mode is on)"],
 ]
 ## Actions the game adds itself when it starts (not in the project file):
 ## action -> default physical key (KEY_NONE for pad-only actions).
-const EXTRA_ACTIONS := {"toggle_flight": KEY_T, "open_inventory": KEY_I, "open_crafting": KEY_NONE, "open_quests": KEY_J, "open_map": KEY_N, "open_handbook": KEY_F1, "hotbar_prev": KEY_NONE, "hotbar_next": KEY_NONE, "loadout_next": KEY_L, "photo_mode": KEY_F10, "mark_junk": KEY_DELETE, "lock_item": KEY_K, "release_aura": KEY_U, "open_system": KEY_P, "shadow_swap": KEY_Y, "raise_shadow": KEY_E, "open_chat": KEY_ENTER, "auto_run": KEY_O, "craft_again": KEY_PERIOD, "hotbar_back": KEY_COMMA, "dev_console": KEY_SLASH, "ability_preview": KEY_CTRL}
+const EXTRA_ACTIONS := {"ability_swap_back": KEY_NONE, "toggle_flight": KEY_T, "open_inventory": KEY_I, "open_crafting": KEY_NONE, "open_quests": KEY_J, "open_map": KEY_N, "open_handbook": KEY_F1, "hotbar_prev": KEY_NONE, "hotbar_next": KEY_NONE, "loadout_next": KEY_L, "photo_mode": KEY_F10, "mark_junk": KEY_DELETE, "lock_item": KEY_K, "release_aura": KEY_U, "open_system": KEY_P, "shadow_swap": KEY_Y, "raise_shadow": KEY_E, "open_chat": KEY_ENTER, "auto_run": KEY_O, "craft_again": KEY_PERIOD, "hotbar_back": KEY_COMMA, "dev_console": KEY_SLASH, "dev_lab": KEY_F9, "ability_preview": KEY_CTRL, "ping": KEY_NONE}
+## Extra actions that start on a mouse button instead: action -> button.
+const EXTRA_MOUSE := {"ping": MOUSE_BUTTON_MIDDLE}
 ## Gamepad layout, kept alongside whatever keys are bound: action ->
 ## [JOY_BUTTON_*] or ["axis", JOY_AXIS_*, direction].
 const PAD := {
@@ -208,7 +215,8 @@ var loot_quality_sound := true
 var dps_meter := false
 ## Arrows at the edge of the screen toward the tracked quest's goal.
 var quest_arrows := true
-## Dev mode: "/" opens the command console (DevConsole).
+## Dev mode: "/" opens the command console (DevConsole), F9 the test
+## panel (DevLab).
 var dev_mode := true
 ## Attack warnings in colours told apart with colour blindness:
 ## "off", "deuteranopia", "protanopia" or "tritanopia".
@@ -237,6 +245,15 @@ var auto_eat := true
 var keep_gathering := true
 ## A heads-up when the bag is down to its last few free spaces.
 var bag_warning := true
+## A heads-up when the weather or hour turns right for a rare fish not yet caught.
+var fish_hints := true
+## The three ability sets, by name in ABILITY_SETS, in the order the switch
+## key (Tab) goes through them, comma between.
+var ability_set_order := "weapon,universal,class"
+## Sets left out of the Tab cycle (comma between); at least one stays in.
+var ability_sets_hidden := ""
+## Tab skips a universal or class set with nothing put in it.
+var ability_skip_empty := false
 ## action -> saved events, each {"key": physical keycode} or {"mouse": button}.
 var bindings: Dictionary = {}
 
@@ -259,6 +276,11 @@ func _ready() -> void:
 				var key := InputEventKey.new()
 				key.physical_keycode = EXTRA_ACTIONS[action]
 				InputMap.action_add_event(action, key)
+	for action: String in EXTRA_MOUSE:
+		if InputMap.has_action(action) and InputMap.action_get_events(action).is_empty():
+			var button := InputEventMouseButton.new()
+			button.button_index = EXTRA_MOUSE[action]
+			InputMap.action_add_event(action, button)
 	for action: String in PAD:
 		_add_pad(action)
 	# Menus answer the left stick as well as the D-pad.
@@ -309,6 +331,9 @@ func _ready() -> void:
 		cinematics = "full"
 	if not shaders in ["off", "basic", "full"]:
 		shaders = "full"
+	ability_set_order = _order_text(ability_set_order_list())
+	if _hidden_sets().size() >= ABILITY_SETS.size():
+		ability_sets_hidden = ""
 	world_detail = clampi(world_detail, 0, 3)
 	lighting = clampi(lighting, 0, 3)
 	weather_fx = clampi(weather_fx, 0, 2)
@@ -323,6 +348,97 @@ func _ready() -> void:
 	for action: String in bindings:
 		_apply_binding(action)
 	_apply()
+
+
+## The ability sets' names, by AbilityUser's index (0 weapon, 1 universal,
+## 2 class), and as the settings show them.
+const ABILITY_SETS: Array[String] = ["weapon", "universal", "class"]
+const ABILITY_SET_TITLES: Array[String] = ["Weapon", "Universal", "Class"]
+
+
+## The three sets in the chosen order (indexes), every set once.
+func ability_set_order_list() -> Array[int]:
+	var order: Array[int] = []
+	for part: String in ability_set_order.split(",", false):
+		var found := ABILITY_SETS.find(part.strip_edges())
+		if found != -1 and not found in order:
+			order.append(found)
+	for index: int in ABILITY_SETS.size():
+		if not index in order:
+			order.append(index)
+	return order
+
+
+## The sets Tab goes through, in order, hidden ones left out; never empty.
+func ability_set_cycle() -> Array[int]:
+	var hidden := _hidden_sets()
+	var order := ability_set_order_list()
+	var cycle: Array[int] = []
+	for index: int in order:
+		if not ABILITY_SETS[index] in hidden:
+			cycle.append(index)
+	if cycle.is_empty():
+		cycle.append(order[0])
+	return cycle
+
+
+func ability_set_title(index: int) -> String:
+	return ABILITY_SET_TITLES[index] if index >= 0 and index < ABILITY_SET_TITLES.size() else ""
+
+
+func ability_set_shown(index: int) -> bool:
+	return index >= 0 and index < ABILITY_SETS.size() and not ABILITY_SETS[index] in _hidden_sets()
+
+
+## Moves a set one place earlier (step -1) or later (step 1) in the order.
+func move_ability_set(index: int, step: int) -> void:
+	var order := ability_set_order_list()
+	var at := order.find(index)
+	var to := at + step
+	if at == -1 or to < 0 or to >= order.size():
+		return
+	order[at] = order[to]
+	order[to] = index
+	set_value("ability_set_order", _order_text(order))
+
+
+## Puts a set in the Tab cycle or takes it out (one always stays in).
+func show_ability_set(index: int, shown: bool) -> void:
+	if index < 0 or index >= ABILITY_SETS.size():
+		return
+	var hidden := _hidden_sets()
+	var key: String = ABILITY_SETS[index]
+	if shown:
+		var at := hidden.find(key)
+		if at != -1:
+			hidden.remove_at(at)
+	elif not key in hidden:
+		if hidden.size() >= ABILITY_SETS.size() - 1:
+			return
+		hidden.append(key)
+	set_value("ability_sets_hidden", ",".join(hidden))
+
+
+## The order and hidden sets back as they came: Weapon, Universal, Class.
+func reset_ability_sets() -> void:
+	ability_sets_hidden = ""
+	set_value("ability_set_order", DEFAULTS["ability_set_order"])
+
+
+func _hidden_sets() -> PackedStringArray:
+	var hidden := PackedStringArray()
+	for part: String in ability_sets_hidden.split(",", false):
+		var key := part.strip_edges()
+		if key in ABILITY_SETS and not key in hidden:
+			hidden.append(key)
+	return hidden
+
+
+func _order_text(order: Array[int]) -> String:
+	var names := PackedStringArray()
+	for index: int in order:
+		names.append(ABILITY_SETS[index])
+	return ",".join(names)
 
 
 ## Changes a setting by name (see DEFAULTS).
