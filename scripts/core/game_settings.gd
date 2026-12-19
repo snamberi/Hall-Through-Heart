@@ -111,10 +111,11 @@ const REBINDABLE: Array[Array] = [
 	["auto_run", "Auto-run (walk on until you steer or stop)"], ["craft_again", "Craft the last recipe again"],
 	["hotbar_back", "Back to the hotbar slot used before"],
 	["dev_console", "Dev console (when Dev mode is on)"],
+	["dev_lab", "Dev test panel (when Dev mode is on)"],
 ]
 ## Actions the game adds itself when it starts (not in the project file):
 ## action -> default physical key (KEY_NONE for pad-only actions).
-const EXTRA_ACTIONS := {"ability_swap_back": KEY_NONE, "toggle_flight": KEY_T, "open_inventory": KEY_I, "open_crafting": KEY_NONE, "open_quests": KEY_J, "open_map": KEY_N, "open_handbook": KEY_F1, "hotbar_prev": KEY_NONE, "hotbar_next": KEY_NONE, "loadout_next": KEY_L, "photo_mode": KEY_F10, "mark_junk": KEY_DELETE, "lock_item": KEY_K, "release_aura": KEY_U, "open_system": KEY_P, "shadow_swap": KEY_Y, "raise_shadow": KEY_E, "open_chat": KEY_ENTER, "auto_run": KEY_O, "craft_again": KEY_PERIOD, "hotbar_back": KEY_COMMA, "dev_console": KEY_SLASH, "ability_preview": KEY_CTRL, "ping": KEY_NONE}
+const EXTRA_ACTIONS := {"ability_swap_back": KEY_NONE, "toggle_flight": KEY_T, "open_inventory": KEY_I, "open_crafting": KEY_NONE, "open_quests": KEY_J, "open_map": KEY_N, "open_handbook": KEY_F1, "hotbar_prev": KEY_NONE, "hotbar_next": KEY_NONE, "loadout_next": KEY_L, "photo_mode": KEY_F10, "mark_junk": KEY_DELETE, "lock_item": KEY_K, "release_aura": KEY_U, "open_system": KEY_P, "shadow_swap": KEY_Y, "raise_shadow": KEY_E, "open_chat": KEY_ENTER, "auto_run": KEY_O, "craft_again": KEY_PERIOD, "hotbar_back": KEY_COMMA, "dev_console": KEY_SLASH, "dev_lab": KEY_F9, "ability_preview": KEY_CTRL, "ping": KEY_NONE}
 ## Extra actions that start on a mouse button instead: action -> button.
 const EXTRA_MOUSE := {"ping": MOUSE_BUTTON_MIDDLE}
 ## Gamepad layout, kept alongside whatever keys are bound: action ->
@@ -214,7 +215,8 @@ var loot_quality_sound := true
 var dps_meter := false
 ## Arrows at the edge of the screen toward the tracked quest's goal.
 var quest_arrows := true
-## Dev mode: "/" opens the command console (DevConsole).
+## Dev mode: "/" opens the command console (DevConsole), F9 the test
+## panel (DevLab).
 var dev_mode := true
 ## Attack warnings in colours told apart with colour blindness:
 ## "off", "deuteranopia", "protanopia" or "tritanopia".

@@ -143,6 +143,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - Accessibility: text scale, high contrast, reduced flashes.
 - **Settings:** graphics presets, performance options and photo mode.
 - **Dev mode:** "/" opens a command console with tp, locate, summon, boss, give, gold, xp, level, heal, god, speed, kill, time, weather, unlock and pos. Tab completes and Up/Down recalls earlier commands.
+- **Dev test mode:** F9 (while Dev mode is on) opens a test panel beside the game, which keeps running. Mobs: spawn any monster, animal, named foe or boss at any level and rank, frozen or not, and a gallery of every monster in rows. Areas: go to the nearest of every kind of place and every land, to any level of the world, and set the time and weather. Animate: play every player animation and every animation of a monster. Actions: strike, dash, parry, flinch, eat, fly, boat, ride each mount, put any weapon in hand, cast any ability for free; god mode, endless stamina and mana, no cooldowns. Perf: an fps overlay with a graph, a 10-second benchmark (avg, 1% low, worst frame), crowds of 25 to 200 monsters, game speed, frame cap and v-sync. Balance: damage per second dealt and taken, a time-to-kill test, an endless target, and the nearest monster's numbers against yours.
 
 ## Art and feel
 - **Pixel art:** hand-drawn monsters, animals, items, props, trees and buildings at whole-pixel scale.

@@ -580,6 +580,24 @@ func use(id: String, slot: int = -1) -> bool:
 	return true
 
 
+## Dev test mode: casts any ability whatever is in hand, learned or not,
+## for free and with no cooldown, mastery or XP (like a practice cast).
+## Its tier is the one you have, or `tier_override` (1-4). False while busy.
+func dev_cast(id: String, tier_override: int = 0) -> bool:
+	if not AbilityDB.ABILITIES.has(id) or _player.state != Player.State.MOVE:
+		return false
+	var at_tier := tier_override if tier_override > 0 else maxi(tier(id), 1)
+	var ability := AbilityDB.shaped(id, at_tier, mastery_level(id))
+	_windup_spell = ""
+	_windup_mana = 0.0
+	_windup_interrupted = false
+	_practice_cast = true
+	_begin_cast(id, ability)
+	_record_use(ability)
+	_run(id, ability)
+	return true
+
+
 func interrupt_windup() -> void:
 	if _windup_spell == "" or _windup_interrupted:
 		return

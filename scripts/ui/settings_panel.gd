@@ -47,7 +47,7 @@ const KEYWORDS := {
 	"cinematics": "cutscene camera slow motion letterbox intro skip",
 	"colorblind": "color colour blind accessibility",
 	"touch_controls": "mobile phone tablet",
-	"dev_mode": "cheat console commands debug",
+	"dev_mode": "cheat console commands debug test panel performance fps balance spawn",
 	"show_minimap": "map",
 	"hud_layout": "hud abilities",
 	"combat_text": "damage numbers floating text",
@@ -165,7 +165,7 @@ func _ready() -> void:
 		_check(page, "remnants", "Fallen monsters leave remnants to devour")
 		_check(page, "system_window", "The Pact: its messages")
 		_check(page, "dps_meter", "Damage-per-second meter")
-		_check(page, "dev_mode", "Dev mode: \"/\" opens the command console (tp, locate, summon, give...)")
+		_check(page, "dev_mode", "Dev mode: \"/\" opens the command console, F9 the test panel (spawn, travel, animations, speed, balance)")
 		_choice(page, "pickup_radius", "Loot pulled in from", [[0.5, "Close"], [1.0, "Normal"], [1.5, "Far"], [2.0, "Very far"]], 112.0)
 		_choice(page, "loot_filter", "Pick gear up by walking over", [[0, "All"], [1, "Uncommon+"], [2, "Rare+"], [3, "Epic+"]], 112.0)
 		_check(page, "loot_quality_sound", "Quiet chime for legendary and mythic drops")

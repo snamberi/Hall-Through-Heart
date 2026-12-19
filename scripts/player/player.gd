@@ -697,6 +697,37 @@ func face(direction: Vector2) -> void:
 	_face_visual(direction.x)
 
 
+## Dev test mode: plays one row of the player's sheet; returns how long.
+func dev_preview_animation(animation_name: String, seconds: float = 0.0) -> float:
+	return _animator.preview(animation_name, seconds)
+
+
+## Dev test mode: a dash or a parry, as if their keys were pressed.
+func dev_dash() -> bool:
+	if state != State.MOVE or is_dead():
+		return false
+	face(aim_direction())
+	_try_dodge()
+	return state == State.DODGE
+
+
+func dev_parry() -> bool:
+	if state != State.MOVE or is_dead():
+		return false
+	_start_parry()
+	return parry_left > 0.0
+
+
+## Dev test mode: the hurt flinch and a meal, without the harm or the food.
+func dev_flinch() -> void:
+	_animator.play_hurt()
+	shake_camera(5.0)
+
+
+func dev_eat(item: Item) -> void:
+	_animator.play_eat(item)
+
+
 func play_attack_animation(duration: float, heavy: bool = false) -> void:
 	_animator.play_attack(duration, heavy)
 

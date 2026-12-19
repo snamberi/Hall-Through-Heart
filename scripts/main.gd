@@ -5,6 +5,7 @@ const TRADES := preload("res://scripts/progression/trades.gd")
 
 ## Loaded by path, so a game whose script cache predates these still runs.
 const SharedWorld := preload("res://scripts/net/net_world.gd")
+const DEV_LAB := preload("res://scripts/ui/dev_lab.gd")
 
 const START_NAME := "the Sanctuary"
 
@@ -418,6 +419,12 @@ func _ready() -> void:
 	console.name = "DevConsole"
 	add_child(console)
 	console.setup(self)
+	# Dev mode's test panel (F9): spawn, travel, animations, moves, speed
+	# and balance at a click.
+	var lab: CanvasLayer = DEV_LAB.new()
+	lab.name = "DevLab"
+	add_child(lab)
+	lab.call("setup", self)
 	_player.died.connect(_on_player_died)
 	# Before a boss fight, a save: dying in it never costs the walk there.
 	Events.boss_engaged.connect(func(_boss: Node) -> void: SaveGame.request_save())

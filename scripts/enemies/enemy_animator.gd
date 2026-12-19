@@ -134,7 +134,31 @@ func _add_motion() -> void:
 	rotation = 0.0
 
 
+## Dev test mode: until this time (msec) a previewed animation plays.
+var _preview_until := 0
+
+
+## Dev test mode: plays one of this sheet's rows (a looping one for
+## `seconds`, 2.5 by default). Returns how long it shows, 0 if it has none.
+func preview(animation_name: String, seconds: float = 0.0) -> float:
+	if sprite_frames == null or not sprite_frames.has_animation(animation_name):
+		return 0.0
+	var shown := seconds
+	if shown <= 0.0:
+		shown = 2.5 if sprite_frames.get_animation_loop(animation_name) else SheetAnimations.seconds(sprite_frames, animation_name) + 0.3
+	speed_scale = 1.0
+	stop()
+	play(animation_name)
+	_preview_until = Time.get_ticks_msec() + int(shown * 1000.0)
+	return shown
+
+
 func _choose_animation() -> void:
+	if _preview_until > 0:
+		if Time.get_ticks_msec() < _preview_until:
+			return
+		_preview_until = 0
+		speed_scale = 1.0
 	# A boss's own moves, as its brain plays them.
 	if _enemy.brain and _enemy.state != Enemy.State.DEAD:
 		var asked: Array = _enemy.brain.animation()

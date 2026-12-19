@@ -459,6 +459,24 @@ func wake_from_dormancy() -> void:
 	lock_boss_health()
 
 
+## Dev test mode's readout: what this foe fights with.
+func dev_stats() -> Dictionary:
+	return {"damage": _damage, "speed": _speed, "windup": windup_time, "recover": float(_attack.get("recover", 0.0)),
+		"attack": str(_attack.get("kind", "")), "range": float(_attack.get("range", 0.0)), "traits": _traits.duplicate()}
+
+
+## Dev test mode: plays one of its animations; returns how long it shows.
+func dev_preview(animation_name: String, seconds: float = 0.0) -> float:
+	return _animator.preview(animation_name, seconds)
+
+
+## Dev test mode: the animations its sheet has.
+func dev_animations() -> PackedStringArray:
+	if _animator.sprite_frames == null:
+		return PackedStringArray()
+	return _animator.sprite_frames.get_animation_names()
+
+
 func lock_boss_health() -> void:
 	if boss_participant_count != 0 or net_puppet or rank < Rank.MINIBOSS:
 		return
