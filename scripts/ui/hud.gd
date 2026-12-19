@@ -6,6 +6,21 @@ const PIXEL_DIGITS := preload("res://scripts/ui/pixel_digits.gd")
 const STATUS_LEFT := 110.0
 const STATUS_WIDTH := 192.0
 const STATUS_RIGHT := STATUS_LEFT + STATUS_WIDTH
+## The pools' tops. Each bar's gold rim reaches 6 pixels out, so these
+## leave a little gap between the rims.
+const HEALTH_Y := 14.0
+const MANA_Y := 50.0
+const STAMINA_Y := 81.0
+## The experience line: its words, then the slim bar under them.
+const XP_LEFT := 14.0
+const XP_Y := 110.0
+const XP_BAR_Y := 131.0
+## The Menu button row, under the experience bar.
+const MENU_Y := 150.0
+## Gaps between the hotbar, the Ego bar above it and the meters above that.
+const EGO_GAP := 4.0
+## The gathering and fishing meters' height (the Gather node).
+const GATHER_HEIGHT := 38.0
 var _player: Player
 var _banner_tween: Tween
 var _sprint_tween: Tween
@@ -30,19 +45,24 @@ func setup(player: Player) -> void:
 	_player = player
 	UITheme.apply(self)
 	# The hero's face in a round gold frame, top left, with the three pools
-	# beside it, the level in a tag at their end, and the ego and
-	# experience line under them.
+	# beside it (each gold rim clear of the next), the level in a tag level
+	# with the health bar, and the experience line under the whole block.
+	# Ego has a bar of its own above the hotbar.
 	_portrait_frame(player)
-	for entry: Array in [[_health_bar, 13.0, 22.0], [_mana_bar, 44.0, 17.0], [_stamina_bar, 70.0, 17.0]]:
+	for entry: Array in [[_health_bar, HEALTH_Y, 22.0], [_mana_bar, MANA_Y, 17.0], [_stamina_bar, STAMINA_Y, 17.0]]:
 		(entry[0] as Control).position = Vector2(STATUS_LEFT, entry[1])
 		(entry[0] as Control).size = Vector2(STATUS_WIDTH, entry[2])
+	_xp_line = XPLine.new()
+	_xp_line.position = Vector2(XP_LEFT, XP_Y)
+	_xp_line.setup(player, STATUS_RIGHT - XP_LEFT, XP_BAR_Y + 9.0 - XP_Y)
+	add_child(_xp_line)
+	_xp_bar.position = Vector2(XP_LEFT, XP_BAR_Y)
+	_xp_bar.size = Vector2(STATUS_RIGHT - XP_LEFT, 6.0)
 	var ego_bar := EgoBar.new()
 	_ego_bar = ego_bar
-	ego_bar.position = Vector2(16.0, 88.0)
-	ego_bar.setup(player, STATUS_RIGHT - ego_bar.position.x)
-	_xp_bar.position = Vector2(ego_bar.position.x + EgoBar.TEXT_X, 115.0)
-	_xp_bar.size = Vector2(STATUS_RIGHT - _xp_bar.position.x, 6.0)
-	_level_label.position = Vector2(STATUS_RIGHT + 14.0, 7.0)
+	ego_bar.setup(player)
+	ego_bar.shown_changed.connect(func(_shown: bool) -> void: _place_bars())
+	_level_label.position = Vector2(STATUS_RIGHT + 14.0, HEALTH_Y + 11.0 - 16.0)
 	_level_label.custom_minimum_size = Vector2(0.0, 32.0)
 	var tag := UITheme._frame("hud_tag", 10, 8)
 	tag.content_margin_left = 10.0
@@ -149,7 +169,7 @@ func setup(player: Player) -> void:
 	var menu_button := HudMenuButton.new()
 	_menu_button = menu_button
 	menu_button.setup(player)
-	menu_button.position = Vector2(14.0, 130.0)
+	menu_button.position = Vector2(14.0, MENU_Y)
 	add_child(menu_button)
 	var buff_bar := BuffBar.new()
 	buff_bar.setup(player)
@@ -175,6 +195,7 @@ var _relic_slot: RelicSlot
 ## For the screen tour (ScreenTour).
 var _portrait_holder: Control
 var _ego_bar: EgoBar
+var _xp_line: XPLine
 var _menu_button: HudMenuButton
 
 
@@ -189,7 +210,7 @@ func tour_rect(part: String) -> Rect2:
 		"status":
 			parts = [_portrait_holder, _health_bar, _mana_bar, _stamina_bar, _level_label]
 		"experience":
-			parts = [_ego_bar, _xp_bar]
+			parts = [_xp_line, _xp_bar]
 		"menu":
 			parts = [_menu_button]
 		"minimap":
@@ -234,11 +255,22 @@ func _place_bars() -> void:
 	_ability_bar.set_dock(GameSettings.hud_layout == "compact")
 	_item_bar.set_show_worn(GameSettings.show_worn)
 	_item_bar.position = Vector2(roundf((room.x - _item_bar.size.x) / 2.0), room.y - _item_bar.size.y - 10.0)
+	# Ego, once open, sits just above the middle of the hotbar; the
+	# gathering and fishing meters rise above it.
+	var above := _item_bar.position.y
+	if _ego_bar != null:
+		_ego_bar.position = Vector2(roundf((room.x - _ego_bar.size.x) / 2.0), above - EGO_GAP - _ego_bar.size.y)
+		if _ego_bar.is_open():
+			above = _ego_bar.position.y
+	var meter_bottom := above - EGO_GAP - room.y + 2.0
+	_gather.offset_bottom = meter_bottom
+	_gather.offset_top = meter_bottom - GATHER_HEIGHT
 	if _ability_bar.dock:
 		# In the bottom-left corner, level with the hotbar; lifted above it
-		# when the window is too narrow for both side by side.
+		# (and above the Ego bar) when the window is too narrow for both
+		# side by side.
 		var beside := _item_bar.position.x - 12.0 >= 14.0 + _ability_bar.size.x
-		var bottom := room.y - 10.0 if beside else _item_bar.position.y - 12.0
+		var bottom := room.y - 10.0 if beside else above - 12.0
 		_ability_bar.position = Vector2(14.0, bottom - _ability_bar.size.y)
 		_relic_slot.position = Vector2(14.0, _ability_bar.position.y - _relic_slot.size.y - 8.0)
 	else:
@@ -306,11 +338,14 @@ func _refresh() -> void:
 	_points_label.visible = false
 	HudMenuButton.waiting_note = "" if notes.is_empty() else "Waiting for you: " + ", ".join(notes) + "."
 	_xp_bar.queue_redraw()
-	# The next unlock, named on the XP bar.
+	# The next level and the next unlock, named on the experience line.
+	var tip := "Experience toward level %d" % (_player.leveling.level + 1)
 	var next := Unlocks.next_milestone(_player.leveling.level)
 	if next > 0:
 		var names: Array = Unlocks.opening_at(next).map(func(f: Dictionary) -> String: return str(f["name"]))
-		_xp_bar.tooltip_text = "Next at level %d: %s" % [next, " and ".join(names)]
+		tip += "\nNext at level %d: %s" % [next, " and ".join(names)]
+	_xp_line.tooltip_text = tip
+	_xp_line.queue_redraw()
 
 
 func _on_level_up(level: int) -> void:
@@ -593,7 +628,7 @@ func _portrait_frame(player: Player) -> void:
 	var holder := Control.new()
 	holder.name = "Portrait"
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.position = Vector2(8.0, 2.0)
+	holder.position = Vector2(8.0, 12.0)
 	holder.size = frame_art.get_size()
 	holder.scale = Vector2(0.86, 0.86)
 	add_child(holder)
