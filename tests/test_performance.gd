@@ -93,3 +93,39 @@ func test_chunks_left_behind_are_freed_a_few_at_a_time(t: TestContext) -> void:
 	world.load_around_now(home)
 	t.check(world._to_free.is_empty(), "a teleport frees what is behind at once")
 	await t.frames(3)
+
+
+func test_things_off_the_screen_are_told_apart(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	await t.frames(2)
+	var here := Node2D.new()
+	var away := Node2D.new()
+	main.add_child(here)
+	main.add_child(away)
+	here.global_position = player.global_position
+	away.global_position = player.global_position + Vector2(6000, 0)
+	await t.frames(1)
+	var px := preload("res://scripts/effects/pixel_draw.gd")
+	t.check(px.on_screen(here), "a thing by the player is on the screen")
+	t.check(not px.on_screen(away), "one far off is not, so it need not redraw")
+	t.check(px.on_screen(away, 7000.0), "a wide enough margin takes it in")
+	here.queue_free()
+	away.queue_free()
+	t.close_game()
+
+
+func test_pointing_at_a_building_finds_one_just_built(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var buildings: Buildings = main.get_node("Buildings")
+	var at := player.global_position + Vector2(80, 0)
+	# The nearby records are gathered once...
+	buildings.record_at(at, player.global_position)
+	buildings.place("waygate", at, "waygate")
+	var record: Dictionary = buildings.records.back()
+	# ...and gathered again as soon as something is built.
+	t.check(is_same(buildings.record_at(at, player.global_position), record), "the waygate just built is found at once")
+	buildings.take_down(record)
+	t.check(not is_same(buildings.record_at(at, player.global_position), record), "and not once it is taken down")
+	t.close_game()
