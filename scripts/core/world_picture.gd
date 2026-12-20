@@ -3,8 +3,8 @@ extends Node
 ## Takes a small picture of the world now and then while you play, for the
 ## save list (a picture beside each world). The middle of the screen is
 ## kept, where the land round the hero is and the interface is not, and it
-## is only taken with no menu open, no banner over the land and the hero
-## alive. Nothing is taken on a dedicated server or as a guest in a
+## is only taken with no menu open, no banner, card or cinematic over the
+## land and the hero alive. Nothing is taken on a dedicated server or as a guest in a
 ## friend's world.
 
 const SIZE := Vector2i(192, 108)
@@ -17,9 +17,25 @@ var _menus: Node
 var _left := FIRST
 
 
+## Banners last about two seconds; none is caught in a picture.
+const BANNER_SECONDS := 3.0
+var _quiet_at := 0.0
+
+
 func setup(player: Player, menus: Node) -> void:
 	_player = player
 	_menus = menus
+	Events.announcement.connect(_on_announcement)
+
+
+func _on_announcement(_title: String, _detail: String) -> void:
+	_quiet_at = Time.get_ticks_msec() / 1000.0 + BANNER_SECONDS
+
+
+## Whether something sits over the land just now: a banner, the What's new
+## card, or a cinematic.
+func _screen_busy() -> bool:
+	return Time.get_ticks_msec() / 1000.0 < _quiet_at or WhatsNew.showing or Player.time_held
 
 
 func _process(delta: float) -> void:
@@ -36,7 +52,7 @@ func take() -> void:
 		return
 	if get_tree().paused or _player == null or _player.is_dead():
 		return
-	if _menus and _menus.has_method("is_open") and _menus.is_open():
+	if (_menus and _menus.has_method("is_open") and _menus.is_open()) or _screen_busy():
 		# Try again soon.
 		_left = 20.0
 		return

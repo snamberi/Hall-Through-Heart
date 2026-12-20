@@ -45,6 +45,8 @@ const STAYS := 45.0
 
 var _new: Array = []
 var _panel: PanelContainer
+## The card is on the screen (world pictures wait for it to go).
+static var showing := false
 
 
 func setup() -> void:
@@ -67,6 +69,7 @@ func setup() -> void:
 
 
 func _show() -> void:
+	showing = true
 	_panel = PanelContainer.new()
 	_panel.add_theme_stylebox_override("panel", UITheme.card("card_selected", 14))
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -114,6 +117,10 @@ func _on_stays_over() -> void:
 
 ## Esc, or B on a gamepad, puts the card away (a gamepad cannot reach
 ## the button), without opening the menu or dashing.
+func _exit_tree() -> void:
+	showing = false
+
+
 func _input(event: InputEvent) -> void:
 	if _panel == null:
 		return
@@ -125,6 +132,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _close() -> void:
+	showing = false
 	_mark_seen()
 	if _panel:
 		_panel.queue_free()
