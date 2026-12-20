@@ -41,7 +41,7 @@ const START_PAGES: Array[Dictionary] = [
 			"Deep water slows you down, and you cannot fight or gather while you swim in it."],
 		"tips": ["Settings > Comfort sets whether the sprint key toggles or must be held."]},
 	{"id": "fighting", "section": BASICS, "title": "Fighting", "icon": ["atlas", 0],
-		"keys": [["attack", "Attack"], ["ability_1", "Ability 1"], ["ability_2", "Ability 2"], ["ability_3", "Ability 3"], ["ability_4", "Ability 4"], ["ability_swap", "Switch ability set"]],
+		"keys": [["attack", "Attack"], ["ability_1", "Ability 1"], ["ability_2", "Ability 2"], ["ability_3", "Ability 3"], ["ability_4", "Ability 4"], ["ability_swap", "Switch ability set"], ["lock_on", "Lock on to a boss or elite"]],
 		"text": ["{attack} swings what is in your hand toward the pointer. Land blow after blow to build a combo that ends in a finisher.",
 			"Every kind of weapon has its own Mastery. Use a weapon and its mastery grows: more damage, and new moves at its milestones.",
 			"Abilities sit on four keys and come from your class, your weapon and your combat style."],

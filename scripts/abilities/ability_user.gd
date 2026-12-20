@@ -448,6 +448,9 @@ func blocked_reason(id: String) -> String:
 ## key was just pressed, or switches set; returns whether one started.
 func try_use_pressed() -> bool:
 	if Input.is_action_just_pressed("ability_swap"):
+		# The right stick in: a tap switches set when let go, a hold locks on (LockOn).
+		if GameSettings.using_pad and Input.is_joy_button_pressed(0, LockOn.PAD_BUTTON):
+			return false
 		switch_set()
 		return false
 	if InputMap.has_action("ability_swap_back") and Input.is_action_just_pressed("ability_swap_back"):

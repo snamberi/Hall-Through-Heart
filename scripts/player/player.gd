@@ -201,6 +201,8 @@ const BLOCK_SPEED := 0.45
 @onready var buffs: Buffs = $Buffs
 ## Pride from fighting well: power that comes with costs (see Ego).
 var ego: Ego
+## Aim held on a boss or elite (LockOn).
+var lock_on: LockOn
 ## The relic bag and the relics worn (see Relics).
 var relics: Relics
 ## Combat styles known and the one in use (see StyleBook).
@@ -292,6 +294,10 @@ func _ready() -> void:
 	ego.name = "Ego"
 	add_child(ego)
 	ego.changed.connect(refresh_nameplate)
+	lock_on = LockOn.new()
+	lock_on.name = "LockOn"
+	add_child(lock_on)
+	lock_on.setup(self)
 	relics = Relics.new()
 	relics.name = "Relics"
 	add_child(relics)
@@ -686,6 +692,10 @@ func end_ability() -> void:
 
 ## Direction from the player to the mouse, or the facing if the mouse is on them.
 func aim_direction() -> Vector2:
+	if lock_on != null and lock_on.is_locked():
+		var at := lock_on.target.global_position - global_position
+		if at.length() > 1.0:
+			return at.normalized()
 	if TouchControls.active:
 		return TouchControls.aim_for(self)
 	if GameSettings.using_pad:
