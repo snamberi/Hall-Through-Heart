@@ -56,15 +56,38 @@ func _process(delta: float) -> void:
 	# Redrawn when the player has moved a screen pixel on it, and otherwise
 	# ten times a second for the creatures (it used to be every frame).
 	_redraw_left -= delta
+	_still_left -= delta
 	var moved := _player.global_position.distance_to(_drawn_from) * SCALE / TerrainTiles.TILE_SIZE >= 1.0
 	if moved or _redraw_left <= 0.0:
 		_redraw_left = 0.1
-		_drawn_from = _player.global_position
-		queue_redraw()
+		# Standing still, it rests: redrawn only when a creature's mark or
+		# the way you face has moved a pixel on it, and once a second for
+		# the rest (the time of day, the weather...).
+		var marks := _marks_now()
+		if moved or marks != _drawn_marks or _still_left <= 0.0:
+			_still_left = 1.0
+			_drawn_marks = marks
+			_drawn_from = _player.global_position
+			queue_redraw()
 
 
 var _redraw_left := 0.0
+var _still_left := 0.0
 var _drawn_from := Vector2.INF
+var _drawn_marks := 0
+
+
+## Where the creatures' marks and the player's arrow fall on the map, in
+## whole map pixels, as one number.
+func _marks_now() -> int:
+	var origin := _player.global_position
+	var marks := hash(Vector2i((_player.facing * 8.0).round()))
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := node as Enemy
+		if enemy == null or enemy.health.is_dead():
+			continue
+		marks = hash([marks, Vector2i(((enemy.global_position - origin) / TerrainTiles.TILE_SIZE * SCALE).round())])
+	return marks
 
 
 func _render(center: Vector2i) -> void:
