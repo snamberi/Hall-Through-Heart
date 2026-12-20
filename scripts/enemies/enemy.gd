@@ -2195,6 +2195,35 @@ func _draw_gaze() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
+## Outlines it in flickering red for a few seconds, over its rank's own
+## edge: it is what keeps the player from sleeping. Its own edge comes back
+## after.
+func warn_outline(seconds: float = 4.0) -> void:
+	if _look == null or state == State.DEAD:
+		return
+	if _warn_saved.is_empty():
+		_warn_saved = [_look.get_shader_parameter("edge"), _look.get_shader_parameter("glint"), _look.get_shader_parameter("pattern")]
+	_look.set_shader_parameter("edge", Color(1.0, 0.22, 0.18, 1.0))
+	_look.set_shader_parameter("glint", Color(1.0, 0.78, 0.62, 1.0))
+	_look.set_shader_parameter("pattern", 2)
+	_warn_token += 1
+	get_tree().create_timer(seconds).timeout.connect(_end_warn.bind(_warn_token))
+
+
+var _warn_saved: Array = []
+var _warn_token := 0
+
+
+func _end_warn(token: int) -> void:
+	if token != _warn_token or _warn_saved.is_empty() or _look == null:
+		return
+	if state != State.DEAD:
+		_look.set_shader_parameter("edge", _warn_saved[0] if _warn_saved[0] != null else Color(0, 0, 0, 0))
+		_look.set_shader_parameter("glint", _warn_saved[1] if _warn_saved[1] != null else Color.WHITE)
+		_look.set_shader_parameter("pattern", _warn_saved[2] if _warn_saved[2] != null else -1)
+	_warn_saved = []
+
+
 func _flash() -> void:
 	if _flash_tween:
 		_flash_tween.kill()

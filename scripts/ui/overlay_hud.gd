@@ -255,7 +255,9 @@ func _targets() -> Array:
 		var note := str(pin.get("note", ""))
 		out.append([spot, MapMenu.PIN_STYLES[int(pin["style"])][1], str(pin["name"]) + ("  (%s)" % note if note != "" else "")])
 	if MapMenu.last_death != null:
-		out.append([MapMenu.last_death, Color("ece4d2"), "Where you fell"])
+		var grave := DeathGrave.current()
+		var label := "Your grave  ·  " + DeathGrave.countdown(grave[1]) if not grave.is_empty() and (grave[0] as Vector2).distance_to(MapMenu.last_death) < 64.0 else "Where you fell"
+		out.append([MapMenu.last_death, Color("ece4d2"), label])
 	var bounties: Node = world.get_node_or_null("Bounties")
 	if bounties:
 		for bounty: Dictionary in bounties.active:

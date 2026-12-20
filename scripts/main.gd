@@ -6,6 +6,7 @@ const TRADES := preload("res://scripts/progression/trades.gd")
 ## Loaded by path, so a game whose script cache predates these still runs.
 const SharedWorld := preload("res://scripts/net/net_world.gd")
 const DEV_LAB := preload("res://scripts/ui/dev_lab.gd")
+const SAVE_TICK := preload("res://scripts/ui/save_tick.gd")
 
 const START_NAME := "the Sanctuary"
 
@@ -279,6 +280,10 @@ func _ready() -> void:
 	grave.name = "DeathGrave"
 	add_child(grave)
 	grave.setup(_player)
+	# A small tick in the corner each time the game saves.
+	var save_tick := SAVE_TICK.new()
+	save_tick.name = "SaveTick"
+	add_child(save_tick)
 	var steps := Footsteps.new()
 	steps.name = "Footsteps"
 	_player.add_child(steps)

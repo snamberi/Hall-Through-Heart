@@ -1748,10 +1748,9 @@ func sleep_rough() -> String:
 		return "You are not tired yet. Sleep comes after dark."
 	if indoors and not get_parent().get_node("Instances").room.has_meta("house"):
 		return "Not here: it is too dangerous to sleep."
-	for node in get_tree().get_nodes_in_group("enemies"):
-		var enemy := node as Enemy
-		if enemy and not enemy.is_wild() and enemy.state != Enemy.State.DEAD and enemy.global_position.distance_to(global_position) < 560.0:
-			return "You cannot sleep with monsters near."
+	var blockers := sleep_blockers()
+	if not blockers.is_empty():
+		return warn_sleep_blockers(blockers)
 	if mount_id != "":
 		dismount()
 	day_night.time = 0.3
@@ -1765,6 +1764,35 @@ func sleep_rough() -> String:
 	Events.announcement.emit("MORNING", "You sleep under the stars and wake rested. If you fall, you wake here.")
 	SaveGame.request_save()
 	return ""
+
+
+## How near a monster keeps you from sleeping.
+const SLEEP_CLEAR := 560.0
+
+
+## The monsters near enough to keep you awake, nearest first.
+func sleep_blockers() -> Array[Enemy]:
+	var near: Array[Enemy] = []
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := node as Enemy
+		if enemy and not enemy.is_wild() and enemy.state != Enemy.State.DEAD and enemy.global_position.distance_to(global_position) < SLEEP_CLEAR:
+			near.append(enemy)
+	near.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.global_position.distance_squared_to(global_position) < b.global_position.distance_squared_to(global_position))
+	return near
+
+
+## Outlines the monsters keeping you awake in red, with a word over each,
+## and says why you cannot sleep.
+func warn_sleep_blockers(blockers: Array[Enemy]) -> String:
+	for enemy: Enemy in blockers:
+		enemy.warn_outline(4.0)
+		DamageNumber.spawn_text(get_parent(), enemy.global_position + Vector2(0, -56), "Keeping you awake", UITheme.ON_WORLD_BAD, 12)
+	var nearest := blockers[0]
+	var tiles := roundi(nearest.global_position.distance_to(global_position) / TerrainTiles.TILE_SIZE)
+	var way := MagicMenu._compass(nearest.global_position - global_position)
+	if blockers.size() == 1:
+		return "You cannot sleep with a monster near: the %s outlined in red, %d tiles to the %s." % [nearest.display_name, tiles, way]
+	return "You cannot sleep with monsters near: %d of them, outlined in red. The nearest is %d tiles to the %s." % [blockers.size(), tiles, way]
 
 
 ## Notes a blow for the death recap: who struck it (the monster nearest

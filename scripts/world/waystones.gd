@@ -8,6 +8,11 @@ extends Node
 var known: Dictionary = {}
 ## The stone the player is using right now, for the travel screen.
 var current := ""
+## Stones the player has starred, shown first on the travel screen.
+var favourites: Dictionary = {}
+## The stones last travelled to or touched, newest first.
+var recent: Array = []
+const RECENT_KEPT := 4
 
 var _world: World
 var _player: Player
@@ -55,7 +60,25 @@ func use(key: String, place_name: String, cell: Vector2i) -> void:
 				node.add_child(WaystoneGlow.new())
 		SaveGame.request_save()
 	current = key
+	_note_recent(key)
 	Events.screen_requested.emit("waystones")
+
+
+## Puts a stone at the front of the recent list.
+func _note_recent(key: String) -> void:
+	recent.erase(key)
+	recent.push_front(key)
+	while recent.size() > RECENT_KEPT:
+		recent.pop_back()
+
+
+## Stars a stone, or takes its star away.
+func toggle_favourite(key: String) -> void:
+	if favourites.has(key):
+		favourites.erase(key)
+	elif known.has(key):
+		favourites[key] = true
+	SaveGame.request_save()
 
 
 func cell_of(key: String) -> Vector2i:
@@ -97,11 +120,13 @@ func travel(key: String) -> String:
 	_player.camera.reset_smoothing()
 	RingBurst.spawn(_player.get_parent(), at + Vector2(0, -14), Color(0.6, 0.9, 1.0), 80.0)
 	Events.announcement.emit(known[key]["name"].to_upper(), "")
+	_note_recent(key)
+	SaveGame.request_save()
 	return ""
 
 
 func save_data() -> Dictionary:
-	return {"known": known.duplicate(true)}
+	return {"known": known.duplicate(true), "favourites": favourites.keys(), "recent": recent.duplicate()}
 
 
 func load_data(data: Dictionary) -> void:
@@ -109,3 +134,14 @@ func load_data(data: Dictionary) -> void:
 	known = saved if saved is Dictionary else {}
 	if known.get("sanctuary") is Dictionary:
 		(known["sanctuary"] as Dictionary)["cell"] = [SANCTUARY_CELL.x, SANCTUARY_CELL.y]
+	favourites = {}
+	var starred: Variant = data.get("favourites", [])
+	if starred is Array:
+		for key: Variant in starred:
+			favourites[str(key)] = true
+	recent = []
+	var last: Variant = data.get("recent", [])
+	if last is Array:
+		for key: Variant in last:
+			if recent.size() < RECENT_KEPT and not recent.has(str(key)):
+				recent.append(str(key))

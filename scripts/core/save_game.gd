@@ -20,6 +20,9 @@ const BACKUPS_KEPT := 5
 ## Where the single save lived before slots existed.
 const OLD_PATH := "user://save.json"
 
+## The game reached the disk (for the small saved tick in the corner).
+signal saved
+
 ## Turn off to play without reading or writing a save file.
 var enabled := true
 ## The file being played. Tests may point this anywhere.
@@ -400,6 +403,7 @@ func _write() -> void:
 		_write_summary(slot_id, get_section("meta"))
 	last_error = ""
 	last_saved_at = Time.get_unix_time_from_system()
+	saved.emit()
 
 
 func _slot_path(id: String) -> String:

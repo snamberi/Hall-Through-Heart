@@ -139,6 +139,15 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - A screen tour in a new world: the game pauses and each part of the screen is framed in gold with a card beside it (health, mana and stamina, experience, the Menu button, the minimap, the quest tracker, the abilities with Tab switching sets, the hotbar), then the Menu opens and its main screens are shown one by one (inventory, crafting, abilities, class and character, quests, map, evolution, the Handbook, settings). Next, Back and Skip tour on every card, or Enter, the arrows and Esc. Worlds already under way never get it.
   - Then the guided tutorial: ten cards above the hotbar (moving, the dash, attacking, the parry, gathering, crafting torches, the bag, the hotbar, the Quest Book, the Handbook), each moving on once you have done it.
   - Settings > Interface plays either again, and the Handbook's Your Screen page has a button for the tour.
+- **Small comforts:**
+  - Map search: type a kind of place ("cave", "shrine") or a name (a village, a waystone, a pin) and press Enter for the nearest one you have found; Enter again for the next (Ctrl+F).
+  - Your grave shows on the minimap (on its rim when far off) and on the compass, with the minutes left to walk back to it.
+  - When a torch burns out at night, the next one in your bag lights from it at once; you are told when you light your last.
+  - Waystones: star your favourites to keep them at the top, with the stones you used last under them.
+  - A small Saved tick in the bottom-right corner each time the game saves.
+  - Your bed by day: rest until dusk, or sleep through to dawn. By night it sleeps you to dawn, unless monsters are near.
+  - Point at Peckish or Hungry to see how full you are, how long until empty, and the food waiting in hotbar slot 0.
+  - When monsters keep you from sleeping (bed or bedroll), each is outlined in red for a few seconds.
 - **Controls and access:**
   - Phone and touch controls, gamepad support and rebindable keys.
   - Accessibility: text scale, high contrast, reduced flashes.

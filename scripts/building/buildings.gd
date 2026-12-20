@@ -1347,8 +1347,6 @@ func _use(player: Player, record: Dictionary) -> void:
 			player.stamina.fill()
 			player.mana.fill()
 			var day_night: DayNight = get_parent().get_node("DayNight")
-			if day_night.is_night():
-				day_night.time = 0.3
 			Events.checkpoint_set.emit(at, "home")
 			# Home comfort: what is round the bed makes the rest better.
 			var comfort := comfort_of(record)
@@ -1356,8 +1354,21 @@ func _use(player: Player, record: Dictionary) -> void:
 			if comfort > 0:
 				player.buffs.add("home_comfort", "Comfort %d" % comfort, 1800.0, {"xp_gain": {"flat": 0.03 * comfort},
 					"health_regen": {"flat": 0.6 * comfort}, "max_health": {"percent": 0.02 * comfort}})
-			Events.announcement.emit("HOME SET", "Comfort: %s%s  -  press H to recall here" % [comfort_label(comfort),
-				"" if comfort >= COMFORT_MAX else "  (furnish round the bed for more)"])
+			var home_words := "Comfort: %s%s  -  press H to recall here" % [comfort_label(comfort),
+				"" if comfort >= COMFORT_MAX else "  (furnish round the bed for more)"]
+			if day_night.is_night_outside():
+				# By night the bed sleeps you to dawn, unless a monster is
+				# near: then it is outlined in red, and you stay up.
+				var blockers := player.sleep_blockers()
+				if blockers.is_empty():
+					day_night.skip_to(DayNight.WAKE_TIME)
+					Events.announcement.emit("HOME SET", home_words)
+				else:
+					Events.announcement.emit("HOME SET, BUT NO SLEEP", player.warn_sleep_blockers(blockers))
+			else:
+				Events.announcement.emit("HOME SET", home_words)
+				# By day: rest until dusk, or through to dawn.
+				Events.screen_requested.emit("bed")
 			SaveGame.request_save()
 
 
