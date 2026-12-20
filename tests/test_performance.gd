@@ -187,3 +187,29 @@ func test_lighter_graphics_are_offered_one_step_down(t: TestContext) -> void:
 	GameSettings.graphics_preset = "custom"
 	t.equal(PerfHelper.lighter_preset(), "", "a player's own settings are left alone")
 	GameSettings.graphics_preset = was
+
+
+func test_drops_landing_together_join_one_pile(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var at := player.global_position + Vector2(200, 0)
+	var first := Pickup.create(player, null, 5)
+	first.position = at
+	main.add_child(first)
+	var second := Pickup.create(player, null, 7)
+	second.position = at + Vector2(6, 0)
+	main.add_child(second)
+	second._land()
+	t.equal(first.gold, 12, "gold landing beside gold joins its pile")
+	t.check(second.is_queued_for_deletion(), "and the second pile goes")
+	var stone_a := Pickup.create(player, Item.create("stone", 3))
+	stone_a.position = at + Vector2(0, 60)
+	main.add_child(stone_a)
+	var stone_b := Pickup.create(player, Item.create("stone", 4))
+	stone_b.position = at + Vector2(4, 60)
+	main.add_child(stone_b)
+	stone_b._land()
+	t.equal(stone_a.item.count, 7, "the same material joins as it would stack in the bag")
+	stone_a.queue_free()
+	first.queue_free()
+	t.close_game()
