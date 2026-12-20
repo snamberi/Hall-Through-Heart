@@ -78,7 +78,8 @@ static func me() -> Array[String]:
 		who = str(GameSettings.player_name).strip_edges()
 	if who == "":
 		who = "You"
-	return [who, str(meta.get("name", "This world"))]
+	var pair: Array[String] = [who, str(meta.get("name", "This world"))]
+	return pair
 
 
 static func _sort() -> void:

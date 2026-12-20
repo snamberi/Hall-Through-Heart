@@ -161,9 +161,9 @@ static func board_text(today: int) -> String:
 	var fish: Array[String] = []
 	for id: String in FishJournal.RARE:
 		var wants: Array = FishJournal.RARE[id].get("weather", [])
-		for weather: String in wants:
-			if weather in likely:
-				fish.append("%s (%s)" % [ItemDB.ITEMS[id]["name"] if ItemDB.ITEMS.has(id) else id.capitalize(), weather.to_lower()])
+		for kind: String in wants:
+			if kind in likely:
+				fish.append("%s (%s)" % [ItemDB.ITEMS[id]["name"] if ItemDB.ITEMS.has(id) else id.capitalize(), kind.to_lower()])
 				break
 	if fish.is_empty():
 		lines.append("No weather for the rare weather fish tomorrow.")

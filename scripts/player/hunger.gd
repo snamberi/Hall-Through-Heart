@@ -86,7 +86,8 @@ static func quality_of(item: Item) -> String:
 			return "snack" if int(definition.get("material_rarity", 0)) < 2 else "hearty"
 	if str(use.get("name", "")) == "Feast" or int(definition.get("material_rarity", 0)) >= 3:
 		return "feast"
-	return ["plain", "hearty", "fine"][clampi(int(definition.get("material_rarity", 0)), 0, 2)]
+	var kinds: Array[String] = ["plain", "hearty", "fine"]
+	return kinds[clampi(int(definition.get("material_rarity", 0)), 0, 2)]
 
 
 ## A line for a food's tooltip: its quality and what it does to hunger.
