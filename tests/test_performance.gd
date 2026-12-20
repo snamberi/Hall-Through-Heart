@@ -164,6 +164,9 @@ func test_new_land_is_filled_one_system_a_frame(t: TestContext) -> void:
 	world._build_chunk(far)
 	world._streaming = false
 	t.check(far in world._to_announce, "its things wait for the frames after its ground")
+	# Only this chunk waiting, so the steps below are its own.
+	world._announce_left.clear()
+	world._to_announce.assign([far])
 	var systems := world.chunk_built.get_connections().size()
 	world._process(0.0)
 	t.check(world._announce_left.size() == systems - 1, "one system is told of it on the first frame, the rest wait")
