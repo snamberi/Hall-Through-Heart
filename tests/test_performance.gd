@@ -221,3 +221,26 @@ func test_big_pictures_load_when_wanted(t: TestContext) -> void:
 	t.check(Flora.fell_texture() != null, "the felling sheet is there when a tree falls")
 	t.check(MenuWheel.lit_texture() != null, "and the lit wheel when the wheel opens")
 	t.check(Flora.fell_sprite(Flora.WOODEN[0], Flora.FELL_STUMP, false).texture == Flora.fell_texture(), "stumps use it")
+
+
+func test_still_things_are_found_by_their_squares(t: TestContext) -> void:
+	Nearby.clear()
+	var near := Node2D.new()
+	var far := Node2D.new()
+	t.tree.root.add_child(near)
+	t.tree.root.add_child(far)
+	near.global_position = Vector2(30, 20)
+	far.global_position = Vector2(9000, 0)
+	near.add_to_group(&"test_still")
+	far.add_to_group(&"test_still")
+	var found := Nearby.still_around(t.tree, &"test_still", Vector2.ZERO, 100.0)
+	t.check(near in found, "a still thing nearby is found")
+	t.check(not far in found, "one far off is not looked at")
+	var late := Node2D.new()
+	t.tree.root.add_child(late)
+	late.global_position = Vector2(-40, 0)
+	late.add_to_group(&"test_still")
+	t.check(late in Nearby.still_around(t.tree, &"test_still", Vector2.ZERO, 100.0), "one added is found at once")
+	for node: Node in [near, far, late]:
+		node.queue_free()
+	Nearby.clear()

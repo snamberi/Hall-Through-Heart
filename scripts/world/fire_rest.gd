@@ -57,7 +57,9 @@ func _rested() -> void:
 
 
 func _near_fire() -> bool:
-	for node in get_tree().get_nodes_in_group("props"):
+	for node: Variant in Nearby.still_around(get_tree(), &"props", _player.global_position, REACH):
+		if not is_instance_valid(node):
+			continue
 		var prop := node as Node2D
 		if prop and prop.global_position.distance_to(_player.global_position) < REACH and prop.find_children("*", "PointLight2D", false, false).size() > 0:
 			return true
