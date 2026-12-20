@@ -9,6 +9,9 @@ extends Node
 
 const VERSION := 2
 const AUTOSAVE_SECONDS := 30.0
+## The shortest gap between two saves that were only asked for (a kill, a
+## pickup): a burst of kills is written once, not once each.
+const MIN_SAVE_GAP := 2.0
 const DIRECTORY := "user://saves"
 ## Timestamped copies of each world, the newest few kept.
 const BACKUPS := "user://saves/backups"
@@ -29,16 +32,25 @@ var guest := false
 ## What a character carries between worlds.
 const CARRIED: Array[String] = ["character", "bonds", "trades", "leveling", "attributes", "talents", "abilities", "inventory", "equipment", "hotbar",
 	"loadouts", "relics", "mastery", "styles", "professions", "ego", "codex", "chronicle", "echoes", "pact", "shadows",
-	"dread_aura", "pets", "stable", "tutorial", "handbook"]
+	"dread_aura", "pets", "stable", "tutorial", "handbook", "quests", "quest_book", "eight_echoes", "heartdeep", "hunger", "tavern_dice"]
+## Parts of a carried section that belong to the world it was saved in (where
+## a quest's place was found): a guest neither brings them into a friend's
+## world nor takes the friend's home.
+const HOME_ONLY_KEYS := {"quest_book": ["destinations"]}
 
 ## When the game last reached the disk (Unix seconds; 0 = not this session),
 ## and why the last try failed ("" when it worked).
 var last_saved_at := 0.0
 var last_error := ""
+## The world's save could not be read when it was opened. The broken file is
+## kept among the backups, and the newest backup that reads is played in its
+## place ("" = nothing needed recovering); the game tells the player once.
+var recovered_note := ""
 var _data: Dictionary = {}
 var _targets: Dictionary[String, Node] = {}
 var _autosave_left := AUTOSAVE_SECONDS
 var _dirty := false
+var _since_save := MIN_SAVE_GAP
 ## Seconds of play until the next backup copy (the first save of a session
 ## makes one at once).
 var _backup_left := 0.0
@@ -51,16 +63,32 @@ func _ready() -> void:
 	_migrate_old_save()
 
 
-## Every save slot, most recently played first: [{"id", "meta"}].
+## Every save slot, most recently played first: [{"id", "meta"}]. A slot
+## whose save can't be read is listed too, with "unreadable": true, so its
+## backups can be offered.
+##
+## Each world keeps a small summary beside its save (<id>.meta), so the list
+## is read from those and not from every whole world.
 func list_slots() -> Array[Dictionary]:
 	var slots: Array[Dictionary] = []
 	for file in DirAccess.get_files_at(DIRECTORY):
 		if not file.ends_with(".json"):
 			continue
+		var id := file.get_basename()
+		var summary: Variant = _read_summary(id)
+		if summary is Dictionary:
+			slots.append({"id": id, "meta": summary})
+			continue
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIRECTORY.path_join(file)))
 		if parsed is Dictionary:
 			var meta: Variant = parsed.get("meta", {})
-			slots.append({"id": file.get_basename(), "meta": meta if meta is Dictionary else {}})
+			var found: Dictionary = meta if meta is Dictionary else {}
+			_write_summary(id, found)
+			slots.append({"id": id, "meta": found})
+		else:
+			# An old summary still names the world, if there is one.
+			var old: Variant = JSON.parse_string(FileAccess.get_file_as_string(_summary_path(id))) if FileAccess.file_exists(_summary_path(id)) else null
+			slots.append({"id": id, "meta": old if old is Dictionary else {"name": id}, "unreadable": true})
 	slots.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return float(a["meta"].get("played_at", 0)) > float(b["meta"].get("played_at", 0))
 	)
@@ -101,25 +129,54 @@ func use_slot(id: String, as_guest: bool = false) -> void:
 	reload()
 
 
+## Deletes a world with its summary and its backups.
 func delete_slot(id: String) -> void:
-	if FileAccess.file_exists(_slot_path(id)):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(_slot_path(id)))
+	if id == "":
+		return
+	for leftover: String in [_slot_path(id), _summary_path(id), _slot_path(id) + ".tmp", _slot_path(id) + ".old"]:
+		if FileAccess.file_exists(leftover):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(leftover))
+	for file in DirAccess.get_files_at(BACKUPS):
+		if file.begins_with(id + "__"):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(BACKUPS.path_join(file)))
 	if slot_id == id:
 		slot_id = ""
 		path = ""
 		_data = {}
 
 
-## Reads the save file from disk, replacing what is in memory.
+## Reads the save file from disk, replacing what is in memory. A save that
+## can't be read is never written over: it is kept among the backups, and
+## the newest backup that reads is loaded in its place.
 func reload() -> void:
 	_data = {}
-	if not enabled or path == "" or not FileAccess.file_exists(path):
+	recovered_note = ""
+	if not enabled or path == "":
 		return
+	if not FileAccess.file_exists(path):
+		# A save cut off between moving the old file aside and putting the
+		# new one in place: whichever copy is whole is the world.
+		for spare: String in [path + ".tmp", path + ".old"]:
+			if FileAccess.file_exists(spare) and JSON.parse_string(FileAccess.get_file_as_string(spare)) is Dictionary:
+				DirAccess.rename_absolute(ProjectSettings.globalize_path(spare), ProjectSettings.globalize_path(path))
+				break
+		if not FileAccess.file_exists(path):
+			return
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if parsed is Dictionary:
 		_data = parsed
-	else:
-		push_warning("Save file could not be read; starting fresh.")
+		return
+	push_warning("Save file could not be read; it is kept as a backup.")
+	if slot_id == "":
+		return
+	DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(BACKUPS.path_join("%s__%s.json" % [slot_id, _stamp() + "-unreadable"])))
+	for backup: Dictionary in backups_for(slot_id):
+		var copy: Variant = JSON.parse_string(FileAccess.get_file_as_string(BACKUPS.path_join(backup["file"])))
+		if copy is Dictionary and not (copy as Dictionary).is_empty():
+			_data = copy
+			recovered_note = "Your save couldn't be read, so the backup from %s was loaded. The unreadable file is kept with the backups." % backup["when"]
+			return
+	recovered_note = "Your save couldn't be read and there was no backup, so the world starts fresh. The unreadable file is kept with the backups."
 
 
 func has_save() -> bool:
@@ -149,7 +206,12 @@ func register(section: String, target: Node) -> void:
 			target.load_data(shared)
 		return
 	if _data.has(section):
-		target.load_data(get_section(section))
+		var data := get_section(section)
+		if guest and HOME_ONLY_KEYS.has(section):
+			data = data.duplicate(true)
+			for key: String in HOME_ONLY_KEYS[section]:
+				data.erase(key)
+		target.load_data(data)
 
 
 ## Saves soon. Safe to call many times in a row.
@@ -160,6 +222,7 @@ func request_save() -> void:
 func save_now() -> void:
 	_dirty = false
 	_autosave_left = AUTOSAVE_SECONDS
+	_since_save = 0.0
 	if not enabled or path == "":
 		return
 	_data["version"] = VERSION
@@ -167,7 +230,16 @@ func save_now() -> void:
 		if guest and not section in CARRIED:
 			continue
 		if is_instance_valid(_targets[section]):
-			_data[section] = _targets[section].save_data()
+			var fresh: Dictionary = _targets[section].save_data()
+			if guest and HOME_ONLY_KEYS.has(section):
+				# Keep what belongs to the guest's own world as it was at home.
+				var home := get_section(section)
+				for key: String in HOME_ONLY_KEYS[section]:
+					if home.has(key):
+						fresh[key] = home[key]
+					else:
+						fresh.erase(key)
+			_data[section] = fresh
 	# Keep the slot's summary up to date for the save list.
 	var meta := get_section("meta")
 	meta["played_at"] = Time.get_unix_time_from_system()
@@ -189,28 +261,57 @@ func save_now() -> void:
 func make_backup() -> void:
 	if slot_id == "" or not FileAccess.file_exists(path):
 		return
-	var stamp := Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
-	var copy := BACKUPS.path_join("%s__%s.json" % [slot_id, stamp])
+	var copy := BACKUPS.path_join("%s__%s.json" % [slot_id, _stamp()])
 	DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(copy))
 	var old := backups_for(slot_id)
 	for index in range(BACKUPS_KEPT, old.size()):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(BACKUPS.path_join(old[index]["file"])))
 
 
-## A world's backups, newest first: [{"file", "when", "level", "day"}].
+## How many backups a world has, without reading them.
+func backup_count(id: String) -> int:
+	var count := 0
+	for file in DirAccess.get_files_at(BACKUPS):
+		if file.begins_with(id + "__") and file.ends_with(".json"):
+			count += 1
+	return count
+
+
+## A world's backups, newest first: [{"file", "when", "level", "day",
+## "unreadable"}]. "when" reads like "2026-12-19 14:30", with a note in
+## brackets for a copy kept before a restore or a file that couldn't be read.
 func backups_for(id: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for file in DirAccess.get_files_at(BACKUPS):
 		if not file.begins_with(id + "__") or not file.ends_with(".json"):
 			continue
-		var when := file.trim_prefix(id + "__").trim_suffix(".json")
+		var stamp := file.trim_prefix(id + "__").trim_suffix(".json")
 		var meta := {}
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(BACKUPS.path_join(file)))
 		if parsed is Dictionary and parsed.get("meta") is Dictionary:
 			meta = parsed["meta"]
-		out.append({"file": file, "when": when.replace("_", "  ").replace("-", ":").replace("::", "-"), "stamp": when, "level": int(meta.get("level", 1)), "day": int(meta.get("day", 1))})
+		out.append({"file": file, "when": backup_when(stamp), "stamp": stamp, "level": int(meta.get("level", 1)), "day": int(meta.get("day", 1)),
+			"unreadable": not parsed is Dictionary})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a["stamp"]) > str(b["stamp"]))
 	return out
+
+
+## Notes a backup's name can end with, and how they read.
+const BACKUP_NOTES := {"-before-restore": "before restore", "-unreadable": "couldn't be read"}
+
+
+## "2026-12-19_14-30-05-before-restore" -> "2026-12-19 14:30 (before restore)".
+static func backup_when(stamp: String) -> String:
+	var note := ""
+	for ending: String in BACKUP_NOTES:
+		if stamp.ends_with(ending):
+			note = "  (%s)" % BACKUP_NOTES[ending]
+			stamp = stamp.trim_suffix(ending)
+	var date := stamp.get_slice("_", 0)
+	var clock := stamp.get_slice("_", 1).replace("-", ":") if stamp.contains("_") else ""
+	if clock.length() > 5:
+		clock = clock.substr(0, 5)
+	return ("%s %s" % [date, clock]).strip_edges() + note
 
 
 ## Puts a backup back in place of the world's save (the save being
@@ -219,11 +320,15 @@ func restore_backup(id: String, file: String) -> bool:
 	var source := BACKUPS.path_join(file)
 	if not FileAccess.file_exists(source):
 		return false
+	var restored: Variant = JSON.parse_string(FileAccess.get_file_as_string(source))
+	if not restored is Dictionary:
+		return false
 	var target := _slot_path(id)
 	if FileAccess.file_exists(target):
-		var stamp := Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
-		DirAccess.copy_absolute(ProjectSettings.globalize_path(target), ProjectSettings.globalize_path(BACKUPS.path_join("%s__%s.json" % [id, stamp + "-before-restore"])))
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(target), ProjectSettings.globalize_path(BACKUPS.path_join("%s__%s.json" % [id, _stamp() + "-before-restore"])))
 	DirAccess.copy_absolute(ProjectSettings.globalize_path(source), ProjectSettings.globalize_path(target))
+	var meta: Variant = (restored as Dictionary).get("meta", {})
+	_write_summary(id, meta if meta is Dictionary else {})
 	if slot_id == id:
 		reload()
 	return true
@@ -236,6 +341,8 @@ func delete_save() -> void:
 	_dirty = false
 	if path != "" and FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	if slot_id != "" and FileAccess.file_exists(_summary_path(slot_id)):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_summary_path(slot_id)))
 
 
 func _process(delta: float) -> void:
@@ -245,7 +352,8 @@ func _process(delta: float) -> void:
 		_unsaved_play += delta
 	_backup_left -= delta
 	_autosave_left -= delta
-	if _dirty or _autosave_left <= 0.0:
+	_since_save += delta
+	if (_dirty and _since_save >= MIN_SAVE_GAP) or _autosave_left <= 0.0:
 		save_now()
 
 
@@ -254,19 +362,74 @@ func _notification(what: int) -> void:
 		save_now()
 
 
+## Writes the world to a spare file first and only then puts it in place of
+## the old save, so a crash or a full disk mid-save leaves the old save whole.
 func _write() -> void:
-	var file := FileAccess.open(path, FileAccess.WRITE)
+	var spare := path + ".tmp"
+	var file := FileAccess.open(spare, FileAccess.WRITE)
 	if file == null:
 		last_error = "Could not write the save file (%s)." % error_string(FileAccess.get_open_error())
 		push_warning(last_error)
 		return
 	file.store_string(JSON.stringify(_data, "\t"))
+	var problem := file.get_error()
+	file.close()
+	if problem != OK:
+		last_error = "Could not write the save file (%s)." % error_string(problem)
+		push_warning(last_error)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(spare))
+		return
+	var error := DirAccess.rename_absolute(ProjectSettings.globalize_path(spare), ProjectSettings.globalize_path(path))
+	if error != OK and FileAccess.file_exists(path):
+		# Where a file can't be renamed over another, set the old one aside
+		# first and put it back if the new one still won't go in.
+		var old := path + ".old"
+		if FileAccess.file_exists(old):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(old))
+		if DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(old)) == OK:
+			error = DirAccess.rename_absolute(ProjectSettings.globalize_path(spare), ProjectSettings.globalize_path(path))
+			if error == OK:
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(old))
+			else:
+				DirAccess.rename_absolute(ProjectSettings.globalize_path(old), ProjectSettings.globalize_path(path))
+	if error != OK:
+		last_error = "Could not put the new save in place (%s)." % error_string(error)
+		push_warning(last_error)
+		return
+	if slot_id != "" and path == _slot_path(slot_id):
+		_write_summary(slot_id, get_section("meta"))
 	last_error = ""
 	last_saved_at = Time.get_unix_time_from_system()
 
 
 func _slot_path(id: String) -> String:
 	return DIRECTORY.path_join(id + ".json")
+
+
+func _summary_path(id: String) -> String:
+	return DIRECTORY.path_join(id + ".meta")
+
+
+## The world's summary, if it is there and no older than its save.
+func _read_summary(id: String) -> Variant:
+	var summary := _summary_path(id)
+	if not FileAccess.file_exists(summary):
+		return null
+	if FileAccess.get_modified_time(_slot_path(id)) > FileAccess.get_modified_time(summary):
+		return null
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(summary))
+	return parsed if parsed is Dictionary else null
+
+
+func _write_summary(id: String, meta: Dictionary) -> void:
+	var file := FileAccess.open(_summary_path(id), FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(meta))
+
+
+## Now, as a backup's name: 2026-12-19_14-30-05.
+static func _stamp() -> String:
+	return Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
 
 
 ## Turns the save from before slots existed into the first slot.

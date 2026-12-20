@@ -428,6 +428,11 @@ func _ready() -> void:
 	_player.died.connect(_on_player_died)
 	# Before a boss fight, a save: dying in it never costs the walk there.
 	Events.boss_engaged.connect(func(_boss: Node) -> void: SaveGame.request_save())
+	# A save that couldn't be read was swapped for its newest backup: say so once.
+	if SaveGame.recovered_note != "":
+		var recovered := SaveGame.recovered_note
+		SaveGame.recovered_note = ""
+		get_tree().create_timer(3.0).timeout.connect(func() -> void: Events.announcement.emit("Save recovered", recovered))
 	# Bosses arrive and fall as moments: bars, slow time, a name on a card.
 	Events.boss_engaged.connect(func(boss: Node) -> void:
 		var enemy := boss as Enemy

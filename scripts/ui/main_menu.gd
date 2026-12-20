@@ -338,11 +338,12 @@ func _load_page() -> Control:
 func _fill_save_list() -> void:
 	for child in _save_list.get_children():
 		child.queue_free()
-	if SaveGame.list_slots().is_empty():
+	var slots := SaveGame.list_slots()
+	if slots.is_empty():
 		var none := UITheme.label("No worlds yet. Create one below.", 16, UITheme.DIM)
 		none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_save_list.add_child(none)
-	for slot in SaveGame.list_slots():
+	for slot in slots:
 		var meta: Dictionary = slot["meta"]
 		# The world last played is lit gold and its Play is the main button.
 		var last: bool = slot["id"] == GameSettings.last_slot
@@ -379,18 +380,22 @@ func _fill_save_list() -> void:
 			"HARDCORE  ·  " if meta.get("hardcore", false) else "", Difficulty.display_name(str(meta.get("difficulty", "normal"))), race, calling,
 			int(meta.get("level", 1)), int(meta.get("day", 1))], 15, UITheme.BAD if meta.get("hardcore", false) else UITheme.TEXT))
 		text.add_child(UITheme.label("Last played %s" % played.replace("T", " "), 14, UITheme.DIM))
+		if slot.get("unreadable", false):
+			text.add_child(UITheme.label("This save can't be read. Restore one of its backups, or Play to load the newest one.", 14, UITheme.BAD))
 		var play := UITheme.primary_button("Play", _play.bind(slot["id"]), 100.0) if last else UITheme.button("Play", _play.bind(slot["id"]), 100.0)
 		play.custom_minimum_size.y = 40.0
 		play.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(play)
-		var backups := SaveGame.backups_for(slot["id"])
-		var history := UITheme.button("Backups (%d)" % backups.size(), func() -> void:
+		# Only the open list reads its backups; the rest are just counted.
+		var backups: Array[Dictionary] = SaveGame.backups_for(slot["id"]) if _backups_open == slot["id"] else []
+		var backup_total := backups.size() if _backups_open == slot["id"] else SaveGame.backup_count(slot["id"])
+		var history := UITheme.button("Backups (%d)" % backup_total, func() -> void:
 			_backups_open = "" if _backups_open == slot["id"] else slot["id"]
 			_fill_save_list()
 		, 120.0)
 		history.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		history.custom_minimum_size.y = 40.0
-		history.disabled = backups.is_empty()
+		history.disabled = backup_total == 0
 		history.tooltip_text = "Copies of this world saved every ten minutes of play. The newest five are kept."
 		row.add_child(history)
 		var delete := UITheme.button("Delete", func() -> void: _delete(slot["id"]), 100.0)
@@ -410,7 +415,11 @@ func _fill_save_list() -> void:
 				var line := HBoxContainer.new()
 				line.add_theme_constant_override("separation", 10)
 				list.add_child(line)
-				var words := UITheme.label("      %s   -   Level %d  -  Day %d" % [backup["when"], backup["level"], backup["day"]], 15, UITheme.TEXT)
+				var words: Label
+				if backup.get("unreadable", false):
+					words = UITheme.label("      %s" % backup["when"], 15, UITheme.DIM)
+				else:
+					words = UITheme.label("      %s   -   Level %d  -  Day %d" % [backup["when"], backup["level"], backup["day"]], 15, UITheme.TEXT)
 				words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				line.add_child(words)
 				var key := "%s|%s" % [slot["id"], backup["file"]]
@@ -423,6 +432,7 @@ func _fill_save_list() -> void:
 						_backups_open = ""
 					_fill_save_list()
 				, 130.0)
+				restore.disabled = backup.get("unreadable", false)
 				line.add_child(restore)
 
 
