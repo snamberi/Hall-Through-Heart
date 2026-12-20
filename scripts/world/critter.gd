@@ -47,10 +47,16 @@ func _ready() -> void:
 	_time = randf() * 10.0
 
 
+var _seen_player: Node2D
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	_think -= delta
-	var player: Node2D = get_tree().get_first_node_in_group("player")
+	# The player is found once and kept (looked up again only if gone).
+	if not is_instance_valid(_seen_player):
+		_seen_player = get_tree().get_first_node_in_group("player")
+	var player: Node2D = _seen_player
 	var away := Vector2.ZERO
 	if player and player.global_position.distance_to(global_position) < SCARE:
 		away = player.global_position.direction_to(global_position)

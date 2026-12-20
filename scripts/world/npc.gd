@@ -404,6 +404,10 @@ func attend(to: Vector2) -> void:
 		_figure.face(to.x - position.x)
 
 
+var _seen_player: Player
+var _seen_night: DayNight
+
+
 ## A villager's day: out working and wandering by day, home behind their
 ## door at night (the guard keeps watch instead), running for home when
 ## monsters come close, and a word for anyone passing.
@@ -413,8 +417,15 @@ func _live(delta: float) -> void:
 		if _bubble_left <= 0.0:
 			_bubble.visible = false
 	var data: Dictionary = VillagerLife.JOBS.get(job, {})
-	var player: Player = get_tree().get_first_node_in_group("player")
-	var night: DayNight = player.get_parent().get_node_or_null("DayNight") if player else null
+	# The player and the day's clock are found once and kept (looked up
+	# again only if they go).
+	if not is_instance_valid(_seen_player):
+		_seen_player = get_tree().get_first_node_in_group("player")
+		_seen_night = null
+	var player: Player = _seen_player
+	if player and not is_instance_valid(_seen_night):
+		_seen_night = player.get_parent().get_node_or_null("DayNight")
+	var night: DayNight = _seen_night if player else null
 	var dark := night != null and night.is_night() and not player.indoors
 	_talking = maxf(_talking - delta, 0.0)
 	_think -= delta
