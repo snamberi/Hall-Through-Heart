@@ -244,3 +244,26 @@ func test_still_things_are_found_by_their_squares(t: TestContext) -> void:
 	for node: Node in [near, far, late]:
 		node.queue_free()
 	Nearby.clear()
+
+
+func test_trees_share_a_body_for_their_patch(t: TestContext) -> void:
+	var main := await t.game()
+	var spawner: ResourceSpawner = main.get_node("Resources")
+	var trees: Array = []
+	for node in main.get_tree().get_nodes_in_group("resource_nodes"):
+		var tree := node as ResourceNode
+		if tree and tree.get_parent() == spawner and tree._shape != null:
+			trees.append(tree)
+	if trees.is_empty():
+		t.check(true, "no trees or rocks loaded here")
+		t.close_game()
+		return
+	var first: ResourceNode = trees[0]
+	var body := first._shape.get_parent() as StaticBody2D
+	t.check(body != null and body.get_parent() == spawner, "a tree's shape sits in its patch's body")
+	t.check(first._shape.global_position.distance_to(first.global_position) < 0.5, "right where the tree stands")
+	var shapes := body.get_child_count()
+	first.queue_free()
+	await t.frames(1)
+	t.check(not is_instance_valid(body) or body.get_child_count() == shapes - 1, "a tree that goes takes its shape with it")
+	t.close_game()

@@ -106,13 +106,56 @@ func _ready() -> void:
 		_marks.node = self
 		add_child(_marks)
 	if solid > 0.0:
-		var body := StaticBody2D.new()
-		var shape := CollisionShape2D.new()
+		_shape = CollisionShape2D.new()
 		var circle := CircleShape2D.new()
 		circle.radius = solid
-		shape.shape = circle
-		body.add_child(shape)
-		add_child(body)
+		_shape.shape = circle
+		if get_parent() is ResourceSpawner:
+			_shape.position = position
+			_patch_body(get_parent(), cell).add_child(_shape)
+		else:
+			# In a cave room: a body of its own, as before.
+			var body := StaticBody2D.new()
+			body.add_child(_shape)
+			add_child(body)
+			_shape = null
+
+
+## Trees and rocks block the way with one shared body for each patch of
+## land (a chunk) under the same parent, a shape in it for each: thousands
+## of bodies of their own were thousands of things for the physics to keep.
+## Each takes its shape with it when it goes; an empty body goes too.
+var _shape: CollisionShape2D
+## parent id and chunk -> StaticBody2D
+static var _patch_bodies: Dictionary = {}
+
+
+static func _patch_body(parent: Node, at_cell: Vector2i) -> StaticBody2D:
+	var chunk := Vector2i((Vector2(at_cell) / float(World.CHUNK_SIZE)).floor())
+	var key := "%d:%d:%d" % [parent.get_instance_id(), chunk.x, chunk.y]
+	var kept: Variant = _patch_bodies.get(key)
+	if kept != null and is_instance_valid(kept) and not (kept as Node).is_queued_for_deletion():
+		return kept
+	var body := StaticBody2D.new()
+	parent.add_child(body)
+	_patch_bodies[key] = body
+	return body
+
+
+func _exit_tree() -> void:
+	if not is_instance_valid(_shape):
+		return
+	var body := _shape.get_parent()
+	if body != null:
+		body.remove_child(_shape)
+	_shape.queue_free()
+	_shape = null
+	# The last shape going takes its body with it.
+	if body != null and body.get_child_count() == 0:
+		body.queue_free()
+		if get_parent() != null:
+			var chunk := Vector2i((Vector2(cell) / float(World.CHUNK_SIZE)).floor())
+			_patch_bodies.erase("%d:%d:%d" % [get_parent().get_instance_id(), chunk.x, chunk.y])
 
 
 var _glint_time := 0.0
