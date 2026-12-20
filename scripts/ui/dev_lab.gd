@@ -15,13 +15,18 @@ extends CanvasLayer
 ##            free; god mode, endless stamina and mana, no cooldowns.
 ##   Perf     a live overlay (fps, frame times, draw calls, nodes), a ten
 ##            second benchmark, crowds of monsters, time speed.
+##   States   save a test state (your level, the gear you wear and where
+##            you stand) and load it again in one click.
 ##   Balance  damage per second dealt and taken, a time-to-kill test, the
 ##            numbers of the nearest monster against yours.
 ##
 ## What it changes in the world (levels, items, gold) is saved like
 ## anything else, so test on a spare world. Its own switches are not saved.
 
-const TABS: Array[String] = ["Mobs", "Areas", "Animate", "Actions", "Perf", "Balance"]
+const TABS: Array[String] = ["Mobs", "Areas", "Animate", "Actions", "States", "Perf", "Balance"]
+## Test states (the States tab): saved on this computer, at most this many.
+const STATES_PATH := "user://dev_states.json"
+const MOST_STATES := 10
 const PANEL_WIDTH := 500.0
 const LIVE_EVERY := 0.25
 ## Monsters in one page of the gallery, and how they are laid out.
@@ -224,6 +229,7 @@ func _show_tab(index: int) -> void:
 		"Areas": _build_areas()
 		"Animate": _build_animate()
 		"Actions": _build_actions()
+		"States": _build_states()
 		"Perf": _build_perf()
 		"Balance": _build_balance()
 	_refresh_live()
@@ -1184,6 +1190,118 @@ func _keep_endless() -> void:
 
 
 # --- shared ------------------------------------------------------------------
+
+# --- States -----------------------------------------------------------------
+
+func _build_states() -> void:
+	_note("A test state is your level, the gear you wear and the spot you stand on. Save one, then load it again in one click to test the same thing over. Loading puts what you wear now in your bag first. Kept on this computer, across worlds; the spot is only right in the same world.")
+	var top := _flow()
+	top.add_child(_button("Save state now", func() -> void:
+		var states := load_states()
+		states.push_front(capture_state())
+		if states.size() > MOST_STATES:
+			states.resize(MOST_STATES)
+		_store_states(states)
+		_say("State saved.")
+		_show_tab(_tab)))
+	var states := load_states()
+	if states.is_empty():
+		_note("No states saved yet.")
+		return
+	_heading("Saved states")
+	for index in states.size():
+		var state: Dictionary = states[index]
+		var line := UITheme.label(str(state.get("name", "State")), 14, UITheme.ON_WORLD)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size.x = PANEL_WIDTH - 40.0
+		_content.add_child(line)
+		var row := _flow()
+		row.add_child(_button("Load", func() -> void: _say(apply_state(state), true)))
+		row.add_child(_button("Level only", func() -> void: _say(apply_state(state, true, false, false), true)))
+		row.add_child(_button("Gear only", func() -> void: _say(apply_state(state, false, true, false), true)))
+		row.add_child(_button("Place only", func() -> void: _say(apply_state(state, false, false, true), true)))
+		row.add_child(_button("Overwrite", func() -> void:
+			var all := load_states()
+			if index < all.size():
+				all[index] = capture_state()
+				_store_states(all)
+			_say("State overwritten.")
+			_show_tab(_tab)))
+		row.add_child(_button("Delete", func() -> void:
+			var all := load_states()
+			if index < all.size():
+				all.remove_at(index)
+				_store_states(all)
+			_show_tab(_tab)))
+
+
+## The player now, as a test state: level, worn gear, place.
+func capture_state() -> Dictionary:
+	var at := _player.global_position
+	var inside := false
+	var instances: Instances = _main.get_node_or_null("Instances")
+	if instances and instances.is_inside():
+		# Inside a cave or house: the door outside it.
+		at = instances.return_position()
+		inside = true
+	var hand := _player.equipment.in_hand()
+	var world_name := str(SaveGame.get_section("meta").get("name", "World"))
+	var cell := _world.world_to_cell(at)
+	return {"level": _player.leveling.level, "gear": _player.equipment.save_data(), "x": at.x, "y": at.y, "world": world_name,
+		"name": "Level %d  ·  %s  ·  %s, tile %d, %d%s" % [_player.leveling.level, hand.display_name() if hand else "bare hands", world_name,
+			cell.x, cell.y, "  (outside where you were)" if inside else ""]}
+
+
+## Loads a test state (any of its parts); returns what was done.
+func apply_state(state: Dictionary, level: bool = true, gear: bool = true, place: bool = true) -> String:
+	if _guest_blocked():
+		return "Only the host can load a state in a shared game."
+	var done: Array[String] = []
+	if level and _console and int(state.get("level", 0)) > 0 and int(state["level"]) != _player.leveling.level:
+		_console.set_level(int(state["level"]))
+		done.append("level %d" % int(state["level"]))
+	if gear and state.get("gear") is Dictionary:
+		var kept: Array[String] = []
+		for slot: String in _player.equipment.equipped.keys():
+			var worn: Item = _player.equipment.equipped[slot]
+			if not _player.inventory.add(worn, false):
+				kept.append(worn.display_name())
+		if not kept.is_empty():
+			return "No room in the bag for what you wear (%s). Make room and load again." % ", ".join(kept)
+		# Fresh copies, so nothing shares a number with what went in the bag.
+		var gear_data: Dictionary = (state["gear"] as Dictionary).duplicate(true)
+		for slot: Variant in gear_data:
+			if gear_data[slot] is Dictionary:
+				(gear_data[slot] as Dictionary).erase("uid")
+		_player.equipment.load_data(gear_data)
+		_player.equipment._emit_changed()
+		done.append("gear")
+	if place and state.has("x"):
+		if str(state.get("world", "")) != str(SaveGame.get_section("meta").get("name", "World")):
+			done.append("not the place (it was saved in %s)" % state.get("world", "another world"))
+		elif _console:
+			_console.teleport(Vector2(float(state["x"]), float(state["y"])))
+			done.append("place")
+	return "Loaded %s." % ", ".join(done) if not done.is_empty() else "Nothing to change."
+
+
+static func load_states() -> Array:
+	if not FileAccess.file_exists(STATES_PATH):
+		return []
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(STATES_PATH))
+	var found: Array = []
+	if parsed is Array:
+		for entry: Variant in parsed:
+			if entry is Dictionary:
+				found.append(entry)
+	return found
+
+
+static func _store_states(states: Array) -> void:
+	var file := FileAccess.open(STATES_PATH, FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(states))
+
 
 func _run_console(line: String) -> void:
 	if _console == null:
