@@ -156,6 +156,7 @@ func delete_slot(id: String) -> void:
 ## the newest backup that reads is loaded in its place.
 func reload() -> void:
 	_finish_write()
+	_whole_next = true
 	_data = {}
 	recovered_note = ""
 	if not enabled or path == "":
@@ -404,6 +405,9 @@ func _process(delta: float) -> void:
 	if _write_task >= 0 and WorkerThreadPool.is_task_completed(_write_task):
 		_finish_write()
 	if (_dirty and _since_save >= MIN_SAVE_GAP) or _autosave_left <= 0.0:
+		# The 30-second save writes every part afresh; the ones between reuse
+		# the text of parts that have not changed.
+		_whole_next = _whole_next or _autosave_left <= 0.0
 		_save_in_background()
 
 
@@ -434,12 +438,44 @@ func _write_in_background() -> void:
 	# Written compact and in the order the game keeps it: tabs and sorted
 	# keys made the file much bigger and the save slower. Read back, the
 	# data is the same.
-	var text := JSON.stringify(_data, "", false)
+	var text := _compose_text(_whole_next)
+	_whole_next = false
 	var summary_id := _summary_id()
 	var meta := get_section("meta").duplicate(true)
 	_write_result = ""
 	_write_task = WorkerThreadPool.add_task(func() -> void:
 		_write_result = _write_file(target, text, summary_id, meta), false, "Saving the world")
+
+
+## Save only what changed: each part of the world (the bag, the buildings,
+## the map...) is turned into text on its own, and a part whose contents
+## are the same as at the last save (the same hash) reuses that text, so a
+## save after picking up a stone does not write out every building again.
+## Every 30 seconds the whole world is written afresh. Read back, the file
+## is the same as one written in one go.
+var _part_texts: Dictionary = {}
+var _part_hashes: Dictionary = {}
+var _whole_next := true
+
+
+func _compose_text(whole: bool) -> String:
+	if whole:
+		_part_texts.clear()
+		_part_hashes.clear()
+	var pieces := PackedStringArray()
+	for key: Variant in _data:
+		var value: Variant = _data[key]
+		var name := str(key)
+		var fingerprint := hash(value)
+		if not _part_texts.has(name) or int(_part_hashes[name]) != fingerprint:
+			_part_texts[name] = JSON.stringify(value, "", false)
+			_part_hashes[name] = fingerprint
+		pieces.append(JSON.stringify(name) + ":" + str(_part_texts[name]))
+	for name: Variant in _part_texts.keys():
+		if not _data.has(name):
+			_part_texts.erase(name)
+			_part_hashes.erase(name)
+	return "{" + ",".join(pieces) + "}"
 
 
 ## Waits for a write on the worker thread, if one is under way, and takes

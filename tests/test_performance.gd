@@ -267,3 +267,16 @@ func test_trees_share_a_body_for_their_patch(t: TestContext) -> void:
 	await t.frames(1)
 	t.check(not is_instance_valid(body) or body.get_child_count() == shapes - 1, "a tree that goes takes its shape with it")
 	t.close_game()
+
+
+func test_a_save_put_together_in_parts_reads_the_same(t: TestContext) -> void:
+	var was: Dictionary = SaveGame._data
+	SaveGame._data = {"version": 2, "meta": {"name": "Parts", "level": 3}, "inventory": {"gold": 10, "items": [{"id": "stone", "count": 4}]}}
+	var whole := SaveGame._compose_text(true)
+	t.equal(JSON.parse_string(whole), JSON.parse_string(JSON.stringify(SaveGame._data)), "written in parts, it reads as the world")
+	SaveGame._data["inventory"]["gold"] = 11
+	var again := SaveGame._compose_text(false)
+	t.equal(int(JSON.parse_string(again)["inventory"]["gold"]), 11, "a part that changed is written afresh")
+	t.equal(str(JSON.parse_string(again)["meta"]["name"]), "Parts", "and one that did not is kept as it was")
+	SaveGame._data = was
+	SaveGame._whole_next = true
