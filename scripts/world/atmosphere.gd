@@ -324,8 +324,12 @@ func _process(delta: float) -> void:
 	# turned off alone (graphics settings).
 	var danger := _danger(t)
 	_material.set_shader_parameter("danger", danger)
-	_fog.visible = GameSettings.shader_level() >= 2 or danger > 0.0
-	_material.set_shader_parameter("density", _density if GameSettings.fog and GameSettings.shader_level() >= 2 else 0.0)
+	var fog_density := _density if GameSettings.fog and GameSettings.shader_level() >= 2 else 0.0
+	var vignette := 0.4 if _player.indoors else 0.34 * _day_night.darkness()
+	# A full-screen pass: skipped when it would show nothing at all (no fog,
+	# no dark border, no danger), as on a clear day in open country.
+	_fog.visible = (GameSettings.shader_level() >= 2 or danger > 0.0) and (fog_density > 0.002 or vignette > 0.002 or danger > 0.0)
+	_material.set_shader_parameter("density", fog_density)
 	_material.set_shader_parameter("tint", _tint)
 	# The fog drifts slowly, and is pinned to the land rather than the screen.
 	_material.set_shader_parameter("drift", Vector2(t * 0.006, t * 0.002))
@@ -334,7 +338,7 @@ func _process(delta: float) -> void:
 		var view := get_viewport().get_visible_rect().size / camera.zoom
 		_material.set_shader_parameter("anchor", camera.get_screen_center_position() / view)
 	# Clear daylight has no dark screen border. Night and interiors keep theirs.
-	_material.set_shader_parameter("vignette", 0.4 if _player.indoors else 0.34 * _day_night.darkness())
+	_material.set_shader_parameter("vignette", vignette)
 	# The depth layers: thicker at dawn, in storms, on marshy and blighted
 	# land; none indoors.
 	_haze_density = lerpf(_haze_density, _haze_target, 0.5 * delta)
@@ -446,6 +450,8 @@ func _weather_for(tile: int) -> String:
 ## blizzards, wind in sandstorms.
 func _weather_effects(delta: float) -> void:
 	_flash.color.a = maxf(_flash.color.a - delta * 3.0, 0.0)
+	# The lightning flash covers the screen: drawn only while it shows.
+	_flash.visible = _flash.color.a > 0.0
 	if _player.indoors or _player.is_dead():
 		return
 	match Atmosphere.weather:
@@ -472,6 +478,7 @@ func flash(strength: float = 0.6) -> void:
 	if GameSettings.reduce_flashes:
 		strength *= 0.3
 	_flash.color.a = strength * 0.6
+	_flash.visible = _flash.color.a > 0.0
 	_day_night.lightning(minf(strength * 1.5, 1.0))
 
 
