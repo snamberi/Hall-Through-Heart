@@ -403,7 +403,7 @@ func _ready() -> void:
 	# dungeon, a raid or a portal's arena stays inside it.
 	collision_mask = TerrainTiles.WALL_COLLISION if _data.get("flying", false) else TerrainTiles.WALL_COLLISION | TerrainTiles.CLIFF_COLLISION
 	_add_nameplate(rank_data, size)
-	StatusFX.attach(self, func() -> Array: return _statuses.keys(), 40.0 * size, body_radius)
+	_status_fx = StatusFX.attach(self, func() -> Array: return _statuses.keys(), 40.0 * size, body_radius, true)
 	health.died.connect(_on_died)
 	if has_trait("masked"):
 		var lull: Node = get_tree().get_first_node_in_group("saint_lull")
@@ -532,6 +532,8 @@ func xp_value() -> int:
 ## moving every frame. On the screen, in a fight, hurt, fleeing, raiding,
 ## or a boss: every frame, as ever.
 var _rest_delta := 0.0
+## The sparks of its statuses (asleep while it has none).
+var _status_fx: StatusFX
 
 
 func _rests_this_frame() -> bool:
@@ -1208,6 +1210,8 @@ func apply_status(id: String, duration: float, power: float, weapon_type: String
 	if weapon_type != "":
 		_last_weapon_type = weapon_type
 	_refresh_status_tint()
+	if is_instance_valid(_status_fx):
+		_status_fx.wake()
 
 
 static var _tops: Dictionary = {}
