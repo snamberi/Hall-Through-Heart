@@ -32,7 +32,7 @@ const ENTRIES: Array[Array] = [
 	["2026-12-20", "World pictures", "Each world on the save list shows a picture of where you were."],
 	["2026-12-20", "What's new", "This card."],
 	["2026-12-20", "Meal quality", "Feasts keep you full longer, raw food fills you less."],
-	["2026-12-20", "Hardcore memorial", "A wall at the Sanctuary for the fallen heroes of hardcore worlds."],
+	["2026-12-20", "Hardcore memorial", "The title screen remembers fallen hardcore heroes and what killed them."],
 	["2026-12-20", "Dev test states", "Save and load a level, gear and place in one click (F9 panel)."],
 	["2026-12-20", "Next unlocks", "Point at your level for the next three things it opens."],
 ]

@@ -521,6 +521,8 @@ func _on_player_died(xp_lost: int) -> void:
 	if Difficulty.hardcore:
 		# One life: the world ends with it.
 		var slot := SaveGame.slot_id
+		# Their name goes on the memorial wall on the title screen.
+		Memorial.remember(_player, _day_night.day)
 		SaveGame.enabled = false
 		await _cinematic.play_death(_player, _hud.show_hardcore_death.bind(_day_night.day))
 		await get_tree().create_timer(2.5, true, false, true).timeout

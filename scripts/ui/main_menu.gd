@@ -449,6 +449,33 @@ func _fill_save_list() -> void:
 				, 130.0)
 				restore.disabled = backup.get("unreadable", false)
 				line.add_child(restore)
+	_add_memorial()
+
+
+## The hardcore memorial wall (Memorial): every hardcore hero who fell on
+## this computer, what they reached and what killed them.
+func _add_memorial() -> void:
+	var fallen := Memorial.all()
+	if fallen.is_empty():
+		return
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UITheme.card("card", 8))
+	_save_list.add_child(card)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	card.add_child(box)
+	var heading := UITheme.heading("The Fallen  ·  hardcore heroes remembered", 18)
+	heading.add_theme_color_override("font_color", UITheme.BAD)
+	box.add_child(heading)
+	for index in mini(fallen.size(), 12):
+		var entry: Dictionary = fallen[index]
+		var line := UITheme.label(Memorial.line_for(entry), 14, UITheme.TEXT if index == 0 else UITheme.DIM)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.tooltip_text = str(entry.get("recap", ""))
+		line.mouse_filter = Control.MOUSE_FILTER_PASS
+		box.add_child(line)
+	if fallen.size() > 12:
+		box.add_child(UITheme.label("and %d more before them" % (fallen.size() - 12), 13, UITheme.DIM))
 
 
 ## The world whose backups are listed, and a restore waiting to be confirmed.
