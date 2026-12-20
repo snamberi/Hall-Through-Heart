@@ -1747,33 +1747,25 @@ func save_data() -> Dictionary:
 	return {"evolution_path": evolution_path, "evolution_stage": evolution_stage, "magic_school": magic_school, "magic_schools": magic_schools.duplicate(), "class_id": class_id, "second_class": second_class, "second_ranks": second_ranks.duplicate(), "show_helmet": show_helmet, "class_chosen_at": class_chosen_at, "class_ranks": class_ranks.duplicate(), "class_level": class_level, "class_xp": class_xp, "appearance": appearance.duplicate(), "flight_unlocked": flight_unlocked, "pinned_recipe": pinned_recipe, "boss_rewards": boss_rewards.save_data(), "early_respec_used": early_respec_used, "favorite_recipes": favorite_recipes.duplicate(), "recipe_sources": recipe_sources.duplicate(true)}
 
 
-## Sleeps on a bedroll till morning, if it is night and no monster is
-## near: healed, Well Rested (a little more experience and faster healing
-## for ten minutes), and this spot is where you wake if you fall.
+## Lies down on a bedroll (the shared rest rules, Rest): by night you
+## sleep till morning, wake with three quarters of your health and Well
+## Rested, and this spot is where you wake if you fall; by day you rest a
+## while. A monster near keeps you up.
 func sleep_rough() -> String:
-	var day_night: DayNight = get_parent().get_node_or_null("DayNight")
+	var day_night := Rest.day_night_of(self)
 	if day_night == null:
 		return "You cannot sleep here."
-	if not day_night.is_night():
-		return "You are not tired yet. Sleep comes after dark."
 	if indoors and not get_parent().get_node("Instances").room.has_meta("house"):
 		return "Not here: it is too dangerous to sleep."
-	var blockers := sleep_blockers()
-	if not blockers.is_empty():
-		return warn_sleep_blockers(blockers)
-	if mount_id != "":
-		dismount()
-	day_night.time = 0.3
-	if day_night.day > 0:
-		day_night.day += 1
-	health.heal_full()
-	stamina.fill()
-	mana.fill()
-	buffs.add("well_rested", "Well Rested", 600.0, {"xp_gain": {"flat": 0.1}, "health_regen": {"flat": 2.0}})
-	Events.checkpoint_set.emit(global_position, "your bedroll")
-	Events.announcement.emit("MORNING", "You sleep under the stars and wake rested. If you fall, you wake here.")
-	SaveGame.request_save()
-	return ""
+	if not day_night.is_night_outside():
+		var why := Rest.rest_a_while(self, "bedroll")
+		if why == "":
+			Events.announcement.emit("RESTED", "You lie down a while on your bedroll and get up Well Rested. At night it sleeps you till morning.")
+		return why
+	var problem := Rest.sleep(self, "bedroll")
+	if problem == "":
+		Events.announcement.emit("MORNING", "You sleep under the stars and wake rested. If you fall, you wake here.")
+	return problem
 
 
 ## How near a monster keeps you from sleeping.

@@ -1350,7 +1350,7 @@ func _use(player: Player, record: Dictionary) -> void:
 			Events.checkpoint_set.emit(at, "home")
 			# Home comfort: what is round the bed makes the rest better.
 			var comfort := comfort_of(record)
-			player.buffs.add("well_rested", "Well Rested", 600.0 + 240.0 * comfort, {"xp_gain": {"flat": 0.1}, "health_regen": {"flat": 2.0}})
+			Rest.well_rested(player, "bed", 1.0, 240.0 * comfort)
 			if comfort > 0:
 				player.buffs.add("home_comfort", "Comfort %d" % comfort, 1800.0, {"xp_gain": {"flat": 0.03 * comfort},
 					"health_regen": {"flat": 0.6 * comfort}, "max_health": {"percent": 0.02 * comfort}})

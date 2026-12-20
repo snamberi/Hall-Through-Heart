@@ -51,5 +51,6 @@ func _rest(target: float, heading: String, words: String) -> void:
 	player.health.heal_full()
 	player.stamina.fill()
 	player.mana.fill()
+	Rest.well_rested(player, "bed")
 	Events.announcement.emit(heading, words)
 	SaveGame.request_save()

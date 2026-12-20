@@ -531,7 +531,7 @@ const ITEMS := {
 	"noble_mask": {"name": "Porcelain Mask", "icon": 57, "tint": Color("f4f0ea"), "material_rarity": 3, "value": 260,
 		"text": "A Court mask with one upright slit, red tears painted beneath. Collectors pay well, and ask no questions."},
 	"bedroll": {"name": "Bedroll", "icon": 57, "tint": Color("b8404a"), "material_rarity": 0, "use": {"sleep": true}, "value": 40,
-		"text": "A rolled blanket on a strap. Use it at night with no monster near to sleep till morning: you wake healed and Well Rested, and if you fall you wake here."},
+		"text": "A rolled blanket on a strap. Use it at night with no monster near to sleep till morning: you wake with 75% health and Well Rested, and if you fall you wake here. By day it gives a short rest. A bed rests you better."},
 	"bandage": {"name": "Bandage", "icon": 43, "tint": Color("f4f2ec"), "material_rarity": 0, "use": {"heal": 0.2}, "value": 8, "text": "Rough cloth and herbs. Restores 20% health."},
 	"torch": {"name": "Torch", "icon": 94, "tint": Color("f08a2e"), "material_rarity": 0, "place": "torch", "value": 4, "text": "Carried, one lights itself in caves and after dark and burns for four minutes. Use it to plant it in the ground as a lasting light."},
 	"venom_sac": {"name": "Venom Sac", "icon": 16, "tint": Color("b06ad0"), "material_rarity": 1, "text": "Handle with care."},

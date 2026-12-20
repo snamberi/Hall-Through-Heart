@@ -612,7 +612,9 @@ func test_map_pins_recap_bedroll_and_the_log(t: TestContext) -> void:
 	t.equal(player.sleep_rough(), "", "the bedroll sleeps")
 	t.check(day_night.day == day + 1 and not day_night.is_night(), "and it is morning")
 	t.check(player.buffs.has("well_rested"), "the player wakes Well Rested")
-	t.check(player.sleep_rough() != "", "but not by day")
+	var morning := day_night.time
+	t.equal(player.sleep_rough(), "", "by day the bedroll gives a short rest")
+	t.equal(day_night.time, morning, "without moving the clock")
 	# The loot filter leaves lesser gear on the ground.
 	GameSettings.loot_filter = 2
 	var common := Pickup.create(player, LootGenerator.make_equipment(1, 0, "sword"))
