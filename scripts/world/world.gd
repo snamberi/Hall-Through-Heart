@@ -183,6 +183,8 @@ func _process(_delta: float) -> void:
 		last_spawn_ms = (Time.get_ticks_usec() - spawn_from) / 1000.0
 		worst_chunk_ms = maxf(worst_chunk_ms, last_spawn_ms)
 		return
+	if _queue.is_empty() and _to_free.is_empty():
+		_load_ahead()
 	_streaming = true
 	for i in chunks_per_frame:
 		if _queue.is_empty():
@@ -228,6 +230,26 @@ func _announce_step() -> void:
 		return
 	if listener.is_valid():
 		listener.call(_announcing)
+
+
+## Loading ahead: with nothing else to load, the next ring of chunks in the
+## way the player is going (one past the load radius, which is kept loaded
+## anyway) is laid one a frame, so the land is there before they reach it
+## and crossing into it has nothing left to load. Only while moving.
+func _load_ahead() -> void:
+	var mover := target as CharacterBody2D
+	if mover == null or mover.velocity.length() < 40.0:
+		return
+	var way := Vector2i(signi(roundi(mover.velocity.x * 10.0)), signi(roundi(mover.velocity.y * 10.0)))
+	var reach := load_radius + 1
+	for side in range(0, load_radius + 1):
+		for turn: int in ([side] if side == 0 else [side, -side]):
+			for chunk: Vector2i in [_center + Vector2i(way.x * reach, turn), _center + Vector2i(turn, way.y * reach)]:
+				if (chunk == _center + Vector2i(0, turn) and way.x == 0) or (chunk == _center + Vector2i(turn, 0) and way.y == 0):
+					continue
+				if not _chunks.has(chunk):
+					_queue.append(chunk)
+					return
 
 
 ## `at_once` frees what is left behind now (after a teleport), not a
