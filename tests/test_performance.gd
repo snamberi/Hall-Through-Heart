@@ -314,3 +314,15 @@ func test_hit_sparks_are_lit_again(t: TestContext) -> void:
 	HitSpark.spawn(main, Vector2(20, 20))
 	t.check(spark.is_inside_tree() and spark.visible and spark._time == 0.0, "and the next blow lights it again")
 	t.close_game()
+
+
+func test_ground_lookups_from_blocks_match_the_land(t: TestContext) -> void:
+	var generator := WorldGenerator.new(424242)
+	var fresh := WorldGenerator.new(424242)
+	var cells: Array[Vector2i] = [Vector2i(0, 0), Vector2i(-1, -1), Vector2i(-17, 33), Vector2i(255, -256), Vector2i(15, 16)]
+	for cell in cells:
+		var first := generator.tile_type_at(cell)
+		t.equal(generator.tile_type_at(cell), first, "a remembered tile reads the same (%s)" % str(cell))
+		t.equal(fresh._compute(cell), first, "as the land itself (%s)" % str(cell))
+	generator.forget(cells[2])
+	t.equal(generator.tile_type_at(cells[2]), fresh._compute(cells[2]), "a forgotten tile is worked out afresh")
