@@ -2,7 +2,7 @@ class_name Hunger
 extends Node
 ## How full the player is: a meal fills it (by its quality: raw food a
 ## little, a feast right up and Sated for most of a day), the days empty it (from full
-## to empty in about two and a half days). When it runs low the stomach
+## to empty in about one game day). When it runs low the stomach
 ## growls now and then and a "Peckish" mark shows among the buffs, before
 ## anything happens; empty, the player is Hungry: a little less stamina
 ## and strength until they eat. Peaceful worlds never go hungry. Saved.
@@ -12,9 +12,8 @@ extends Node
 ## press. Nothing else in the bag is ever eaten this way; with slot 0
 ## empty, a quiet line says once how to set it up.
 
-## Seconds from full to empty: two and a half game days, however long the
-## days and nights are made.
-const EMPTY_AFTER := 2.5 * DayNight.DAY_SECONDS
+## Seconds from full to empty: about one game day (25 minutes).
+const EMPTY_AFTER := 1500.0
 const LOW := 0.2
 ## How much of the stomach a meal fills.
 const MEAL := 0.6

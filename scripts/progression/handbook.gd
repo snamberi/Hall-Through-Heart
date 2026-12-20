@@ -82,7 +82,7 @@ const START_PAGES: Array[Dictionary] = [
 			"Slots 8 and 9 hold potions only (healing, mana and stamina potions, elixirs, tonics, salves and bandages). Slot 0 holds food only.",
 			"{quick_use} drinks your quick item. Hover something in the bag and press {quick_use} to make it the quick item; with none chosen it drinks your best healing potion."]},
 	{"id": "food", "section": BASICS, "title": "Food, Potions and Rest", "icon": ["item", "bread"],
-		"text": ["You grow hungry over about two and a half days. When you are low, a Peckish mark shows among your buffs; empty, you are Hungry, with a little less stamina and strength until you eat. Peaceful worlds never go hungry.",
+		"text": ["You grow hungry over about a day. When you are low, a Peckish mark shows among your buffs; empty, you are Hungry, with a little less stamina and strength until you eat. Peaceful worlds never go hungry.",
 			"Potions work at once but need a short wait before the next.",
 			"Stand still by any lit fire out of doors, with nothing hostile near, and you rest: a ring of embers fills, then you are Warmed (health returns faster, the cold bites less). At night you doze until first light."],
 		"tips": ["Put food in hotbar slot 0 and you eat it by yourself when peckish, never in a fight (Settings > Comfort)."]},

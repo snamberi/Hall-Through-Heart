@@ -69,7 +69,7 @@ func test_hungry_is_told_once(t: TestContext) -> void:
 	player.hunger._process(0.1)
 	t.equal(told[0], 1, "losing the Hungry mark (a death) doesn't bring the pop-up back")
 	Events.announcement.disconnect(count)
-	t.check(Hunger.EMPTY_AFTER >= 2.0 * DayNight.DAY_SECONDS, "a full stomach lasts about two and a half days")
+	t.check(absf(Hunger.EMPTY_AFTER - DayNight.DAY_SECONDS) < DayNight.DAY_SECONDS * 0.25, "a full stomach lasts about a day, as the Handbook says")
 	t.close_game()
 
 
