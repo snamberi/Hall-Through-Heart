@@ -219,6 +219,11 @@ func _ready() -> void:
 	unlock_card.name = "UnlockCard"
 	add_child(unlock_card)
 	unlock_card.setup(_player)
+	# What was added to the game since this world was last played.
+	var whats_new := WhatsNew.new()
+	whats_new.name = "WhatsNew"
+	add_child(whats_new)
+	whats_new.setup()
 	var roots := Heartroots.new()
 	roots.name = "Heartroots"
 	roots.y_sort_enabled = true
