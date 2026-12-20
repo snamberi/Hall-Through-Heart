@@ -66,7 +66,7 @@ const FEATURES := [
 	{"id": "animal_farming", "level": 325, "name": "Animal farming", "icon": ["item", "egg"],
 		"text": "Lures, pens and a farmhouse; breed animals and raise their young."},
 	{"id": "ego", "level": 375, "name": "Ego", "icon": ["item", "ember_crown"],
-		"text": "The ego gauge fills as you fight well: more damage, speed and crits at every fifth of the bar, and a cost for each."},
+		"text": "The ego gauge fills as you fight well: more damage, speed and crits at every fifth of the bar, and a cost for each. A full bar is Unbound, a 20-second burst."},
 	{"id": "festivals", "level": 375, "name": "Festivals", "icon": ["item", "festival_token"],
 		"text": "Festival games and the blood-moon bazaar."},
 	{"id": "settlers", "level": 400, "name": "Settlers", "icon": ["map", "village"],
