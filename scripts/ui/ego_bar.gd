@@ -82,7 +82,8 @@ func _draw() -> void:
 	var hot := clampf(_shown / Ego.MAX, 0.0, 1.0)
 	var fill := Color(0.6, 0.42, 0.95).lerp(Color(0.95, 0.25, 0.3), hot)
 	var tier := Ego.index_of(_shown)
-	var beat := pow(maxf(sin(_time * 4.0), 0.0), 6.0) if tier >= 4 else 0.0
+	# The medal's heartbeat rests when flashes are turned down.
+	var beat := pow(maxf(sin(_time * 4.0), 0.0), 6.0) if tier >= 4 and not GameSettings.reduce_flashes else 0.0
 	# The trough, then the fill with a light top and a dark bottom.
 	draw_rect(BAR, fill.darkened(0.84))
 	var filled := Rect2(BAR.position, Vector2(roundf(BAR.size.x * hot), BAR.size.y))
@@ -107,7 +108,7 @@ func _draw() -> void:
 		draw_circle(MEDAL, 18.0 + beat * 3.0, Color(fill, 0.25 * beat))
 	draw_texture(_emblem, (MEDAL - _emblem.get_size() / 2.0).round())
 	if tier > 0:
-		draw_circle(MEDAL, 4.0 + 0.6 * sin(_time * 6.0), fill.lightened(0.2))
+		draw_circle(MEDAL, 4.0 + (0.0 if GameSettings.reduce_flashes else 0.6 * sin(_time * 6.0)), fill.lightened(0.2))
 	# "Ego · Proud +5%" on the left, how full it is on the right.
 	var size_px := UITheme.px(14)
 	var room := BAR.size.x - 16.0

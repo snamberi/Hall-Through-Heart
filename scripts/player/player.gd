@@ -1763,7 +1763,9 @@ func sleep_rough() -> String:
 			Events.announcement.emit("RESTED", "You lie down a while on your bedroll and get up Well Rested. At night it sleeps you till morning.")
 		return why
 	var problem := Rest.sleep(self, "bedroll")
-	if problem == "":
+	if problem == "" and Rest.night_goes_on():
+		Events.announcement.emit("RESTED", "You sleep a while and wake rested, but the night goes on in this world. If you fall, you wake here.")
+	elif problem == "":
 		Events.announcement.emit("MORNING", "You sleep under the stars and wake rested. If you fall, you wake here.")
 	return problem
 

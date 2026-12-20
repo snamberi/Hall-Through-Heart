@@ -29,7 +29,7 @@ func _draw() -> void:
 	var leveling := _player.leveling
 	var size_px := UITheme.px(15)
 	var label := "Experience"
-	var numbers := "Highest level" if leveling.is_max_level() else "%s / %s" % [InventoryMenu._thousands(leveling.xp), InventoryMenu._thousands(leveling.xp_to_next())]
+	var numbers := "Max level" if leveling.is_max_level() else "%s / %s" % [InventoryMenu._thousands(leveling.xp), InventoryMenu._thousands(leveling.xp_to_next())]
 	var text_width := _font.get_string_size(label + "    " + numbers, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
 	if text_width > size.x:
 		size_px = maxi(floori(float(size_px) * size.x / text_width), 10)

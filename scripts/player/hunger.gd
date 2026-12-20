@@ -11,8 +11,9 @@ extends Node
 ## press. Nothing else in the bag is ever eaten this way; with slot 0
 ## empty, a quiet line says once how to set it up.
 
-## Seconds from full to empty.
-const EMPTY_AFTER := 1500.0
+## Seconds from full to empty: two and a half game days, however long the
+## days and nights are made.
+const EMPTY_AFTER := 2.5 * DayNight.DAY_SECONDS
 const LOW := 0.2
 ## How much of the stomach a meal fills.
 const MEAL := 0.6
@@ -27,6 +28,9 @@ var _growl_left := 6.0
 var _auto_eat_left := 2.0
 ## Whether the "put food in slot 0" hint has been shown this session.
 var _auto_eat_hinted := false
+## Whether the player has been told they are Hungry since they last ate: a
+## death clears the buff, and it comes back without the pop-up.
+var _hungry_told := false
 
 
 func setup(player: Player) -> void:
@@ -38,6 +42,7 @@ func setup(player: Player) -> void:
 func eat(amount: float = MEAL) -> void:
 	var was_low := fullness < LOW
 	fullness = minf(fullness + amount, 1.0)
+	_hungry_told = false
 	_player.buffs.remove("hungry")
 	if fullness >= LOW:
 		_player.buffs.remove("peckish")
@@ -53,7 +58,9 @@ func _process(delta: float) -> void:
 		_player.buffs.remove("peckish")
 		if not _player.buffs.has("hungry"):
 			_player.buffs.add("hungry", "Hungry", 99999.0, {"max_stamina": {"percent": -0.15}, "physical_damage": {"percent": -0.05}})
-			Events.announcement.emit("HUNGRY", "Your stomach aches. Eat something: less stamina and strength until you do.")
+			if not _hungry_told:
+				_hungry_told = true
+				Events.announcement.emit("HUNGRY", "Your stomach aches. Eat something: less stamina and strength until you do.")
 	elif fullness < LOW and not _player.buffs.has("peckish"):
 		_player.buffs.add("peckish", "Peckish", 99999.0, {})
 	if fullness < LOW:
@@ -100,3 +107,4 @@ func save_data() -> Dictionary:
 
 func load_data(data: Dictionary) -> void:
 	fullness = clampf(float(data.get("fullness", 1.0)), 0.0, 1.0)
+	_hungry_told = fullness <= 0.0

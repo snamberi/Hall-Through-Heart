@@ -48,7 +48,10 @@ func _rested() -> void:
 	# with half your health; by day it is a short rest.
 	if _day_night and _day_night.is_night():
 		if Rest.sleep(_player, "campfire") == "":
-			Events.announcement.emit("DAWN", "You doze by the fire until first light, and wake warm and rested.")
+			if Rest.night_goes_on():
+				Events.announcement.emit("WARMED", "You doze by the fire and wake warm and rested, but the night goes on in this world.")
+			else:
+				Events.announcement.emit("DAWN", "You doze by the fire until first light, and wake warm and rested.")
 	elif Rest.rest_a_while(_player, "campfire") == "":
 		Events.announcement.emit("WARMED", "You rest by the fire a while. The warmth stays with you, and you get up Well Rested.")
 

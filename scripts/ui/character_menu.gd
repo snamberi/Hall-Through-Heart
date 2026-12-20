@@ -301,7 +301,7 @@ func refresh() -> void:
 	_respec.disabled = problem != ""
 	_respec.text = ("Starter respec" if _early_respec() else "Reset build") + "  ·  %s gold" % InventoryMenu._thousands(respec_cost())
 	_respec.tooltip_text = problem if problem != "" else "Refunds %d attribute and %d talent points." % [spent, player.talents.spent_points()]
-	_xp.text = "Maximum level" if leveling.is_max_level() else "%s / %s XP  ·  %d talent point%s" % [InventoryMenu._thousands(leveling.xp), InventoryMenu._thousands(leveling.xp_to_next()), leveling.talent_points, "" if leveling.talent_points == 1 else "s"]
+	_xp.text = "Max level" if leveling.is_max_level() else "%s / %s XP  ·  %d talent point%s" % [InventoryMenu._thousands(leveling.xp), InventoryMenu._thousands(leveling.xp_to_next()), leveling.talent_points, "" if leveling.talent_points == 1 else "s"]
 	var free := attributes.unspent - _planned_total()
 	if attributes.unspent <= 0:
 		_points.text = "No points to spend"

@@ -96,5 +96,11 @@ static func describe(spot: String) -> String:
 		roundi(float(info["heal"]) * 100.0), roundi(float(info["seconds"]) / 60.0), roundi(float(info["xp"]) * 100.0)]
 
 
+## In a friend's world the host keeps the clock, so a guest sleeps and wakes
+## rested but the night goes on (DayNight.skip_to leaves it be).
+static func night_goes_on() -> bool:
+	return Net.is_guest()
+
+
 static func day_night_of(player: Player) -> DayNight:
 	return player.get_parent().get_node_or_null("DayNight") as DayNight

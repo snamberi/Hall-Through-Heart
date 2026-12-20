@@ -229,6 +229,10 @@ func _burn_torch(delta: float) -> void:
 ## Moves the clock on to the next time it reads `target` (resting,
 ## sleeping): a new day when that passes midnight.
 func skip_to(target: float) -> void:
+	# In a friend's world the host keeps the clock: a guest's sleep would
+	# only snap back on the host's next tick.
+	if Net.is_guest():
+		return
 	if target <= time:
 		day += 1
 		time = target

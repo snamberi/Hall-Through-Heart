@@ -81,7 +81,7 @@ func setup(player: Player) -> void:
 	# The experience bar empties on every level-up, which is not a loss, so
 	# it leaves no "just lost" trail unless experience is really taken.
 	_xp_trail = _bind(_xp_bar, Color(0.95, 0.76, 0.3), -1, func() -> float:
-		return float(player.leveling.xp) / player.leveling.xp_to_next(), Callable(), false)
+		return 1.0 if player.leveling.is_max_level() else float(player.leveling.xp) / player.leveling.xp_to_next(), Callable(), false)
 	player.leveling.xp_lost.connect(_on_xp_lost)
 	_bind(_stamina_bar, Color(0.93, 0.72, 0.2), 37, func() -> float:
 		return player.stamina.current / player.stamina.max_value, func() -> String:
@@ -339,7 +339,7 @@ func _refresh() -> void:
 	HudMenuButton.waiting_note = "" if notes.is_empty() else "Waiting for you: " + ", ".join(notes) + "."
 	_xp_bar.queue_redraw()
 	# The next level and the next unlock, named on the experience line.
-	var tip := "Experience toward level %d" % (_player.leveling.level + 1)
+	var tip := "Max level reached" if _player.leveling.is_max_level() else "Experience toward level %d" % (_player.leveling.level + 1)
 	var next := Unlocks.next_milestone(_player.leveling.level)
 	if next > 0:
 		var names: Array = Unlocks.opening_at(next).map(func(f: Dictionary) -> String: return str(f["name"]))

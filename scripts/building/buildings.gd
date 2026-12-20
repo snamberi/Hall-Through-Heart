@@ -1343,11 +1343,18 @@ func _use(player: Player, record: Dictionary) -> void:
 			if record["where"] != "world":
 				at = _instances.return_position()
 			home = {"position": [at.x, at.y], "name": "home"}
+			var day_night: DayNight = get_parent().get_node("DayNight")
+			Events.checkpoint_set.emit(at, "home")
+			# A monster at the bedside: home is set, but there is no rest or
+			# healing until it is dealt with (it is outlined in red).
+			var blockers := player.sleep_blockers()
+			if not blockers.is_empty():
+				Events.announcement.emit("HOME SET, BUT NO REST", player.warn_sleep_blockers(blockers))
+				SaveGame.request_save()
+				return
 			player.health.heal_full()
 			player.stamina.fill()
 			player.mana.fill()
-			var day_night: DayNight = get_parent().get_node("DayNight")
-			Events.checkpoint_set.emit(at, "home")
 			# Home comfort: what is round the bed makes the rest better.
 			var comfort := comfort_of(record)
 			Rest.well_rested(player, "bed", 1.0, 240.0 * comfort)
@@ -1357,14 +1364,10 @@ func _use(player: Player, record: Dictionary) -> void:
 			var home_words := "Comfort: %s%s  -  press H to recall here" % [comfort_label(comfort),
 				"" if comfort >= COMFORT_MAX else "  (furnish round the bed for more)"]
 			if day_night.is_night_outside():
-				# By night the bed sleeps you to dawn, unless a monster is
-				# near: then it is outlined in red, and you stay up.
-				var blockers := player.sleep_blockers()
-				if blockers.is_empty():
-					day_night.skip_to(DayNight.WAKE_TIME)
-					Events.announcement.emit("HOME SET", home_words)
-				else:
-					Events.announcement.emit("HOME SET, BUT NO SLEEP", player.warn_sleep_blockers(blockers))
+				# By night the bed sleeps you to dawn (in a friend's world
+				# the host keeps the clock, and the night goes on).
+				day_night.skip_to(DayNight.WAKE_TIME)
+				Events.announcement.emit("HOME SET", home_words + ("  (the night goes on in this world)" if Rest.night_goes_on() else ""))
 			else:
 				Events.announcement.emit("HOME SET", home_words)
 				# By day: rest until dusk, or through to dawn.

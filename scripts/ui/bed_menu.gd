@@ -52,5 +52,8 @@ func _rest(target: float, heading: String, words: String) -> void:
 	player.stamina.fill()
 	player.mana.fill()
 	Rest.well_rested(player, "bed")
-	Events.announcement.emit(heading, words)
+	if Rest.night_goes_on():
+		Events.announcement.emit("RESTED", "You rest a while, but in a friend's world the hours pass as the host's do.")
+	else:
+		Events.announcement.emit(heading, words)
 	SaveGame.request_save()
