@@ -73,6 +73,7 @@ func _ready() -> void:
 ## Each world keeps a small summary beside its save (<id>.meta), so the list
 ## is read from those and not from every whole world.
 func list_slots() -> Array[Dictionary]:
+	_finish_write()
 	var slots: Array[Dictionary] = []
 	for file in DirAccess.get_files_at(DIRECTORY):
 		if not file.ends_with(".json"):
@@ -124,6 +125,7 @@ func set_meta_value(key: String, value: Variant) -> void:
 
 ## Selects a slot and reads it from disk.
 func use_slot(id: String, as_guest: bool = false) -> void:
+	_finish_write()
 	guest = as_guest
 	slot_id = id
 	path = _slot_path(id)
@@ -134,6 +136,7 @@ func use_slot(id: String, as_guest: bool = false) -> void:
 
 ## Deletes a world with its summary and its backups.
 func delete_slot(id: String) -> void:
+	_finish_write()
 	if id == "":
 		return
 	for leftover: String in [_slot_path(id), _summary_path(id), picture_path(id), _slot_path(id) + ".tmp", _slot_path(id) + ".old"]:
@@ -152,6 +155,7 @@ func delete_slot(id: String) -> void:
 ## can't be read is never written over: it is kept among the backups, and
 ## the newest backup that reads is loaded in its place.
 func reload() -> void:
+	_finish_write()
 	_data = {}
 	recovered_note = ""
 	if not enabled or path == "":
@@ -228,15 +232,30 @@ var last_save_ms := 0.0
 var worst_save_ms := 0.0
 
 
+## Saves now, and waits until the file is on the disk (the pause menu's
+## Save, quitting, closing the window).
 func save_now() -> void:
+	_timed_save(false)
+
+
+## The saves that come by themselves while playing: the world is gathered
+## up on this frame, but the file is written on a worker thread, so the
+## game does not wait for the disk. Anything that reads or replaces the
+## file first waits for that write to finish (_finish_write).
+func _save_in_background() -> void:
+	_timed_save(true)
+
+
+func _timed_save(background: bool) -> void:
 	var from := Time.get_ticks_usec()
-	_save_now()
+	_save_now(background)
 	if enabled and path != "":
 		last_save_ms = (Time.get_ticks_usec() - from) / 1000.0
 		worst_save_ms = maxf(worst_save_ms, last_save_ms)
 
 
-func _save_now() -> void:
+func _save_now(background: bool) -> void:
+	_finish_write()
 	_dirty = false
 	_autosave_left = AUTOSAVE_SECONDS
 	_since_save = 0.0
@@ -267,7 +286,15 @@ func _save_now() -> void:
 	meta["play_seconds"] = int(meta.get("play_seconds", 0)) + int(_unsaved_play)
 	_unsaved_play -= floorf(_unsaved_play)
 	_data["meta"] = meta
+	if background:
+		_write_in_background()
+		return
 	_write()
+	_backup_if_due()
+
+
+## Every BACKUP_EVERY seconds, once a save has gone in whole.
+func _backup_if_due() -> void:
 	if _backup_left <= 0.0 and slot_id != "" and last_error == "":
 		_backup_left = BACKUP_EVERY
 		make_backup()
@@ -276,6 +303,7 @@ func _save_now() -> void:
 ## Copies the world's save to a timestamped backup and keeps only the
 ## newest BACKUPS_KEPT of them.
 func make_backup() -> void:
+	_finish_write()
 	if slot_id == "" or not FileAccess.file_exists(path):
 		return
 	var copy := BACKUPS.path_join("%s__%s.json" % [slot_id, _stamp()])
@@ -298,6 +326,7 @@ func backup_count(id: String) -> int:
 ## "unreadable"}]. "when" reads like "2026-12-19 14:30", with a note in
 ## brackets for a copy kept before a restore or a file that couldn't be read.
 func backups_for(id: String) -> Array[Dictionary]:
+	_finish_write()
 	var out: Array[Dictionary] = []
 	for file in DirAccess.get_files_at(BACKUPS):
 		if not file.begins_with(id + "__") or not file.ends_with(".json"):
@@ -334,6 +363,7 @@ static func backup_when(stamp: String) -> String:
 ## Puts a backup back in place of the world's save (the save being
 ## replaced is itself kept as a backup first).
 func restore_backup(id: String, file: String) -> bool:
+	_finish_write()
 	var source := BACKUPS.path_join(file)
 	if not FileAccess.file_exists(source):
 		return false
@@ -353,6 +383,7 @@ func restore_backup(id: String, file: String) -> bool:
 
 ## Empties the current slot (used by tests and by starting over in place).
 func delete_save() -> void:
+	_finish_write()
 	_data = {}
 	_targets.clear()
 	_dirty = false
@@ -370,58 +401,104 @@ func _process(delta: float) -> void:
 	_backup_left -= delta
 	_autosave_left -= delta
 	_since_save += delta
+	if _write_task >= 0 and WorkerThreadPool.is_task_completed(_write_task):
+		_finish_write()
 	if (_dirty and _since_save >= MIN_SAVE_GAP) or _autosave_left <= 0.0:
-		save_now()
+		_save_in_background()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and not _targets.is_empty():
 		save_now()
+	elif what == NOTIFICATION_EXIT_TREE:
+		# A write still under way finishes before the game closes.
+		_finish_write()
 
 
 ## Writes the world to a spare file first and only then puts it in place of
 ## the old save, so a crash or a full disk mid-save leaves the old save whole.
 func _write() -> void:
-	var spare := path + ".tmp"
-	var file := FileAccess.open(spare, FileAccess.WRITE)
-	if file == null:
-		last_error = "Could not write the save file (%s)." % error_string(FileAccess.get_open_error())
-		push_warning(last_error)
-		return
+	_finish_write()
+	_after_write(_write_file(path, JSON.stringify(_data, "", false), _summary_id(), get_section("meta").duplicate(true)))
+
+
+## The same write, on a worker thread. The text is made here, from the
+## world as it is this frame; only the disk work happens on the thread.
+var _write_task := -1
+var _write_result := ""
+
+
+func _write_in_background() -> void:
+	_finish_write()
+	var target := path
 	# Written compact and in the order the game keeps it: tabs and sorted
-	# keys made the file much bigger and the save slower
-	# (it runs on the game's own frame, every few seconds while playing).
-	# Read back, the data is the same.
-	file.store_string(JSON.stringify(_data, "", false))
-	var problem := file.get_error()
-	file.close()
-	if problem != OK:
-		last_error = "Could not write the save file (%s)." % error_string(problem)
-		push_warning(last_error)
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(spare))
+	# keys made the file much bigger and the save slower. Read back, the
+	# data is the same.
+	var text := JSON.stringify(_data, "", false)
+	var summary_id := _summary_id()
+	var meta := get_section("meta").duplicate(true)
+	_write_result = ""
+	_write_task = WorkerThreadPool.add_task(func() -> void:
+		_write_result = _write_file(target, text, summary_id, meta), false, "Saving the world")
+
+
+## Waits for a write on the worker thread, if one is under way, and takes
+## in how it went.
+func _finish_write() -> void:
+	if _write_task < 0:
 		return
-	var error := DirAccess.rename_absolute(ProjectSettings.globalize_path(spare), ProjectSettings.globalize_path(path))
-	if error != OK and FileAccess.file_exists(path):
-		# Where a file can't be renamed over another, set the old one aside
-		# first and put it back if the new one still won't go in.
-		var old := path + ".old"
-		if FileAccess.file_exists(old):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(old))
-		if DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(old)) == OK:
-			error = DirAccess.rename_absolute(ProjectSettings.globalize_path(spare), ProjectSettings.globalize_path(path))
-			if error == OK:
-				DirAccess.remove_absolute(ProjectSettings.globalize_path(old))
-			else:
-				DirAccess.rename_absolute(ProjectSettings.globalize_path(old), ProjectSettings.globalize_path(path))
-	if error != OK:
-		last_error = "Could not put the new save in place (%s)." % error_string(error)
+	WorkerThreadPool.wait_for_task_completion(_write_task)
+	_write_task = -1
+	_after_write(_write_result)
+	_backup_if_due()
+
+
+## The slot whose summary is written beside its save ("" for none).
+func _summary_id() -> String:
+	return slot_id if slot_id != "" and path == _slot_path(slot_id) else ""
+
+
+func _after_write(problem: String) -> void:
+	if problem != "":
+		last_error = problem
 		push_warning(last_error)
 		return
-	if slot_id != "" and path == _slot_path(slot_id):
-		_write_summary(slot_id, get_section("meta"))
 	last_error = ""
 	last_saved_at = Time.get_unix_time_from_system()
 	saved.emit()
+
+
+## The disk work of a save: safe on a worker thread (it touches nothing in
+## the game). Returns what went wrong, or "".
+func _write_file(target: String, text: String, summary_id: String, meta: Dictionary) -> String:
+	var spare := target + ".tmp"
+	var file := FileAccess.open(spare, FileAccess.WRITE)
+	if file == null:
+		return "Could not write the save file (%s)." % error_string(FileAccess.get_open_error())
+	file.store_string(text)
+	var problem := file.get_error()
+	file.close()
+	if problem != OK:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(spare))
+		return "Could not write the save file (%s)." % error_string(problem)
+	var error := DirAccess.rename_absolute(ProjectSettings.globalize_path(spare), ProjectSettings.globalize_path(target))
+	if error != OK and FileAccess.file_exists(target):
+		# Where a file can't be renamed over another, set the old one aside
+		# first and put it back if the new one still won't go in.
+		var old := target + ".old"
+		if FileAccess.file_exists(old):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(old))
+		if DirAccess.rename_absolute(ProjectSettings.globalize_path(target), ProjectSettings.globalize_path(old)) == OK:
+			error = DirAccess.rename_absolute(ProjectSettings.globalize_path(spare), ProjectSettings.globalize_path(target))
+			if error == OK:
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(old))
+			else:
+				DirAccess.rename_absolute(ProjectSettings.globalize_path(old), ProjectSettings.globalize_path(target))
+	if error != OK:
+		return "Could not put the new save in place (%s)." % error_string(error)
+	if summary_id != "":
+		_write_summary(summary_id, meta)
+	return ""
 
 
 func _slot_path(id: String) -> String:
