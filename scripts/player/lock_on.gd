@@ -6,7 +6,8 @@ extends Node2D
 ## and a gold reticle sits round it.
 ##
 ## Keyboard: the Lock-on key (Alt by default) locks the strongest foe near
-## the pointer, and pressing it again lets go.
+## the pointer, and pressing it again lets go. Alt acts when it is let go
+## alone, so Alt-Tab and other shortcuts leave the lock be.
 ## Gamepad: hold the right stick in for a moment to lock or let go (a quick
 ## tap still switches ability set), and flick the right stick to move the
 ## lock to another foe that way.
@@ -101,14 +102,44 @@ func _process(delta: float) -> void:
 	_time += delta
 	if target != null and (not is_locked() or _player.is_dead() or target.global_position.distance_to(_player.global_position) > SLIP):
 		release()
-	var free := not _player.is_dead() and not _player.get_viewport().gui_get_focus_owner() is LineEdit
-	if free and InputMap.has_action("lock_on") and Input.is_action_just_pressed("lock_on"):
-		toggle()
 	if GameSettings.using_pad:
 		_pad_input(delta)
 	if target != null:
 		global_position = target.global_position
 		queue_redraw()
+
+
+## The lock-on key held as a modifier (Alt by default) waits to be let go
+## alone: Alt-Tab, Alt-Enter or any other key with it leaves the lock be.
+var _key_armed := false
+const MODIFIER_KEYS: Array[Key] = [KEY_ALT, KEY_CTRL, KEY_SHIFT, KEY_META]
+
+
+func _free() -> bool:
+	return _player != null and not _player.is_dead() and not _player.get_viewport().gui_get_focus_owner() is LineEdit
+
+
+func _input(event: InputEvent) -> void:
+	if _player == null or not InputMap.has_action("lock_on") or event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		return
+	if event.is_action_pressed("lock_on") and not event.is_echo():
+		var key := event as InputEventKey
+		if key and (key.keycode in MODIFIER_KEYS or key.physical_keycode in MODIFIER_KEYS):
+			_key_armed = true
+		elif _free():
+			toggle()
+	elif event.is_action_released("lock_on"):
+		if _key_armed and _free():
+			toggle()
+		_key_armed = false
+	elif _key_armed and event.is_pressed() and not event.is_echo() and (event is InputEventKey or event is InputEventMouseButton):
+		# Another key with it: a shortcut, not a lock.
+		_key_armed = false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_key_armed = false
 
 
 func _pad_input(delta: float) -> void:
