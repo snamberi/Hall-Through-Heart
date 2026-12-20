@@ -132,19 +132,18 @@ func test_pointing_at_a_building_finds_one_just_built(t: TestContext) -> void:
 
 
 func test_a_background_save_writes_the_same_world(t: TestContext) -> void:
-	var main := await t.game()
+	await t.game()
 	if not SaveGame.enabled or SaveGame.path == "":
 		t.check(true, "saving is off in this run")
 		t.close_game()
 		return
 	SaveGame.save_now()
-	var waited := JSON.parse_string(FileAccess.get_file_as_string(SaveGame.path))
+	var waited: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveGame.path))
 	SaveGame._save_in_background()
 	# Reading the file waits for the write on the worker thread.
 	SaveGame._finish_write()
-	var behind := JSON.parse_string(FileAccess.get_file_as_string(SaveGame.path))
+	var behind: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveGame.path))
 	t.check(behind is Dictionary, "the background save reads back")
 	t.equal((behind as Dictionary).keys().size(), (waited as Dictionary).keys().size(), "with every part of the world in it")
 	t.equal(SaveGame._write_task, -1, "and nothing is left being written")
-	main.get_tree()
 	t.close_game()
