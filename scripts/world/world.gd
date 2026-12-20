@@ -177,13 +177,11 @@ func _process(_delta: float) -> void:
 			_free_chunk(behind)
 	# One step a frame: spawn what stands on the last chunk laid, or lay
 	# the next one's ground.
-	if not _to_announce.is_empty():
-		var ready_cell: Vector2i = _to_announce.pop_front()
-		if _chunks.has(ready_cell):
-			var spawn_from := Time.get_ticks_usec()
-			chunk_built.emit(ready_cell)
-			last_spawn_ms = (Time.get_ticks_usec() - spawn_from) / 1000.0
-			worst_chunk_ms = maxf(worst_chunk_ms, last_spawn_ms)
+	if not _announce_left.is_empty() or not _to_announce.is_empty():
+		var spawn_from := Time.get_ticks_usec()
+		_announce_step()
+		last_spawn_ms = (Time.get_ticks_usec() - spawn_from) / 1000.0
+		worst_chunk_ms = maxf(worst_chunk_ms, last_spawn_ms)
 		return
 	_streaming = true
 	for i in chunks_per_frame:
@@ -194,6 +192,42 @@ func _process(_delta: float) -> void:
 		last_ground_ms = (Time.get_ticks_usec() - ground_from) / 1000.0
 		worst_chunk_ms = maxf(worst_chunk_ms, last_ground_ms)
 	_streaming = false
+
+
+## A chunk laid while walking is filled one system a frame: the trees and
+## rocks, the villages, the ruins, the people, the camps... each told of the
+## chunk on a frame of its own, in the order they always are, so walking
+## into new land never pays for all of them in one frame. (A teleport still
+## fills everything at once.) The systems still to be told, and the chunk.
+var _announce_left: Array[Callable] = []
+var _announcing := Vector2i.MAX
+var _announcing_layer: TileMapLayer
+
+
+func _announce_step() -> void:
+	if _announce_left.is_empty():
+		var ready_cell: Vector2i = _to_announce.pop_front()
+		if not _chunks.has(ready_cell):
+			return
+		var plain := true
+		for connection: Dictionary in chunk_built.get_connections():
+			plain = plain and (int(connection["flags"]) & (CONNECT_DEFERRED | CONNECT_ONE_SHOT)) == 0
+			_announce_left.append(connection["callable"])
+		if not plain:
+			# Anything listening in an unusual way: the old way, all at once.
+			_announce_left.clear()
+			chunk_built.emit(ready_cell)
+			return
+		_announcing = ready_cell
+		_announcing_layer = _chunks[ready_cell]
+	var listener: Callable = _announce_left.pop_front()
+	# The chunk was freed (or freed and laid again) before its turn came:
+	# the rest are not told of it; a chunk laid again is told anew.
+	if _chunks.get(_announcing) != _announcing_layer:
+		_announce_left.clear()
+		return
+	if listener.is_valid():
+		listener.call(_announcing)
 
 
 ## `at_once` frees what is left behind now (after a teleport), not a

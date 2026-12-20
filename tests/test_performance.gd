@@ -147,3 +147,29 @@ func test_a_background_save_writes_the_same_world(t: TestContext) -> void:
 	t.equal((behind as Dictionary).keys().size(), (waited as Dictionary).keys().size(), "with every part of the world in it")
 	t.equal(SaveGame._write_task, -1, "and nothing is left being written")
 	t.close_game()
+
+
+func test_new_land_is_filled_one_system_a_frame(t: TestContext) -> void:
+	var main := await t.game()
+	var world: World = main.get_node("World")
+	var player: Player = main.get_node("Player")
+	await t.frames(2)
+	var told: Array[Vector2i] = []
+	var listen := func(chunk: Vector2i) -> void: told.append(chunk)
+	world.chunk_built.connect(listen)
+	# A chunk laid while walking.
+	var step := float(World.CHUNK_SIZE * TerrainTiles.TILE_SIZE)
+	var far := world.cell_to_chunk(world.world_to_cell(player.global_position + Vector2(step * (world.load_radius + 4), 0)))
+	world._streaming = true
+	world._build_chunk(far)
+	world._streaming = false
+	t.check(far in world._to_announce, "its things wait for the frames after its ground")
+	var systems := world.chunk_built.get_connections().size()
+	world._process(0.0)
+	t.check(world._announce_left.size() == systems - 1, "one system is told of it on the first frame, the rest wait")
+	for i in systems:
+		world._process(0.0)
+	t.check(far in told, "and every system is told in the end")
+	world.chunk_built.disconnect(listen)
+	world._free_chunk(far)
+	t.close_game()
