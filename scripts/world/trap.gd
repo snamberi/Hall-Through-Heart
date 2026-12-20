@@ -46,6 +46,7 @@ func _physics_process(delta: float) -> void:
 		"spikes":
 			if _raised() and near and not _hit_this_cycle and _player.global_position.distance_to(global_position) < 22.0:
 				_hit_this_cycle = true
+				_player.incoming_blow = {"kind": "stab", "attack": "burrow"}
 				_player.take_damage(damage, global_position, level)
 				_player.apply_status("bleed", 3.0, damage * 0.15)
 		"flame":
@@ -59,6 +60,7 @@ func _physics_process(delta: float) -> void:
 		_arrows[index] += delta * 520.0
 		var tip: Vector2 = global_position + direction * _arrows[index]
 		if near and _player.global_position.distance_to(tip) < 16.0:
+			_player.incoming_blow = {"kind": "stab", "attack": "shoot"}
 			_player.take_damage(damage, tip, level)
 			_arrows[index] = reach + 1.0
 	_arrows = _arrows.filter(func(d: float) -> bool: return d < reach)

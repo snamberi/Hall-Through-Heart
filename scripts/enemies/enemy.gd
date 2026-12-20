@@ -1036,6 +1036,7 @@ func take_damage(
 		velocity = knockback.normalized().rotated(PI / 2.0 * (1 if randf() < 0.5 else -1)) * 260.0
 		return 0.0
 	if "thorns" in modifiers and target and not target.is_dead() and weapon_type not in ["bows", "staves"]:
+		target.incoming_blow = {"kind": "claw", "claws": 2}
 		target.take_damage(amount * THORNS_SHARE, global_position, level)
 	if shield > 0.0:
 		var absorbed := minf(shield, amount)
@@ -1457,6 +1458,7 @@ func _hit_target(amount: float) -> bool:
 	var roots := get_tree().get_first_node_in_group("heartroots") as Heartroots
 	if roots and roots.holds(global_position):
 		amount *= 0.85
+	target.incoming_blow = PlayerWounds.blow_from(self)
 	if not target.take_damage(amount, global_position, level, Elements.attack_element(enemy_id)):
 		return false
 	on_dealt_damage(amount)
@@ -1823,6 +1825,7 @@ func _death_effects() -> void:
 		RingBurst.spawn(get_parent(), global_position, color, 110.0)
 		HitSpark.spawn(get_parent(), global_position + Vector2(0, -10), color, true)
 		if target and not target.is_dead() and target.global_position.distance_to(global_position) < 110.0:
+			target.incoming_blow = {"kind": "burn"}
 			target.take_damage(_damage * 1.5, global_position, level)
 	if "poisonous" in modifiers and target:
 		HazardZone.spawn(get_parent(), global_position, target, 100.0, 5.0, MODIFIERS["poisonous"]["color"], {"status": "poison", "duration": 3.0, "power": 0.3}, _damage)
