@@ -43,6 +43,7 @@ var _xp: Control
 var _xp_text: Label
 var _power: Label
 var _points: Button
+var _no_points: Label
 var _clan_banner: BannerView
 var _buttons: Dictionary = {}
 var _portrait: HubPortrait
@@ -119,7 +120,7 @@ func _build_hero(parent: VBoxContainer) -> void:
 	_portrait.setup(_player)
 	# Name (and the worn title), class and race, power.
 	var words := VBoxContainer.new()
-	words.add_theme_constant_override("separation", 0)
+	words.add_theme_constant_override("separation", 4)
 	words.custom_minimum_size.x = 300.0
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(words)
@@ -138,7 +139,8 @@ func _build_hero(parent: VBoxContainer) -> void:
 	words.add_child(_power)
 	# Level, experience, and points waiting to be spent.
 	var growth := VBoxContainer.new()
-	growth.add_theme_constant_override("separation", 4)
+	growth.add_theme_constant_override("separation", 8)
+	growth.custom_minimum_size.x = 320.0
 	growth.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	growth.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(growth)
@@ -153,14 +155,22 @@ func _build_hero(parent: VBoxContainer) -> void:
 	_xp_text.size_flags_vertical = Control.SIZE_SHRINK_END
 	level_row.add_child(_xp_text)
 	_xp = Control.new()
-	_xp.custom_minimum_size = Vector2(300.0, 20.0)
+	_xp.custom_minimum_size = Vector2(300.0, 16.0)
 	_xp.draw.connect(_draw_xp)
 	growth.add_child(_xp)
+	# The points button, or a quiet line in its place, so the card keeps
+	# its height either way.
+	var points_row := HBoxContainer.new()
+	points_row.custom_minimum_size.y = 30.0
+	growth.add_child(points_row)
 	_points = UITheme.primary_button("", func() -> void: chosen.emit("attributes"), 0.0)
 	_points.custom_minimum_size.y = 30.0
 	_points.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_points.tooltip_text = "Spend them on the Character screen."
-	growth.add_child(_points)
+	points_row.add_child(_points)
+	_no_points = UITheme.label("No points waiting", 14, UITheme.DIM)
+	_no_points.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	points_row.add_child(_no_points)
 	# The clan's banner, when the hero has a clan.
 	_clan_banner = BannerView.new({}, 2)
 	_clan_banner.custom_minimum_size = Vector2(ClanBanner.W, ClanBanner.H) * 2
@@ -360,6 +370,7 @@ func refresh() -> void:
 	_xp.queue_redraw()
 	var unspent := _player.attributes.unspent
 	_points.visible = unspent > 0
+	_no_points.visible = unspent <= 0
 	_points.text = "%d attribute point%s to spend" % [unspent, "" if unspent == 1 else "s"]
 	for id: String in _buttons:
 		_mark(_buttons[id], id)

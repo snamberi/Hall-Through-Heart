@@ -33,6 +33,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - 8-direction movement, dash, sprint, parry, finishers.
   - Shield blocking, combos, hit squash.
   - Damage numbers, crits, status effects (burn, poison, bleed, chill).
+  - Visible injuries: every blow that takes health leaves a pixel wound where it landed, by what struck (cuts, claw marks, bites, arrow holes, bruises, burns, frostbite, acid, shadow hexes, lightning scars; a venomous bite is rimmed in green) and as big as the share of health it took. Small biters go for the legs, fliers for the head, the attacker's side takes it; deep wounds and bleeding drip. Regeneration and every heal knit them (open, scabbed or fading, a pink scar) with motes of light rising off them, and full health clears them. Dev test panel (F9) > Actions > Injuries tries each kind.
 - **Weapons:** swords, katana, greatswords, axes, daggers, spears, halberds, bows, staves (which shoot magic) and many legendary uniques. Each weapon type has its own animations and its own ability set.
 - **Abilities:**
   - Per-weapon ability sets; Tab switches to universal abilities unlocked by level.

@@ -713,6 +713,17 @@ func _build_actions() -> void:
 	moves.add_child(_button("Boat", func() -> void:
 		var problem := _player.board_boat()
 		_say(problem if problem != "" else "Afloat.", problem == "")))
+	_heading("Injuries (real damage; heal or regenerate to watch them close)")
+	var hurts := _flow()
+	for kind: String in ["slash", "claw", "bite", "stab", "blunt", "burn", "frost", "acid", "hex", "shock"]:
+		hurts.add_child(_button(kind.capitalize(), func() -> void: _player.dev_wound(kind, 0.12, 1 if randf() < 0.5 else -1)))
+	var sizes := _flow()
+	sizes.add_child(_button("Scratch 2%", func() -> void: _player.dev_wound("slash", 0.02)))
+	sizes.add_child(_button("Deep cut 20%", func() -> void: _player.dev_wound("slash", 0.2)))
+	sizes.add_child(_button("Grievous bite 30%", func() -> void: _player.dev_wound("bite", 0.3, -1)))
+	sizes.add_child(_button("Venom bite 10%", func() -> void: _player.dev_wound("bite", 0.1, 1, "poison")))
+	sizes.add_child(_button("Bleed", func() -> void: _player.apply_status("bleed", 4.0, _player.health.max_health * 0.02)))
+	sizes.add_child(_button("Heal 25%", func() -> void: _player.health.heal(_player.health.max_health * 0.25)))
 	_heading("Ride")
 	var rides := _flow()
 	for id: String in Mount.MOUNTS:

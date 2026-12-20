@@ -96,6 +96,9 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(_target) or _target.is_dead():
 		return
 	if global_position.distance_to(_target.global_position + Vector2(0, -14)) < 16.0:
+		var blow := PlayerWounds.blow_from(_owner_enemy) if is_instance_valid(_owner_enemy) else {}
+		blow["attack"] = "spit" if str(blow.get("attack", "")) in ["spit", "cloud"] else "shoot"
+		_target.incoming_blow = blow
 		var hurt := _target.take_damage(_damage, global_position - _direction * 10.0, _level, _element)
 		if hurt:
 			if not _status.is_empty():

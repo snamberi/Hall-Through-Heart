@@ -110,6 +110,11 @@ var view_zoom := 1.0
 var deep_water := false
 ## Seconds since the player was last hurt; health returns by itself after 5.
 var since_hurt := 99.0
+## Injuries drawn on the body (PlayerWounds), opened by blows and closed by healing.
+var wounds: PlayerWounds
+## What is about to strike (PlayerWounds.blow_from), set by a monster or
+## trap just before it calls take_damage; read and cleared there.
+var incoming_blow: Dictionary = {}
 var _height_zoom := 2.0
 var _unstick_left := 0.0
 ## True inside a house, cave, or other place off the world map.
@@ -253,6 +258,13 @@ func _ready() -> void:
 	SaveGame.register("character", self)
 	inventory.item_added.connect(boss_rewards.remember_piece)
 	health.healed.connect(_show_healing)
+	wounds = PlayerWounds.new()
+	wounds.name = "Wounds"
+	_animator.add_child(wounds)
+	# Over the body and what is worn, under the shield and the weapon in hand.
+	if _animator._layers.has("shield"):
+		_animator.move_child(wounds, _animator._layers["shield"].get_index())
+	wounds.setup(self, _animator)
 	if not SaveGame.get_section("character").has("appearance"):
 		# A new world: the look and the class chosen when it was made.
 		var meta := SaveGame.get_section("meta")
@@ -722,6 +734,20 @@ func dev_parry() -> bool:
 func dev_flinch() -> void:
 	_animator.play_hurt()
 	shake_camera(5.0)
+
+
+## Dev test mode: a blow of one wound kind for `share` of maximum health,
+## from the side of the screen given (-1 left, 1 right).
+func dev_wound(kind: String, share: float, side: int = 1, element: String = "") -> void:
+	if is_dead():
+		return
+	var dealt := health.take_damage(health.max_health * share)
+	if dealt > 0.0:
+		since_hurt = 0.0
+		wounds.add_hit(dealt, health.max_health, {"kind": kind}, global_position + Vector2(40.0 * side, -10.0), element)
+		_animator.play_hurt()
+	if health.is_dead():
+		_die()
 
 
 func dev_eat(item: Item) -> void:
@@ -1397,6 +1423,8 @@ func _second_class_grew(level: int) -> void:
 ## Hurts the player. Returns whether the blow landed (false if it was
 ## dodged or the player cannot be hurt right now).
 func take_damage(amount: float, source_position: Vector2, attacker_level: int = 1, element: String = "") -> bool:
+	var blow := incoming_blow
+	incoming_blow = {}
 	if is_dead():
 		return false
 	# Struck while auto-running: stop, so you are never carried into a fight.
@@ -1443,6 +1471,8 @@ func take_damage(amount: float, source_position: Vector2, attacker_level: int = 
 	_log_harm(source_position, amount, element)
 	var harmed := health.take_damage(amount)
 	DamageNumber.spawn(get_parent(), global_position, amount, Color(0.95, 0.3, 0.3), false, health.max_health)
+	if harmed > 0.0 and wounds:
+		wounds.add_hit(harmed, health.max_health, blow, source_position, element)
 	if health.is_dead():
 		_die()
 		return true
@@ -1528,7 +1558,9 @@ func _process_afflictions(delta: float) -> void:
 			var amount: float = maxf(affliction["power"] * 0.5, 1.0)
 			DamageNumber.spawn(get_parent(), global_position, amount, ItemDB.STATUSES[id]["color"], false, health.max_health)
 			last_harm = id
-			health.take_damage(amount)
+			var ticked := health.take_damage(amount)
+			if wounds:
+				wounds.on_status_tick(id, ticked, health.max_health)
 			since_hurt = 0.0
 			if health.is_dead():
 				_die()

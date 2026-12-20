@@ -43,8 +43,9 @@ var _name_edit: LineEdit
 
 func _build() -> void:
 	content.add_theme_constant_override("separation", 10)
+	# The name, the experience and the build reset, in one tidy row.
 	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 18)
+	head.add_theme_constant_override("separation", 14)
 	content.add_child(head)
 	# The class and level are the window's title, on its plaque.
 	title = "Character"
@@ -69,9 +70,6 @@ func _build() -> void:
 	# Taking back every spent point costs gold, and only at the Sanctuary.
 	_respec = UITheme.button("Reset build", _respec_points, 220.0)
 	head.add_child(_respec)
-	_points = UITheme.strong("", 17, UITheme.GOLD)
-	_points.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	head.add_child(_points)
 
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 14)
@@ -81,7 +79,7 @@ func _build() -> void:
 	var left_panel := UITheme.inset_panel()
 	columns.add_child(left_panel)
 	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 4)
+	left.add_theme_constant_override("separation", 6)
 	left.custom_minimum_size.x = 450.0
 	left_panel.add_child(left)
 	var top := HBoxContainer.new()
@@ -120,6 +118,9 @@ func _build() -> void:
 			refresh())
 	_custom.text_submitted.connect(func(_text: String) -> void: _custom.release_focus())
 	top.add_child(_custom)
+	# The points to spend, said once, under the heading where they are spent.
+	_points = UITheme.strong("", 16, UITheme.GOLD)
+	left.add_child(_points)
 	for id in Attributes.IDS:
 		left.add_child(_attribute_row(id))
 	var spacer := Control.new()
