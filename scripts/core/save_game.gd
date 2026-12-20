@@ -374,7 +374,11 @@ func _write() -> void:
 		last_error = "Could not write the save file (%s)." % error_string(FileAccess.get_open_error())
 		push_warning(last_error)
 		return
-	file.store_string(JSON.stringify(_data, "\t"))
+	# Written compact and in the order the game keeps it: tabs and sorted
+	# keys made the file much bigger and the save slower
+	# (it runs on the game's own frame, every few seconds while playing).
+	# Read back, the data is the same.
+	file.store_string(JSON.stringify(_data, "", false))
 	var problem := file.get_error()
 	file.close()
 	if problem != OK:
