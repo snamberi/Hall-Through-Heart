@@ -57,6 +57,11 @@ func _ready() -> void:
 	_day_night.time = clampf(float(saved_world.get("time", _day_night.time)), 0.0, 0.999)
 	_day_night.setup(_player)
 	SaveGame.register("world", self)
+	# A picture of the world now and then, for the save list.
+	var picture := WorldPicture.new()
+	picture.name = "WorldPicture"
+	add_child(picture)
+	picture.setup(_player, _menus)
 
 	var stones := Waystones.new()
 	stones.name = "Waystones"

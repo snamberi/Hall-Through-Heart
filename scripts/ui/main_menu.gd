@@ -354,6 +354,20 @@ func _fill_save_list() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		card.add_child(row)
+		# A picture of the world as it was last played (WorldPicture).
+		var view := WorldPicture.load_for(str(slot["id"]))
+		if view != null:
+			var frame := PanelContainer.new()
+			frame.add_theme_stylebox_override("panel", UITheme.slot("slot_active" if last else "slot"))
+			row.add_child(frame)
+			var picture := TextureRect.new()
+			picture.texture = view
+			picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			picture.custom_minimum_size = Vector2(114.0, 64.0)
+			picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+			picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			frame.add_child(picture)
 		# The hero of that world, standing in a slot.
 		var portrait := PanelContainer.new()
 		portrait.add_theme_stylebox_override("panel", UITheme.slot("slot_active" if last else "slot"))

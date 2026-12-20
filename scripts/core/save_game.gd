@@ -136,7 +136,7 @@ func use_slot(id: String, as_guest: bool = false) -> void:
 func delete_slot(id: String) -> void:
 	if id == "":
 		return
-	for leftover: String in [_slot_path(id), _summary_path(id), _slot_path(id) + ".tmp", _slot_path(id) + ".old"]:
+	for leftover: String in [_slot_path(id), _summary_path(id), picture_path(id), _slot_path(id) + ".tmp", _slot_path(id) + ".old"]:
 		if FileAccess.file_exists(leftover):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(leftover))
 	for file in DirAccess.get_files_at(BACKUPS):
@@ -408,6 +408,11 @@ func _write() -> void:
 
 func _slot_path(id: String) -> String:
 	return DIRECTORY.path_join(id + ".json")
+
+
+## Where a world's picture for the save list is kept (WorldPicture).
+func picture_path(id: String) -> String:
+	return DIRECTORY.path_join(id + ".png")
 
 
 func _summary_path(id: String) -> String:
