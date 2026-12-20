@@ -228,6 +228,9 @@ func _ready() -> void:
 	var perf_helper := PerfHelper.new()
 	perf_helper.name = "PerfHelper"
 	add_child(perf_helper)
+	# Big pictures not needed at once load on worker threads from here.
+	Flora.warm_up()
+	MenuWheel.warm_up()
 	var roots := Heartroots.new()
 	roots.name = "Heartroots"
 	roots.y_sort_enabled = true

@@ -213,3 +213,11 @@ func test_drops_landing_together_join_one_pile(t: TestContext) -> void:
 	stone_a.queue_free()
 	first.queue_free()
 	t.close_game()
+
+
+func test_big_pictures_load_when_wanted(t: TestContext) -> void:
+	Flora.warm_up()
+	MenuWheel.warm_up()
+	t.check(Flora.fell_texture() != null, "the felling sheet is there when a tree falls")
+	t.check(MenuWheel.lit_texture() != null, "and the lit wheel when the wheel opens")
+	t.check(Flora.fell_sprite(Flora.WOODEN[0], Flora.FELL_STUMP, false).texture == Flora.fell_texture(), "stumps use it")
