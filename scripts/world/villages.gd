@@ -259,11 +259,13 @@ func _build_project(project: String, plot: Vector2i, center: Vector2i, add: Call
 			add.call(smith)
 		"inn":
 			var inn := Prop.create_building(Prop.People.HUMAN, 4, _at(plot), 34.0, "Rest at the inn", func(player: Player) -> void:
-				player.health.heal_full()
-				player.stamina.fill()
-				player.mana.fill()
-				player.buffs.add("well_rested", "Well Rested", 1200.0, {"xp_gain": {"flat": 0.1}})
-				Events.announcement.emit("WELL RESTED", "+10% experience for 20 minutes")
+				# The shared rest rules (Rest): monsters near keep you up, and a
+				# longer home rest is never cut short.
+				var why := Rest.rest_at_inn(player)
+				if why != "":
+					Events.announcement.emit("YOU CANNOT REST", why)
+				else:
+					Events.announcement.emit("WELL RESTED", "+10% experience and faster healing for 20 minutes")
 			)
 			inn.sprite().material = Wind.roof
 			add.call(inn)

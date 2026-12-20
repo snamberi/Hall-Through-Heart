@@ -17,11 +17,15 @@ extends RefCounted
 ##   bed       100%   10 min (+comfort)  +10%   +2
 ##   bedroll    75%    7 min          +7%   +1.5
 ##   campfire   50%    5 min          +5%   +1   (and Warmed, against the cold)
+##   inn       100%   20 min          +10%   +2   (any hour; the clock does not move)
 
 const SPOTS := {
 	"bed": {"name": "your bed", "heal": 1.0, "seconds": 600.0, "xp": 0.10, "regen": 2.0},
 	"bedroll": {"name": "your bedroll", "heal": 0.75, "seconds": 420.0, "xp": 0.07, "regen": 1.5},
 	"campfire": {"name": "the fire", "heal": 0.5, "seconds": 300.0, "xp": 0.05, "regen": 1.0},
+	# A village inn: a room for the night or the day, healed in full and
+	# Well Rested for 20 minutes (a home at comfort 3 or more rests longer).
+	"inn": {"name": "the inn", "heal": 1.0, "seconds": 1200.0, "xp": 0.10, "regen": 2.0},
 }
 
 
@@ -104,3 +108,19 @@ static func night_goes_on() -> bool:
 
 static func day_night_of(player: Player) -> DayNight:
 	return player.get_parent().get_node_or_null("DayNight") as DayNight
+
+
+## A room at a village inn, at any hour: healed in full, stamina and mana
+## filled and Well Rested, unless a monster near keeps you up. A longer or
+## better rest already running is never cut short. Returns "" or why not.
+static func rest_at_inn(player: Player) -> String:
+	var why := blocked(player)
+	if why != "":
+		return why
+	player.health.heal_full()
+	player.stamina.fill()
+	player.mana.fill()
+	well_rested(player, "inn")
+	SaveGame.request_save()
+	return ""
+
