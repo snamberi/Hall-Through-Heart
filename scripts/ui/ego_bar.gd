@@ -97,6 +97,10 @@ func _draw() -> void:
 			continue
 		var x := roundf(BAR.position.x + BAR.size.x * at / Ego.MAX)
 		draw_rect(Rect2(x, BAR.position.y, 1.0, BAR.size.y), Color(0.08, 0.03, 0.02, 0.6))
+	# Unbound burns down: a bright strip along the bottom shows the seconds left.
+	if _player.ego.unbound_left > 0.0:
+		var left_share := clampf(_player.ego.unbound_left / Ego.UNBOUND_TIME, 0.0, 1.0)
+		draw_rect(Rect2(BAR.position + Vector2(0, BAR.size.y - 3.0), Vector2(roundf(BAR.size.x * left_share), 3.0)), Color(1.0, 0.9, 0.55, 0.9))
 	draw_style_box(_frame, BAR.grow(6.0))
 	# The medal, glowing as it throbs.
 	if beat > 0.0:
@@ -110,6 +114,8 @@ func _draw() -> void:
 	var label := "Ego  ·  %s" % _player.ego.tier()
 	var active := _player.ego.tier_index()
 	var percent := "%d%%" % roundi(_player.ego.value)
+	if _player.ego.unbound_left > 0.0:
+		percent = "%ds left" % ceili(_player.ego.unbound_left)
 	if active > 0:
 		var with_bonus := "%s  +%d%%" % [label, roundi(Ego.DAMAGE[active] * 100.0)]
 		if _font.get_string_size(with_bonus + "    " + percent, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x <= room:

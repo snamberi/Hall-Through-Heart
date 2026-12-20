@@ -9,6 +9,8 @@ extends Node
 ## (slipping a blow in the middle of a dodge).
 ## Lost by: taking a heavy blow, dying (all of it), and staying out of
 ## combat for a long time (it slowly cools).
+## Unbound (a full bar) is a 20-second burst; when it runs out the bar drops
+## back to Bold.
 ##
 ## Its bonuses go in as the "ego" modifier source, so they stack with
 ## class, race and everything else like any other bonus.
@@ -58,6 +60,10 @@ const HEAVY_LOSS := 25.0
 ## After this many seconds without fighting it cools by COOL_RATE a second.
 const IDLE_AFTER := 90.0
 const COOL_RATE := 0.25
+## Unbound is a burst, not a place to stay: a full bar burns for this many
+## seconds, then the pride gutters back down to the start of Bold.
+const UNBOUND_TIME := 20.0
+const UNBOUND_FALL := 40.0
 
 var value := 0.0
 var _player: Player
@@ -68,6 +74,8 @@ var since_fight := 0.0
 var streak := 0
 var _streak_left := 0.0
 var _dodge_wait := 0.0
+## Seconds of Unbound left (0 when not Unbound).
+var unbound_left := 0.0
 
 
 func _ready() -> void:
@@ -89,6 +97,13 @@ func _process(delta: float) -> void:
 		_streak_left -= delta
 		if _streak_left <= 0.0:
 			streak = 0
+	if unbound_left > 0.0:
+		unbound_left -= delta
+		if unbound_left <= 0.0:
+			unbound_left = 0.0
+			_change(UNBOUND_FALL, false)
+			Events.announcement.emit("UNBOUND FADES", "The burst is spent. Ego falls back to Bold.")
+		return
 	if since_fight > IDLE_AFTER and value > 0.0:
 		_change(value - COOL_RATE * delta, false)
 
@@ -160,6 +175,12 @@ func lose(amount: float) -> void:
 func _change(amount: float, announce: bool = true) -> void:
 	var before := _tier
 	value = clampf(amount, 0.0, MAX)
+	# Reaching a full bar lights the burst; dropping out of it (a heavy blow,
+	# dying) puts it out early.
+	if value >= MAX and unbound_left <= 0.0:
+		unbound_left = UNBOUND_TIME
+	elif value < MAX:
+		unbound_left = 0.0
 	_apply()
 	if announce and _tier != before and before >= 0:
 		Events.announcement.emit("EGO: %s" % tier().to_upper(), describe())
@@ -187,7 +208,10 @@ func describe() -> String:
 	var index := tier_index()
 	if index == 0:
 		return "No bonus yet. Kill foes (stronger ones count more), chain kills and dodge perfectly to raise it; heavy blows, dying and long rests lower it."
-	return "%s\n%s" % [gains_text(index), costs_text(index)]
+	var text := "%s\n%s" % [gains_text(index), costs_text(index)]
+	if index >= TIERS.size() - 1:
+		text += "\nUnbound burns for %d more seconds, then falls back to Bold." % ceili(unbound_left)
+	return text
 
 
 static func gains_text(index: int) -> String:
@@ -215,11 +239,14 @@ func _apply() -> void:
 
 
 func save_data() -> Dictionary:
-	return {"value": value}
+	return {"value": value, "unbound_left": unbound_left}
 
 
 func load_data(data: Dictionary) -> void:
 	value = clampf(float(data.get("value", 0.0)), 0.0, MAX)
+	unbound_left = clampf(float(data.get("unbound_left", UNBOUND_TIME if value >= MAX else 0.0)), 0.0, UNBOUND_TIME)
+	if value < MAX:
+		unbound_left = 0.0
 	_tier = -1
 	_shown = -1
 	_apply()
