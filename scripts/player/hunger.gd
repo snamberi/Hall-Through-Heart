@@ -123,6 +123,10 @@ func _process(delta: float) -> void:
 	if _player == null or _player.is_dead() or Difficulty.monsters_passive():
 		return
 	var drain := delta / EMPTY_AFTER
+	# Sated lasts as long as its mark: a death (which clears every buff) or
+	# anything else that takes the mark away ends the slower hunger too.
+	if sated_left > 0.0 and not _player.buffs.has("sated"):
+		sated_left = 0.0
 	if sated_left > 0.0:
 		sated_left = maxf(sated_left - delta, 0.0)
 		drain *= SATED_DRAIN
