@@ -65,6 +65,7 @@ const DEFAULTS := {
 	"player_name": "",
 	"tutorial": true,
 	"auto_eat": true,
+	"perf_offer_seen": false,
 	"keep_gathering": true,
 	"bag_warning": true,
 	"fish_hints": true,
@@ -240,6 +241,8 @@ var player_name := ""
 var tutorial := true
 ## Peckish and out of a fight: the food in hotbar slot 0 is eaten by itself.
 var auto_eat := true
+## The offer of lighter graphics (PerfHelper) has been made once.
+var perf_offer_seen := false
 ## Gathering with the button still held moves on to the next tree, rock or
 ## plant of the same kind within reach.
 var keep_gathering := true

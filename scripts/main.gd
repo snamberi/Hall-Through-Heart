@@ -224,6 +224,10 @@ func _ready() -> void:
 	whats_new.name = "WhatsNew"
 	add_child(whats_new)
 	whats_new.setup()
+	# Lighter graphics, offered once if the game keeps running slowly.
+	var perf_helper := PerfHelper.new()
+	perf_helper.name = "PerfHelper"
+	add_child(perf_helper)
 	var roots := Heartroots.new()
 	roots.name = "Heartroots"
 	roots.y_sort_enabled = true

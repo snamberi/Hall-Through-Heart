@@ -176,3 +176,14 @@ func test_new_land_is_filled_one_system_a_frame(t: TestContext) -> void:
 	world.chunk_built.disconnect(listen)
 	world._free_chunk(far)
 	t.close_game()
+
+
+func test_lighter_graphics_are_offered_one_step_down(t: TestContext) -> void:
+	var was := GameSettings.graphics_preset
+	GameSettings.graphics_preset = "high"
+	t.equal(PerfHelper.lighter_preset(), "normal", "from High it offers Normal")
+	GameSettings.graphics_preset = "low"
+	t.equal(PerfHelper.lighter_preset(), "", "and nothing once on Low")
+	GameSettings.graphics_preset = "custom"
+	t.equal(PerfHelper.lighter_preset(), "", "a player's own settings are left alone")
+	GameSettings.graphics_preset = was

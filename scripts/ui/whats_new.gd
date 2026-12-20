@@ -35,6 +35,7 @@ const ENTRIES: Array[Array] = [
 	["2026-12-20", "Hardcore memorial", "The title screen remembers fallen hardcore heroes and what killed them."],
 	["2026-12-20", "Dev test states", "Save and load a level, gear and place in one click (F9 panel)."],
 	["2026-12-20", "Next unlocks", "Point at your level for the next three things it opens."],
+	["2026-12-20", "Smoother play", "New land fills in over a few frames, saves no longer pause the game, and a slow game offers lighter graphics once."],
 ]
 ## Lines shown at most; the rest are counted.
 const MOST := 8
