@@ -835,6 +835,9 @@ func _build_perf() -> void:
 		overlay_on = on
 		_overlay.queue_redraw()))
 	overlay.add_child(_button("Benchmark %d s" % int(BENCHMARK_SECONDS), _start_benchmark))
+	overlay.add_child(_button("Clear worst times", func() -> void:
+		clear_worst_times()
+		_say("Worst chunk and save times cleared.")))
 	_heading("Crowds (the picked monster, %s)" % str(EnemyDB.ENEMIES.get(chosen_mob, {}).get("name", chosen_mob)))
 	var crowds := _flow()
 	for count: int in CROWDS:
@@ -878,7 +881,25 @@ func perf_lines() -> PackedStringArray:
 			get_tree().get_nodes_in_group("pickups").size(), _world.loaded_chunk_count()],
 		"Memory %.0f MB · video %.0f MB · game speed x%s" % [Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
 			Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, str(Engine.time_scale)],
+		# Where a stutter comes from: a new chunk (its ground, then what
+		# stands on it) or a save. Worst since the counts were cleared.
+		"Chunk ground %.1f ms · its things %.1f ms · worst %.1f ms" % [_world.last_ground_ms, _world.last_spawn_ms, _world.worst_chunk_ms],
+		"Last save %.1f ms (worst %.1f) · asleep far off %d" % [SaveGame.last_save_ms, SaveGame.worst_save_ms, _asleep_count()],
 	])
+
+
+## How many creatures, villagers and props the active area has put to sleep.
+func _asleep_count() -> int:
+	var active: ActiveArea = null
+	if is_instance_valid(_main):
+		active = _main.get_node_or_null("ActiveArea") as ActiveArea
+	return active.sleeping if active != null else 0
+
+
+## Starts the worst chunk and save times again.
+func clear_worst_times() -> void:
+	_world.worst_chunk_ms = 0.0
+	SaveGame.worst_save_ms = 0.0
 
 
 func _start_benchmark() -> void:

@@ -222,7 +222,21 @@ func request_save() -> void:
 	_dirty = true
 
 
+## How long the last save took, in milliseconds, and the longest since the
+## count was cleared (shown in the dev panel's Perf tab).
+var last_save_ms := 0.0
+var worst_save_ms := 0.0
+
+
 func save_now() -> void:
+	var from := Time.get_ticks_usec()
+	_save_now()
+	if enabled and path != "":
+		last_save_ms = (Time.get_ticks_usec() - from) / 1000.0
+		worst_save_ms = maxf(worst_save_ms, last_save_ms)
+
+
+func _save_now() -> void:
 	_dirty = false
 	_autosave_left = AUTOSAVE_SECONDS
 	_since_save = 0.0

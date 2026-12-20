@@ -51,6 +51,13 @@ var _center := Vector2i.MAX
 ## few thousand nodes in all) was a hitch every time a chunk border was
 ## crossed. One the player comes back to before its turn is kept.
 var _to_free: Array[Vector2i] = []
+## How long the last chunk took, in milliseconds: laying its ground, and
+## spawning what stands on it (every system that fills a new chunk), and
+## the slowest of either since the count was cleared. For the dev panel's
+## Perf tab: a stutter while walking shows here.
+var last_ground_ms := 0.0
+var last_spawn_ms := 0.0
+var worst_chunk_ms := 0.0
 
 
 func _ready() -> void:
@@ -173,13 +180,19 @@ func _process(_delta: float) -> void:
 	if not _to_announce.is_empty():
 		var ready_cell: Vector2i = _to_announce.pop_front()
 		if _chunks.has(ready_cell):
+			var spawn_from := Time.get_ticks_usec()
 			chunk_built.emit(ready_cell)
+			last_spawn_ms = (Time.get_ticks_usec() - spawn_from) / 1000.0
+			worst_chunk_ms = maxf(worst_chunk_ms, last_spawn_ms)
 		return
 	_streaming = true
 	for i in chunks_per_frame:
 		if _queue.is_empty():
 			break
+		var ground_from := Time.get_ticks_usec()
 		_build_chunk(_queue.pop_front())
+		last_ground_ms = (Time.get_ticks_usec() - ground_from) / 1000.0
+		worst_chunk_ms = maxf(worst_chunk_ms, last_ground_ms)
 	_streaming = false
 
 
