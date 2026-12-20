@@ -40,6 +40,8 @@ const ENTRIES: Array[Array] = [
 const MOST := 8
 ## Seconds after loading before the card rises.
 const DELAY := 2.5
+## Seconds the card stays up if it is left alone (it counts as seen).
+const STAYS := 45.0
 
 var _new: Array = []
 var _panel: PanelContainer
@@ -89,14 +91,37 @@ func _show() -> void:
 		box.add_child(UITheme.paragraph(str(entry[2]), 440.0, 14, UITheme.TEXT))
 		shown += 1
 	if _new.size() > MOST:
-		box.add_child(UITheme.label("and %d more (see the Handbook and docs/FEATURES.md)" % (_new.size() - MOST), 13, UITheme.DIM))
+		box.add_child(UITheme.label("and %d more (see the Handbook)" % (_new.size() - MOST), 13, UITheme.DIM))
 	var done := UITheme.primary_button("Got it", _close, 140.0)
+	done.tooltip_text = "Or press Esc (B on a gamepad)."
 	done.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(done)
+	var keys := UITheme.label("Esc, or B on a gamepad, also puts it away.", 12, UITheme.DIM)
+	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(keys)
 	# Top middle of the screen, under where the banners show.
 	_panel.reset_size()
 	var screen := _panel.get_viewport_rect().size
 	_panel.position = Vector2(roundf((screen.x - _panel.size.x) / 2.0), 90.0)
+	# Left alone, it goes by itself after a while (and counts as seen).
+	get_tree().create_timer(STAYS).timeout.connect(_on_stays_over)
+
+
+func _on_stays_over() -> void:
+	if _panel:
+		_close()
+
+
+## Esc, or B on a gamepad, puts the card away (a gamepad cannot reach
+## the button), without opening the menu or dashing.
+func _input(event: InputEvent) -> void:
+	if _panel == null:
+		return
+	var pad_close := event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B
+	var key_close := event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_ESCAPE
+	if pad_close or key_close:
+		_close()
+		get_viewport().set_input_as_handled()
 
 
 func _close() -> void:
