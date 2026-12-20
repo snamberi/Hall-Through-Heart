@@ -130,6 +130,59 @@ static func cover() -> float:
 static var weather := ""
 static var _storminess := 0
 const FRONT_SECONDS := Vector2(150.0, 320.0)
+## Each day has an outlook, fixed by the world's seed and the day, so the
+## village weather boards can tell tomorrow's: the chance of each front
+## that day, [clear, mild, heavy].
+const OUTLOOKS := {
+	"Fair": {"weights": [0.85, 0.13, 0.02], "text": "Clear skies most of the day."},
+	"Changeable": {"weights": [0.5, 0.35, 0.15], "text": "Sun and showers by turns."},
+	"Wet": {"weights": [0.25, 0.6, 0.15], "text": "Rain for much of the day (snow in the cold lands, dust in the desert, ash by the burnt lands)."},
+	"Stormy": {"weights": [0.2, 0.3, 0.5], "text": "Storms likely: thunder in the green lands, blizzards in the cold, sandstorms in the desert, ash storms by the burnt lands."},
+}
+## The world's seed, for the outlooks (set when the world is made).
+static var world_seed := 0
+
+
+## The outlook for a day: "Fair", "Changeable", "Wet" or "Stormy".
+static func outlook(day: int) -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([world_seed, day, "weather"])
+	var roll := rng.randf()
+	return "Fair" if roll < 0.35 else "Changeable" if roll < 0.65 else "Wet" if roll < 0.85 else "Stormy"
+
+
+## What a village weather board says: today's outlook, tomorrow's, and the
+## rare fish of the Fishing Journal tomorrow's weather may bring up.
+static func board_text(today: int) -> String:
+	var lines: Array[String] = []
+	lines.append("Today: %s. %s" % [outlook(today), OUTLOOKS[outlook(today)]["text"]])
+	lines.append("Tomorrow: %s. %s" % [outlook(today + 1), OUTLOOKS[outlook(today + 1)]["text"]])
+	var likely := likely_weathers(today + 1)
+	var fish: Array[String] = []
+	for id: String in FishJournal.RARE:
+		var wants: Array = FishJournal.RARE[id].get("weather", [])
+		for weather: String in wants:
+			if weather in likely:
+				fish.append("%s (%s)" % [ItemDB.ITEMS[id]["name"] if ItemDB.ITEMS.has(id) else id.capitalize(), weather.to_lower()])
+				break
+	if fish.is_empty():
+		lines.append("No weather for the rare weather fish tomorrow.")
+	else:
+		lines.append("Rare fish that may rise tomorrow: %s." % ", ".join(fish))
+	return "\n".join(lines)
+
+
+## The weathers a day's outlook makes likely in a climate's land, most
+## likely first ("wet", "cold", "dry", "ash").
+static func likely_weathers(day: int) -> Array[String]:
+	var weights: Array = OUTLOOKS[outlook(day)]["weights"]
+	var found: Array[String] = []
+	for climate: String in FRONTS:
+		if float(weights[2]) >= 0.3:
+			found.append(FRONTS[climate][1])
+		if float(weights[1]) >= 0.3:
+			found.append(FRONTS[climate][0])
+	return found
 
 const PARTICLES := {
 	"rain": {"color": Color(0.7, 0.8, 1.0, 0.55), "gravity": Vector2(80, 900), "speed": 420.0, "size": 1.0, "amount": 260, "streak": true},
@@ -192,6 +245,8 @@ func setup(player: Player, world: World, day_night: DayNight) -> void:
 	_player = player
 	_world = world
 	_day_night = day_night
+	if world and world.generator:
+		Atmosphere.world_seed = world.generator.world_seed
 	layer = 1
 	var noise := FastNoiseLite.new()
 	noise.frequency = 0.012
@@ -259,7 +314,8 @@ func _process(delta: float) -> void:
 	if _front_left <= 0.0:
 		_front_left = randf_range(FRONT_SECONDS.x, FRONT_SECONDS.y)
 		var roll := randf()
-		_storminess = 0 if roll < 0.5 else 1 if roll < 0.85 else 2
+		var weights: Array = OUTLOOKS[outlook(_day_night.day if _day_night else 0)]["weights"]
+		_storminess = 0 if roll < float(weights[0]) else 1 if roll < float(weights[0]) + float(weights[1]) else 2
 	_weather_effects(delta)
 	_density = lerpf(_density, _target_density, 0.6 * delta)
 	_tint = _tint.lerp(_target_tint, 0.6 * delta)

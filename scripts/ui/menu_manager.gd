@@ -11,6 +11,7 @@ extends CanvasLayer
 
 ## Loaded by path, so a script cache that predates it still runs.
 const BED_MENU := preload("res://scripts/ui/bed_menu.gd")
+const WEATHER_BOARD_MENU := preload("res://scripts/ui/weather_board_menu.gd")
 
 ## "icon" is an index into the item icon atlas; "text" is the line shown in
 ## the wheel's hub. "wheel": false keeps a screen off the wheel.
@@ -56,7 +57,7 @@ const SCREEN_FEATURES := {"magic": "magic", "build": "building", "talents": "tal
 ## Screens with a key of their own (rebindable): action -> screen id.
 const SHORTCUTS := {"open_inventory": "inventory", "open_crafting": "crafting", "open_quests": "journal", "open_map": "map", "open_system": "pact", "open_handbook": "handbook"}
 ## Where a screen's Back button leads, when not to the wheel. "" closes.
-const BACK := {"crafting_table": "", "dialogue": "", "cipher": "", "teacher": "", "villager": "", "furnace": "", "shop": "", "quest_board": "", "bounty_board": "", "waystones": "", "bed": "", "recruit": "", "workshop": "", "storage": "", "trophies": "", "projects": "", "heartdeep": "", "festival": "", "trade_board": "shop", "dice": "villager"}
+const BACK := {"crafting_table": "", "dialogue": "", "cipher": "", "teacher": "", "villager": "", "furnace": "", "shop": "", "quest_board": "", "bounty_board": "", "waystones": "", "bed": "", "weather_board": "", "recruit": "", "workshop": "", "storage": "", "trophies": "", "projects": "", "heartdeep": "", "festival": "", "trade_board": "shop", "dice": "villager"}
 
 var _menus: Dictionary[String, GameMenu] = {}
 ## "" when closed, "wheel", or a screen id.
@@ -178,6 +179,7 @@ func setup(player: Player) -> void:
 	_add("bounty_board", BountyBoardMenu.new())
 	_add("waystones", WaystoneMenu.new())
 	_add("bed", BED_MENU.new())
+	_add("weather_board", WEATHER_BOARD_MENU.new())
 	_add("recruit", RecruitMenu.new())
 	_add("workshop", WorkshopMenu.new())
 	_add("codex", CodexMenu.new())
