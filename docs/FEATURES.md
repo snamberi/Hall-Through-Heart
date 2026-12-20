@@ -73,14 +73,14 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - Cooking with food buffs and potions.
 
 ## Professions and skills
-- **10 skills to level 100:** mining, woodcutting, herbalism, fishing, building, blacksmithing, alchemy, cooking, enchanting, salvaging.
+- **10 skills to level 250:** mining, woodcutting, herbalism, fishing, building, blacksmithing, alchemy, cooking, enchanting, salvaging.
 - **Fishing Journal** (in the Codex): 21 fish on 5 pages. 12 rare fish bite only in their own weather (rain, snow, storm, ash), at their own hour (dawn, midday, night, blood moon) or in their own water (rivers, bogs, caves, deep lakes and sea). A full page pays gold, fishing experience, a better rod or a title; all five make you a Master Angler. When the weather or hour turns right for a rare fish you have the skill for and have not caught, and you carry a rod, a banner says it is biting; while you fish, a line under the float names the rare fish that could bite there, new ones marked (Settings > Interface).
 - **Museum of the Wilds**: a gilded pedestal on every village square is a hall of one shared museum. Give the first of a find to fill four wings: the Aquarium (all 21 journal fish), the Gem Gallery (one gem of each of the 7 kinds), the Reliquary (all 12 relics) and the Hall of the Fallen (a cast of each of the 16 boss trophies; yours stay at home). A full wing pays gold, some a title, and a small lasting bonus; all four make you the Curator. Every gift and wing adds Heartline points. The Museum screen (Collection) shows what is missing from anywhere.
 - **Hearth Dice**: grown-up villagers play five-dice Hearth Dice at dusk and night, or any hour once their village has an inn. Three small stakes that grow with the village, one re-roll, best hand takes the pot. Easygoing players near the start, then Regulars (150), Sharp players (450) and Old Hands who roll twice (800). Three games a villager a day; three wins in a row earn a small prize from that table.
 - **12 professions:** Miner, Woodcutter, Herbalist, Fisher, Cook, Smith, Craftsman, Alchemist, Guard, Hunter, Merchant, Farmer.
-  - One main profession (to level 30) and two side professions (to level 20; sides wake at 175).
+  - One main profession (to level 75) and two side professions (to level 50; sides wake at 175).
   - Each levels by doing its work and gives bonuses every level.
-  - **Perks:** 3 named perks per profession, at levels 10, 20 and 30.
+  - **Perks:** named perks at levels 10, 20, 30, 40 and 50, and two more for the main profession at 60 and 75.
   - **Daily work orders:** one order a day per profession, for its goods, paying profession XP and gold.
 
 ## World
