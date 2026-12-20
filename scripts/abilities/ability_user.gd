@@ -834,7 +834,8 @@ func _shot(ability: Dictionary, direction: Vector2, damage: float) -> void:
 func _blink(ability: Dictionary, damage: float) -> void:
 	_player.begin_ability(0.2)
 	var from := _player.global_position
-	var offset := (_player.get_global_mouse_position() - from).limit_length(float(ability["distance"]))
+	# Where you aim: the mouse, the stick, or the foe you are locked on to.
+	var offset := (_player.aim_point(float(ability["distance"])) - from).limit_length(float(ability["distance"]))
 	var landing := from + offset
 	if not _player.has_line_to(landing):
 		landing = from + offset * 0.5

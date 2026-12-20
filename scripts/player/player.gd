@@ -710,6 +710,17 @@ func aim_direction() -> Vector2:
 	return aim.normalized() if aim.length() > 1.0 else facing
 
 
+## Where a far-reaching move lands or looks (a blink, a shadow swap): the
+## locked foe while locked on, the mouse, or with a gamepad or touch a spot
+## `reach` ahead in the aimed direction.
+func aim_point(reach: float) -> Vector2:
+	if lock_on != null and lock_on.is_locked():
+		return lock_on.target.global_position
+	if GameSettings.using_pad or TouchControls.active:
+		return global_position + aim_direction() * reach
+	return get_global_mouse_position()
+
+
 ## Where the player points: the mouse, or with a gamepad a spot a step
 ## ahead in the aimed direction (for gathering, placing and blinking).
 func pointer() -> Vector2:
