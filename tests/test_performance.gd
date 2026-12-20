@@ -280,3 +280,23 @@ func test_a_save_put_together_in_parts_reads_the_same(t: TestContext) -> void:
 	t.equal(str(JSON.parse_string(again)["meta"]["name"]), "Parts", "and one that did not is kept as it was")
 	SaveGame._data = was
 	SaveGame._whole_next = true
+
+
+func test_far_off_wanderers_think_every_other_frame(t: TestContext) -> void:
+	var main := await t.game()
+	var player: Player = main.get_node("Player")
+	var spawner: EnemySpawner = main.get_node("Enemies")
+	var far := spawner.spawn_at(player.global_position + Vector2(1000, 0), 1, Enemy.Rank.NORMAL, "husk")
+	var near := spawner.spawn_at(player.global_position + Vector2(60, 0), 1, Enemy.Rank.NORMAL, "husk")
+	await t.frames(1)
+	far.state = Enemy.State.WANDER
+	far._since_hurt = 99.0
+	near.state = Enemy.State.WANDER
+	near._since_hurt = 99.0
+	t.check(far._rests_this_frame(), "one wandering off the screen rests a frame")
+	far._rest_delta = 0.016
+	t.check(not far._rests_this_frame(), "and thinks on the next")
+	t.check(not near._rests_this_frame(), "one on the screen thinks every frame")
+	far.queue_free()
+	near.queue_free()
+	t.close_game()

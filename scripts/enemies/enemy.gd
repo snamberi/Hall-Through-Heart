@@ -527,6 +527,21 @@ func xp_value() -> int:
 	return maxi(roundi(value * (0.3 if is_fragment else 0.25 if is_add else 1.0) * Difficulty.value("xp") * (1.5 if DayNight.blood_moon else 1.0) * (1.5 if fleeing else 1.0)), 1)
 
 
+## Calmer far-off monsters: one wandering off the screen, unhurt and with
+## nothing to do, thinks every other frame (with the time of both), still
+## moving every frame. On the screen, in a fight, hurt, fleeing, raiding,
+## or a boss: every frame, as ever.
+var _rest_delta := 0.0
+
+
+func _rests_this_frame() -> bool:
+	if _rest_delta > 0.0:
+		return false
+	if state != State.WANDER or brain != null or rank >= Rank.BOSS or raid_goal != Vector2.INF or fleeing or cowed > 0.0 or _since_hurt < 5.0:
+		return false
+	return not PX.on_screen(self, 240.0)
+
+
 func has_trait(id: String) -> bool:
 	return id in _traits
 
@@ -545,6 +560,14 @@ func _physics_process(delta: float) -> void:
 	if dormant:
 		velocity = Vector2.ZERO
 		return
+	if _rests_this_frame():
+		# Wandering off the screen: it keeps walking as it was, and thinks
+		# on the next frame with both frames' time.
+		_rest_delta += delta
+		move_and_slide()
+		return
+	delta += _rest_delta
+	_rest_delta = 0.0
 	_combat_clock += delta
 	_state_time_left = maxf(_state_time_left - delta, 0.0)
 	_elite_heavy_left = maxf(_elite_heavy_left - delta, 0.0)
