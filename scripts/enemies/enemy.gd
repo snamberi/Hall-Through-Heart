@@ -943,6 +943,18 @@ func _tele_shot(direction: Vector2, length: float, progress: float, hot: Color, 
 
 ## Whether this monster's faction is at peace with the player (and it has
 ## not been struck lately).
+## Whether it could come for the player now: not asleep behind a sealed
+## door or frozen by the dev panel, not peaceful (a Peaceful world, or a
+## faction at peace with you) unless you hurt it lately. Only these keep
+## the player from resting (Player.sleep_blockers).
+func could_threaten() -> bool:
+	if state == State.DEAD or dormant:
+		return false
+	if Difficulty.monsters_passive() and _since_hurt >= 30.0:
+		return false
+	return not _at_peace()
+
+
 func _at_peace() -> bool:
 	if faction == "" or _since_hurt < 30.0:
 		return false

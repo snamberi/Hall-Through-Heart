@@ -1781,12 +1781,13 @@ func sleep_rough() -> String:
 const SLEEP_CLEAR := 560.0
 
 
-## The monsters near enough to keep you awake, nearest first.
+## The monsters near enough to keep you awake, nearest first: only those
+## that could come for you (Enemy.could_threaten).
 func sleep_blockers() -> Array[Enemy]:
 	var near: Array[Enemy] = []
 	for node in get_tree().get_nodes_in_group("enemies"):
 		var enemy := node as Enemy
-		if enemy and not enemy.is_wild() and enemy.state != Enemy.State.DEAD and enemy.global_position.distance_to(global_position) < SLEEP_CLEAR:
+		if enemy and not enemy.is_wild() and enemy.could_threaten() and enemy.global_position.distance_to(global_position) < SLEEP_CLEAR:
 			near.append(enemy)
 	near.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.global_position.distance_squared_to(global_position) < b.global_position.distance_squared_to(global_position))
 	return near
