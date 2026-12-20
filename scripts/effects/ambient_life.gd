@@ -44,6 +44,10 @@ func setup(player: Player, world: World, day_night: DayNight) -> void:
 	layer.add_child(_glow)
 
 
+## Whether the last redraw had critters on it.
+var _drew_any := true
+
+
 func _process(delta: float) -> void:
 	if _player == null:
 		return
@@ -55,8 +59,11 @@ func _process(delta: float) -> void:
 	for critter in _critters:
 		_move(critter, delta)
 	_critters = _critters.filter(func(c: Dictionary) -> bool: return not c.get("gone", false))
-	queue_redraw()
-	_glow.queue_redraw()
+	# Nothing to draw with no critters about (and once more to clear the last).
+	if not _critters.is_empty() or _drew_any:
+		queue_redraw()
+		_glow.queue_redraw()
+	_drew_any = not _critters.is_empty()
 
 
 func _count(kind: String) -> int:
