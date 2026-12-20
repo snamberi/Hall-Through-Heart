@@ -292,6 +292,26 @@ static func milestones() -> Array:
 	return levels
 
 
+## The next `count` features the level ladder opens above `level`, nearest
+## first (for the level tag's tooltip).
+static func next_unlocks(level: int, count: int = 3) -> Array:
+	var ahead := ladder().filter(func(f: Dictionary) -> bool: return int(f["level"]) > level)
+	ahead.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["level"]) < int(b["level"]))
+	return ahead.slice(0, count)
+
+
+## A tooltip for the level tag: the next three unlocks, with when and what.
+static func next_unlocks_text(level: int) -> String:
+	var ahead := next_unlocks(level, 3)
+	if ahead.is_empty():
+		return "Level %d. Everything is open." % level
+	var lines: Array[String] = ["Level %d. Next to open:" % level]
+	for entry: Dictionary in ahead:
+		lines.append("  Lv %d  %s: %s" % [int(entry["level"]), str(entry["name"]), str(entry.get("text", ""))])
+	lines.append("(The Progression page shows them all.)")
+	return "\n".join(lines)
+
+
 ## The next milestone above a level, or -1 past the last.
 static func next_milestone(level: int) -> int:
 	for milestone: int in milestones():

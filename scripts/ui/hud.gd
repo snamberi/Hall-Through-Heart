@@ -325,6 +325,9 @@ func hide_death() -> void:
 
 func _refresh() -> void:
 	_level_label.text = "Lv %d" % _player.leveling.level
+	# Point at the tag for the next three things your level opens.
+	_level_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_level_label.tooltip_text = Unlocks.next_unlocks_text(_player.leveling.level)
 	# The tag hugs its text.
 	_level_label.size = Vector2.ZERO
 	# What waits in the menu is said beside the Menu button, which wears the count.
