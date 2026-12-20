@@ -300,3 +300,17 @@ func test_far_off_wanderers_think_every_other_frame(t: TestContext) -> void:
 	far.queue_free()
 	near.queue_free()
 	t.close_game()
+
+
+func test_hit_sparks_are_lit_again(t: TestContext) -> void:
+	var main := await t.game()
+	HitSpark._pool.clear()
+	HitSpark.spawn(main, Vector2(10, 10))
+	var spark: HitSpark = main.get_child(main.get_child_count() - 1)
+	spark._time = HitSpark.LIFE
+	spark._process(0.0)
+	await t.frames(1)
+	t.check(spark in HitSpark._pool and not spark.is_inside_tree(), "a spark that goes out is kept")
+	HitSpark.spawn(main, Vector2(20, 20))
+	t.check(spark.is_inside_tree() and spark.visible and spark._time == 0.0, "and the next blow lights it again")
+	t.close_game()
