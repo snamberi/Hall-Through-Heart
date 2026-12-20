@@ -131,7 +131,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - Party members cannot hurt each other. Clan tags and green party names show on name plates.
 
 ## Interface
-- **Lock-on:** Alt (rebindable), or hold the right stick in on a gamepad (a tap still switches ability set), locks your aim on the nearest boss or elite foe to the pointer; a gold reticle marks it. Flick the right stick to move the lock; it lets go when the foe dies or gets far away.
+- **Lock-on:** Alt (rebindable), or hold the right stick in on a gamepad (a tap still switches ability set), locks your aim on the nearest boss or elite foe to the pointer (Alt acts when let go alone, so Alt-Tab leaves it be); blinks and shadow swaps go to the locked foe; a gold reticle marks it. Flick the right stick to move the lock; it lets go when the foe dies or gets far away.
 - **Save list:** each world shows a small picture of where you were, taken now and then while you play (never with a menu open).
 - **What's new:** a card when a world loads lists what was added to the game since that world was last played.
 - **Hardcore memorial:** the title screen remembers every hardcore hero who fell on this computer: level, race, class, the day and world they fell in, and what killed them (point at a name for the last blows).
@@ -155,7 +155,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - Your bed by day: rest until dusk, or sleep through to dawn. By night it sleeps you to dawn, unless monsters are near.
   - Point at Peckish or Hungry to see how full you are, how long until empty, and the food waiting in hotbar slot 0.
   - When monsters keep you from sleeping (bed or bedroll), each is outlined in red for a few seconds.
-  - One rest system: a bed, a bedroll and a campfire share the same rules. Monsters near keep you up at all three; by night you sleep to dawn and wake healed by the spot's share (bed 100%, bedroll 75%, fire 50%) and Well Rested (bed 10 minutes and +10% XP, bedroll 7 and +7%, fire 5 and +5%); by day a bedroll or fire gives a short rest (half of that, no healing) and the bed offers to rest until dusk or dawn. A better rest is never cut short by a worse one.
+  - One rest system: a bed, a bedroll and a campfire share the same rules. Monsters near keep you up at all three; by night you sleep to dawn and wake healed by the spot's share (bed 100%, bedroll 75%, fire 50%) and Well Rested (bed 10 minutes and +10% XP, bedroll 7 and +7%, fire 5 and +5%); by day a bedroll or fire gives a short rest (half of that, no healing) and the bed offers to rest until dusk or dawn. A village inn rests you for 20 minutes at any hour by the same rules. Only monsters that could come for you keep you up (not bosses asleep behind sealed doors, or a Peaceful world's monsters you have not hurt). A better rest is never cut short by a worse one. Timed buffs (Well Rested, Comfort, Sated, meals, potions) are kept in the save.
   - Meal quality: raw food fills a little, simple cooking a third, a plain meal about half, hearty and fine meals more and keep you Sated (hunger empties at half speed) for a few hours, and a feast fills you right up and keeps you Sated for most of a day. Every food's tooltip says which it is.
 - **Controls and access:**
   - Phone and touch controls, gamepad support and rebindable keys.
