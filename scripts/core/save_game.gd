@@ -35,7 +35,7 @@ var guest := false
 ## What a character carries between worlds.
 const CARRIED: Array[String] = ["character", "bonds", "trades", "leveling", "attributes", "talents", "abilities", "inventory", "equipment", "hotbar",
 	"loadouts", "relics", "mastery", "styles", "professions", "ego", "codex", "chronicle", "echoes", "pact", "shadows",
-	"dread_aura", "pets", "stable", "tutorial", "handbook", "quests", "quest_book", "eight_echoes", "heartdeep", "hunger", "tavern_dice"]
+	"dread_aura", "pets", "stable", "tutorial", "handbook", "quests", "quest_book", "eight_echoes", "heartdeep", "hunger", "tavern_dice", "buffs"]
 ## Parts of a carried section that belong to the world it was saved in (where
 ## a quest's place was found): a guest neither brings them into a friend's
 ## world nor takes the friend's home.

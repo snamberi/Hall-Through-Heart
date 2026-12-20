@@ -285,6 +285,8 @@ func _ready() -> void:
 	stats.set_modifiers_quietly("race", Appearance.race_mods(appearance))
 	stats.set_modifiers_quietly("evolution", EvolutionDB.mods(race(), evolution_path, evolution_stage))
 	buffs.setup(stats)
+	# Timed buffs come back with the save (Well Rested, Sated, a meal...).
+	SaveGame.register("buffs", buffs)
 	StatusFX.attach(self, active_statuses, 44.0, 12.0)
 	var uniques := Uniques.new()
 	uniques.name = "Uniques"
@@ -1050,6 +1052,8 @@ func use_item(item: Item) -> String:
 						stronger[stat][kind] = float(mods[stat][kind]) * 1.25
 				mods = stronger
 		buffs.add(buff_id, use["name"], duration, mods, item.icon(), course if course != "" else "potion")
+		# Its picture, for putting it back after a load.
+		buffs.active[buff_id]["icon_item"] = item.id
 		if course != "":
 			buffs.active[buff_id]["item"] = item.id
 			buffs.active[buff_id]["item_name"] = item.display_name()
