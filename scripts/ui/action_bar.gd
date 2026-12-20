@@ -274,11 +274,22 @@ func _key(action: String) -> String:
 	return GameSettings.describe(action).split(" / ")[0]
 
 
+var _ready_check_left := 0.0
+
+
 func _process(delta: float) -> void:
 	if _player == null:
 		return
+	# Whether each ability is ready is asked ten times a second (it goes
+	# through cooldowns, costs and what is in hand); the flash fades every frame.
+	_ready_check_left -= delta
+	var check := _ready_check_left <= 0.0
+	if check:
+		_ready_check_left = 0.1
 	for index in AbilityDB.SET_SIZE:
 		_ready_flash[index] = maxf(_ready_flash[index] - delta * 2.5, 0.0)
+		if not check:
+			continue
 		var id := _ability_id(index)
 		var slot_ready := id != "" and _player.abilities.blocked_reason(id) == ""
 		if slot_ready and not _was_ready[index]:
