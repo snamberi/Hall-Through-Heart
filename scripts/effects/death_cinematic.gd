@@ -49,6 +49,7 @@ func _ready() -> void:
 func play_death(player: Player, show_message: Callable) -> void:
 	_rect.visible = true
 	_spawn_death_motes(player)
+	Player.time_held = true
 	Engine.time_scale = 0.35
 
 	var tween := _tween()
@@ -58,6 +59,7 @@ func play_death(player: Player, show_message: Callable) -> void:
 
 	await _real_seconds(0.6)
 	Engine.time_scale = 1.0
+	Player.time_held = false
 	await _real_seconds(0.6)
 	show_message.call()
 	await _real_seconds(1.6)
@@ -118,6 +120,7 @@ func play_boss_intro(player: Player, boss: Node2D, title: String, words: String)
 	# A boss drawn at its own size plays its own entrance (it rises, it
 	# roars): time runs on for it, and the card stays up while it does.
 	var entrance := boss is Enemy and (boss as Enemy).brain != null and (boss as Enemy).brain.has_own_art()
+	Player.time_held = true
 	Engine.time_scale = 1.0 if entrance else 0.4
 	var intro_tween := _bars_in(0.45)
 	intro_tween.tween_property(camera, "offset", home + toward, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -128,6 +131,7 @@ func play_boss_intro(player: Player, boss: Node2D, title: String, words: String)
 	var back := _bars_out(0.5)
 	back.tween_property(camera, "offset", home, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	Engine.time_scale = 1.0
+	Player.time_held = false
 	await back.finished
 	_hide_all()
 	_busy = false
@@ -149,6 +153,7 @@ func play_boss_fall(title: String, player: Player = null, at := Vector2.INF) -> 
 	var camera: Camera2D = player.camera if player != null and is_instance_valid(player) else null
 	var home_offset := camera.offset if camera else Vector2.ZERO
 	var home_zoom := camera.zoom if camera else ZOOM_NORMAL
+	Player.time_held = true
 	Engine.time_scale = 0.12
 	var lean := _bars_in(0.3)
 	if camera and at != Vector2.INF:
@@ -161,6 +166,7 @@ func play_boss_fall(title: String, player: Player = null, at := Vector2.INF) -> 
 	_show_card("VANQUISHED", title)
 	await _real_seconds(1.0)
 	Engine.time_scale = 1.0
+	Player.time_held = false
 	var back := _bars_out(0.7)
 	if camera:
 		back.tween_property(camera, "offset", home_offset, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)

@@ -1496,7 +1496,7 @@ func _speed_multiplier() -> float:
 
 func _allies_near(reach: float, most: int) -> int:
 	var count := 0
-	for node in get_tree().get_nodes_in_group("enemies"):
+	for node: Enemy in _crowd_near(reach):
 		if node != self and node.global_position.distance_to(global_position) < reach:
 			count += 1
 	return mini(count, most)
@@ -1504,8 +1504,8 @@ func _allies_near(reach: float, most: int) -> int:
 
 ## Whether an ally with the "inspire" trait is close by.
 func _inspired() -> bool:
-	for node in get_tree().get_nodes_in_group("enemies"):
-		var other := node as Enemy
+	for node: Enemy in _crowd_near(220.0):
+		var other := node
 		if other and other != self and other.has_trait("inspire") and other.global_position.distance_to(global_position) < 220.0:
 			return true
 	return false
@@ -1632,8 +1632,8 @@ func _place_in_fight(to_target: Vector2, distance: float, shooter: bool) -> void
 	_chase_push = Vector2.ZERO
 	var lead: Enemy
 	var lead_distance := distance * distance
-	for node in get_tree().get_nodes_in_group("enemies"):
-		var other := node as Enemy
+	for node: Enemy in _crowd_near(maxf(body_radius + _crowd_widest + 64.0, 145.0)):
+		var other := node
 		if other == null or other == self or other.state == State.DEAD or other.dormant:
 			continue
 		var offset := at - other.global_position
@@ -2058,10 +2058,56 @@ func escape() -> void:
 		_lessons = {"styles": {}, "elements": {}}
 
 
+## Monsters sorted into square cells, rebuilt at most once a physics frame
+## (or when monsters come or go), so each monster asks only the cells around
+## it who is near instead of every monster there is: with 200 monsters that
+## is a handful of checks each, not 40,000 in all.
+const CROWD_CELL := 160.0
+static var _crowd: Dictionary = {}
+static var _crowd_frame := -1
+static var _crowd_count := -1
+## The widest monster in the cells, so spacing checks reach far enough.
+static var _crowd_widest := 13.0
+
+
+## The living monsters whose cells lie within `reach` of this one (self
+## included; the caller checks the real distance).
+func _crowd_near(reach: float) -> Array[Enemy]:
+	var frame := Engine.get_physics_frames()
+	var count := get_tree().get_node_count_in_group("enemies")
+	if frame != _crowd_frame or count != _crowd_count:
+		_crowd_frame = frame
+		_crowd_count = count
+		_crowd.clear()
+		_crowd_widest = 13.0
+		for node in get_tree().get_nodes_in_group("enemies"):
+			var enemy := node as Enemy
+			if enemy == null:
+				continue
+			var key := Vector2i((enemy.global_position / CROWD_CELL).floor())
+			if not _crowd.has(key):
+				_crowd[key] = []
+			(_crowd[key] as Array).append(enemy)
+			_crowd_widest = maxf(_crowd_widest, enemy.body_radius)
+	var near: Array[Enemy] = []
+	var span := ceili(reach / CROWD_CELL)
+	var here := Vector2i((global_position / CROWD_CELL).floor())
+	for x in range(here.x - span, here.x + span + 1):
+		for y in range(here.y - span, here.y + span + 1):
+			var cell: Variant = _crowd.get(Vector2i(x, y))
+			if cell == null:
+				continue
+			# One freed since the cells were made is passed over.
+			for enemy: Variant in cell:
+				if is_instance_valid(enemy):
+					near.append(enemy as Enemy)
+	return near
+
+
 func _separation() -> Vector2:
 	var push := Vector2.ZERO
-	for node in get_tree().get_nodes_in_group("enemies"):
-		var other := node as Enemy
+	for node: Enemy in _crowd_near(body_radius + _crowd_widest + 64.0):
+		var other := node
 		if other == null or other == self:
 			continue
 		var offset := global_position - other.global_position

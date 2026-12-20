@@ -656,7 +656,9 @@ func shake_camera(strength: float = 6.0) -> void:
 	if not GameSettings.screen_shake or GameSettings.shake_strength <= 0.01:
 		return
 	strength *= GameSettings.shake_strength
-	var tween := create_tween()
+	# Shakes run in real time (not dragged out by slow motion), and a new
+	# one takes over from the last rather than both pulling at the camera.
+	var tween := _new_shake()
 	for i in 5:
 		var offset := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * strength * (1.0 - i / 5.0)
 		tween.tween_property(camera, "offset", offset, 0.035)
@@ -2345,7 +2347,7 @@ const WEAPON_WEIGHT := {"greatswords": 1.45, "axes": 1.3, "spears": 1.1, "swords
 ## wait their turn; `force` (a kill) always lands.
 func hit_stop(seconds: float, force: bool = false) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
-	if (now < _hit_stop_ready and not force) or Engine.time_scale < 1.0:
+	if (now < _hit_stop_ready and not force) or Engine.time_scale < 1.0 or time_held:
 		return
 	_hit_stop_ready = now + 0.08
 	slow_motion(0.06, clampf(seconds, 0.015, 0.16))
@@ -2357,7 +2359,7 @@ func shake_camera_toward(direction: Vector2, strength: float) -> void:
 	if not GameSettings.screen_shake or GameSettings.shake_strength <= 0.01 or direction == Vector2.ZERO:
 		return
 	strength = minf(strength * GameSettings.shake_strength, 8.0)
-	var tween := create_tween().set_ignore_time_scale(true)
+	var tween := _new_shake()
 	var side := direction.orthogonal()
 	for i in 6:
 		var fall := pow(1.0 - i / 6.0, 2.0)
@@ -2366,10 +2368,34 @@ func shake_camera_toward(direction: Vector2, strength: float) -> void:
 	tween.tween_property(camera, "offset", Vector2.ZERO, 0.04)
 
 
-## Briefly slows the whole game for weight on a big moment.
+## The camera's one shake: a new shake stops the one before it.
+var _shake_tween: Tween
+
+
+func _new_shake() -> Tween:
+	if _shake_tween and _shake_tween.is_valid():
+		_shake_tween.kill()
+	_shake_tween = create_tween().set_ignore_time_scale(true)
+	return _shake_tween
+
+
+## The newest slow-down; only it may set time back to normal.
+var _slow_token := 0
+## A cinematic (a death, a boss's entrance or fall) is running time at its
+## own pace: hit-stops and slow-downs leave the clock to it.
+static var time_held := false
+
+
+## Briefly slows the whole game for weight on a big moment. When it ends,
+## time goes back to normal only if nothing else has changed it meanwhile
+## (a boss's killing-blow slow motion is never cut short by a hit-stop).
 func slow_motion(time_scale: float, seconds: float) -> void:
+	_slow_token += 1
+	var token := _slow_token
 	Engine.time_scale = time_scale
-	get_tree().create_timer(seconds, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
+	get_tree().create_timer(seconds, true, false, true).timeout.connect(func() -> void:
+		if token == _slow_token and is_equal_approx(Engine.time_scale, time_scale) and not time_held:
+			Engine.time_scale = 1.0)
 
 
 func _try_dodge() -> void:
