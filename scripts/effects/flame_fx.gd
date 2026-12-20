@@ -5,6 +5,8 @@ extends Node2D
 ## sparks lifting off it and, for bigger fires, a thread of smoke.
 ## Also in the "fires" group, so the world knows where fires burn.
 
+const PX := preload("res://scripts/effects/pixel_draw.gd")
+
 ## Overall size; 1 is a brazier's flame. Picks which flame sheet to play.
 var size := 1.0
 var smoke := true
@@ -79,7 +81,8 @@ func _process(delta: float) -> void:
 		puff[1] += delta
 		puff[0] += Vector2(sin(puff[1] * 2.0) * 6.0 * delta, -14.0 * delta)
 	_smoke = _smoke.filter(func(s: Array) -> bool: return s[1] < s[2])
-	queue_redraw()
+	if PX.on_screen(self, 96.0):
+		queue_redraw()
 
 
 func _draw() -> void:

@@ -1,5 +1,6 @@
 class_name StoneWall
 extends Node2D
+const PX := preload("res://scripts/effects/pixel_draw.gd")
 ## One tile's worth of a slim standing wall. Pieces join their neighbours
 ## into runs: a wall running east-west shows its face of stone courses with
 ## a lit top; one running north-south is seen from above, a narrow band of
@@ -101,7 +102,8 @@ func _refresh_shade() -> void:
 
 
 func _process(_delta: float) -> void:
-	queue_redraw()
+	if PX.on_screen(self, 80.0):
+		queue_redraw()
 
 
 ## Whether the wall runs sideways here (a lone piece counts).

@@ -5,6 +5,7 @@ extends Node2D
 ## crown, bobbing and turning, and motes of light drifting up. All in hard
 ## pixel steps, in the stones' cold blue.
 
+const PX := preload("res://scripts/effects/pixel_draw.gd")
 const COLOR := Color(0.55, 0.92, 1.0)
 const RING := 40.0
 const CRYSTAL_HEIGHT := -62.0
@@ -35,8 +36,9 @@ func _process(delta: float) -> void:
 	for mote: Array in _motes:
 		mote[2] += delta
 	_motes = _motes.filter(func(m: Array) -> bool: return m[2] < m[3])
-	queue_redraw()
-	_ring.queue_redraw()
+	if PX.on_screen(self, 120.0):
+		queue_redraw()
+		_ring.queue_redraw()
 
 
 ## The rune ring, flattened onto the ground and slowly turning: dashes of

@@ -3,6 +3,7 @@ extends Node2D
 ## A thread of smoke from a lived-in house: soft square puffs, kept on the
 ## pixel grid, rising and drifting with the wind, thinning as they go.
 
+const PX := preload("res://scripts/effects/pixel_draw.gd")
 const MAX_PUFFS := 7
 
 ## [offset, age, life, size]
@@ -25,7 +26,8 @@ func _process(delta: float) -> void:
 		offset.x += delta * _wind * (puff[1] / puff[2])
 		puff[0] = offset
 	_puffs = _puffs.filter(func(p: Array) -> bool: return p[1] < p[2])
-	queue_redraw()
+	if PX.on_screen(self, 72.0):
+		queue_redraw()
 
 
 func _draw() -> void:

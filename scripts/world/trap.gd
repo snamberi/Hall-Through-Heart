@@ -1,5 +1,6 @@
 class_name Trap
 extends Node2D
+const PX := preload("res://scripts/effects/pixel_draw.gd")
 ## A dungeon trap.
 ##   "spikes"  spikes in the floor rise and fall; standing on them when they
 ##             rise hurts.
@@ -64,7 +65,8 @@ func _physics_process(delta: float) -> void:
 			_player.take_damage(damage, tip, level)
 			_arrows[index] = reach + 1.0
 	_arrows = _arrows.filter(func(d: float) -> bool: return d < reach)
-	queue_redraw()
+	if PX.on_screen(self, reach + 40.0 if kind == "arrows" else 90.0):
+		queue_redraw()
 
 
 func _raised() -> bool:

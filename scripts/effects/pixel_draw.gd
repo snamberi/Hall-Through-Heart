@@ -14,6 +14,22 @@ extends RefCounted
 ## (Loaded by path.)
 
 
+## Whether a thing in the world stands on the screen, with `margin` world
+## pixels to spare round the view (enough for whatever it draws above or
+## beside its own spot). Things that animate by redrawing need not redraw
+## while off the screen: their last picture is out of sight, and they redraw
+## the frame they come back into view (the margin sees them coming). A
+## redraw runs the whole of a _draw in script, so the hundreds of fishing
+## shoals, flames, dropped items and the like round a loaded world, nearly
+## all of them off the screen, cost real time every frame.
+static func on_screen(ci: CanvasItem, margin: float = 96.0) -> bool:
+	if not ci.is_inside_tree():
+		return false
+	var canvas := ci.get_global_transform_with_canvas()
+	var spare := margin * absf(canvas.get_scale().x)
+	return ci.get_viewport_rect().grow(spare).has_point(canvas.origin)
+
+
 ## A filled disc (or, with filled false, a ring `width` pixels thick).
 static func disc(ci: CanvasItem, centre: Vector2, radius: float, colour: Color, filled: bool = true, width: float = -1.0, _antialiased: bool = false) -> void:
 	if not filled:

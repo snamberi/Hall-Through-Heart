@@ -2,6 +2,8 @@ class_name Pickup
 extends Node2D
 ## An item or pile of gold on the ground. Flies to the player when close.
 
+const PX := preload("res://scripts/effects/pixel_draw.gd")
+
 ## Loaded by path, so a game whose script cache predates these still runs.
 const SharedWorld := preload("res://scripts/net/net_world.gd")
 
@@ -205,7 +207,10 @@ func _physics_process(delta: float) -> void:
 	_flash = maxf(_flash - delta, 0.0)
 	_fly(delta)
 	_sprite.position.y = roundf(-8.0 + sin(_age * 4.0) * 2.0) if not airborne() else -8.0
-	queue_redraw()
+	# Its beam and pool are redrawn only while on the screen (a beam can
+	# stand tall above it: the margin reaches its top, flash and all).
+	if PX.on_screen(self, 48.0 + (BEAM_HEIGHT[clampi(item.rarity, 0, BEAM_HEIGHT.size() - 1)] * 2.5 if item else 0.0)):
+		queue_redraw()
 	if _age > LIFETIME:
 		queue_free()
 		return

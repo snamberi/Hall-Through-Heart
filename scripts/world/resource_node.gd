@@ -10,6 +10,8 @@ extends Node2D
 ## each worth one more. A rich fishing spot is teeming and rewards a
 ## well-timed reel-in with better fish.
 
+const PX := preload("res://scripts/effects/pixel_draw.gd")
+
 signal harvested(node: ResourceNode)
 
 const SHEET: Texture2D = preload("res://assets/sprites/nodes.png")
@@ -118,7 +120,8 @@ var _glint_time := 0.0
 
 func _process(delta: float) -> void:
 	_glint_time += delta
-	queue_redraw()
+	if PX.on_screen(self, 72.0):
+		queue_redraw()
 
 
 ## A rich node glints: small gold crosses that wink in turn about it.

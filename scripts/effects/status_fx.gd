@@ -1,5 +1,6 @@
 class_name StatusFX
 extends Node2D
+const PX := preload("res://scripts/effects/pixel_draw.gd")
 ## Little particles around a creature for each status it suffers, each
 ## one a short life drawn frame by frame (tools/generate_fx.py,
 ## assets/effects/status.png): a flame that grows, splits and smokes for
@@ -51,7 +52,9 @@ func _process(delta: float) -> void:
 		particle["pos"] += particle["vel"] * delta
 	_particles = _particles.filter(func(p: Dictionary) -> bool: return p["life"] > 0.0)
 	visible = not _particles.is_empty() or not _ids.is_empty()
-	queue_redraw()
+	# Nothing to draw while hidden (most of the time: no status on it).
+	if visible and PX.on_screen(self, 96.0):
+		queue_redraw()
 
 
 func _new_particle(id: String) -> Dictionary:
