@@ -1054,11 +1054,12 @@ func use_item(item: Item) -> String:
 			buffs.active[buff_id]["item"] = item.id
 			buffs.active[buff_id]["item_name"] = item.display_name()
 	# Food fills the stomach: a meal well, a handful of berries a little.
+	# (Meal quality: raw food fills a little, a feast fills you up and keeps
+	# you Sated; see Hunger.QUALITY.)
 	if hunger:
-		if str(use.get("buff", "")) == "food":
-			hunger.eat()
-		elif use.has("heal") and not item.id.contains("potion") and not item.id.contains("elixir"):
-			hunger.eat(0.2)
+		var quality := Hunger.quality_of(item)
+		if quality != "":
+			hunger.eat_meal(quality)
 	# Food is seen being eaten: brought up to the mouth, two bites, lowered
 	# (only when standing free; the meal counts either way).
 	if Hotbar.is_food(item.id):
