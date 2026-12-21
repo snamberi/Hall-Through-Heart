@@ -221,7 +221,7 @@ func _support(beneficiary: int, data: Dictionary) -> void:
 		if not _near_fight(beneficiary, entry, 375.0) or not _near_fight(helper, entry, 460.0):
 			continue
 		var line: Array = entry.get("s", [])
-		var engaged := not (entry.get("credit", {}) as Dictionary).is_empty()
+		var engaged: bool = not (entry.get("credit", {}) as Dictionary).is_empty()
 		if line.size() >= 14:
 			engaged = engaged or int(line[5]) != Enemy.State.WANDER or (line.size() > 14 and int(line[14]) > 0)
 		if not engaged:
@@ -248,7 +248,7 @@ func _pay_encounter(entry: Dictionary, killer: int, info: Dictionary) -> void:
 		return
 	var party := society.party_peers(Net.name_of(killer))
 	var credit: Dictionary = entry.get("credit", {})
-	var boss := str(info.get("rank", "")) == "boss"
+	var boss: bool = str(info.get("rank", "")) == "boss"
 	for peer: int in party:
 		if not credit.has(peer) or not _near_fight(peer, entry):
 			continue
@@ -367,7 +367,7 @@ func _update_interest(peer: int) -> void:
 		var entry: Dictionary = enemies[id]
 		if int(entry["owner"]) == peer:
 			continue
-		var near := sharing and str(entry["i"]) == instance and (entry["p"] as Vector2).distance_to(at) < radius
+		var near: bool = sharing and str(entry["i"]) == instance and (entry["p"] as Vector2).distance_to(at) < radius
 		if near and not known.has(id):
 			_learn(peer, id)
 			_tell(peer, "espec", {"id": id, "spec": entry["spec"], "s": entry["s"], "owner": entry["owner"]})
@@ -376,7 +376,7 @@ func _update_interest(peer: int) -> void:
 			_tell(peer, "forget", {"id": id})
 	for id: int in loot:
 		var drop: Dictionary = loot[id]
-		var near := sharing and str(drop["i"]) == instance and (drop["p"] as Vector2).distance_to(at) < radius
+		var near: bool = sharing and str(drop["i"]) == instance and (drop["p"] as Vector2).distance_to(at) < radius
 		if near and not known.has(id):
 			_learn(peer, id)
 			var remaining := maxf(float(drop.get("reserved_until", 0.0)) - Time.get_unix_time_from_system(), 0.0)

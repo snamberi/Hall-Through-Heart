@@ -251,7 +251,7 @@ var _people_key := ""
 
 func _refresh_people() -> void:
 	var home := _world.cell_to_world(orphanage_cell())
-	var near := not _player.indoors and _player.global_position.distance_to(home) < 1100.0
+	var near: bool = not _player.indoors and _player.global_position.distance_to(home) < 1100.0
 	var night := _day_night.is_night_outside()
 	var key := "" if not near else "%s:%d:%s:%s:%s" % [night, stage, str(children), matron_fallen, brand_burned]
 	if key == _people_key:
@@ -344,7 +344,7 @@ func build_bunker(cell: Vector2i, placed: Array) -> void:
 
 ## A Promise Stone: one of seven, out in the wild.
 func build_stone(cell: Vector2i, index: int, placed: Array) -> void:
-	var read := index in stones_read
+	var read: bool = index in stones_read
 	var stone := Prop.create_decor(Prop.Decor.RUNE_STELE, _world.cell_to_world(cell), 10.0, "Read the Promise Stone" if not read else "The Promise Stone (read)",
 		func(_p: Player) -> void: read_stone(index))
 	stone.sprite().modulate = Color(1.0, 0.96, 0.92) if not read else Color(0.8, 0.8, 0.84)
@@ -570,8 +570,8 @@ func enter_house() -> void:
 	room.gloom = 0.25 if _day_night.is_night_outside() else 0.05
 	for y in range(-9, 10):
 		for x in range(-13, 14):
-			var edge := absi(x) == 13 or absi(y) == 9
-			var inner := (absi(x) == 4 and absi(y) != 1 and absi(y) != 0) or (y == 0 and absi(x) > 4 and absi(x) != 8)
+			var edge: bool = absi(x) == 13 or absi(y) == 9
+			var inner: bool = (absi(x) == 4 and absi(y) != 1 and absi(y) != 0) or (y == 0 and absi(x) > 4 and absi(x) != 8)
 			room.cells[Vector2i(x, y)] = TerrainTiles.Type.WALL if edge or inner else TerrainTiles.Type.PLANK
 	room.entry = Vector2i(0, 8)
 	room.build(_world.tile_set())
@@ -959,7 +959,7 @@ func _open_stash() -> void:
 # ------------------------------------------------------------------ the Promise Stones
 
 func read_stone(index: int) -> void:
-	var first := not index in stones_read
+	var first: bool = not index in stones_read
 	if first:
 		stones_read.append(index)
 		SaveGame.request_save()
@@ -1027,7 +1027,7 @@ func _physics_process(delta: float) -> void:
 			_reserve_tick(delta)
 	# Music-box lullabies near the House after dark.
 	if not _player.indoors and _day_night.is_night_outside():
-		var near := _player.global_position.distance_to(_world.cell_to_world(orphanage_cell())) < 520.0
+		var near: bool = _player.global_position.distance_to(_world.cell_to_world(orphanage_cell())) < 520.0
 		if near and not _music.playing:
 			_music.start()
 		elif not near and _music.playing and _scene == "":
@@ -1059,7 +1059,7 @@ func _stalk(delta: float) -> void:
 	_stalk_wait = 40.0
 	if _player.indoors or not _day_night.is_night_outside() or _player.is_dead() or stage < 3:
 		return
-	var near_house := _player.global_position.distance_to(_world.cell_to_world(orphanage_cell())) < 900.0
+	var near_house: bool = _player.global_position.distance_to(_world.cell_to_world(orphanage_cell())) < 900.0
 	if not near_house and suspicion < 60.0:
 		return
 	var out := 0

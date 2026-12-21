@@ -824,7 +824,7 @@ func clone_gone(field: AbilityField) -> void:
 
 func _possess(id: String, a: Dictionary, direction: Vector2, damage: float) -> void:
 	var target := pick(direction, float(a["reach"]))
-	var weak := target != null and target.rank < Enemy.Rank.MINIBOSS and not target.net_puppet \
+	var weak: bool = target != null and target.rank < Enemy.Rank.MINIBOSS and not target.net_puppet \
 		and (target.rank == Enemy.Rank.NORMAL or target.health.current < target.health.max_health * 0.5)
 	if not weak:
 		_fizzle(id, "No weak foe in reach" if target == null else "Too strong to take over")

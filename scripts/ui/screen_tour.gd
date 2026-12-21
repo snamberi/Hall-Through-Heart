@@ -409,7 +409,7 @@ func _draw_arrow(hole: Rect2, glow: float) -> void:
 func _input(event: InputEvent) -> void:
 	if not _active:
 		return
-	var key_like := event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion
+	var key_like: bool = event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion
 	if not key_like:
 		return
 	# Nothing reaches the game or the Menu while the tour shows.

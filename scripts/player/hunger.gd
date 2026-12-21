@@ -60,7 +60,7 @@ func setup(player: Player) -> void:
 
 ## Something eaten: food fills; a feast or a full course fills more.
 func eat(amount: float = MEAL) -> void:
-	var was_low := fullness < LOW
+	var was_low: bool = fullness < LOW
 	fullness = minf(fullness + amount, 1.0)
 	_hungry_told = false
 	_player.buffs.remove("hungry")

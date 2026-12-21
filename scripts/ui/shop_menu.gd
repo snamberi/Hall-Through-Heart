@@ -372,7 +372,7 @@ func _card(entry: Dictionary) -> Button:
 	var kind_label := UITheme.label(kind, 14, UITheme.GOLD if already_owned else UITheme.DIM)
 	kind_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	words.add_child(kind_label)
-	var affordable := player.inventory.gold >= price
+	var affordable: bool = player.inventory.gold >= price
 	var cost := UITheme.strong("%d g" % price, 16, UITheme.GOLD if affordable else UITheme.BAD)
 	cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(cost)

@@ -228,7 +228,7 @@ func _bubble_step() -> void:
 		var shot := node as EnemyProjectile
 		if shot == null:
 			continue
-		var inside := shot.global_position.distance_to(global_position) < r
+		var inside: bool = shot.global_position.distance_to(global_position) < r
 		shot.slowed = (0.0 if ability.get("stop_shots", false) else 0.35) if inside else 1.0
 		if inside and ability.get("stop_shots", false) and float(shot.get_meta("stopped_for", 0.0)) <= 0.0:
 			shot.set_meta("stopped_for", 1.0)

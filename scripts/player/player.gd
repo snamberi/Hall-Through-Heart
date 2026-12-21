@@ -635,7 +635,7 @@ func strike_circle(
 func hit_rival(rival: RemotePlayer, multiplier: float) -> void:
 	if SharedWorld.current == null:
 		return
-	var critical := randf() < stats.get_stat("critical_chance")
+	var critical: bool = randf() < stats.get_stat("critical_chance")
 	var damage := stats.get_stat("physical_damage") * multiplier * (stats.get_stat("critical_damage") if critical else 1.0)
 	SharedWorld.current.strike_rival(rival, damage, critical, weapon_type)
 
@@ -792,7 +792,7 @@ func play_cast_animation(row: String, motion: String, duration: float) -> void:
 ## One blow against one enemy: rolls a critical, deals the damage, and
 ## applies the weapon's effects, life steal, and mastery credit.
 func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2, projectile: Dictionary = {}) -> void:
-	var critical := randf() < stats.get_stat("critical_chance")
+	var critical: bool = randf() < stats.get_stat("critical_chance")
 	if abilities:
 		# Primed, exposed or aloft foes take more; a weak point or a shot
 		# loosed on the heartbeat is sure to crit.
@@ -860,7 +860,7 @@ func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2, projectile: 
 		# Ability mastery counts the foes an ability struck and killed.
 		abilities.note_hit(enemy, killed, projectile)
 		abilities.after_blow(enemy, killed, projectile)
-	var big_foe := enemy.rank >= Enemy.Rank.MINIBOSS
+	var big_foe: bool = enemy.rank >= Enemy.Rank.MINIBOSS
 	if critical:
 		FeelFX.crit(enemy.global_position)
 	else:
@@ -1036,7 +1036,7 @@ func use_item(item: Item) -> String:
 		# The Alchemist's Bandolier, grown, has the next ready sooner.
 		var wait := 5.0 if trades and trades.has_power("quick_draught") else 8.0
 		potion_cooldown_left = wait * (0.67 if trinkets and trinkets.has_gift("alchemists_bandolier") else 1.0)
-	var remedy := _is_potion(item.id) or item.id.contains("salve") or item.id.contains("bandage")
+	var remedy: bool = _is_potion(item.id) or item.id.contains("salve") or item.id.contains("bandage")
 	if use.has("heal"):
 		var heal_share := float(use["heal"]) * (1.25 if remedy and trades and trades.has_power("living_remedy") else 1.0)
 		health.heal(health.max_health * heal_share)
@@ -2166,7 +2166,7 @@ func _process_move(delta: float, allow_actions: bool = true) -> void:
 	if not allow_actions:
 		return
 	# Ctrl with an ability key only shows the ability, so it keeps you mounted.
-	var ability_pressed := Input.is_action_just_pressed("ability_1") or Input.is_action_just_pressed("ability_2") \
+	var ability_pressed: bool = Input.is_action_just_pressed("ability_1") or Input.is_action_just_pressed("ability_2") \
 			or Input.is_action_just_pressed("ability_3") or Input.is_action_just_pressed("ability_4")
 	# The click that set something down is the builder's alone.
 	var click_free := _click_free()
@@ -2235,7 +2235,7 @@ func _bow_input(delta: float) -> void:
 	if _bow_draw_weapon != null and weapon != _bow_draw_weapon:
 		cancel_bow_draw()
 	if _bow_draw_weapon != null and not Input.is_action_pressed("attack"):
-		var fully_drawn := bow_draw_share() >= 1.0
+		var fully_drawn: bool = bow_draw_share() >= 1.0
 		var direction := _bow_release_aim if _bow_release_aim != Vector2.ZERO else aim_direction()
 		cancel_bow_draw()
 		attack(direction, fully_drawn)
@@ -2881,7 +2881,7 @@ func is_fishing() -> bool:
 func fishing_target(allow_facing := false) -> Vector2:
 	if deep_water or flying or falling or placing or equipment.tool("rod") == null:
 		return Vector2.INF
-	var directional := GameSettings.using_pad or TouchControls.active
+	var directional: bool = GameSettings.using_pad or TouchControls.active
 	if not directional:
 		var at := get_global_mouse_position()
 		if global_position.distance_squared_to(at) <= CAST_REACH * CAST_REACH and TerrainTiles.is_water(fishing_terrain_at(at)):
@@ -2974,7 +2974,7 @@ func _take_tool(kind: String) -> void:
 
 func _process_gather(delta: float) -> void:
 	velocity = Vector2.ZERO
-	var moving := Input.get_vector("move_left", "move_right", "move_up", "move_down") != Vector2.ZERO
+	var moving: bool = Input.get_vector("move_left", "move_right", "move_up", "move_down") != Vector2.ZERO
 	var fishing := is_instance_valid(fishing_cast)
 	if moving or (fishing and global_position.distance_squared_to(fishing_cast.global_position) > CAST_REACH * CAST_REACH):
 		_stop_gathering()
@@ -3025,7 +3025,7 @@ func _process_gather(delta: float) -> void:
 
 
 func _process_fishing(delta: float) -> void:
-	var reel := Input.is_action_just_pressed("interact") or (Input.is_action_just_pressed("attack") and (TouchControls.active or not HudMenuButton.hovered))
+	var reel: bool = Input.is_action_just_pressed("interact") or (Input.is_action_just_pressed("attack") and (TouchControls.active or not HudMenuButton.hovered))
 	var at := fishing_cast.global_position
 	var spot := gather_target if is_instance_valid(gather_target) and not gather_target.is_queued_for_deletion() else null
 	if fishing_cast.reeling():
@@ -3058,7 +3058,7 @@ func _process_fishing(delta: float) -> void:
 
 ## Reeling in a hooked fish: hold to reel, let go to ease the line.
 func _process_reel(delta: float, at: Vector2, spot: ResourceNode) -> void:
-	var holding := Input.is_action_pressed("interact") or (Input.is_action_pressed("attack") and (TouchControls.active or not HudMenuButton.hovered))
+	var holding: bool = Input.is_action_pressed("interact") or (Input.is_action_pressed("attack") and (TouchControls.active or not HudMenuButton.hovered))
 	var result := fishing_cast.reel_step(delta, holding)
 	fishing_cast.advance(delta)
 	match result:

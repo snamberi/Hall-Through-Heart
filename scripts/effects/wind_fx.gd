@@ -79,7 +79,7 @@ func _process(delta: float) -> void:
 	_gust_time = fmod(_gust_time + delta, 2417.0 / GUST_SPEED * 50.0)
 	var power: float = POWER.get(Atmosphere.weather, 3.6)
 	Wind.set_gust(_gust_time, _direction, power)
-	var outside := not _player.indoors
+	var outside: bool = not _player.indoors
 	visible = outside
 	_ground.visible = outside
 	if not outside:
@@ -177,7 +177,7 @@ func _fall(delta: float) -> void:
 			_:
 				colours = LEAVES["autumn"][randi() % LEAVES["autumn"].size()]
 		# From anywhere in the crown: the grand trees' stand much higher.
-		var grand := tall >= Flora.FIRST_GRAND
+		var grand: bool = tall >= Flora.FIRST_GRAND
 		var at := tree.global_position + (Vector2(randf_range(-34.0, 34.0), randf_range(-118.0, -58.0)) if grand else Vector2(randf_range(-24.0, 24.0), randf_range(-78.0, -40.0)))
 		_flying.append([at, Vector2(randf_range(-6.0, 6.0), randf_range(14.0, 22.0)), 0.0, colours, tree.global_position.y + randf_range(-4.0, 22.0), randf() * TAU, true])
 

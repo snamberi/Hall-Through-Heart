@@ -374,7 +374,7 @@ static func log_line(id: String, text: String) -> void:
 static func server_command(id: String, role: String) -> Array:
 	var exe := OS.get_executable_path()
 	var args: PackedStringArray = []
-	var windows := OS.get_name() == "Windows"
+	var windows: bool = OS.get_name() == "Windows"
 	var beside := exe.get_base_dir().path_join("HTH_Server.exe" if windows else "HTH_Server")
 	# The tray draws, so it runs in the game's program even when asked for
 	# by the server's (which has no window to draw in).

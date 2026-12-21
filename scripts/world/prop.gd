@@ -621,7 +621,7 @@ var chest_grade := -1
 ## Shows this chest as a treasure chest of `grade` (0 weathered .. 3
 ## voidbound), keeping whether it is open.
 func set_chest_grade(grade: int) -> void:
-	var opened := _sprite.texture == SHEET and _sprite.frame == Art.CHEST_OPEN
+	var opened: bool = _sprite.texture == SHEET and _sprite.frame == Art.CHEST_OPEN
 	if chest_grade >= 0:
 		opened = _sprite.frame % 2 == 1
 	chest_grade = clampi(grade, 0, CHEST_GRADES - 1)

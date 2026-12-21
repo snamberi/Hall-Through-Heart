@@ -428,7 +428,7 @@ func gain_mastery(id: String, amount: float) -> void:
 		level += 1
 	if level >= AbilityMastery.MAX_LEVEL:
 		xp = 0.0
-	var risen := level > mastery_level(id)
+	var risen: bool = level > mastery_level(id)
 	mastery[id] = [level, xp]
 	if risen:
 		mastery_up.emit(id, level)

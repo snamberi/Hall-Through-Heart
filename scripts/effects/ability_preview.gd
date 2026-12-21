@@ -119,7 +119,7 @@ static func shapes_for(ability: Dictionary, weapon_reach: float, aim: Vector2, p
 			var landing := pointer.limit_length(distance)
 			out.append({"kind": "range", "radius": distance})
 			out.append({"kind": "path", "from": Vector2.ZERO, "to": landing})
-			var strikes := radius > 0.0 and float(ability.get("damage", 0.0)) > 0.0
+			var strikes: bool = radius > 0.0 and float(ability.get("damage", 0.0)) > 0.0
 			out.append({"kind": "disc", "at": landing, "radius": radius if strikes else 14.0, "faint": not strikes})
 			if ability.has("origin_blast"):
 				out.append({"kind": "disc", "at": Vector2.ZERO, "radius": maxf(radius, 70.0)})

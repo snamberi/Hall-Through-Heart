@@ -231,7 +231,7 @@ func _settle(chunk: Vector2i, cell: Vector2i, kind: String) -> Vector2i:
 			if point.distance_squared_to(Vector2(cell)) < best.distance_squared_to(Vector2(cell)):
 				best = point
 				best_side = direction.orthogonal()
-	var near_road := best != Vector2.INF and best.distance_to(Vector2(cell)) < World.CHUNK_SIZE * 1.5
+	var near_road: bool = best != Vector2.INF and best.distance_to(Vector2(cell)) < World.CHUNK_SIZE * 1.5
 	if kind in WILD:
 		if near_road and best.distance_to(Vector2(cell)) < WILD_SETBACK:
 			# Step away from the road, across the chunk.
@@ -493,7 +493,7 @@ func _floor(placed: Array, center: Vector2i, reach: int, style: String = "ruin")
 			var rim: bool = not (inside.call(dx + 1, dy) and inside.call(dx - 1, dy) and inside.call(dx, dy + 1) and inside.call(dx, dy - 1))
 			var pick := posmod(hash(Vector3i(center.x + dx, center.y + dy, row)), 97)
 			# Now and then a worn tile inside too, so big floors look old.
-			var worn := rim or (reach >= 3 and pick % 13 == 0 and style != "temple")
+			var worn: bool = rim or (reach >= 3 and pick % 13 == 0 and style != "temple")
 			var column := (4 if worn else 0) + pick % 4
 			var slab := Sprite2D.new()
 			slab.texture = FLOORS
@@ -565,7 +565,7 @@ func heartdeep_shaft_cell() -> Vector2i:
 func _open_spot(spots: Array[Vector2i], reach: int, taken: Array) -> Vector2i:
 	var cave := starter_cave_cell()
 	for spot: Vector2i in spots:
-		var open := Vector2(spot - cave).length() > reach + 4.0
+		var open: bool = Vector2(spot - cave).length() > reach + 4.0
 		for other: Variant in taken:
 			if Vector2(spot - (other as Vector2i)).length() <= reach + TRAINING_RING_REACH + 2.0:
 				open = false
@@ -998,7 +998,7 @@ func _build_lair(cell: Vector2i, key: String, level: int, random: RandomNumberGe
 
 func _build_cave(cell: Vector2i, key: String, level: int, random: RandomNumberGenerator, placed: Array) -> void:
 	var cave_seed := random.randi()
-	var lair := key != "roadside_cave" and random.randf() < 0.12 and not used.has(key + ":boss")
+	var lair: bool = key != "roadside_cave" and random.randf() < 0.12 and not used.has(key + ":boss")
 	var cache := key + ":chest"
 	if used.has(key + ":boss") and not chests.has(cache):
 		chests[cache] = []
@@ -1740,7 +1740,7 @@ func _tent(cell: Vector2i, key: String, level: int, title: String) -> Prop:
 ## A chest whose contents are rolled the first time it is opened (or given
 ## in `contents`) and kept in the save until taken.
 func _chest(cell: Vector2i, key: String, level: int, richness: float, contents: Array = []) -> Prop:
-	var emptied := chests.has(key) and (chests[key] as Array).is_empty()
+	var emptied: bool = chests.has(key) and (chests[key] as Array).is_empty()
 	var chest := Prop.create(Prop.Art.CHEST_OPEN if emptied else Prop.Art.CHEST, _at(cell), 12.0, "Open the chest")
 	chest.set_chest_grade(Prop.grade_for(richness))
 	chest.on_interact = func(_interactor: Player) -> void:

@@ -192,7 +192,7 @@ func known_weapons() -> Array[String]:
 func _row(id: String, known: bool = true) -> Button:
 	var mastery := player.mastery
 	var level := mastery.level_of(id)
-	var chosen := id == _selected
+	var chosen: bool = id == _selected
 	var button := Button.new()
 	button.custom_minimum_size = ROW
 	for state: String in ["normal", "pressed"]:

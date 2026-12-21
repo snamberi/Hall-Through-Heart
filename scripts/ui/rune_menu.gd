@@ -95,7 +95,7 @@ func refresh() -> void:
 
 
 func _gear_row(item: Item) -> Button:
-	var chosen := item == _piece
+	var chosen: bool = item == _piece
 	var button := Button.new()
 	button.custom_minimum_size = Vector2(LIST_WIDTH - 34.0, 46.0)
 	for state: String in ["normal", "pressed"]:

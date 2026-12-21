@@ -72,7 +72,7 @@ func _draw() -> void:
 		var seconds := ceili(float(buff["time"]))
 		@warning_ignore("integer_division")
 		var words := "%d:%02d" % [seconds / 60, seconds % 60] if seconds >= 60 else "%ds" % seconds
-		var low := seconds <= 15
+		var low: bool = seconds <= 15
 		if buff.get("lasting", false):
 			words = str(buff.get("short", "bond"))
 			low = false

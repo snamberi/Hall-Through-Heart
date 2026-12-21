@@ -97,7 +97,7 @@ func _ready() -> void:
 	for y in size:
 		var run_start := -1
 		for x in size + 1:
-			var is_face := x < size and _is_face(x, y) and not _is_slope(x, y)
+			var is_face: bool = x < size and _is_face(x, y) and not _is_slope(x, y)
 			if is_face and run_start < 0:
 				run_start = x
 			elif not is_face and run_start >= 0:
@@ -272,7 +272,7 @@ func _north_rim(at: Vector2, x: int, y: int) -> void:
 ## grass lip that hangs over it here and there.
 func _side_wall(at: Vector2, x: int, y: int, west: bool) -> void:
 	var ground := _type(x, y)
-	var rocky := level(ground) > 0
+	var rocky: bool = level(ground) > 0
 	var look := ("peak" if ground == T.PEAK else "rock") if rocky else _soil_name(ground)
 	var stones := _stone_look(ground)
 	var soil: Array = stones if rocky else _soil(ground)
@@ -436,8 +436,8 @@ func _slope(at: Vector2, above: int, x: int, y: int) -> void:
 	var below := _type(x, y)
 	var upper := _lit(above)
 	var lower := _lit(below, 0.12)
-	var road := above in WorldGenerator.ROAD_GROUND or below in WorldGenerator.ROAD_GROUND
-	var rocky := level(above) > 0
+	var road: bool = above in WorldGenerator.ROAD_GROUND or below in WorldGenerator.ROAD_GROUND
+	var rocky: bool = level(above) > 0
 	if rocky:
 		upper = (_stone_look(above)[0] as Color)
 	var bands: Array[Color] = [upper.lightened(0.14), upper, upper.lerp(lower, 0.45).darkened(0.06), lower.darkened(0.1)]
@@ -591,7 +591,7 @@ static func _wave(wx: float, wave_seed: float, size: float) -> float:
 
 func _cliff(at: Vector2, _drop: int, above: int, x: int, y: int) -> void:
 	var stones := _stone_look(above)
-	var rocky := level(above) > 0
+	var rocky: bool = level(above) > 0
 	# The ground's map colour is darker and duller than it looks: lift it.
 	var base_grass: Color = TerrainTiles.COLORS[above]
 	var grass := Color.from_hsv(base_grass.h, minf(base_grass.s * 1.25, 1.0), clampf(base_grass.v + 0.22, 0.0, 0.92))
@@ -602,8 +602,8 @@ func _cliff(at: Vector2, _drop: int, above: int, x: int, y: int) -> void:
 	var world_x := float(origin.x + x) * TILE
 	# Outer corners: where the high ground above ends beside this face, the
 	# face turns the corner into the plateau's side wall.
-	var outer_left := _height(x - 1, y - 1) < _height(x, y - 1)
-	var outer_right := _height(x + 1, y - 1) < _height(x, y - 1)
+	var outer_left: bool = _height(x - 1, y - 1) < _height(x, y - 1)
+	var outer_right: bool = _height(x + 1, y - 1) < _height(x, y - 1)
 	# Per two-pixel column: where the lip and the foot lie. Ends of a cliff
 	# curve round: the face shrinks toward them instead of stopping square.
 	var tops: Array[float] = []

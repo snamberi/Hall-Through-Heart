@@ -108,7 +108,7 @@ static func roll_catch(player: Player, water: GatherDB.FishingWater, perfects: i
 	var treasure := float(GatherDB.FISH_TREASURE_CHANCE[water]) * (2.0 if trades and trades.has_power("treasure_sense") else 1.0)
 	if randf() < treasure:
 		return "treasure"
-	var teeming := water == GatherDB.FishingWater.TEEMING
+	var teeming: bool = water == GatherDB.FishingWater.TEEMING
 	# The rare fish of the journal keep to their own weather, hour and water.
 	var at := player.fishing_cast.global_position if is_instance_valid(player.fishing_cast) else player.global_position
 	var place := FishJournal.place_at(player, at)
@@ -122,7 +122,7 @@ static func roll_catch(player: Player, water: GatherDB.FishingWater, perfects: i
 		rare = FishJournal.roll_rare(place, player.professions.level("fishing"), perfects, teeming)
 	if rare != "":
 		return rare
-	var rain := Atmosphere.weather in ["Rain", "Thunderstorm"]
+	var rain: bool = Atmosphere.weather in ["Rain", "Thunderstorm"]
 	var skill := player.professions.level("fishing") + perfects * (12 if teeming else 5) + (10 if rain else 0)
 	return GatherDB.roll_fish(skill, water)
 
@@ -138,14 +138,14 @@ static func difficulty_of(id: String) -> float:
 ## Lands what was hooked. A clean reel brings a better roll and half as
 ## much fishing experience again. Returns false if the bag was full.
 static func land_hooked(player: Player, at: Vector2, water: GatherDB.FishingWater, catch_id: String, perfects: int, clean := false) -> bool:
-	var teeming := water == GatherDB.FishingWater.TEEMING
+	var teeming: bool = water == GatherDB.FishingWater.TEEMING
 	if catch_id == "treasure":
 		last_catch = "treasure"
 		var gold := randi_range(15, 40) * player.leveling.level
 		player.inventory.add_gold(gold)
 		DamageNumber.spawn_text(player.get_parent(), player.global_position + Vector2(0, -30), "Sunken treasure: +%d gold" % gold, UITheme.GOLD, 13)
 	else:
-		var rain := Atmosphere.weather in ["Rain", "Thunderstorm"]
+		var rain: bool = Atmosphere.weather in ["Rain", "Thunderstorm"]
 		var id := catch_id
 		var surplus := _rod_surplus(player.equipment.tool("rod"))
 		var count := 1
@@ -256,7 +256,7 @@ func reel_step(delta: float, holding: bool) -> String:
 		if _calm_left <= 0.0:
 			_run_left = randf_range(0.5, 0.9 + difficulty * 0.8)
 			_calm_left = randf_range(1.6 - difficulty, 2.8 - difficulty * 1.2)
-	var runs := _run_left > 0.0
+	var runs: bool = _run_left > 0.0
 	tension += (RISE if holding else -FALL) * delta
 	if runs:
 		tension += RUN_PULL * (1.0 + 1.7 * difficulty) * delta
@@ -325,7 +325,7 @@ func _float_at() -> Vector2:
 
 func _draw() -> void:
 	# A hooked fish pulls the float under and the line as tight as the reel.
-	var biting := bite_left() > 0.0 or _hooked
+	var biting: bool = bite_left() > 0.0 or _hooked
 	var at := _float_at().round()
 	# The line: slack and sagging while it waits, pulled tight on a bite,
 	# and trailing behind the float while it flies.

@@ -42,7 +42,7 @@ func _physics_process(delta: float) -> void:
 		_hit_this_cycle = false
 		if kind == "arrows":
 			_arrows.append(0.0)
-	var near := is_instance_valid(_player) and not _player.is_dead()
+	var near: bool = is_instance_valid(_player) and not _player.is_dead()
 	match kind:
 		"spikes":
 			if _raised() and near and not _hit_this_cycle and _player.global_position.distance_to(global_position) < 22.0:

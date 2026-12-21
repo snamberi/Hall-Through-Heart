@@ -151,19 +151,19 @@ func _lore(codex: Codex) -> void:
 	var pages := {}
 	_left.add_child(UITheme.label("THE HISTORY", 14, UITheme.GOLD))
 	for chapter: Dictionary in LORE_BOOK.CHAPTERS:
-		var open := chapter in chapters
+		var open: bool = chapter in chapters
 		var hint := "" if open else "  (%s)" % _chapter_hint(chapter)
 		pages["c:" + chapter["id"]] = [chapter["title"], chapter["text"]] if open else []
 		_lore_row(chapter["title"] + hint, "c:" + chapter["id"], open)
 	_left.add_child(UITheme.label("THE PEOPLES", 14, UITheme.GOLD))
 	for people: String in LORE_BOOK.PEOPLES:
-		var open := int(codex.stats.get("lore:people_" + people, 0)) > 0
+		var open: bool = int(codex.stats.get("lore:people_" + people, 0)) > 0
 		var title := {"human": "Humans", "elf": "Elves", "dwarf": "Dwarves", "goblin": "Goblins"}[people] as String
 		pages["p:" + people] = [title, LORE_BOOK.PEOPLES[people]] if open else []
 		_lore_row(title if open else "???  (meet them)", "p:" + people, open)
 	_left.add_child(UITheme.label("THE PLACES", 14, UITheme.GOLD))
 	for kind: String in LORE_BOOK.PLACES:
-		var open := kind in places
+		var open: bool = kind in places
 		var title: String = {"goblin_camp": "Goblin Camp", "castle": "Castle"}.get(kind, Structures.SITE_NAMES.get(kind, kind.capitalize()))
 		pages["s:" + kind] = [title, LORE_BOOK.PLACES[kind]] if open else []
 		if open:
@@ -179,7 +179,7 @@ func _lore(codex: Codex) -> void:
 		_left.add_child(UITheme.label("THE SHRINE TABLETS", 14, UITheme.GOLD))
 		for id: String in LORE_BOOK.SHRINE_TABLETS:
 			var tablet: Dictionary = LORE_BOOK.SHRINE_TABLETS[id]
-			var open := int(codex.stats.get("lore:tablet_" + id, 0)) > 0
+			var open: bool = int(codex.stats.get("lore:tablet_" + id, 0)) > 0
 			pages["t:" + id] = [tablet["title"], tablet["text"]] if open else []
 			_lore_row(str(tablet["title"]) if open else "???  (in a hidden shrine's vault)", "t:" + id, open)
 	# Bonds: where the game's systems meet (see Bonds).
@@ -277,7 +277,7 @@ func _bestiary(codex: Codex) -> void:
 ## One creature on the wall: its portrait (a shadow until slain) and count.
 func _creature_tile(codex: Codex, id: String) -> Button:
 	var kills := codex.kills_of(id)
-	var marked := kills >= int(Codex.REVEAL["mark"])
+	var marked: bool = kills >= int(Codex.REVEAL["mark"])
 	var button := Button.new()
 	button.custom_minimum_size = TILE
 	# Plain frames for all; the chosen one is lit; the Mark is its own badge.
@@ -841,7 +841,7 @@ func _fish_page(codex: Codex, id: String) -> void:
 	_right.add_child(UITheme.heading(item.display_name() if count > 0 else "An unknown fish", 20))
 	var page := FishJournal.page(FishJournal.page_of(id))
 	var level := FishJournal.level_of(id)
-	var skilled := player.professions.level("fishing") >= level
+	var skilled: bool = player.professions.level("fishing") >= level
 	_say("[color=#%s]%s  ·  %s[/color]" % [UITheme.DIM.to_html(false), page.get("name", ""), "rare" if FishJournal.is_rare(id) else "common"])
 	_say("[color=#%s]Where to look:[/color] %s" % [UITheme.GOLD.to_html(false), FishJournal.hint(id)])
 	_say("[color=#%s]Needs fishing level %d[/color]" % [(UITheme.GOOD if skilled else UITheme.DIM).to_html(false), level])

@@ -64,7 +64,7 @@ func _process(delta: float) -> void:
 ## Decides how loud each bed should be where the player stands.
 func _listen() -> void:
 	var inside := _player.indoors
-	var cave := inside and _day_night.cave_dark > 0.5
+	var cave: bool = inside and _day_night.cave_dark > 0.5
 	var T := TerrainTiles.Type
 	var tile: int = -1 if inside else _world.tile_type_at_position(_player.global_position)
 	var storm := Atmosphere.weather
@@ -77,10 +77,10 @@ func _listen() -> void:
 			wind = 1.0
 	_wanted["amb_wind"] = wind
 	_wanted["amb_rain"] = 0.0 if inside else 1.0 if storm == "Thunderstorm" else 0.7 if storm == "Rain" else 0.0
-	var warm_night := not inside and _day_night.is_night() and storm == "" and not tile in [T.SNOW, T.FROSTPINE, T.PEAK, T.SALT, T.VOIDSCAR, T.CINDER, T.ASH]
+	var warm_night: bool = not inside and _day_night.is_night() and storm == "" and not tile in [T.SNOW, T.FROSTPINE, T.PEAK, T.SALT, T.VOIDSCAR, T.CINDER, T.ASH]
 	_wanted["amb_night"] = 1.0 if warm_night else 0.0
 	# Birdsong and the hum of insects on a fair day in green country.
-	var green := tile in [T.DARK_GRASS, T.DEAD_GRASS, T.THORN, T.FROSTPINE, T.FUNGAL, T.PATH, T.TRACK]
+	var green: bool = tile in [T.DARK_GRASS, T.DEAD_GRASS, T.THORN, T.FROSTPINE, T.FUNGAL, T.PATH, T.TRACK]
 	_wanted["amb_day"] = 1.0 if not inside and green and not _day_night.is_night() and storm == "" else 0.0
 	_wanted["amb_cave"] = 1.0 if cave else 0.0
 	# The nearest fire, louder the closer.

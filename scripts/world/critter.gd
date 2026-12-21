@@ -92,7 +92,7 @@ func _process(delta: float) -> void:
 				_velocity = Vector2.ZERO if randf() < 0.5 else Vector2.from_angle(randf() * TAU) * 50.0
 			# A hop: stretched on the way up, gathered on the way down; at
 			# rest, an ear twitches or a throat swells now and then.
-			var moving := _velocity.length() > 5.0
+			var moving: bool = _velocity.length() > 5.0
 			var arc := sin(_time * 10.0)
 			if moving:
 				_sprite.frame = base + (2 if cos(_time * 10.0) * signf(arc) > 0.0 else 3)

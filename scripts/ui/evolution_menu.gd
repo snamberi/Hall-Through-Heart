@@ -115,9 +115,9 @@ func refresh() -> void:
 ## A path as a short card: name and pace, what it is, its next step.
 func _card(race: String, index: int, path: Dictionary) -> Button:
 	var pace: Dictionary = EvolutionDB.PACES[path["pace"]]
-	var chosen := player.evolution_path == index
-	var closed := player.evolution_path != -1 and not chosen
-	var picked := index == _selected
+	var chosen: bool = player.evolution_path == index
+	var closed: bool = player.evolution_path != -1 and not chosen
+	var picked: bool = index == _selected
 	var button := Button.new()
 	button.custom_minimum_size = CARD
 	var kind := "card_selected" if picked else ("card_dim" if closed else "card")
@@ -170,8 +170,8 @@ func _card(race: String, index: int, path: Dictionary) -> Button:
 
 func _show(race: String, index: int, path: Dictionary) -> void:
 	var pace: Dictionary = EvolutionDB.PACES[path["pace"]]
-	var chosen := player.evolution_path == index
-	var closed := player.evolution_path != -1 and not chosen
+	var chosen: bool = player.evolution_path == index
+	var closed: bool = player.evolution_path != -1 and not chosen
 	_path_name.text = path["name"]
 	_pace.text = "%s pace  ·  %s" % [pace["name"], pace["text"]]
 	_pace.add_theme_color_override("font_color", pace["color"])
@@ -192,7 +192,7 @@ func _show(race: String, index: int, path: Dictionary) -> void:
 		_stages.add_child(UITheme.label("Its mark: %s, growing with each stage." % ", ".join(parts), 13, powers["mark"][1]))
 
 	var next_stage := player.evolution_stage + 1 if chosen else 1
-	var done := chosen and player.evolution_stage >= 4
+	var done: bool = chosen and player.evolution_stage >= 4
 	# The look now, and after the next stage (paths change it from stage 2).
 	_now.show_look(player.appearance)
 	var after := player.appearance.duplicate()
@@ -253,8 +253,8 @@ func _on_evolve() -> void:
 
 ## One stage: taken (tick, gold), next (lit), locked, or closed (dim).
 func _stage_row(race: String, index: int, stage: int, path: Dictionary, closed: bool) -> Control:
-	var reached := player.evolution_path == index and player.evolution_stage >= stage
-	var next := not closed and ((player.evolution_path == index and player.evolution_stage + 1 == stage) or (player.evolution_path == -1 and stage == 1))
+	var reached: bool = player.evolution_path == index and player.evolution_stage >= stage
+	var next: bool = not closed and ((player.evolution_path == index and player.evolution_stage + 1 == stage) or (player.evolution_path == -1 and stage == 1))
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", UITheme.slot("slot_active" if reached else "slot_hover" if next else "slot"))
 	frame.modulate = Color(0.7, 0.7, 0.75) if closed else Color.WHITE
@@ -286,7 +286,7 @@ func _stage_row(race: String, index: int, stage: int, path: Dictionary, closed: 
 func _need_row(what: String, have: int, need: int) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	var met := have >= need
+	var met: bool = have >= need
 	row.add_child(StateMark.make("ready" if met else "missing", 16))
 	var name_label := UITheme.label(what, 15, UITheme.TEXT if met else UITheme.DIM)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL

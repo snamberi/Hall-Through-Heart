@@ -83,7 +83,7 @@ func _populate() -> void:
 		return
 	var tile := _world.tile_type_at_position(center)
 	var night := _day_night.is_night()
-	var fair := Atmosphere.weather in ["", "Fog", "Mist"]
+	var fair: bool = Atmosphere.weather in ["", "Fog", "Mist"]
 	var wanted := {}
 	if not night and fair and tile in GREEN:
 		wanted["bee"] = LIMITS["bee"]

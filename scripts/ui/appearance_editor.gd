@@ -327,7 +327,7 @@ func _mark() -> void:
 		var buttons: Dictionary = _choices[key]
 		for index: int in buttons:
 			var button := buttons[index] as Button
-			var on := index == int(worn[key])
+			var on: bool = index == int(worn[key])
 			button.set_pressed_no_signal(on)
 			for part in ["Ring", "Tick"]:
 				var marker := button.get_node_or_null(part)

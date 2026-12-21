@@ -426,7 +426,7 @@ func _live(delta: float) -> void:
 	if player and not is_instance_valid(_seen_night):
 		_seen_night = player.get_parent().get_node_or_null("DayNight")
 	var night: DayNight = _seen_night if player else null
-	var dark := night != null and night.is_night() and not player.indoors
+	var dark: bool = night != null and night.is_night() and not player.indoors
 	_talking = maxf(_talking - delta, 0.0)
 	_think -= delta
 	if _think <= 0.0:
@@ -468,7 +468,7 @@ func _live(delta: float) -> void:
 	if player and _remark_in <= 0.0 and position.distance_to(player.global_position) < 120.0 and _bubble_left <= 0.0:
 		_remark_in = randf_range(9.0, 18.0)
 		var errands: Errands = player.get_parent().get_node_or_null("Errands")
-		var friend := errands != null and int(errands.helped.get(villager_key, 0)) > 0
+		var friend: bool = errands != null and int(errands.helped.get(villager_key, 0)) > 0
 		say(VillagerLife.passing_remark(job, villager_name, friend))
 
 

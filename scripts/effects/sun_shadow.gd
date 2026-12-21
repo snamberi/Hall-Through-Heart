@@ -238,7 +238,7 @@ func _process(_delta: float) -> void:
 	if not is_instance_valid(source):
 		queue_free()
 		return
-	var shown := source.visible and source.sprite_frames != null
+	var shown: bool = source.visible and source.sprite_frames != null
 	if shown and source.has_method("casts_shadow"):
 		shown = source.casts_shadow()
 	visible = shown

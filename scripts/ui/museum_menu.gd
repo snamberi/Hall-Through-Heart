@@ -101,7 +101,7 @@ func _reward_words(achievement_id: String) -> String:
 func _card(museum: Museum, exhibit: String) -> Button:
 	var given := museum.is_donated(_wing, exhibit)
 	var why := museum.problem(_wing, exhibit)
-	var can_give := not given and why == ""
+	var can_give: bool = not given and why == ""
 	var button := Button.new()
 	button.custom_minimum_size = CARD
 	var look := "card_selected" if can_give else ("card" if given else "card_dim")

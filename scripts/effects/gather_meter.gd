@@ -47,7 +47,7 @@ func strike() -> int:
 	if _rest_left > 0.0:
 		return -1
 	var at := marker()
-	var hit := at >= _zone_start and at <= _zone_start + _zone_width
+	var hit: bool = at >= _zone_start and at <= _zone_start + _zone_width
 	_rest_left = REST
 	_flash = 0.25
 	_flash_good = hit
@@ -72,7 +72,7 @@ func _draw() -> void:
 	var frame := Rect2(left - 2.0, -HEIGHT / 2.0 - 2.0, WIDTH + 4.0, HEIGHT + 4.0)
 	draw_rect(frame, Color(0.03, 0.04, 0.07, 0.9))
 	draw_rect(frame, Color("8a683a"), false, 1.0)
-	var resting := _rest_left > 0.0
+	var resting: bool = _rest_left > 0.0
 	var zone := Rect2(left + _zone_start * WIDTH, -HEIGHT / 2.0, _zone_width * WIDTH, HEIGHT)
 	draw_rect(zone, Color(0.95, 0.78, 0.3, 0.45 if resting else 0.95))
 	if _flash > 0.0:

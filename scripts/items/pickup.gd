@@ -190,7 +190,7 @@ var _naming := false
 
 
 func _look_closer() -> void:
-	var shift := Input.is_key_pressed(KEY_SHIFT) and item != null and _player != null \
+	var shift: bool = Input.is_key_pressed(KEY_SHIFT) and item != null and _player != null \
 		and global_position.distance_to(_player.global_position) < LOOK_REACH
 	if shift != _naming:
 		_naming = shift
@@ -310,7 +310,7 @@ func _draw() -> void:
 		return
 	var rarity := clampi(item.rarity, 0, BEAM_HEIGHT.size() - 1)
 	var color := item.color()
-	var notable := rarity > 0 or item.is_equipment() or item.set_id != ""
+	var notable: bool = rarity > 0 or item.is_equipment() or item.set_id != ""
 	_pixel_pool(color, 6.0 + rarity * 1.5, (0.25 + rarity * 0.08) * pulse if notable else 0.12)
 	if not notable:
 		return

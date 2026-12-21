@@ -187,7 +187,7 @@ func _choose_animation() -> void:
 		Enemy.State.DEAD:
 			_play_for("death", death_seconds())
 		_:
-			var moving := _enemy.velocity.length() > 8.0
+			var moving: bool = _enemy.velocity.length() > 8.0
 			speed_scale = 1.5 if _enemy.state == Enemy.State.CHASE else 1.0
 			if moving:
 				# Heading up the screen: seen from behind.

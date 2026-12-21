@@ -80,7 +80,7 @@ func _process(delta: float) -> void:
 	_candidate_time += CHECK_EVERY
 	if _candidate_time < SETTLE:
 		return
-	var first := _current == ""
+	var first: bool = _current == ""
 	_current = land
 	current_land = land
 	_candidate = ""

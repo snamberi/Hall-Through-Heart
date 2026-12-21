@@ -227,8 +227,8 @@ static func tier_text(shape: String, tier: int) -> String:
 ## Never touches the cooldown (that is mastery's).
 static func apply_tier(a: Dictionary, tier: int) -> void:
 	var shape := str(a.get("shape", ""))
-	var t3 := tier >= 3
-	var t4 := tier >= 4
+	var t3: bool = tier >= 3
+	var t4: bool = tier >= 4
 	match shape:
 		"grapple":
 			a["reach"] = float(a["reach"]) * 1.2

@@ -86,7 +86,7 @@ func speed_scale() -> float:
 func physics(delta: float) -> void:
 	var e := _enemy
 	var target := e.target
-	var has_target := target != null and not target.is_dead()
+	var has_target: bool = target != null and not target.is_dead()
 	if has_target and e.global_position.distance_squared_to(target.global_position) <= 900.0 * 900.0:
 		e.lock_boss_health()
 	_check_phase()

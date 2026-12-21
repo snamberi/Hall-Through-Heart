@@ -343,7 +343,7 @@ func _draw_arrow(target: Control, open: bool, color: Color) -> void:
 func _update_sidebar() -> void:
 	for category_id: String in _category_rows:
 		var entry: Dictionary = _category_rows[category_id]
-		var open := not bool(_collapsed.get(category_id, true))
+		var open: bool = not bool(_collapsed.get(category_id, true))
 		var done := 0
 		var total := 0
 		for page_id: String in entry["pages"]:
@@ -851,7 +851,7 @@ func _progress_line(text: String, have: int, need: int) -> HBoxContainer:
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 8)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var done := have >= need
+	var done: bool = have >= need
 	var label := UITheme.label(text, 13, UITheme.GOOD if done else UITheme.TEXT)
 	label.custom_minimum_size = Vector2(196, 0)
 	label.clip_text = true
@@ -889,8 +889,8 @@ func refresh() -> void:
 	if _page == "" or QuestBookDB.page(_page).is_empty():
 		_page = str(QuestBookDB.pages()[0]["id"])
 		_expand_category_of(_page)
-	var searching := _quest_search.text.strip_edges() != ""
-	var on_map := _view == "map" and not searching
+	var searching: bool = _quest_search.text.strip_edges() != ""
+	var on_map: bool = _view == "map" and not searching
 	for view: String in _view_buttons:
 		(_view_buttons[view] as Button).set_pressed_no_signal(view == _view and not searching)
 	_canvas.visible = on_map
@@ -1333,7 +1333,7 @@ func _draw_pin(target: CanvasItem, at: Vector2, u: float, color: Color) -> void:
 func _segment(a: Vector2, b: Vector2, width: float, color: Color, dashed: bool) -> void:
 	var low := Vector2(minf(a.x, b.x), minf(a.y, b.y))
 	var high := Vector2(maxf(a.x, b.x), maxf(a.y, b.y))
-	var across := absf(a.y - b.y) < 0.5
+	var across: bool = absf(a.y - b.y) < 0.5
 	var half := width / 2.0
 	if not dashed:
 		_box(_canvas, Rect2(low - Vector2(half, half), high - low + Vector2(width, width)), color)
@@ -1667,7 +1667,7 @@ func _show_details() -> void:
 		var have := need if state == "done" else mini(_book.progress(objective), need)
 		have_all += have
 		need_all += need
-		var met := have >= need
+		var met: bool = have >= need
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 6)
 		var tick := Control.new()

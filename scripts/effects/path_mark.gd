@@ -81,7 +81,7 @@ func _draw() -> void:
 		return
 	var colour := _colour()
 	var bright := colour.lightened(0.45)
-	var full := _player.evolution_stage >= 4
+	var full: bool = _player.evolution_stage >= 4
 	var alpha := 1.0 if full else 0.8
 	var facing := -1.0 if _player.facing.x < 0.0 else 1.0
 	var pulse := 0.65 + 0.35 * sin(_time * 3.0)
@@ -134,7 +134,7 @@ func _draw_back() -> void:
 		return
 	var colour := _colour()
 	var bright := colour.lightened(0.4)
-	var full := _player.evolution_stage >= 4
+	var full: bool = _player.evolution_stage >= 4
 	var alpha := 1.0 if full else 0.75
 	for part: String in parts:
 		match part:

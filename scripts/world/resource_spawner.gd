@@ -165,7 +165,7 @@ func _on_chunk_built(chunk: Vector2i) -> void:
 			# then the whole patch is an open clearing with a few stumps left.
 			var felled := memory.count(cell, "chops") if memory else 0
 			@warning_ignore("integer_division")
-			var cut_down := felled >= WorldMemory.STUMPS and absi(hash(Vector3i(cell.x, cell.y, 909))) % 100 \
+			var cut_down: bool = felled >= WorldMemory.STUMPS and absi(hash(Vector3i(cell.x, cell.y, 909))) % 100 \
 					< (felled - WorldMemory.STUMPS + 1) * 100 / (WorldMemory.CLEARING - WorldMemory.STUMPS + 1)
 			if roll < tree_chance and not biome["trees"].is_empty() and cut_down:
 				if felled < WorldMemory.CLEARING or absi(hash(cell)) % 4 == 0:
@@ -279,7 +279,7 @@ func _place_shore_fishing_spot(placed: Array, origin: Vector2i, used: Dictionary
 
 
 func _place_node(placed: Array, id: String, cell: Vector2i, look: int, offset: Vector2 = Vector2.ZERO) -> void:
-	var tree := look in Flora.WOODEN
+	var tree: bool = look in Flora.WOODEN
 	var ore: bool = GatherDB.RESOURCES.has(id) and GatherDB.RESOURCES[id]["kind"] == "ore"
 	if _gathered.has(cell) and _now() - _gathered[cell] < REGROW_SECONDS:
 		# A felled tree's stump stands until it grows back; a mined rock's rubble.
@@ -294,7 +294,7 @@ func _place_node(placed: Array, id: String, cell: Vector2i, look: int, offset: V
 		_gathered[gone.cell] = _now()
 		if tree:
 			# It comes down away from whoever cut it.
-			var standing := hash(gone.cell) % 2 == 0
+			var standing: bool = hash(gone.cell) % 2 == 0
 			var cutter := get_tree().get_first_node_in_group("player") as Node2D
 			var fall_left := standing
 			if cutter:

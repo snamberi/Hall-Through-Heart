@@ -190,7 +190,7 @@ func _build_card() -> void:
 
 ## Shows the card for the step the tutorial is on.
 func _show_step() -> void:
-	var last := _step >= STEPS.size()
+	var last: bool = _step >= STEPS.size()
 	_counter.text = "TUTORIAL" if last else "TUTORIAL  ·  %d of %d" % [_step + 1, STEPS.size()]
 	_title.remove_theme_color_override("font_color")
 	if last:

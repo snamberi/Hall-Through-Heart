@@ -598,7 +598,7 @@ func enter_dungeon(dungeon_seed: int, level: int, boss_id: String, on_cleared: C
 	for index in rects.size():
 		var rect := rects[index]
 		var info := {"rect": rect, "enemies": [], "cleared": false}
-		var last := index == rects.size() - 1
+		var last: bool = index == rects.size() - 1
 		var inner := Rect2i(rect.position + Vector2i(2, 2), rect.size - Vector2i(4, 4))
 		var spot := func() -> Vector2i:
 			# Never in a pillar, a heap of rubble or the black water.
@@ -690,7 +690,7 @@ func enter_deep(at_floor: int, run_seed: int, level: int, deep: HeartDeep) -> vo
 			grid.append(next)
 	var rects: Array[Rect2i] = []
 	for index in grid.size():
-		var big := index == grid.size() - 1 and (boss_floor or guardian_floor)
+		var big: bool = index == grid.size() - 1 and (boss_floor or guardian_floor)
 		var size := DUNGEON_BOSS_ROOM if big else DUNGEON_ROOM
 		@warning_ignore("integer_division")
 		rects.append(Rect2i(grid[index] * DUNGEON_SPACING - size / 2, size))
@@ -739,7 +739,7 @@ func enter_deep(at_floor: int, run_seed: int, level: int, deep: HeartDeep) -> vo
 		var rect := rects[index]
 		var info := {"rect": rect, "enemies": []}
 		var inner := Rect2i(rect.position + Vector2i(2, 2), rect.size - Vector2i(4, 4))
-		var last := index == rects.size() - 1
+		var last: bool = index == rects.size() - 1
 		if last and boss_floor:
 			var boss_id := HeartDeep.boss_of(run_seed, at_floor)
 			var boss: Enemy = _spawner.enemy_scene.instantiate()
@@ -1074,7 +1074,7 @@ func enter_dwelling(kind: String, title: String, level: int, dwelling_seed: int,
 	prepare_room()
 	var random := RandomNumberGenerator.new()
 	random.seed = dwelling_seed
-	var tent := kind == "tent"
+	var tent: bool = kind == "tent"
 	if not tent and household == "":
 		household = household_for(dwelling_seed)
 	if not tent and title == "A villager's house":
@@ -1086,7 +1086,7 @@ func enter_dwelling(kind: String, title: String, level: int, dwelling_seed: int,
 	home.gloom = 0.25 if tent else 0.1
 	for y in range(-1, size.y + 1):
 		for x in range(-1, size.x + 1):
-			var wall := x < 0 or y < 0 or x >= size.x or y >= size.y
+			var wall: bool = x < 0 or y < 0 or x >= size.x or y >= size.y
 			home.cells[Vector2i(x, y)] = T.WALL if wall else (T.PATH if tent else int(home_style.get("floor", T.PLANK)))
 	@warning_ignore("integer_division")
 	home.entry = Vector2i(size.x / 2, size.y - 1)
@@ -1174,8 +1174,8 @@ func add_kept_chest(in_room: Room, cell: Vector2i, level: int, richness: float, 
 
 func _add_chest(in_room: Room, cell: Vector2i, level: int, richness: float, on_open: Callable, cache_key: String = "") -> void:
 	var structures: Structures = get_parent().get_node_or_null("Structures")
-	var persistent := structures != null and cache_key != ""
-	var opened := persistent and structures.chests.has(cache_key)
+	var persistent: bool = structures != null and cache_key != ""
+	var opened: bool = persistent and structures.chests.has(cache_key)
 	var contents: Array = structures.chests[cache_key] if opened else []
 	# Made first, then given its action: a lambda captures variables when it
 	# is made, so one written inside create() would only ever see null.

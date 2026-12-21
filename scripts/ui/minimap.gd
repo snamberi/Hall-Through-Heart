@@ -57,7 +57,7 @@ func _process(delta: float) -> void:
 	# ten times a second for the creatures (it used to be every frame).
 	_redraw_left -= delta
 	_still_left -= delta
-	var moved := _player.global_position.distance_to(_drawn_from) * SCALE / TerrainTiles.TILE_SIZE >= 1.0
+	var moved: bool = _player.global_position.distance_to(_drawn_from) * SCALE / TerrainTiles.TILE_SIZE >= 1.0
 	if moved or _redraw_left <= 0.0:
 		_redraw_left = 0.1
 		# Standing still, it rests: redrawn only when a creature's mark or

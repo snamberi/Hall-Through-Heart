@@ -209,7 +209,7 @@ static func party_rows(party: Dictionary, self_name: String, instance: String, a
 		if who == self_name or not who in party.get("members", []):
 			continue
 		var state: Dictionary = Net.places.get(peer, {})
-		var elsewhere := state.is_empty() or str(state.get("i", "?")) != instance
+		var elsewhere: bool = state.is_empty() or str(state.get("i", "?")) != instance
 		var hp := float(state.get("hp", 0.0))
 		var maximum := float(state.get("max_hp", 0.0))
 		var distance := -1 if elsewhere else roundi(at.distance_to(state["p"]) / TerrainTiles.TILE_SIZE)

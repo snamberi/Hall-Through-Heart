@@ -141,7 +141,7 @@ func _draw() -> void:
 	for index in 8:
 		var angle := index * 45.0
 		var x := _x_for(angle)
-		var main := index % 2 == 0
+		var main: bool = index % 2 == 0
 		draw_line(Vector2(x, HEIGHT - (8.0 if main else 5.0)), Vector2(x, HEIGHT - 1.0), Color(0.75, 0.7, 0.6, 0.8), 1.0)
 		if main:
 			@warning_ignore("integer_division")

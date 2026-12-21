@@ -653,7 +653,7 @@ func _weather(args: PackedStringArray) -> bool:
 
 
 func _unlock(args: PackedStringArray) -> bool:
-	var off := not args.is_empty() and args[0].to_lower() in ["off", "reset", "none"]
+	var off: bool = not args.is_empty() and args[0].to_lower() in ["off", "reset", "none"]
 	Unlocks.everything_open = not off
 	_ok("Every feature open." if not off else "Features open by level again.")
 	return true

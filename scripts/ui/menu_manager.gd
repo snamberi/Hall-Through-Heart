@@ -308,7 +308,7 @@ func close() -> void:
 
 
 func _show(id: String) -> void:
-	var changed := id != _open_id
+	var changed: bool = id != _open_id
 	_open_id = id
 	_wheel.visible = false
 	_side.visible = false
@@ -623,7 +623,7 @@ func _on_npc_interacted(npc: Node) -> void:
 func _input(event: InputEvent) -> void:
 	if _player == null:
 		return
-	var from_pad := event is InputEventJoypadButton or event is InputEventJoypadMotion
+	var from_pad: bool = event is InputEventJoypadButton or event is InputEventJoypadMotion
 	if event.is_action_pressed("ui_cancel") and not (from_pad and not is_open()):
 		# (On a gamepad B is the dodge in play; it only backs out of menus.)
 		if is_open():

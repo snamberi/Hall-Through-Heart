@@ -134,7 +134,7 @@ func play(
 	color: Color = Color(0.95, 0.9, 0.8)
 ) -> void:
 	_flip = not _flip
-	var full_circle := arc_radians > deg_to_rad(200.0)
+	var full_circle: bool = arc_radians > deg_to_rad(200.0)
 	_start("spin" if full_circle else "swing", "sword", direction, radius, arc_radians, duration, color)
 
 

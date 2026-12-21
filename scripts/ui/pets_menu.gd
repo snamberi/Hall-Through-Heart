@@ -103,7 +103,7 @@ func refresh() -> void:
 func _pet_row(index: int) -> Button:
 	var pets := player.pets
 	var pet: Dictionary = pets.pets[index]
-	var chosen := index == _selected
+	var chosen: bool = index == _selected
 	var button := Button.new()
 	button.custom_minimum_size = Vector2(PETS_WIDTH - 28.0, 58.0)
 	for state: String in ["normal", "pressed"]:
@@ -204,7 +204,7 @@ func _empty_state() -> void:
 func _inspector(index: int) -> void:
 	var pets := player.pets
 	var pet: Dictionary = pets.pets[index]
-	var following := index == pets.active
+	var following: bool = index == pets.active
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
 	_detail.add_child(top)
@@ -485,7 +485,7 @@ func _fill_mounts() -> void:
 
 func _mount_card(id: String, owned: bool) -> Control:
 	var data: Dictionary = Mount.MOUNTS[id]
-	var riding := player.mount_id == id
+	var riding: bool = player.mount_id == id
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", UITheme.card("card_selected" if riding else ("card" if owned else "card_dim"), 6))
 	var row := HBoxContainer.new()
