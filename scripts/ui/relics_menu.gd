@@ -269,8 +269,8 @@ func _fill_worn_card(index: int, slots: int) -> void:
 	for child in card.get_children():
 		child.queue_free()
 	var item: Item = relics.worn[index] if index < relics.worn.size() else null
-	var locked := index >= slots
-	var chosen := item != null and item == _selected
+	var locked: bool = index >= slots
+	var chosen: bool = item != null and item == _selected
 	var kind := "card_selected" if chosen else ("card_dim" if locked else "card")
 	for state: String in ["normal", "pressed", "disabled"]:
 		card.add_theme_stylebox_override(state, UITheme.card(kind, 8))
@@ -348,8 +348,8 @@ func _show_details() -> void:
 		_focus_button.text = "Make active"
 		_focus_button.disabled = true
 		return
-	var worn := item in relics.worn
-	var active := worn and relics.worn.find(item) == relics.focus
+	var worn: bool = item in relics.worn
+	var active: bool = worn and relics.worn.find(item) == relics.focus
 	var relic_id: String = item.definition()["relic"]
 	var data: Dictionary = RelicDB.RELICS[relic_id]
 	_icon.texture = item.icon()

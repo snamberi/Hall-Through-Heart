@@ -444,8 +444,8 @@ func _build(center: Vector2i) -> Array:
 	var decor := func(kind: int, cell: Vector2i, solid: float = 8.0) -> Prop:
 		var off := cell - center
 		# Paving is fine inside a plaza; the roads through it stay clear.
-		var on_road := absi(off.x) <= 1 or absi(off.y) <= 1
-		var paved := _world.generator.tile_type_at(cell) in [T.PATH, T.TRACK]
+		var on_road: bool = absi(off.x) <= 1 or absi(off.y) <= 1
+		var paved: bool = _world.generator.tile_type_at(cell) in [T.PATH, T.TRACK]
 		if used.has(cell) or on_road or (paved and not _on_plaza(plan, off)) or not _world.generator.is_dry_land(cell):
 			return null
 		used[cell] = true

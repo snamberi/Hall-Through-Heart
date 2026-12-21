@@ -200,7 +200,7 @@ func _process(delta: float) -> void:
 	if is_instance_valid(_beam_light):
 		_beam_light.global_position = _player.global_position + Vector2(0, -12)
 	# Redrawn while anything is showing, and once more to clear the last.
-	var busy := not (_beams.is_empty() and _motes.is_empty() and _blooms.is_empty() and _impacts.is_empty() and _pops.is_empty() and _glints.is_empty() and _stars.is_empty())
+	var busy: bool = not (_beams.is_empty() and _motes.is_empty() and _blooms.is_empty() and _impacts.is_empty() and _pops.is_empty() and _glints.is_empty() and _stars.is_empty())
 	if busy or _drew_any:
 		queue_redraw()
 	_drew_any = busy

@@ -119,7 +119,7 @@ func setup(player: Player, world: World, ground: GroundFX) -> void:
 func _process(delta: float) -> void:
 	if _player == null or not is_instance_valid(_player):
 		return
-	var on := not _player.indoors and GameSettings.shader_level() > 0
+	var on: bool = not _player.indoors and GameSettings.shader_level() > 0
 	visible = on
 	if not on:
 		if not _mirrored.is_empty():

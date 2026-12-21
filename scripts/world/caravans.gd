@@ -79,7 +79,7 @@ func caravan_on(road: Array, day: int) -> Dictionary:
 	random.seed = hash([int(a.x), int(a.y), int(b.x), int(b.y), day, _world.generator.world_seed])
 	if random.randf() > CHANCE:
 		return {}
-	var forward := random.randf() < 0.5
+	var forward: bool = random.randf() < 0.5
 	var start := (day + random.randf_range(0.22, 0.55)) * DayNight.DAY_SECONDS
 	var turned: Array = road if forward else [b, a, road[2]]
 	var length := a.distance_to(b)
@@ -301,7 +301,7 @@ func _abandon() -> void:
 func _run_escort(delta: float) -> void:
 	var caravan: Dictionary = escort["caravan"]
 	var at := position_at(caravan, float(escort["t"]))
-	var near := _player.global_position.distance_to(at) < ESCORT_REACH * TerrainTiles.TILE_SIZE
+	var near: bool = _player.global_position.distance_to(at) < ESCORT_REACH * TerrainTiles.TILE_SIZE
 	var wagon: Wagon = _live.get(caravan["key"])
 	if escort["fighting"]:
 		_ambushers = _ambushers.filter(func(e: Variant) -> bool: return is_instance_valid(e) and not (e as Enemy).health.is_dead())

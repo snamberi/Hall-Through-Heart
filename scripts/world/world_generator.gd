@@ -686,9 +686,9 @@ func village_culture(center: Vector2i) -> String:
 	if center == first_village():
 		return "human"
 	var roll := _village_roll(center, 1)
-	var high := _base_elevation(center) > 0.2
+	var high: bool = _base_elevation(center) > 0.2
 	var tile := _natural(center)
-	var wooded := tile in [T.DARK_GRASS, T.FUNGAL, T.THORN, T.FROSTPINE, T.BOG]
+	var wooded: bool = tile in [T.DARK_GRASS, T.FUNGAL, T.THORN, T.FROSTPINE, T.BOG]
 	if high:
 		return "dwarf" if roll < 0.7 else "human"
 	if wooded:

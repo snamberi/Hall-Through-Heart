@@ -203,7 +203,7 @@ static func describe(item: Item, player: Player, bare: bool = false) -> String:
 		lines.append("[color=#%s]Forged from %s  -  %d%% strength[/color]" % [dim, metal, roundi(item.quality * 100.0)])
 	if item.maker != "":
 		lines.append("[color=#%s]Signed by %s, master smith[/color]" % [dim, item.maker])
-	var level_ok := player.leveling.level >= item.level
+	var level_ok: bool = player.leveling.level >= item.level
 	lines.append("[i][color=#%s]Requires level %d[/color][/i]" % [UITheme.HEADING.to_html(false) if level_ok else UITheme.BAD.to_html(false), item.level])
 	var requirements := item.attribute_requirements()
 	for attribute: String in requirements:
@@ -311,7 +311,7 @@ static func numbers(item: Item, player: Player) -> Array:
 			cells.append(["Worth", "%d g" % item.value(), "", true])
 		return cells
 	var worn := rival(item, player)
-	var mine := worn == item or player.equipment.slot_of(item) != ""
+	var mine: bool = worn == item or player.equipment.slot_of(item) != ""
 	for key: String in ["damage", "armor"]:
 		if not def.has(key):
 			continue

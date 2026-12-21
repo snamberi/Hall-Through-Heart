@@ -158,7 +158,7 @@ func _start_wave() -> void:
 	var elites := 2 + wave
 	var count := elites + (1 if wave == WAVES else 0)
 	for i in count:
-		var champion := wave == WAVES and i == 0
+		var champion: bool = wave == WAVES and i == 0
 		var angle := _approach.angle() + randf_range(-0.9, 0.9)
 		var cell := _world.world_to_cell(_player.global_position + Vector2.from_angle(angle) * randf_range(430.0, 560.0))
 		cell = _world.generator.find_walkable_near(cell, 6)

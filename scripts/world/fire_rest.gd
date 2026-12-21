@@ -31,7 +31,7 @@ func _process(delta: float) -> void:
 	if _check_left <= 0.0:
 		_check_left = 0.4
 		_fire_near = _near_fire() and not _foes_near()
-	var still := _player.state == Player.State.MOVE and _player.velocity.length() < 4.0 and not _player.is_dead() and not _player.indoors
+	var still: bool = _player.state == Player.State.MOVE and _player.velocity.length() < 4.0 and not _player.is_dead() and not _player.indoors
 	if still and _fire_near:
 		var before := _rest
 		_rest = minf(_rest + delta, REST_SECONDS)

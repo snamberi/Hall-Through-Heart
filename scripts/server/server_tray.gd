@@ -108,6 +108,6 @@ func _refresh() -> void:
 		_indicator.tooltip = lines[0]
 	# Once the server is gone for good, the tray goes too.
 	_seen_running = _seen_running or running
-	var waited := Time.get_unix_time_from_system() - _born > 30.0
+	var waited: bool = Time.get_unix_time_from_system() - _born > 30.0
 	if not running and str(state.get("state", "")) in ["stopped", "crashed"] and (_seen_running or waited):
 		get_tree().quit(0)

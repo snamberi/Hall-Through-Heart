@@ -273,7 +273,7 @@ func _card(feature: Dictionary, level: int, is_next: bool) -> Control:
 
 ## A milestone reward of the grind: a title, a look or a recipe.
 func _reward_card(reward: Dictionary, level: int, is_next: bool) -> Control:
-	var earned := int(reward["level"]) <= level
+	var earned: bool = int(reward["level"]) <= level
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", UITheme.card("card_selected" if earned else "card" if is_next else "card_dim"))
 	panel.custom_minimum_size = Vector2(CARD_WIDTH, 96)
@@ -417,7 +417,7 @@ func _build_heartline() -> void:
 	columns.add_child(perks)
 	for at: int in Heartline.PERKS:
 		var perk: Array = Heartline.PERKS[at]
-		var reached := line.rank >= at
+		var reached: bool = line.rank >= at
 		var panel := PanelContainer.new()
 		panel.add_theme_stylebox_override("panel", UITheme.card("card_selected" if reached else "card_dim"))
 		var box := VBoxContainer.new()

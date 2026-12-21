@@ -114,7 +114,7 @@ func check_pin() -> bool:
 		_pin_ready = pin_ready(_player)
 		return false
 	var now := pin_ready(_player)
-	var news := now and not _pin_ready
+	var news: bool = now and not _pin_ready
 	_pin_ready = now
 	if not news:
 		return false

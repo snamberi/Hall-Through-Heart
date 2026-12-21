@@ -113,7 +113,7 @@ func _process(delta: float) -> void:
 	for index in range(_marks.size() - 1, -1, -1):
 		var mark: Array = _marks[index]
 		mark[5] += delta
-		var far := _player != null and is_instance_valid(_player) and (mark[2] as Vector2).distance_to(_player.global_position) > 1800.0
+		var far: bool = _player != null and is_instance_valid(_player) and (mark[2] as Vector2).distance_to(_player.global_position) > 1800.0
 		if mark[5] >= LIFE or far:
 			_marks.remove_at(index)
 	# Embers flicker every frame; old marks only fade, ten times a second.

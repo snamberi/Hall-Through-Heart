@@ -32,7 +32,7 @@ const DROP := Color("c0202c")
 ## time `t` (seconds), so the veins pulse and the drop gathers and falls.
 static func draw(canvas: CanvasItem, centre: Vector2, px: int, t: float, alpha: float = 1.0) -> void:
 	var beat := fmod(t, 1.1)
-	var lit := beat < 0.12 or (beat > 0.24 and beat < 0.34)
+	var lit: bool = beat < 0.12 or (beat > 0.24 and beat < 0.34)
 	var size := Vector2(SHAPE[0].length(), SHAPE.size()) * px
 	var origin := (centre - size / 2.0).round()
 	for y in SHAPE.size():

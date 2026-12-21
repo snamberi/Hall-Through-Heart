@@ -188,7 +188,7 @@ var _xp_words: Label
 
 
 func refresh() -> void:
-	var chosen := player.class_id != "adventurer"
+	var chosen: bool = player.class_id != "adventurer"
 	var level := player.leveling.level
 	_choose_box.visible = not chosen
 	_tree_box.visible = chosen
@@ -208,7 +208,7 @@ func refresh() -> void:
 		return
 	var data: Dictionary = HeroClasses.CLASSES[player.class_id]
 	_note.text = ",  ".join(HeroClasses.describe_bonuses(player.class_id))
-	var top := player.class_level >= HeroClasses.MAX_CLASS_LEVEL
+	var top: bool = player.class_level >= HeroClasses.MAX_CLASS_LEVEL
 	_level_line.text = "Class level %d%s" % [player.class_level, " (highest)" if top else ""]
 	_xp_bar.max_value = HeroClasses.xp_to_next(player.class_level)
 	_xp_bar.value = _xp_bar.max_value if top else float(player.class_xp)
@@ -236,15 +236,15 @@ func _fill_tree(column: String, entries: Array) -> void:
 	var canvas: Control = _trees[column]
 	for child in canvas.get_children():
 		child.queue_free()
-	var abilities := column == "abilities"
+	var abilities: bool = column == "abilities"
 	for index in entries.size():
 		var entry: Array = entries[index]
 		var id: String = entry[0]
 		var rank: int = (1 if player.has_class_node(id) else 0) if abilities else player.class_ranks.get(id, 0)
 		var max_rank: int = 1 if abilities else entry[2]
 		var problem := player.class_node_problem(id)
-		var learned := rank > 0
-		var open := problem == "" and rank < max_rank
+		var learned: bool = rank > 0
+		var open: bool = problem == "" and rank < max_rank
 		var layout: Array[Vector2] = ABILITY_LAYOUT if abilities else LAYOUT
 		var at: Vector2 = layout[mini(index, layout.size() - 1)] * canvas.custom_minimum_size - Vector2(NODE, NODE) / 2.0
 		var node := Button.new()
@@ -372,7 +372,7 @@ func _pick(id: String, ability: bool, entry: Array) -> void:
 					var amount: float = entry[3][stat][kind] * step
 					var text := ItemDB.describe_modifier({"stat": stat, "kind": kind, "value": absf(amount)})
 					parts.append(text if amount >= 0.0 else "-" + text.substr(1))
-			var reached := rank >= step
+			var reached: bool = rank >= step
 			ranks.append("[color=#%s]Rank %d[/color]   [color=#%s]%s[/color]" % [(UITheme.GOLD if reached else UITheme.DIM).to_html(false), step,
 				(UITheme.GOOD if reached else UITheme.TEXT).to_html(false), ", ".join(parts)])
 		if entry.size() > 5:
@@ -475,7 +475,7 @@ func _fill_second(box: VBoxContainer, popup: PopupPanel) -> void:
 		box.add_child(UITheme.label("Abilities on your Class set", 15, UITheme.HEADING))
 		for ability: String in HeroClasses.second_abilities(id):
 			var opens := HeroClasses.second_ability_level(id, ability)
-			var open := level >= opens
+			var open: bool = level >= opens
 			box.add_child(_second_row(AbilityDB.icon(ability), AbilityDB.ABILITIES[ability]["name"],
 				"Lent at your class tier." if open else "Opens at level %d." % opens, UITheme.INFO if open else UITheme.DIM, AbilityDB.ABILITIES[ability]["text"]))
 		var free: int = player.second_points_free()
@@ -521,7 +521,7 @@ func _fill_second(box: VBoxContainer, popup: PopupPanel) -> void:
 			words.add_child(UITheme.paragraph(",  ".join(HeroClasses.describe_second(id)), 330.0, 13, UITheme.GOOD))
 			words.add_child(UITheme.paragraph("Lends: " + ", ".join(lent), 330.0, 13, UITheme.INFO))
 			# For life, so the first press asks and the second takes it up.
-			var asking := _second_pending == id
+			var asking: bool = _second_pending == id
 			var press := func() -> void:
 				if _second_pending != id:
 					_second_pending = id

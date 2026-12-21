@@ -647,7 +647,7 @@ func _physics_process(delta: float) -> void:
 	var pet := current()
 	if pet.is_empty():
 		return
-	var lunging := _lunge != null and _lunge.is_running()
+	var lunging: bool = _lunge != null and _lunge.is_running()
 	var away := global_position.distance_to(_player.global_position)
 	if away > 600.0:
 		# Left far behind (a waystone, a cave mouth): catch up at once.
@@ -655,7 +655,7 @@ func _physics_process(delta: float) -> void:
 		_velocity = Vector2.ZERO
 	# Where to be: by the player's side when they move; pottering about
 	# when they stand; at the nearest thing dropped, to bring it back.
-	var resting := _player.velocity.length() < 10.0
+	var resting: bool = _player.velocity.length() < 10.0
 	var goal := _player.global_position + Vector2(-34.0 * signf(_player.facing.x if _player.facing.x != 0.0 else 1.0), 12.0)
 	var fetching := _fetch_goal()
 	_update_fidget(delta, resting and fetching == Vector2.INF and not lunging)
@@ -681,7 +681,7 @@ func _physics_process(delta: float) -> void:
 		var wanted := to_goal.normalized() * minf(top_speed, distance * 5.0) if distance > 5.0 else Vector2.ZERO
 		_velocity = _velocity.move_toward(wanted, 900.0 * delta)
 		global_position += _velocity * delta
-	var moving := _velocity.length() > 14.0 and not lunging
+	var moving: bool = _velocity.length() > 14.0 and not lunging
 	if pet["kind"] == "critter":
 		var base := Critter.KINDS.find(pet["species"]) * Critter.FRAMES
 		var hop := sin(_bob * 11.0)
@@ -785,7 +785,7 @@ func _fight(pet: Dictionary, delta: float) -> void:
 	_lunge.tween_property(self, "global_position", target.global_position + Vector2(0, 4), 0.14)
 	_lunge.tween_callback(func() -> void:
 		if is_instance_valid(target) and not target.health.is_dead():
-			var savage := randf() < 0.15
+			var savage: bool = randf() < 0.15
 			target.take_damage(damage(pet) * (2.0 if savage else 1.0), (target.global_position - home).normalized() * 160.0, savage)
 			# Bond and a heart charm: the pet's blows mend its owner.
 			var mend := 0.01 * rank(pet, "bond") + gear_value(pet, "heal")

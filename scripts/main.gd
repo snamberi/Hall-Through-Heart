@@ -44,7 +44,7 @@ func _ready() -> void:
 	if _active_seed == 0:
 		_active_seed = int(randi())
 	var saved_world := SaveGame.get_section("world")
-	var visiting := Net.is_guest() and SaveGame.guest
+	var visiting: bool = Net.is_guest() and SaveGame.guest
 	if visiting:
 		# Someone else's world: their seed, their rules, their hour.
 		_active_seed = int(Net.world.get("seed", _active_seed))

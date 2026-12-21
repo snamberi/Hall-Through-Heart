@@ -356,7 +356,7 @@ func _ready() -> void:
 	windup_time = _attack["windup"] * (0.75 if "swift" in modifiers else 1.0)
 	lunge_time = _attack.get("time", 0.25)
 	var rank_data: Dictionary = RANK_DATA[rank]
-	var giant := "giant" in modifiers
+	var giant: bool = "giant" in modifiers
 	var size: float = rank_data["size"] * _data["size"] * (0.62 if is_fragment else 1.0) * (1.3 if giant else 1.0)
 	if boss_id != "":
 		size = BossDB.BOSSES[boss_id]["size"]
@@ -622,7 +622,7 @@ func _physics_process(delta: float) -> void:
 			_visual.scale.x = absf(_visual.scale.x) * signf(velocity.x)
 		move_and_slide()
 		return
-	var has_target := target != null and not target.is_dead()
+	var has_target: bool = target != null and not target.is_dead()
 	var to_target := target.global_position - global_position if has_target else Vector2.ZERO
 	var distance := to_target.length()
 	if raid_goal != Vector2.INF and _since_hurt > 3.0 and not state in [State.WINDUP, State.LUNGE, State.RECOVER, State.STAGGER] and (not has_target or distance > 230.0):
@@ -1033,7 +1033,7 @@ func take_damage(
 	if not dormant:
 		lock_boss_health()
 	var peer := source_peer if source_peer != 0 else Net.my_id()
-	var other_player := peer != Net.my_id()
+	var other_player: bool = peer != Net.my_id()
 	if element != "":
 		# Elemental damage riding on a blow: its own coloured number, and no
 		# extra shove, dodge, or thorns.
@@ -1054,7 +1054,7 @@ func take_damage(
 		_since_hurt = 0.0
 		_credit_damage(amount, peer)
 		return health.take_damage(amount)
-	var dagger := weapon_type == "daggers" and source_at.distance_to(global_position) <= 100.0 + body_radius and has_trait("armored")
+	var dagger: bool = weapon_type == "daggers" and source_at.distance_to(global_position) <= 100.0 + body_radius and has_trait("armored")
 	if has_trait("armored"):
 		var opening: Dictionary = _dagger_openings.get(peer, {})
 		if dagger and float(opening.get("open_until", 0.0)) > _combat_clock:
@@ -1127,7 +1127,7 @@ func take_damage(
 	# the shove. Without this, quick swings could lock an enemy in place.
 	var resist: float = POISE[rank] * (0.5 if has_trait("armored") else 1.0)
 	var shove := knockback * resist
-	var attacking := state == State.WINDUP or state == State.LUNGE
+	var attacking: bool = state == State.WINDUP or state == State.LUNGE
 	if not attacking and _stagger_cooldown == 0.0 and shove.length() > 110.0:
 		_enter(State.STAGGER, 0.18)
 		_stagger_cooldown = 1.1
@@ -1214,7 +1214,7 @@ func apply_status(id: String, duration: float, power: float, weapon_type: String
 	var current: Dictionary = _statuses.get(id, {})
 	var current_power := float(current.get("power", 0.0))
 	# The strongest application supplies the damage until the effect expires.
-	var replaces_damage := current.is_empty() or power > current_power or (power == current_power and duration >= float(current["time"]))
+	var replaces_damage: bool = current.is_empty() or power > current_power or (power == current_power and duration >= float(current["time"]))
 	_statuses[id] = {
 		"time": maxf(duration, current.get("time", 0.0)),
 		"power": maxf(power, current_power),
@@ -1248,8 +1248,8 @@ static func _art_top(sheet: Texture2D) -> float:
 ## Names show for the strong, the recently hurt, and whatever the mouse is
 ## over; the rank and file stay unlabelled so a crowd is readable.
 func _update_nameplate() -> void:
-	var near_mouse := get_global_mouse_position().distance_to(global_position + Vector2(0, -20)) < 36.0
-	var show_bar := rank > Rank.NORMAL or _since_hurt < 4.0 or near_mouse or custom_name != ""
+	var near_mouse: bool = get_global_mouse_position().distance_to(global_position + Vector2(0, -20)) < 36.0
+	var show_bar: bool = rank > Rank.NORMAL or _since_hurt < 4.0 or near_mouse or custom_name != ""
 	var target_alpha := 1.0 if show_bar else 0.0
 	_nameplate.modulate.a = move_toward(_nameplate.modulate.a, target_alpha, 0.35)
 
@@ -1289,7 +1289,7 @@ func calm(seconds: float, toward: Vector2) -> void:
 ## bolt when hurt; those that "defend" turn and fight once struck. Returns
 ## true when it has decided the animal's move this frame.
 func _wild_turn(delta: float, has_target: bool, to_target: Vector2, distance: float) -> bool:
-	var hurt := _since_hurt < 5.0
+	var hurt: bool = _since_hurt < 5.0
 	if hurt:
 		# A blow undoes any trust won with treats.
 		trust = 0
@@ -1326,7 +1326,7 @@ func _wild_turn(delta: float, has_target: bool, to_target: Vector2, distance: fl
 	if state in [State.STAGGER, State.DEAD]:
 		return false
 	# Each treat a wild mount has eaten lets you come that much closer at speed.
-	var scared := has_target and (hurt or (distance < 90.0 / (1.0 + trust) and target.velocity.length() > 160.0))
+	var scared: bool = has_target and (hurt or (distance < 90.0 / (1.0 + trust) and target.velocity.length() > 160.0))
 	if scared:
 		state = State.CHASE
 		velocity = -to_target.normalized() * _speed * (1.25 if hurt else 0.9) * _ground_speed
@@ -1843,7 +1843,7 @@ func _clear_line(from: Vector2, to: Vector2, mask: int = TerrainTiles.WALL_COLLI
 
 ## The modifiers that act on their own over time.
 func _update_modifiers(delta: float) -> void:
-	var has_target := target != null and not target.is_dead()
+	var has_target: bool = target != null and not target.is_dead()
 	if "frozen_aura" in modifiers and has_target:
 		_aura_left -= delta
 		if _aura_left <= 0.0:
@@ -1876,12 +1876,12 @@ func _voice(kind: String, volume_db: float) -> void:
 ## only. On soft ground (snow, sand, mud, ash) it leaves prints.
 func _sound_life(delta: float) -> void:
 	_hurt_quiet = maxf(_hurt_quiet - delta, 0.0)
-	var near := target != null and is_instance_valid(target) and global_position.distance_squared_to(target.global_position) < 700.0 * 700.0
+	var near: bool = target != null and is_instance_valid(target) and global_position.distance_squared_to(target.global_position) < 700.0 * 700.0
 	if not near:
 		return
 	_call_in -= delta
 	if _call_in <= 0.0:
-		var wild := has_trait("wild") or _data.has("wild")
+		var wild: bool = has_trait("wild") or _data.has("wild")
 		_call_in = randf_range(6.0, 14.0) if wild else randf_range(4.0, 10.0)
 		_voice("idle", -9.0)
 	var moved := velocity.length() * delta
@@ -2232,7 +2232,7 @@ func _turn_mask(delta: float) -> void:
 ## A blow against a masked noble: from behind it lands double; to the face
 ## it glances off, unless it is hard enough to crack the porcelain.
 func _masked_blow(amount: float, knockback: Vector2, critical: bool) -> float:
-	var behind := knockback != Vector2.ZERO and knockback.normalized().dot(_mask_facing) > 0.3
+	var behind: bool = knockback != Vector2.ZERO and knockback.normalized().dot(_mask_facing) > 0.3
 	if behind:
 		if _mask_said <= 0.0:
 			_mask_said = 3.0
@@ -2319,7 +2319,7 @@ func _draw_gaze() -> void:
 		draw_rect(Rect2(a.round(), Vector2(2, 2)), Color(0.96, 0.95, 0.9, 0.35))
 	for k in MASK_CRACKS:
 		var chip := (Vector2.from_angle(base - 0.3 + 0.3 * k) * (reach + 7.0)).round()
-		var whole := k < mask_left
+		var whole: bool = k < mask_left
 		draw_rect(Rect2(chip - Vector2(2, 2), Vector2(5, 5)), Color(0.08, 0.06, 0.1, 0.8))
 		draw_rect(Rect2(chip - Vector2(1, 1), Vector2(3, 3)), Color(0.97, 0.96, 0.92) if whole else Color(0.55, 0.2, 0.25))
 	draw_set_transform(Vector2.ZERO)

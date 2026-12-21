@@ -65,7 +65,7 @@ func refresh() -> void:
 	var asking := projects.current(center)
 	for project: String in VillageProjects.order_for(center):
 		var data: Dictionary = VillageProjects.PROJECTS[project]
-		var built := project in done
+		var built: bool = project in done
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		_left.add_child(row)

@@ -38,7 +38,7 @@ func _add_records() -> void:
 		grid.add_child(UITheme.label(heading, 13, UITheme.DIM))
 	for index in mini(entries.size(), 10):
 		var entry: Dictionary = entries[index]
-		var mine := str(entry.get("who", "")) == me[0] and str(entry.get("world", "")) == me[1]
+		var mine: bool = str(entry.get("who", "")) == me[0] and str(entry.get("world", "")) == me[1]
 		var colour := UITheme.GOLD if mine else UITheme.TEXT
 		grid.add_child(UITheme.label(str(index + 1), 15, colour))
 		var who := str(entry.get("who", ""))

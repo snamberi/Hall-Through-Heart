@@ -210,7 +210,7 @@ func _layout() -> void:
 func _process(_delta: float) -> void:
 	if not active:
 		return
-	var controls_visible := not get_tree().paused and _player != null and is_instance_valid(_player)
+	var controls_visible: bool = not get_tree().paused and _player != null and is_instance_valid(_player)
 	if _root.visible != controls_visible:
 		_root.visible = controls_visible
 		if not controls_visible:

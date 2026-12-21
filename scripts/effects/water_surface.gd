@@ -438,9 +438,9 @@ static func chunk_surface(origin: Vector2i, size: int, type_at: Callable, flow_a
 	for y in span:
 		for x in span:
 			var type: int = type_at.call(origin + Vector2i(x - BORDER, y - BORDER))
-			var land := not TerrainTiles.is_water(type)
+			var land: bool = not TerrainTiles.is_water(type)
 			any_water = any_water or not land
-			var hollow := type in PUDDLE_GROUND
+			var hollow: bool = type in PUDDLE_GROUND
 			any_hollow = any_hollow or hollow
 			var flow := 0.0
 			if not land and flow_at.is_valid():

@@ -633,7 +633,7 @@ func _refresh_bindings() -> void:
 		_listen_banner.add_theme_color_override("font_color", UITheme.GOLD if _listening != "" else UITheme.DIM)
 	for action in _binding_buttons:
 		var button := _binding_buttons[action]
-		var listening := action == _listening
+		var listening: bool = action == _listening
 		button.text = "Press a key..." if listening else GameSettings.describe(action)
 		button.theme_type_variation = &"PrimaryButton" if listening else &""
 		button.add_theme_color_override("font_color", Color("1a1408") if listening else UITheme.TEXT)
@@ -670,7 +670,7 @@ func _apply_search() -> void:
 		var text: String = entry["text"]
 		if entry["action"] != "":
 			text += " " + GameSettings.describe(entry["action"]).to_lower()
-		var shown := query == "" or matches(text, query)
+		var shown: bool = query == "" or matches(text, query)
 		for node: Control in entry["nodes"]:
 			node.visible = shown
 		if shown:

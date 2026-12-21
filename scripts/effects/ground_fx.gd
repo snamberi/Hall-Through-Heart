@@ -381,8 +381,8 @@ func _settle_rain(delta: float) -> void:
 
 func _update_surface(delta: float) -> void:
 	_wave_time = fmod(_wave_time + delta, 5.5 * 600.0)
-	var raining := Atmosphere.weather in ["Rain", "Thunderstorm"]
-	var overcast := Atmosphere.weather != "" and Atmosphere.weather not in ["Dust", "Fog"]
+	var raining: bool = Atmosphere.weather in ["Rain", "Thunderstorm"]
+	var overcast: bool = Atmosphere.weather != "" and Atmosphere.weather not in ["Dust", "Fog"]
 	_cloud_drift += Vector2(9.0, 3.0) * delta
 	var tint: Color = _day_night.color
 	var light := tint.r * 0.3 + tint.g * 0.5 + tint.b * 0.2

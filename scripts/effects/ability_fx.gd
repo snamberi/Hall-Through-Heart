@@ -382,7 +382,7 @@ func _draw_bulwark(t: float, fade: float, r: float) -> void:
 		var steps := int(pa.distance_to(pb))
 		for k in steps:
 			var p := pa.lerp(pb, float(k) / steps)
-			var lit := absf(fmod(t * 2.0, 1.0) - float(i * steps + k) / (6.0 * steps)) < 0.05 and close >= 1.0
+			var lit: bool = absf(fmod(t * 2.0, 1.0) - float(i * steps + k) / (6.0 * steps)) < 0.05 and close >= 1.0
 			_px(p, _col(0 if lit else 1, fade), 2)
 			_px(p + (Vector2(0, -12) - p).normalized().round(), _col(3, fade * 0.7))
 

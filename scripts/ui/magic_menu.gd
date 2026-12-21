@@ -130,7 +130,7 @@ func refresh() -> void:
 
 func _row(school: String) -> Button:
 	var data: Dictionary = MagicDB.SCHOOLS[school]
-	var chosen := school == _selected
+	var chosen: bool = school == _selected
 	var button := Button.new()
 	button.custom_minimum_size = ROW
 	for state: String in ["normal", "pressed"]:
@@ -174,7 +174,7 @@ func _row(school: String) -> Button:
 
 func _show(school: String, at_altar: bool, where: String) -> void:
 	var data: Dictionary = MagicDB.SCHOOLS[school]
-	var current := school == player.magic_school
+	var current: bool = school == player.magic_school
 	_icon.texture = AbilityDB.icon(data["spells"][0])
 	_name.text = data["name"]
 	_name.add_theme_color_override("font_color", data["color"])
@@ -187,7 +187,7 @@ func _show(school: String, at_altar: bool, where: String) -> void:
 	for spell: String in data["spells"]:
 		var ability: Dictionary = AbilityDB.ABILITIES[spell]
 		var opens := int(ability.get("level", 1))
-		var open := level >= opens
+		var open: bool = level >= opens
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 0)
 		row.tooltip_text = "%s\n%s" % [ability["name"], ability["text"]]

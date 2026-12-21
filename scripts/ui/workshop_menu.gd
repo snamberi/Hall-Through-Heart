@@ -107,7 +107,7 @@ func refresh() -> void:
 	var opens := Workshops.unlocks(kind, at + 1)
 	_unlocks.text = "Opens: %s." % ", ".join(opens) if not opens.is_empty() else ""
 	var cost := Workshops.next_cost(player, info)
-	var gold_ok := player.inventory.gold >= int(cost["gold"])
+	var gold_ok: bool = player.inventory.gold >= int(cost["gold"])
 	_cost.add_child(UITheme.label("%d gold (you have %d)" % [int(cost["gold"]), player.inventory.gold], 15, UITheme.GOOD if gold_ok else UITheme.BAD))
 	for item_id: String in cost["items"]:
 		var need := int(cost["items"][item_id])

@@ -52,7 +52,7 @@ static func arc(ci: CanvasItem, centre: Vector2, radius: float, from: float, to:
 	var c := centre.floor()
 	var outer := radius + maxf(width, 1.0) * 0.5
 	var inner := maxf(radius - maxf(width, 1.0) * 0.5, 0.0)
-	var full := absf(to - from) >= TAU - 0.001
+	var full: bool = absf(to - from) >= TAU - 0.001
 	if not full:
 		# Part of the way round: step along the arc a pixel at a time across
 		# its width, gathering only the pixels it covers, then draw them a

@@ -57,7 +57,7 @@ func _lines() -> Array:
 		_book = _player.get_parent().get_node_or_null("QuestBook")
 	if _book:
 		var ids: Array = _book.tracked.duplicate()
-		var chosen := not ids.is_empty()
+		var chosen: bool = not ids.is_empty()
 		if ids.is_empty():
 			for quest in QuestBookDB.all():
 				if quest["chapter"] == "main" and _book.is_open(quest["id"]):
@@ -72,7 +72,7 @@ func _lines() -> Array:
 			var index := 0
 			for objective: Dictionary in quest["objectives"]:
 				# A step that just moved on glows for a moment.
-				var lit := Time.get_ticks_msec() - int(_book.flashed.get("%s:%d" % [id, index], -99999)) < 1600
+				var lit: bool = Time.get_ticks_msec() - int(_book.flashed.get("%s:%d" % [id, index], -99999)) < 1600
 				steps.append([_book.describe(objective), _book.progress(objective), _book.goal(objective), lit])
 				index += 1
 			var title: String = quest["title"]
@@ -101,7 +101,7 @@ func _draw() -> void:
 	if entries.is_empty():
 		return
 	# Compact: each quest is one line, its title and how many steps are done.
-	var compact := GameSettings.tracker_mode == "compact"
+	var compact: bool = GameSettings.tracker_mode == "compact"
 	var font := UITheme.get_theme().default_font
 	var bold := UITheme.bold()
 	const WIDTH := 280.0

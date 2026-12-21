@@ -300,7 +300,7 @@ func _run_beat(delta: float) -> void:
 		_beat_time -= period
 		_on_beat()
 	# Blows land only near a beat (or while a parry has it open).
-	var near := minf(_beat_time, period - _beat_time) <= ON_BEAT
+	var near: bool = minf(_beat_time, period - _beat_time) <= ON_BEAT
 	_seal(not (near or _parry_open_left > 0.0), false)
 
 
@@ -309,7 +309,7 @@ func _on_beat() -> void:
 	Audio.play("heartbeat", 2.0, 0.0)
 	RingBurst.spawn(heart.get_parent(), heart.global_position + Vector2(0, -20), COLOUR, 120.0)
 	_player.shake_camera(3.0)
-	var parry_was_up := _player.parry_left > 0.0
+	var parry_was_up: bool = _player.parry_left > 0.0
 	for mark: Dictionary in _marks:
 		if mark["quake"]:
 			Audio.play("rumble", 0.0, 0.0)

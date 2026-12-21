@@ -53,7 +53,7 @@ func has_room_for(item: Item, spending_from: Item = null) -> bool:
 	var room := slots * ItemDB.MAX_STACK
 	for stack in items:
 		if stack.id == item.id and stack.rarity == item.rarity:
-			var spending := stack == spending_from
+			var spending: bool = stack == spending_from
 			if not spending or stack.count > 1:
 				room += maxi(ItemDB.MAX_STACK - stack.count + int(spending), 0)
 	return room >= item.count

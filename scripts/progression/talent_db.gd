@@ -249,7 +249,7 @@ static func _all_nodes() -> Dictionary:
 				var entry: Array = entries[index]
 				var ring := 2.5 + index
 				var id := "%s_%s" % [branch, (entry[0] as String).to_snake_case().replace("'", "")]
-				var last := index == entries.size() - 1
+				var last: bool = index == entries.size() - 1
 				nodes[id] = {"name": entry[0], "branch": branch, "ring": ring, "side": side * (0.25 / ring + 0.36),
 					"kind": "major" if last else "minor", "max": entry[2], "icon": entry[1], "mods": entry[3], "links": [previous]}
 				if last:
@@ -274,7 +274,7 @@ static func _all_nodes() -> Dictionary:
 				var entry: Array = entries[index]
 				var ring := 5.7 + index
 				var id := "%s_outer_%s" % [branch, (entry[0] as String).to_snake_case().replace("'", "")]
-				var last := index == entries.size() - 1
+				var last: bool = index == entries.size() - 1
 				nodes[id] = {"name": entry[0], "branch": branch, "ring": ring, "side": side * 0.22,
 					"kind": "major" if last else "minor", "max": entry[2], "icon": entry[1], "mods": entry[3], "links": [previous]}
 				if last:
@@ -295,7 +295,7 @@ static func _all_nodes() -> Dictionary:
 			var share := (step + 1.0) / (BRIDGE_LENGTH + 1.0)
 			var side := 0.12 + (span - 0.24) * share
 			@warning_ignore("integer_division")
-			var middle := step == BRIDGE_LENGTH / 2
+			var middle: bool = step == BRIDGE_LENGTH / 2
 			var id := "%s_%s_bridge_%d" % [here, next, step]
 			if middle:
 				nodes[id] = {"name": bridge[0], "branch": here, "ring": 11.4, "side": side, "kind": "major", "max": 1, "milestone": 60,

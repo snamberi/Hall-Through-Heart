@@ -271,7 +271,7 @@ class ShadowSoldier:
 		# Find something to fight near the player: a few times a second, each
 		# shadow at its own moment, not every shadow every frame.
 		_look_left -= delta
-		var lost := _target != null and (not is_instance_valid(_target) or _target.state == Enemy.State.DEAD or _target.global_position.distance_to(player.global_position) > Shadows.LEASH)
+		var lost: bool = _target != null and (not is_instance_valid(_target) or _target.state == Enemy.State.DEAD or _target.global_position.distance_to(player.global_position) > Shadows.LEASH)
 		if lost:
 			_target = null
 		if _target == null and _look_left <= 0.0:

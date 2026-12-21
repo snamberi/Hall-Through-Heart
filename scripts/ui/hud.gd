@@ -269,7 +269,7 @@ func _place_bars() -> void:
 		# In the bottom-left corner, level with the hotbar; lifted above it
 		# (and above the Ego bar) when the window is too narrow for both
 		# side by side.
-		var beside := _item_bar.position.x - 12.0 >= 14.0 + _ability_bar.size.x
+		var beside: bool = _item_bar.position.x - 12.0 >= 14.0 + _ability_bar.size.x
 		var bottom := room.y - 10.0 if beside else above - 12.0
 		_ability_bar.position = Vector2(14.0, bottom - _ability_bar.size.y)
 		_relic_slot.position = Vector2(14.0, _ability_bar.position.y - _relic_slot.size.y - 8.0)
@@ -443,7 +443,7 @@ func _draw_gather() -> void:
 		node = null
 	if node == null and _player.hover_record.is_empty():
 		var at := _player.fishing_target()
-		var aimed := at != Vector2.INF
+		var aimed: bool = at != Vector2.INF
 		if not aimed:
 			at = _player.fishing_target(true)
 		if at != Vector2.INF:
@@ -454,7 +454,7 @@ func _draw_gather() -> void:
 	if node:
 		var reason := node.blocked_reason(_player)
 		good = reason == ""
-		var pointed := node == _player.hover_node
+		var pointed: bool = node == _player.hover_node
 		text = ("[Left click]  %s" if pointed else "Point and click:  %s") % node.prompt() if good else "%s  -  %s" % [GatherDB.display_name(node.resource_id), reason]
 	elif not _player.hover_record.is_empty():
 		text = "[Left click]  Take down the %s" % str(ItemDB.ITEMS[Buildings.KINDS[_player.hover_record["kind"]]["item"]]["name"]).to_lower()
@@ -564,7 +564,7 @@ func _bind(bar: Control, fill: Color, icon: int, fraction: Callable, values: Cal
 			trail["value"] = share
 		if float(trail["value"]) <= share:
 			trail["loss"] = false
-		var framed := size.y >= 16.0
+		var framed: bool = size.y >= 16.0
 		var inner := Rect2(Vector2(2, 2), size - Vector2(4, 4)) if framed else Rect2(Vector2.ZERO, size)
 		bar.draw_rect(inner, fill.darkened(0.84))
 		bar.draw_rect(Rect2(inner.position, Vector2(inner.size.x * trail["value"], inner.size.y)), Color(1.0, 0.92, 0.8, 0.5))

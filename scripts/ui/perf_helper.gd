@@ -120,8 +120,8 @@ func _exit_tree() -> void:
 func _input(event: InputEvent) -> void:
 	if _panel == null:
 		return
-	var pad_close := event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B
-	var key_close := event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_ESCAPE
+	var pad_close: bool = event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B
+	var key_close: bool = event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_ESCAPE
 	if pad_close or key_close:
 		_answer(false)
 		get_viewport().set_input_as_handled()

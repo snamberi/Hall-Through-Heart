@@ -201,7 +201,7 @@ func _bounce_off_wall() -> void:
 	var query := PhysicsPointQueryParameters2D.new()
 	query.collision_mask = 1
 	query.position = global_position + Vector2(0, 14) + Vector2(signf(_direction.x) * 10.0, 0.0)
-	var blocked_x := not space.intersect_point(query, 1).is_empty()
+	var blocked_x: bool = not space.intersect_point(query, 1).is_empty()
 	if blocked_x:
 		flat.x = -flat.x
 	else:

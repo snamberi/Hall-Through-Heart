@@ -136,7 +136,7 @@ func _draw() -> void:
 	# Their clan's tag before the name; party members' names in green.
 	var tag := Clans.current.tag_of(player_name) if Clans.current else ""
 	var words := "%s%s  Lv %d" % [("[%s] " % tag) if tag != "" else "", player_name, level]
-	var ally := Clans.current != null and Clans.current.same_party(player_name)
+	var ally: bool = Clans.current != null and Clans.current.same_party(player_name)
 	var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
 	var origin := Vector2(roundf(-width / 2.0), roundf(top))
 	draw_string_outline(font, origin, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, 3, Color(0.02, 0.02, 0.05, 0.9))

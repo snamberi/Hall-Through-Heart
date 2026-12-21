@@ -169,7 +169,7 @@ func _enter_floor() -> void:
 func floor_cleared(at_floor: int) -> bool:
 	floors_cleared += 1
 	Events.codex_event.emit("heartdeep_floors", 1)
-	var record := at_floor > best_floor
+	var record: bool = at_floor > best_floor
 	if record:
 		# The Codex keeps the deepest floor as a count, for its feats.
 		Events.codex_event.emit("heartdeep", at_floor - best_floor)

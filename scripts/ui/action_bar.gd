@@ -283,7 +283,7 @@ func _process(delta: float) -> void:
 	# Whether each ability is ready is asked ten times a second (it goes
 	# through cooldowns, costs and what is in hand); the flash fades every frame.
 	_ready_check_left -= delta
-	var check := _ready_check_left <= 0.0
+	var check: bool = _ready_check_left <= 0.0
 	if check:
 		_ready_check_left = 0.1
 	for index in AbilityDB.SET_SIZE:
@@ -291,7 +291,7 @@ func _process(delta: float) -> void:
 		if not check:
 			continue
 		var id := _ability_id(index)
-		var slot_ready := id != "" and _player.abilities.blocked_reason(id) == ""
+		var slot_ready: bool = id != "" and _player.abilities.blocked_reason(id) == ""
 		if slot_ready and not _was_ready[index]:
 			_ready_flash[index] = 1.0
 		_was_ready[index] = slot_ready
@@ -367,7 +367,7 @@ func _draw() -> void:
 	for index in _spots.size():
 		var spot: Array = _spots[index]
 		var rect: Rect2 = spot[0]
-		var hovered := index == _hover
+		var hovered: bool = index == _hover
 		match spot[1]:
 			"ability":
 				_draw_ability(rect, spot[2], hovered)

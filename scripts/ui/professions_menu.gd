@@ -573,7 +573,7 @@ func refresh() -> void:
 	_name.text = Professions.NAMES[_selected]
 	_level.text = "Level %d / %d" % [professions.level(_selected), Professions.MAX_LEVEL]
 	_xp_bar.queue_redraw()
-	var gathering := _selected in Professions.GATHERING
+	var gathering: bool = _selected in Professions.GATHERING
 	_tabs["recipes"].text = "Gathers" if gathering else "Recipes"
 	for id in _tabs:
 		_tabs[id].set_pressed_no_signal(id == _tab)
@@ -629,7 +629,7 @@ func _draw_xp() -> void:
 	var level := professions.level(_selected)
 	var need := Professions.xp_required(level)
 	var have: float = professions.xp[_selected]
-	var maxed := level >= Professions.MAX_LEVEL
+	var maxed: bool = level >= Professions.MAX_LEVEL
 	var rect := Rect2(Vector2.ZERO, _xp_bar.size)
 	_xp_bar.draw_rect(rect, Color(UITheme.WELL))
 	var share := 1.0 if maxed else clampf(have / maxf(need, 1.0), 0.0, 1.0)

@@ -347,7 +347,7 @@ func _physics_process(delta: float) -> void:
 	for info: Dictionary in settlers:
 		var npc: Variant = _npcs.get(info["id"])
 		var spot: Variant = spot_of(info)
-		var near := spot != null and not _player.indoors and (spot as Vector2).distance_to(_player.global_position) < SPAWN_DISTANCE
+		var near: bool = spot != null and not _player.indoors and (spot as Vector2).distance_to(_player.global_position) < SPAWN_DISTANCE
 		any_near = any_near or near
 		if near and not is_instance_valid(npc):
 			npc = make_npc(info, spot)

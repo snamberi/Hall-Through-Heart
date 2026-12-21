@@ -231,7 +231,7 @@ class Minion:
 		draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.45))
 		PX.disc(self, Vector2.ZERO, 12.0, Color(0, 0, 0, 0.22))
 		var share := clampf(life / Summons.LIFETIME, 0.0, 1.0)
-		var fading := life < 10.0 and fmod(t * 4.0, 1.0) < 0.5
+		var fading: bool = life < 10.0 and fmod(t * 4.0, 1.0) < 0.5
 		PX.arc(self, Vector2.ZERO, 15.0, -PI / 2.0, -PI / 2.0 + TAU * share, 24, Color(_colour, 0.35 if fading else 0.7), 1.5)
 		draw_set_transform(Vector2.ZERO)
 		if life < 10.0:

@@ -396,7 +396,7 @@ func _on_health_changed(current: float, maximum: float) -> void:
 	# Every wound closes by the share of the missing health restored, so they
 	# all shrink together and are gone when health is full.
 	var keep := clampf((maximum - current) / missing_before, 0.0, 1.0)
-	var big_heal := (current - before) >= maximum * 0.05
+	var big_heal: bool = (current - before) >= maximum * 0.05
 	var closed: Array[Dictionary] = []
 	for wound in wounds:
 		var old := float(wound["amount"])
@@ -797,12 +797,12 @@ func _process(delta: float) -> void:
 		if float(wound["glow"]) > 0.0:
 			wound["glow"] = maxf(float(wound["glow"]) - delta * 1.2, 0.0)
 			dirty = true
-		var open := int(wound["stage"]) == 0
+		var open: bool = int(wound["stage"]) == 0
 		if open and (wound["kind"] == "burn" or wound["kind"] == "shock"):
 			flickers = true
 		# Deep cuts and bites bleed while they are open; so does any cut while
 		# the bleeding lasts.
-		var bleeding := _player != null and _player._afflictions.has("bleed")
+		var bleeding: bool = _player != null and _player._afflictions.has("bleed")
 		if wound["kind"] in BLOOD_KINDS and open and (int(wound["tier"]) >= 3 or bleeding):
 			wound["drip"] = float(wound["drip"]) - delta
 			if float(wound["drip"]) <= 0.0:

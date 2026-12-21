@@ -51,7 +51,7 @@ func _refresh_group(group: StringName) -> void:
 		var thing := node as Node2D
 		if thing == null or thing.is_in_group(&"bosses"):
 			continue
-		var far := thing.global_position.distance_squared_to(here) > limit
+		var far: bool = thing.global_position.distance_squared_to(here) > limit
 		var wanted := Node.PROCESS_MODE_DISABLED if far else Node.PROCESS_MODE_INHERIT
 		if thing.process_mode != wanted:
 			thing.process_mode = wanted

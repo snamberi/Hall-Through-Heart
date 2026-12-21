@@ -340,7 +340,7 @@ func _process(delta: float) -> void:
 	_choose_animation(delta)
 	# The weapon is out of sight while the near hand holds a meal.
 	if _layers.has("weapon"):
-		var stowed := animation == &"eat"
+		var stowed: bool = animation == &"eat"
 		if (_layers["weapon"].self_modulate.a < 0.5) != stowed:
 			_layers["weapon"].self_modulate.a = 0.0 if stowed else 1.0
 	# The worn layers follow the body only when its frame changes (it was
@@ -355,7 +355,7 @@ func _process(delta: float) -> void:
 	# The aura's ring stands still; it is redrawn only while its spark runs
 	# round (and once after, to clear it).
 	if _aura_color.a > 0.0:
-		var sparking := fmod(Time.get_ticks_msec() / 1000.0, 4.0) / 4.0 < 0.24
+		var sparking: bool = fmod(Time.get_ticks_msec() / 1000.0, 4.0) / 4.0 < 0.24
 		if sparking or _aura_sparked or _aura_color != _aura_drawn:
 			_aura_sparked = sparking
 			_aura_drawn = _aura_color
@@ -573,7 +573,7 @@ func apply_appearance(appearance: Dictionary) -> void:
 
 ## Shows each feature layer the character has; a helmet hides hair and horns.
 func _show_features() -> void:
-	var helmeted := _layers["helmet"].visible or _layers["hood"].visible
+	var helmeted: bool = _layers["helmet"].visible or _layers["hood"].visible
 	var slots: Array[String] = []
 	for feature in Appearance.FEATURES:
 		slots.append(feature[0])
@@ -922,7 +922,7 @@ func _loop(animation_name: String) -> void:
 ## Seen from behind, a cape, wings and tail hang over the back instead of
 ## behind the body.
 func _turn_behind_layers() -> void:
-	var from_behind := String(animation).ends_with("_back") or String(animation).ends_with("_bq")
+	var from_behind: bool = String(animation).ends_with("_back") or String(animation).ends_with("_bq")
 	for layer in LAYERS:
 		if layer["behind"] and _layers.has(layer["name"]):
 			(_layers[layer["name"]] as CanvasItem).show_behind_parent = not from_behind

@@ -185,8 +185,8 @@ func _draw() -> void:
 		if index < _next:
 			continue
 		var at := gates[index] - global_position
-		var next := index == _next
-		var finish := index == gates.size() - 1
+		var next: bool = index == _next
+		var finish: bool = index == gates.size() - 1
 		var color := (UITheme.GOLD if next else Color(0.85, 0.85, 0.95, 0.35))
 		if finish and next:
 			color = Color(1.0, 0.95, 0.8)

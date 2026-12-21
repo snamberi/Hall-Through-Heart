@@ -551,8 +551,8 @@ func refresh() -> void:
 	var words := _search.text.strip_edges().to_lower()
 	if _filter == "satchel" and not inventory.satchel:
 		_filter = "all"
-	var narrowed := words != "" or _filter != "all"
-	var satchel_view := _filter == "satchel"
+	var narrowed: bool = words != "" or _filter != "all"
+	var satchel_view: bool = _filter == "satchel"
 	if satchel_view:
 		_shown = inventory.satchel_items().filter(func(item: Item) -> bool:
 			return words == "" or item.display_name().to_lower().contains(words) or ItemText.type_name(item).to_lower().contains(words))
@@ -705,13 +705,13 @@ func _refresh_details() -> void:
 		_details.text = ItemText.describe(shown, player, true)
 
 	var item := _selected
-	var worn := item != null and _equipped_slot(item) != ""
-	var in_bag := item != null and item in player.inventory.items
-	var usable := item != null and (item.is_equipment() or item.is_consumable() or item.is_placeable() or item.is_tool() or item.is_backpack() or item.is_belt() or item.is_relic())
+	var worn: bool = item != null and _equipped_slot(item) != ""
+	var in_bag: bool = item != null and item in player.inventory.items
+	var usable: bool = item != null and (item.is_equipment() or item.is_consumable() or item.is_placeable() or item.is_tool() or item.is_backpack() or item.is_belt() or item.is_relic())
 	_primary.disabled = not usable
 	_primary.text = "Put in relic bag" if item and item.is_relic() else "Place" if item and item.is_placeable() else "Use" if item and item.is_consumable() else "Unequip" if worn else "Equip"
 	_primary.tooltip_text = "" if usable else ("Choose an item first." if item == null else "This is a material: it is used in crafting, not worn or eaten.")
-	var keeper := item != null and item.locked
+	var keeper: bool = item != null and item.locked
 	_discard.disabled = (not in_bag and _marked.is_empty()) or (keeper and _marked.is_empty())
 	_discard.text = ("Really? (%d)" % _marked.size() if _confirming else "Discard %d" % _marked.size()) if not _marked.is_empty() else ("Really?" if _confirming else "Discard")
 	var precious := _precious(_marked if not _marked.is_empty() else [item])
@@ -729,11 +729,11 @@ func _refresh_details() -> void:
 			_secondary.tooltip_text = problem
 		else:
 			var spot := _hotbar_spot(item)
-			var already := player.hotbar.id_in(spot) == item.id
+			var already: bool = player.hotbar.id_in(spot) == item.id
 			_secondary.text = ("On hotbar slot %d" if already else "Put on hotbar slot %d") % (spot + 1)
 			_secondary.disabled = already
 			_secondary.tooltip_text = ""
-	var gear := item != null and item.is_equipment()
+	var gear: bool = item != null and item.is_equipment()
 	_upgrade.disabled = not gear or not item.is_upgradable() or item.upgrade >= ItemDB.MAX_UPGRADE
 	_upgrade.tooltip_text = "" if not _upgrade.disabled else ("Only weapons and armour can be upgraded." if not gear or not item.is_upgradable() else "Already at the highest upgrade.")
 	_enchant.disabled = not gear

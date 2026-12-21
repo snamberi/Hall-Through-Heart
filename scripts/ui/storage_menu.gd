@@ -153,7 +153,7 @@ func refresh() -> void:
 		return
 	var stored: Array = chest["items"]
 	var take_only: bool = chest.get("take_only", false)
-	var searching := _search.text.strip_edges() != ""
+	var searching: bool = _search.text.strip_edges() != ""
 	_heading.text = str(chest.get("name", chest.get("title", "Storage"))).to_upper()
 	_title.text = "This can only be taken from." if take_only else ""
 	_rename.visible = chest.get("kind", "") == "chest"
@@ -177,7 +177,7 @@ func refresh() -> void:
 	_chest_way.text = "click  →  to your bag"
 	_chest_grid.set_items(items, items.size() if searching else (maxi(capacity, items.size()) if not take_only else maxi(items.size(), 8)))
 	var bag: Array = player.inventory.items.filter(func(item: Item) -> bool: return item != null and _matches(item)) if searching else player.inventory.items
-	var full := player.inventory.items.size() >= player.inventory.capacity()
+	var full: bool = player.inventory.items.size() >= player.inventory.capacity()
 	_bag_title.text = "Your bag   %d / %d" % [player.inventory.items.size(), player.inventory.capacity()]
 	_bag_title.add_theme_color_override("font_color", UITheme.BAD if full else UITheme.HEADING)
 	_bag_way.text = "" if take_only else "to the chest  ←  click"

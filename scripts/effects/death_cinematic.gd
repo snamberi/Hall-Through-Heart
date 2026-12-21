@@ -119,7 +119,7 @@ func play_boss_intro(player: Player, boss: Node2D, title: String, words: String)
 	var toward := (boss.global_position + Vector2(0, -60) - player.global_position).limit_length(360.0)
 	# A boss drawn at its own size plays its own entrance (it rises, it
 	# roars): time runs on for it, and the card stays up while it does.
-	var entrance := boss is Enemy and (boss as Enemy).brain != null and (boss as Enemy).brain.has_own_art()
+	var entrance: bool = boss is Enemy and (boss as Enemy).brain != null and (boss as Enemy).brain.has_own_art()
 	Player.time_held = true
 	Engine.time_scale = 1.0 if entrance else 0.4
 	var intro_tween := _bars_in(0.45)

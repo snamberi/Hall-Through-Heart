@@ -252,7 +252,7 @@ func fuse(a: String, b: String) -> String:
 				return "You already carry what they would make."
 			learned.erase(a)
 			learned.erase(b)
-			var slot_freed := a in worn or b in worn
+			var slot_freed: bool = a in worn or b in worn
 			worn.erase(a)
 			worn.erase(b)
 			Events.codex_event.emit("fusions", 1)

@@ -41,7 +41,7 @@ func _let_go() -> void:
 
 
 func _process(delta: float) -> void:
-	var keyboard := has_focus() and (Input.is_action_pressed("ui_accept")) and _must_hold() and not disabled
+	var keyboard: bool = has_focus() and (Input.is_action_pressed("ui_accept")) and _must_hold() and not disabled
 	if keyboard and not _holding:
 		_holding = true
 		_held = 0.0

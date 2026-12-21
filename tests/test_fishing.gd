@@ -132,7 +132,7 @@ func _reel_in(player: Player) -> void:
 	for step in 2000:
 		if not is_instance_valid(player.fishing_cast):
 			break
-		var hold := player.fishing_cast.tension < 0.5
+		var hold: bool = player.fishing_cast.tension < 0.5
 		if hold:
 			Input.action_press("interact")
 		player._process_gather(0.05)

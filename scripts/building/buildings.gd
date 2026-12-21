@@ -137,7 +137,7 @@ func _physics_process(delta: float) -> void:
 
 ## Crops grow wherever they are, watered or not, faster near a scarecrow.
 func _grow_crops(seconds: float) -> void:
-	var raining := Atmosphere.weather in ["Rain", "Thunderstorm"]
+	var raining: bool = Atmosphere.weather in ["Rain", "Thunderstorm"]
 	var scarecrows: Array = records.filter(func(r: Dictionary) -> bool: return r["kind"] == "scarecrow")
 	# Land held by the Heartroots grows faster.
 	var roots := get_tree().get_first_node_in_group("heartroots") as Heartroots
@@ -401,7 +401,7 @@ func placement_problem(kind: String, at: Vector2, moving: Dictionary = {}) -> St
 	if feature != "" and _player and not Unlocks.is_open(_player, feature):
 		return "%s opens at level %d" % [Unlocks.feature(feature)["name"], Unlocks.level_of(feature)]
 	# A floor tile set down outdoors is laid like ground: a path, a patio.
-	var outdoor_floor := kind == "floor" and not _instances.is_inside()
+	var outdoor_floor: bool = kind == "floor" and not _instances.is_inside()
 	if kind in ["ground", "wall"] or outdoor_floor:
 		if _instances.is_inside():
 			return "This belongs outdoors"
@@ -1024,7 +1024,7 @@ func enter_house(record: Dictionary) -> void:
 	var house_id := "house:%d" % record["id"]
 	for y in range(-1, size.y + 1):
 		for x in range(-1, size.x + 1):
-			var wall := x < 0 or y < 0 or x >= size.x or y >= size.y
+			var wall: bool = x < 0 or y < 0 or x >= size.x or y >= size.y
 			house.cells[Vector2i(x, y)] = TerrainTiles.Type.WALL if wall else TerrainTiles.Type.PLANK
 	for floor_record in records:
 		if floor_record["where"] == house_id and floor_record["kind"] == "floor":

@@ -123,7 +123,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	if absf(velocity.x) > 1.0:
 		_sprite.flip_h = velocity.x < 0.0
-	var walking := velocity.length() > 5.0
+	var walking: bool = velocity.length() > 5.0
 	if _sprite.animation != ("walk" if walking else "idle"):
 		_sprite.play("walk" if walking else "idle")
 	_grow(delta)

@@ -97,7 +97,7 @@ func _physics_process(delta: float) -> void:
 	if _player == null or _player.is_dead():
 		return
 	var speed := _player.velocity.length()
-	var on_foot := _player.state in [Player.State.MOVE, Player.State.ATTACK] and not _player.boating and not _player.deep_water
+	var on_foot: bool = _player.state in [Player.State.MOVE, Player.State.ATTACK] and not _player.boating and not _player.deep_water
 	if on_foot and speed > 40.0:
 		_walked += speed * delta
 		if _walked >= STRIDE * (1.25 if _player.mount_id != "" else 1.0):
@@ -114,7 +114,7 @@ func _physics_process(delta: float) -> void:
 func _step() -> void:
 	var ground := _ground()
 	_left_foot = not _left_foot
-	var mounted := _player.mount_id != ""
+	var mounted: bool = _player.mount_id != ""
 	var sound: String = {"mud": "sand", "ash": "sand"}.get(ground, ground)
 	if mounted:
 		# Hooves: a clop, softer in snow and sand.

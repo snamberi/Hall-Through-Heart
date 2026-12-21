@@ -206,11 +206,11 @@ func gloom() -> float:
 ## is lit from it at once, so the light never gutters out between them; the
 ## last one in the bag says so, and so does running out.
 func _burn_torch(delta: float) -> void:
-	var was_lit := torch_left > 0.0
+	var was_lit: bool = torch_left > 0.0
 	torch_left = maxf(torch_left - delta, 0.0)
 	if torch_left > 0.0 or _player == null or _player.is_dead():
 		return
-	var burned_out := was_lit and (is_night() or gloom() > 0.2)
+	var burned_out: bool = was_lit and (is_night() or gloom() > 0.2)
 	if gloom() < 0.5 and not burned_out:
 		return
 	if _player.inventory.take("torch", 1):
@@ -334,7 +334,7 @@ func _apply() -> void:
 		sky = sky.lerp(BLOOD_SKY, darkness() * 0.7 * smoothstep(0.0, 1.0, _blood) * breath)
 	# The land's own light, softer at night, except on snow, which holds
 	# the moonlight.
-	var snowy := _biome_tile in [TerrainTiles.Type.SNOW, TerrainTiles.Type.FROSTPINE, TerrainTiles.Type.PEAK]
+	var snowy: bool = _biome_tile in [TerrainTiles.Type.SNOW, TerrainTiles.Type.FROSTPINE, TerrainTiles.Type.PEAK]
 	# In daylight, use the biome as a subtle tint rather than a dark filter.
 	# Snow keeps its reflected light; night retains its existing tint.
 	var biome := Color.WHITE.lerp(_biome, 1.0 if snowy else lerpf(0.35, 0.55, darkness()))

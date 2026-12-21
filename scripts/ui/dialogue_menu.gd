@@ -73,7 +73,7 @@ func refresh() -> void:
 	# Lines in brackets are told, not spoken: no quotation marks.
 	_words.text = line.trim_prefix("[").trim_suffix("]") if line.begins_with("[") else "\"%s\"" % line
 	Chronicle.say(get_tree(), "speech", str(talk_data["who"]) if not line.begins_with("[") else "", _words.text.trim_prefix("\"").trim_suffix("\""))
-	var last := _index >= lines.size() - 1
+	var last: bool = _index >= lines.size() - 1
 	_next.visible = not last
 	for child in _choices.get_children():
 		child.queue_free()

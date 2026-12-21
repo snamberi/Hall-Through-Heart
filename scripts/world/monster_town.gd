@@ -291,7 +291,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_check_left = 1.0
 	var home: Variant = _settlers.home_point()
-	var near := home != null and not _player.indoors and (home as Vector2).distance_to(_player.global_position) < SHOW_DISTANCE
+	var near: bool = home != null and not _player.indoors and (home as Vector2).distance_to(_player.global_position) < SHOW_DISTANCE
 	for index in citizens.size():
 		var citizen: Dictionary = citizens[index]
 		var key := int(citizen["id"])
@@ -438,7 +438,7 @@ class FestivalSky:
 
 	func _process(delta: float) -> void:
 		_next -= delta
-		var dark := day_night == null or day_night.is_night_outside()
+		var dark: bool = day_night == null or day_night.is_night_outside()
 		if _next <= 0.0 and dark:
 			_next = randf_range(0.6, 1.6)
 			_rockets.append({"from": Vector2(randf_range(-120, 120), 0), "height": randf_range(120, 200), "age": 0.0,

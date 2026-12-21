@@ -68,7 +68,7 @@ func _colour() -> Color:
 func _process(delta: float) -> void:
 	_time += delta
 	var tier := _tier()
-	var showing := tier >= 1 and not _player.is_dead()
+	var showing: bool = tier >= 1 and not _player.is_dead()
 	visible = showing
 	if not showing:
 		_sparks.clear()

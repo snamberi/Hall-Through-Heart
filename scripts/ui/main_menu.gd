@@ -298,13 +298,13 @@ static func _glyph(kind: String) -> ImageTexture:
 			var reach := 5 - absi(y - 5)
 			# The widest row (y = 5) ends at x = 10, the image's last column.
 			for x in range(0, 1 + reach * 2):
-				var outside := x == 0 or x == reach * 2 or y == 0 or y == 10
+				var outside: bool = x == 0 or x == reach * 2 or y == 0 or y == 10
 				image.set_pixel(x, y, edge if outside else light)
 	else:
 		var wood := Color("c8a070")
 		for y in range(0, 11):
 			for x in range(0, 6):
-				var rim := x == 0 or x == 5 or y == 0 or y == 10
+				var rim: bool = x == 0 or x == 5 or y == 0 or y == 10
 				image.set_pixel(x, y, Color("6a4428") if rim else wood)
 		image.set_pixel(4, 5, light)
 		for x in range(6, 11):

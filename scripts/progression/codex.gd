@@ -222,7 +222,7 @@ func setup(player: Player) -> void:
 		gathered[info["resource"]] = gathered.get(info["resource"], 0) + 1
 		count("gathered")
 		if GatherDB.RESOURCES.get(info["resource"], {}).get("kind", "") == "fish":
-			var first := int(caught.get(info["item"], 0)) == 0
+			var first: bool = int(caught.get(info["item"], 0)) == 0
 			caught[info["item"]] = caught.get(info["item"], 0) + int(info.get("count", 1))
 			if first:
 				_new_in_journal(info["item"])

@@ -189,12 +189,12 @@ func _physics_process(delta: float) -> void:
 		return
 	_check_left = 1.0
 	_chapel_check()
-	var outside := not _player.indoors
+	var outside: bool = not _player.indoors
 	# The tears near the player, shown; the rest, not.
 	var wanted := {}
 	for gate: Dictionary in gates:
 		var at := _world.cell_to_world(Vector2i(gate["cell"][0], gate["cell"][1]))
-		var near := outside and at.distance_to(_player.global_position) < SHOW_DISTANCE
+		var near: bool = outside and at.distance_to(_player.global_position) < SHOW_DISTANCE
 		if gate["broken"]:
 			if near and not gate["spawned"]:
 				_break_out(gate, at)
@@ -312,7 +312,7 @@ func enter(gate: Dictionary) -> void:
 	# Monsters in every chamber but the first, the master in the last.
 	for index in range(1, count):
 		var rect := rects[index]
-		var last := index == count - 1
+		var last: bool = index == count - 1
 		var chamber_enemies: Array = []
 		for i in random.randi_range(4, 6) + ORDER.find(rank):
 			var cell := rect.position + Vector2i(random.randi_range(2, rect.size.x - 3), random.randi_range(2, rect.size.y - 3))

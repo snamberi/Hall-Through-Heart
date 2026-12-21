@@ -177,7 +177,7 @@ func _draw() -> void:
 		var face := PackedVector2Array([Vector2(from, 0), Vector2(from, -left_height)])
 		var steps := random.randi_range(3, 6) if broken else 4
 		# Now and then a run has fallen in: a deep, jagged gap mid-span.
-		var collapse := broken and east and west and random.randf() < 0.3
+		var collapse: bool = broken and east and west and random.randf() < 0.3
 		var gap_step := random.randi_range(1, steps - 1)
 		for step in range(1, steps):
 			var x := lerpf(from, to, step / float(steps))
@@ -262,7 +262,7 @@ func _pier(look: Dictionary, random: RandomNumberGenerator, height: float) -> vo
 	var row := 0
 	while y > rect.position.y + 1.0:
 		var course := 7.0
-		var long := row % 2 == 0
+		var long: bool = row % 2 == 0
 		var split := rect.position.x + (rect.size.x * (0.65 if long else 0.35))
 		draw_line(Vector2(rect.position.x, y), Vector2(rect.end.x, y), look["seam"], 1.0)
 		draw_line(Vector2(split, y - course), Vector2(split, y), look["seam"], 1.0)

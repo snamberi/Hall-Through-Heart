@@ -44,7 +44,7 @@ func _process(delta: float) -> void:
 	if player == null or player.is_dead():
 		return
 	var center := structures._at(cell)
-	var near := player.global_position.distance_to(center) < WAKE_DISTANCE
+	var near: bool = player.global_position.distance_to(center) < WAKE_DISTANCE
 	if near and not _ghosts_out and structures.get_parent().get_node("DayNight").is_night():
 		_ghosts_out = true
 		for i in randi_range(1, 2):

@@ -485,7 +485,7 @@ func _show_picked() -> void:
 		_pick_text.text += "\nShared by %s · Temporary" % str(_picked["kind"]).substr(10)
 	if _picked.get("kind", "") in ["village", "merchant"]:
 		_pick_text.text += "\nMerchants bring new wares in %d min." % ceili(Npc.restock_in() / 60.0)
-	var on_it := waypoint != null and _world.world_to_cell(waypoint) == tile
+	var on_it: bool = waypoint != null and _world.world_to_cell(waypoint) == tile
 	_waypoint_button.text = "Clear waypoint" if on_it else "Set waypoint here"
 	_waypoint_button.disabled = false
 	_pin_button.text = "Remove pin" if pinned >= 0 else ("Save a copy" if str(_picked.get("kind", "")).begins_with("party_pin:") else "Pin here")
@@ -818,7 +818,7 @@ func _find_matches(query: String, request: int) -> Array:
 	# goblin camps, hermits, Heartroots.
 	var kinds := ["village", "castle", "goblin", "hermit", "heartroot"]
 	kinds.append_array(ICONS.keys())
-	var wanted := query.length() >= 3 or kinds.any(func(kind: String) -> bool: return _kind_matches(kind, query))
+	var wanted: bool = query.length() >= 3 or kinds.any(func(kind: String) -> bool: return _kind_matches(kind, query))
 	if wanted:
 		var middle := Vector2i((Vector2(here) / Exploration.CELL).floor())
 		var seen := _exploration.seen_cells_in(Rect2i(middle - Vector2i(SEARCH_REACH, SEARCH_REACH), Vector2i(SEARCH_REACH, SEARCH_REACH) * 2))

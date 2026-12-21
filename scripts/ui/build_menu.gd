@@ -232,7 +232,7 @@ func _row(id: String) -> Button:
 	var item := Item.create(id)
 	var data: Dictionary = ItemDB.ITEMS[id]
 	var state := state_of(id)
-	var chosen := id == _selected
+	var chosen: bool = id == _selected
 	var button := Button.new()
 	button.custom_minimum_size = ROW
 	var kind := "card_selected" if chosen else ("card" if state in ["ready", "make"] else "card_dim")
@@ -403,7 +403,7 @@ static func rules_for(id: String) -> Array[String]:
 func _need_row(what: String, have: int, need: int, show_numbers: bool = true) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	var met := have >= need
+	var met: bool = have >= need
 	row.add_child(StateMark.make("ready" if met else "missing", 16))
 	var name_label := UITheme.label(what, 15, UITheme.TEXT if met else UITheme.DIM)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL

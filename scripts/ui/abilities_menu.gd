@@ -291,7 +291,7 @@ func _refresh_styles() -> void:
 		var info: Dictionary = CombatStyles.STYLES[style]
 		var known: bool = style in player.styles.learned
 		var worn: bool = player.styles.equipped == style
-		var chosen := _selected == "style:" + style
+		var chosen: bool = _selected == "style:" + style
 		var card := Button.new()
 		card.custom_minimum_size = Vector2(300, 56)
 		var kind := "card_selected" if worn else ("card" if known else "card_dim")
@@ -398,7 +398,7 @@ func _style_slot(button: Button, name_label: Label, id: String, chosen: bool, de
 		return
 	button.text = ""
 	var ability: Dictionary = AbilityDB.ABILITIES[id]
-	var locked := player.abilities.rank(id) == 0
+	var locked: bool = player.abilities.rank(id) == 0
 	button.icon = AbilityDB.icon(id)
 	var tint := Color(0.42, 0.42, 0.48) if locked else Color.WHITE
 	for state: String in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color"]:
@@ -429,7 +429,7 @@ func _refresh_library() -> void:
 		var ability: Dictionary = AbilityDB.ABILITIES[id]
 		if ability.has("class") and ability["class"] != player.class_id:
 			return false
-		var known := player.abilities.rank(id) > 0
+		var known: bool = player.abilities.rank(id) > 0
 		if (_filter == "known" and not known) or (_filter == "locked" and known):
 			return false
 		return words == "" or str(ability["name"]).to_lower().contains(words) or str(ability.get("text", "")).to_lower().contains(words)
@@ -453,11 +453,11 @@ func _refresh_library() -> void:
 ## words on the right (on which key, known, or what unlocks it).
 func _row(id: String) -> Button:
 	var ability: Dictionary = AbilityDB.ABILITIES[id]
-	var known := player.abilities.rank(id) > 0
+	var known: bool = player.abilities.rank(id) > 0
 	var where := player.abilities.class_loadout.find(id) if AbilityDB.is_class_ability(id) else player.abilities.loadout.find(id)
 	var button := Button.new()
 	button.custom_minimum_size = Vector2(380, 40)
-	var chosen := id == _selected
+	var chosen: bool = id == _selected
 	var kind := "card_selected" if chosen else ("card" if known else "card_dim")
 	for state: String in ["normal", "pressed"]:
 		button.add_theme_stylebox_override(state, UITheme.card(kind, 6))

@@ -74,7 +74,7 @@ static func _draw_trail(canvas: CanvasItem, center: Vector2, wear: int, grain: i
 	var color := Color("80653f", 0.55) if core_pass else Color("6a5136", 0.62) if wear == 2 else Color("8d8256", 0.3)
 	var inset := 8.0 if core_pass else 0.0
 	for y in range(-int(top) + int(inset * 0.6), int(bottom) - int(inset * 0.6)):
-		var going_on := (y < 0 and joined & 1) or (y >= 0 and joined & 4)
+		var going_on: bool = (y < 0 and joined & 1) or (y >= 0 and joined & 4)
 		var tall := top if y < 0 else bottom
 		var round_off := 1.0 if going_on else sqrt(maxf(1.0 - float(y * y) / (tall * tall), 0.0))
 		var wobble := float((grain >> (absi(y) % 20)) % 5) - 2.0

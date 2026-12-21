@@ -54,7 +54,7 @@ func _physics_process(delta: float) -> void:
 	for spot: Dictionary in spots:
 		var key := str(spot["cell"])
 		var at := _world.cell_to_world(cell_of(spot))
-		var near := not _player.indoors and at.distance_to(_player.global_position) < SHOW_DISTANCE
+		var near: bool = not _player.indoors and at.distance_to(_player.global_position) < SHOW_DISTANCE
 		if near and not (_mounds.has(key) and is_instance_valid(_mounds[key])):
 			var mound := Prop.create_decor(Prop.Decor.RUBBLE, at, 0.0, "Dig up the buried cache", _dig.bind(spot))
 			mound.sprite().modulate = Color(0.75, 0.55, 0.35)

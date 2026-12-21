@@ -51,7 +51,7 @@ static func shape(floor_cells: Dictionary, rect: Rect2i, random: RandomNumberGen
 			# way in from either end stays dry; a bridge where the way
 			# across meets it.
 			var middle := rect.get_center()
-			var across := rect.size.x >= rect.size.y
+			var across: bool = rect.size.x >= rect.size.y
 			var side := 1 if random.randf() < 0.5 else -1
 			for k in 2:
 				var offset := side * (3 + k)
@@ -60,7 +60,7 @@ static func shape(floor_cells: Dictionary, rect: Rect2i, random: RandomNumberGen
 					var cell := Vector2i(middle.x + offset, rect.position.y + t) if across else Vector2i(rect.position.x + t, middle.y + offset)
 					if not rect.has_point(cell):
 						continue
-					var on_bridge := absi((cell.y - middle.y) if across else (cell.x - middle.x)) <= 1
+					var on_bridge: bool = absi((cell.y - middle.y) if across else (cell.x - middle.x)) <= 1
 					floor_cells[cell] = T.PATH if on_bridge else T.DEEP_WATER
 		"rubble":
 			for i in random.randi_range(3, 5):

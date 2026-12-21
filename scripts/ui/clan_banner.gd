@@ -178,9 +178,9 @@ static func draw(design: Dictionary, frame: int = 0) -> Image:
 				colour = colour.darkened(0.2)
 			if y == TOP:
 				colour = colour.darkened(0.3)
-			var edge := x == LEFT or x == RIGHT or y == bottom or (y >= bottom_of(shape, x - 1) and x > LEFT) or (y >= bottom_of(shape, x + 1) and x < RIGHT)
+			var edge: bool = x == LEFT or x == RIGHT or y == bottom or (y >= bottom_of(shape, x - 1) and x > LEFT) or (y >= bottom_of(shape, x + 1) and x < RIGHT)
 			if not trim.is_empty():
-				var inner := x <= LEFT + 1 or x >= RIGHT - 1 or y >= bottom - 1
+				var inner: bool = x <= LEFT + 1 or x >= RIGHT - 1 or y >= bottom - 1
 				if inner and not edge:
 					colour = Color(trim[1]) if (x + y) % 5 != 0 else Color(trim[2])
 			if edge:
