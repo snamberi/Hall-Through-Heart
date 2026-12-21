@@ -402,7 +402,9 @@ func _fill_save_list() -> void:
 		play.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(play)
 		# Only the open list reads its backups; the rest are just counted.
-		var backups: Array[Dictionary] = SaveGame.backups_for(slot["id"]) if _backups_open == slot["id"] else []
+		var backups: Array[Dictionary] = []
+		if _backups_open == slot["id"]:
+			backups = SaveGame.backups_for(slot["id"])
 		var backup_total := backups.size() if _backups_open == slot["id"] else SaveGame.backup_count(slot["id"])
 		var history := UITheme.button("Backups (%d)" % backup_total, func() -> void:
 			_backups_open = "" if _backups_open == slot["id"] else slot["id"]
