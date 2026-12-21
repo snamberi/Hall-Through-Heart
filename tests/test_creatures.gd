@@ -179,23 +179,14 @@ func test_wild_mounts_are_tamed_with_treats(t: TestContext) -> void:
 	player.inventory.add(Item.create("taming_treat", 6), false)
 	var pony: Enemy = spawner.spawn_at(player.global_position + Vector2(70, 0), 1, Enemy.Rank.NORMAL, "wild_pony")
 	await main.get_tree().physics_frame
-<<<<<<< HEAD
-	# The test run opens every feature; close them to check the riding level.
-=======
 	# The runner opens every feature; this check is about riding's level.
 	var was_open := Unlocks.everything_open
->>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
 	Unlocks.everything_open = false
 	player.leveling.level = Unlocks.level_of("mounts") - 1
 	t.check(player.offer_treat(pony) != "", "before riding opens, a wild pony shies away")
 	t.equal(player.inventory.count_of("taming_treat"), 6, "and the treat is kept")
 	player.leveling.level = Unlocks.level_of("mounts")
-<<<<<<< HEAD
-	t.check(Unlocks.is_open(player, "mounts"), "riding opens at its level")
-	Unlocks.everything_open = true
-=======
 	Unlocks.everything_open = was_open
->>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
 	t.equal(WildMounts.nearest(player), pony, "the pony is within reach")
 	t.equal(player.offer_treat(pony), "", "it eats the first treat")
 	t.equal(pony.trust, 1, "one treat builds a little trust")

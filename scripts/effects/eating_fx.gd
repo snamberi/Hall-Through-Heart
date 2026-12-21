@@ -114,22 +114,12 @@ func _fall(delta: float) -> void:
 	for k in range(_crumbs.size() - 1, -1, -1):
 		var crumb: Dictionary = _crumbs[k]
 		var at: Vector2 = crumb["p"]
-<<<<<<< HEAD
-		# Landing is remembered, not re-tested: the position is stored in
-		# single precision and the ground in double, so a crumb snapped to
-		# the ground could read as a hair above it and fall for ever.
-		if not crumb.get("landed", false):
-=======
 		# A small allowance: the position is kept in 32-bit floats and can
 		# sit a hair above the ground forever otherwise.
 		if at.y < float(crumb["ground"]) - 0.01:
->>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
 			crumb["v"] = Vector2(crumb["v"].x * 0.96, crumb["v"].y + GRAVITY * delta)
 			at += crumb["v"] * delta
-			if at.y >= float(crumb["ground"]):
-				at.y = crumb["ground"]
-				crumb["landed"] = true
-			crumb["p"] = at
+			crumb["p"] = Vector2(at.x, minf(at.y, crumb["ground"]))
 		else:
 			crumb["lie"] = float(crumb["lie"]) + delta
 			if crumb["lie"] >= LIE:

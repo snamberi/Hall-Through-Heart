@@ -194,13 +194,8 @@ func advance(delta: float) -> void:
 		_rod_tip = to_local(rod.call())
 	var previous := _elapsed
 	_elapsed += delta
-<<<<<<< HEAD
-	# Spray already in the air moves on first: drops thrown up this step
-	# start fresh, not aged by time from before they were thrown.
-=======
 	# Spray already in the air falls first, so a splash thrown up this
 	# frame starts fresh however long the frame was.
->>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
 	for drop: Array in _drops:
 		drop[1].y += 260.0 * delta
 		drop[0] += drop[1] * delta

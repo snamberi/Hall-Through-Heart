@@ -27,22 +27,12 @@ func test_connected_recipes_are_whole(t: TestContext) -> void:
 		for cost: Dictionary in Workshops.COSTS[kind]:
 			for item_id: String in cost["items"]:
 				t.check(ItemDB.ITEMS.has(item_id), "%s costs a real item (%s)" % [kind, item_id])
-<<<<<<< HEAD
-		# The forge's early levels pay in its perk (stronger forged gear);
-		# its recipes, Runeforged gear, wait for the Heart Forge.
-		if kind == "forge":
-			t.check(not Workshops.unlocks(kind, Workshops.MAX_LEVEL).is_empty(), "the last forge opens something")
-			t.check(Workshops.perk_text(kind, 1) != "", "and the first forge makes forged gear stronger")
-		else:
-			t.check(not Workshops.unlocks(kind, 1).is_empty(), "the first %s opens something" % kind)
-=======
 		# The forge's first levels give only its perk; Runeforged gear opens
 		# at the Great Forge.
 		var opened := 0
 		for level in range(1, Workshops.MAX_LEVEL + 1):
 			opened += Workshops.unlocks(kind, level).size()
 		t.check(opened > 0, "the %s opens something on its way up" % kind)
->>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
 
 
 func test_workshops_gate_and_grow(t: TestContext) -> void:

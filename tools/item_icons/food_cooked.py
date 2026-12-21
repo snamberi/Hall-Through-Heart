@@ -685,23 +685,6 @@ def thornberry_jam():
     return icon
 
 
-<<<<<<< HEAD
-# ============================================================ feasts
-# A whole spread on one board or platter: more than a meal.
-
-@item("heroes_banquet")
-def heroes_banquet():
-    # A roast on a great platter with a goblet of wine and a loaf beside it.
-    icon = Icon()
-    _plate(icon, 16, 22.5, 13.5, 5.8, cols=("fff4d8", "e8c878", "c89a40", "8a6420"))
-    _drumstick(icon, 14, 20, 6.2, (24, 15))
-    loaf = ell(7, 20, 4, 3)
-    part(icon, loaf, CRUST[2], lambda x, y: CRUST[0] if y < 19 else CRUST[1] if x < 8 else CRUST[2])
-    cup = {(x, y) for y in range(6, 13) for x in range(22, 29) if not (y == 12 and x in (22, 28))} | {(x, y) for y in range(13, 17) for x in range(24, 27)}
-    part(icon, cup, "e0a838", lambda x, y: "fff0b0" if x < 24 else "e0a838" if x < 27 else "a86a20")
-    paint(icon, [(x, 6) for x in range(23, 28)], "a01830")
-    _steam(icon, [12, 16], y0=3, h=6)
-=======
 @item("heroes_banquet")
 def heroes_banquet():
     # A great gold platter: a whole roast bird, a golden goblet of wine and
@@ -721,29 +704,11 @@ def heroes_banquet():
     part(icon, loaf, CRUST[2], dome(CRUST, 22, 21, 4, 2.8, hi=0.7, mid=0.05, lo=-0.5))
     _steam(icon, (11, 15), 3, 6)
     icon.sparkle(4, 8)
->>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
     return icon
 
 
 @item("anglers_feast")
 def anglers_feast():
-<<<<<<< HEAD
-    # A whole baked fish on a long board, lemons and greens round it.
-    icon = Icon()
-    _board(icon, 2, 29, 18, 28)
-    fish = ell(15, 19, 10, 4.2)
-    part(icon, fish, "c8a070", lambda x, y: "f0d8a8" if y < 18 else "d8b080" if y < 20 else "a87a48")
-    tail = poly([(24, 19), (28, 15), (27, 19), (28, 23)])
-    part(icon, tail, "b08a58", lambda x, y: "d8b080" if y < 19 else "8a6a40")
-    paint(icon, [(8, 18)], "3a2a20")
-    for x in (12, 15, 18, 21):
-        paint(icon, [(x, 17), (x + 1, 18)], "8a5a30")
-    for cx in (6, 24):
-        lemon = ell(cx, 24, 2.4, 1.8)
-        part(icon, lemon, "f0d040", lambda x, y: "fff4a0" if x < cx else "d8b020")
-    paint(icon, [(11, 24), (12, 23), (13, 24), (17, 24), (18, 23)], "4a9a30")
-    _steam(icon, [11, 17], y0=6, h=6)
-=======
     # A long blue-rimmed dish with a whole baked fish, lemon slices along
     # its side and a sprig of herbs on top.
     icon = Icon()
@@ -760,27 +725,11 @@ def anglers_feast():
     leaf(icon, (13, 15), (18, 11), 1.4, vein=False, bend=-0.6)
     leaf(icon, (13, 15), (10, 11), 1.2, vein=False, bend=0.6)
     _steam(icon, (8, 20), 3, 6)
->>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
     return icon
 
 
 @item("farmers_feast")
 def farmers_feast():
-<<<<<<< HEAD
-    # A harvest spread: a pie, a wheel of cheese, a loaf and greens on a
-    # wooden board.
-    icon = Icon()
-    _board(icon, 2, 29, 17, 28)
-    _tart(icon, lambda x, y: "f0a050" if x + y < 24 else "c87030" if x + y < 29 else "8a4a20", cx=10, cy=17, rx=7.5, ry=4, side=3)
-    cheese = poly([(19, 14), (27, 16), (27, 21), (19, 21)])
-    part(icon, cheese, "f0c850", lambda x, y: "fff0a0" if y < 16 else "f0c850" if x < 26 else "c89a30")
-    for (x, y) in ((22, 18), (25, 19), (21, 20)):
-        paint(icon, [(x, y)], "c89a30")
-    loaf = ell(16, 24, 5, 2.8)
-    part(icon, loaf, CRUST[2], lambda x, y: CRUST[0] if y < 23 else CRUST[1] if x < 18 else CRUST[2])
-    paint(icon, [(14, 23), (16, 23), (18, 23)], CRUST[3])
-    paint(icon, [(5, 24), (6, 23), (7, 24), (26, 24), (27, 23)], "4a9a30")
-=======
     # A farm table board heaped with a pumpkin, a loaf, carrots and a jug
     # of milk.
     icon = Icon()
@@ -799,5 +748,4 @@ def farmers_feast():
     for k in range(3):
         tube(icon, [(22 + t * 0.9, 23 + k * 1.6 - t * 0.25) for t in range(8)], 1.4, 0.4, ("ffc080", "f08a30", "c86018", "8a3e10"))
         paint(icon, [(21, 23 + round(k * 1.6))], "5a9a30")
->>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
     return icon
