@@ -174,10 +174,9 @@ const BASE_ABILITIES := {
 		"text": "Leap at your enemies and land with a crushing blow.",
 	},
 	"shield_bash": {
-		"name": "Shield Bash", "class": "guardian", "level": 10, "icon": 26, "shape": "arc",
-		"damage": 1.6, "stamina": 20.0, "cooldown": 6.0, "reach": 1.0, "arc": 90.0, "knockback": 820.0,
-		"status": {"status": "chill", "duration": 1.5, "power": 0.8},
-		"text": "Slam enemies away and leave them reeling.",
+		"name": "Shield Bash", "class": "guardian", "level": 10, "icon": 26, "shape": "riposte",
+		"damage": 2.2, "stamina": 20.0, "cooldown": 7.0, "duration": 1.6, "reach": 1.2, "arc": 120.0, "knockback": 820.0, "stun": 0.8,
+		"text": "Raise the shield: the next blow on you is caught and answered with a bash that leaves them reeling.",
 	},
 	"iron_skin": {
 		"name": "Iron Skin", "class": "guardian", "level": 25, "icon": 5, "shape": "buff",
@@ -185,24 +184,24 @@ const BASE_ABILITIES := {
 		"color": Color(0.7, 0.8, 0.9), "text": "Take 40% less damage for 6 seconds.",
 	},
 	"hunters_mark": {
-		"name": "Hunter's Mark", "class": "ranger", "level": 10, "icon": 40, "shape": "buff",
-		"stamina": 15.0, "cooldown": 20.0, "duration": 10.0, "mods": {"critical_chance": {"flat": 0.08}},
-		"color": Color(0.6, 1.0, 0.5), "text": "+8% critical-hit chance for 10 seconds.",
+		"name": "Hunter's Mark", "class": "ranger", "level": 10, "icon": 40, "shape": "pack",
+		"damage": 0.9, "stamina": 15.0, "cooldown": 24.0, "duration": 10.0, "wolves": 2, "marks": 3,
+		"color": Color(0.6, 1.0, 0.5), "text": "Mark up to three foes: spirit wolves hunt only them for 10 seconds.",
 	},
 	"shadow_step": {
-		"name": "Shadow Step", "class": "ranger", "level": 25, "icon": 29, "shape": "dash",
-		"damage": 0.6, "stamina": 20.0, "cooldown": 6.0, "distance": 300.0, "radius": 40.0, "knockback": 100.0,
-		"text": "Slip a long way in an instant. You cannot be hurt mid-step.",
+		"name": "Shadow Step", "class": "ranger", "level": 25, "icon": 29, "shape": "slide",
+		"damage": 0.9, "stamina": 18.0, "cooldown": 6.0, "charges": 2, "distance": 260.0, "radius": 40.0, "stun": 0.9, "knockback": 60.0,
+		"text": "A long, low slide under arrows that knocks foes off their feet. Holds two uses.",
 	},
 	"backstab": {
-		"name": "Backstab", "class": "assassin", "level": 10, "icon": 3, "shape": "arc",
-		"damage": 3.0, "stamina": 20.0, "cooldown": 6.0, "reach": 1.1, "arc": 60.0, "knockback": 200.0,
-		"text": "One precise, brutal stab.",
+		"name": "Backstab", "class": "assassin", "level": 10, "icon": 3, "shape": "vault",
+		"damage": 2.4, "stamina": 20.0, "cooldown": 6.0, "charges": 2, "distance": 230.0, "radius": 60.0, "knockback": 200.0, "backstab": 3.0,
+		"text": "Vault over a foe and land behind it: your next blow is a sure, brutal critical hit. Holds two uses.",
 	},
 	"execution": {
-		"name": "Execution", "class": "assassin", "level": 25, "icon": 15, "shape": "arc",
-		"damage": 4.5, "stamina": 35.0, "cooldown": 14.0, "reach": 1.1, "arc": 60.0, "knockback": 300.0,
-		"text": "A killing blow with a long recovery.",
+		"name": "Execution", "class": "assassin", "level": 25, "icon": 15, "shape": "reaper",
+		"damage": 4.0, "stamina": 35.0, "cooldown": 14.0, "reach": 1.1, "arc": 60.0, "knockback": 300.0, "window": 3.0,
+		"text": "A killing blow. If it kills, you may strike again at once.",
 	},
 	"fireball": {
 		"name": "Fireball", "class": "mage", "level": 10, "icon": 18, "shape": "shot", "magic": true,
@@ -217,10 +216,9 @@ const BASE_ABILITIES := {
 		"color": Color(0.7, 0.85, 1.0), "text": "Lightning that leaps between up to five enemies.",
 	},
 	"enchanted_strike": {
-		"name": "Enchanted Strike", "class": "spellblade", "level": 10, "icon": 19, "shape": "arc", "magic": true,
-		"damage": 2.0, "stamina": 10.0, "mana": 10.0, "cooldown": 5.0, "reach": 1.3, "arc": 140.0, "knockback": 420.0,
-		"status": {"status": "burn", "duration": 3.0, "power": 0.25}, "color": Color(1.0, 0.6, 0.2),
-		"text": "A flaming swing that leaves enemies burning.",
+		"name": "Enchanted Strike", "class": "spellblade", "level": 10, "icon": 19, "shape": "mix", "magic": true,
+		"damage": 1.8, "stamina": 10.0, "mana": 10.0, "cooldown": 6.0, "reach": 1.4, "arc": 120.0, "knockback": 300.0, "mix": ["burn", "chill"],
+		"color": Color(1.0, 0.75, 0.5), "text": "A swing of fire and frost at once: the two meet in a blinding burst of steam.",
 	},
 	"elemental_burst": {
 		"name": "Elemental Burst", "class": "spellblade", "level": 25, "icon": 27, "shape": "spin", "magic": true,
@@ -235,9 +233,9 @@ const BASE_ABILITIES := {
 		"status": {"status": "chill", "duration": 2.0, "power": 0.6}, "text": "Stamp the ground, battering and staggering everything nearby.",
 	},
 	"blade_storm": {
-		"name": "Blade Storm", "class": "warrior", "level": 45, "icon": 27, "shape": "spin",
-		"damage": 1.5, "stamina": 45.0, "cooldown": 14.0, "radius": 120.0, "hits": 4, "knockback": 260.0,
-		"text": "Become a whirl of steel for a moment.",
+		"name": "Unyielding", "class": "warrior", "level": 45, "icon": 27, "shape": "last_stand",
+		"stamina": 35.0, "cooldown": 50.0, "duration": 5.0, "leech": 0.04,
+		"color": Color(1.0, 0.5, 0.4), "text": "For 5 seconds you cannot fall, and every blow you land heals you.",
 	},
 	"guardian_charge": {
 		"name": "Guardian Charge", "class": "guardian", "level": 30, "icon": 29, "shape": "dash",
@@ -245,9 +243,9 @@ const BASE_ABILITIES := {
 		"text": "Charge forward, flattening anything in the way.",
 	},
 	"bastion": {
-		"name": "Bastion", "class": "guardian", "level": 45, "icon": 5, "shape": "buff",
-		"stamina": 30.0, "cooldown": 30.0, "duration": 5.0, "mods": {"damage_taken": {"percent": -0.7}, "knockback_resistance": {"flat": 1.0}},
-		"color": Color(0.9, 0.85, 0.5), "text": "Take 70% less damage for 5 seconds and cannot be moved.",
+		"name": "Bastion", "class": "guardian", "level": 45, "icon": 5, "shape": "soak",
+		"damage": 1.0, "stamina": 30.0, "cooldown": 26.0, "duration": 4.0, "most": 0.45, "radius": 150.0, "knockback": 700.0,
+		"color": Color(0.9, 0.85, 0.5), "text": "Plant your feet: for 4 seconds the harm you take is stored, then let out as a blast around you.",
 	},
 	"multishot": {
 		"name": "Multishot", "class": "ranger", "level": 30, "icon": 31, "shape": "shot",
@@ -266,26 +264,25 @@ const BASE_ABILITIES := {
 		"color": Color(0.6, 0.6, 0.65), "text": "Vanish in smoke: faster, slipperier, and deadlier for 6 seconds.",
 	},
 	"death_mark": {
-		"name": "Death Mark", "class": "assassin", "level": 45, "icon": 15, "shape": "buff",
-		"stamina": 30.0, "cooldown": 30.0, "duration": 8.0, "mods": {"critical_damage": {"flat": 1.0}},
-		"color": Color(0.8, 0.2, 0.25), "text": "Critical hits deal double extra damage for 8 seconds.",
+		"name": "Death Mark", "class": "assassin", "level": 45, "icon": 15, "shape": "detonate",
+		"damage": 2.4, "stamina": 30.0, "cooldown": 22.0, "targets": 4, "reach": 360.0, "window": 8.0, "radius": 70.0, "knockback": 300.0,
+		"color": Color(0.8, 0.2, 0.25), "text": "Mark up to four foes for death; cast again and every mark bursts.",
 	},
 	"arcane_missiles": {
-		"name": "Arcane Missiles", "class": "mage", "level": 30, "icon": 30, "shape": "shot", "magic": true,
-		"damage": 1.0, "mana": 25.0, "cooldown": 6.0, "count": 5, "spread": 30.0,
-		"projectile": {"sprite": 1, "speed": 640.0, "radius": 12.0, "range": 560.0, "knockback": 120.0, "color": Color(0.75, 0.55, 1.0)},
-		"text": "A spray of five seeking bolts.",
+		"name": "Arcane Missiles", "class": "mage", "level": 30, "icon": 30, "shape": "orbit", "magic": true,
+		"damage": 1.2, "mana": 25.0, "cooldown": 16.0, "blades": 4, "duration": 10.0, "radius": 46.0, "knockback": 160.0,
+		"color": Color(0.75, 0.55, 1.0), "text": "Four missiles circle you, stopping shots and cutting what comes near; cast again to send one off.",
 	},
 	"blizzard": {
-		"name": "Blizzard", "class": "mage", "level": 45, "icon": 27, "shape": "slam", "magic": true,
-		"damage": 3.4, "mana": 45.0, "cooldown": 16.0, "radius": 170.0, "distance": 200.0, "knockback": 300.0,
-		"status": {"status": "chill", "duration": 4.0, "power": 0.6}, "color": Color(0.7, 0.9, 1.0),
-		"text": "A howling storm of ice over a wide area.",
+		"name": "Blizzard", "class": "mage", "level": 45, "icon": 27, "shape": "bubble", "magic": true,
+		"damage": 0.6, "mana": 40.0, "cooldown": 22.0, "radius": 180.0, "duration": 6.0, "slow": 0.6, "haste": 0.2,
+		"status": {"status": "chill", "duration": 3.0, "power": 0.4}, "color": Color(0.7, 0.9, 1.0),
+		"text": "A dome of howling ice where time freezes: foes and their shots crawl, and you strike faster.",
 	},
 	"arcane_dash": {
-		"name": "Arcane Dash", "class": "spellblade", "level": 30, "icon": 29, "shape": "dash", "magic": true,
-		"damage": 1.6, "mana": 15.0, "cooldown": 6.0, "distance": 240.0, "radius": 46.0, "knockback": 200.0, "color": Color(0.75, 0.55, 1.0),
-		"text": "Blink forward through a line of foes.",
+		"name": "Arcane Dash", "class": "spellblade", "level": 30, "icon": 29, "shape": "rewind", "magic": true,
+		"damage": 1.2, "mana": 15.0, "cooldown": 12.0, "window": 4.0, "radius": 90.0, "knockback": 420.0, "color": Color(0.75, 0.55, 1.0),
+		"text": "Leave a rune where you stand; cast again within 4 seconds to snap back to it and win back the health you lost.",
 	},
 	"storm_blade": {
 		"name": "Storm Blade", "class": "spellblade", "level": 45, "icon": 37, "shape": "chain", "magic": true,
@@ -315,16 +312,16 @@ const BASE_ABILITIES := {
 		"text": "Call down a burning star on the ground ahead.",
 	},
 	"spell_inferno_cloak": {
-		"name": "Inferno Cloak", "school": "fire", "level": 24, "icon": 38, "shape": "buff", "magic": true,
-		"mana": 25.0, "cooldown": 30.0, "duration": 20.0, "color": Color(1.0, 0.55, 0.2),
-		"mods": {"fire_damage": {"flat": 10.0}, "fire_resist": {"flat": 0.2}, "magic_power": {"percent": 0.1}},
-		"text": "Wrap yourself in fire: +10 fire damage, +20% fire resistance and +10% magic damage for 20 seconds.",
+		"name": "Inferno Cloak", "school": "fire", "level": 24, "icon": 38, "shape": "thorns", "magic": true,
+		"damage": 1.0, "mana": 30.0, "cooldown": 30.0, "duration": 10.0, "share": 0.5, "radius": 100.0, "knockback": 300.0,
+		"status": {"status": "burn", "duration": 3.0, "power": 0.4}, "color": Color(1.0, 0.5, 0.2),
+		"text": "Wrap yourself in fire: whoever strikes you for 10 seconds is burned and takes half of it back.",
 	},
 	"spell_spark": {
-		"name": "Spark", "school": "lightning", "level": 1, "icon": 30, "shape": "shot", "magic": true,
-		"damage": 0.75, "mana": 8.0, "cooldown": 1.2, "count": 3, "spread": 18.0, "color": Color(0.6, 0.85, 1.0),
-		"projectile": {"sprite": 1, "speed": 950.0, "radius": 10.0, "range": 460.0, "knockback": 120.0, "color": Color(0.6, 0.85, 1.0)},
-		"text": "Three crackling sparks, quick and cheap.",
+		"name": "Spark", "school": "lightning", "level": 1, "icon": 30, "shape": "ricochet", "magic": true,
+		"damage": 1.3, "mana": 8.0, "cooldown": 1.6, "count": 1, "spread": 0.0,
+		"projectile": {"sprite": 1, "speed": 640.0, "radius": 11.0, "range": 900.0, "bounces": 3, "speedup": 1.2, "knockback": 120.0, "color": Color(0.7, 0.85, 1.0)},
+		"color": Color(0.7, 0.85, 1.0), "text": "A spark that bounces from foe to foe and off the walls, quicker each time.",
 	},
 	"spell_chain_lightning": {
 		"name": "Forked Lightning", "school": "lightning", "level": 8, "icon": 37, "shape": "chain", "magic": true,
@@ -338,9 +335,9 @@ const BASE_ABILITIES := {
 		"text": "A crack of thunder around you that hurls enemies back and leaves them dazed.",
 	},
 	"spell_storm_rush": {
-		"name": "Storm Rush", "school": "lightning", "level": 24, "icon": 9, "shape": "dash", "magic": true,
-		"damage": 1.6, "mana": 20.0, "cooldown": 7.0, "distance": 230.0, "radius": 44.0, "knockback": 300.0, "color": Color(0.6, 0.85, 1.0),
-		"text": "Become lightning for a moment and rush ahead through your enemies.",
+		"name": "Storm Rush", "school": "lightning", "level": 24, "icon": 9, "shape": "rebound", "magic": true,
+		"damage": 1.8, "mana": 18.0, "cooldown": 7.0, "distance": 260.0, "radius": 46.0, "bounces": 2, "knockback": 300.0, "stun": 0.3,
+		"color": Color(0.7, 0.85, 1.0), "text": "Become lightning: rush ahead, and walls throw you back through the crowd, harder each time.",
 	},
 	"spell_shadow_bolt": {
 		"name": "Shadow Bolt", "school": "dark", "level": 1, "icon": 20, "shape": "shot", "magic": true,
@@ -350,10 +347,9 @@ const BASE_ABILITIES := {
 		"text": "A bolt of shadow that rots what it touches.",
 	},
 	"spell_umbral_burst": {
-		"name": "Umbral Burst", "school": "dark", "level": 8, "icon": 27, "shape": "spin", "magic": true,
-		"damage": 1.6, "mana": 20.0, "cooldown": 8.0, "radius": 125.0, "hits": 2, "knockback": 260.0,
-		"status": {"status": "poison", "duration": 4.0, "power": 0.3}, "color": Color(0.55, 0.3, 0.9),
-		"text": "Darkness bursts from you twice, rotting everything near.",
+		"name": "Umbral Well", "school": "dark", "level": 8, "icon": 27, "shape": "well", "magic": true,
+		"damage": 1.8, "mana": 24.0, "cooldown": 12.0, "radius": 140.0, "distance": 160.0, "duration": 2.5, "pull": 240.0, "knockback": 400.0,
+		"color": Color(0.6, 0.4, 0.9), "text": "Open a well of the dark that drags the living to its heart, then bursts.",
 	},
 	"spell_void_rift": {
 		"name": "Void Rift", "school": "dark", "level": 16, "icon": 28, "shape": "slam", "magic": true,
@@ -362,16 +358,14 @@ const BASE_ABILITIES := {
 		"text": "Tear open the void ahead: it drags enemies in and holds them slow.",
 	},
 	"spell_dark_pact": {
-		"name": "Dark Pact", "school": "dark", "level": 24, "icon": 12, "shape": "buff", "magic": true,
-		"mana": 10.0, "cooldown": 30.0, "duration": 15.0, "color": Color(0.6, 0.3, 0.95),
-		"mods": {"magic_power": {"percent": 0.35}, "life_steal": {"flat": 0.06}, "damage_taken": {"percent": 0.15}},
-		"text": "+35% magic damage and 6% life steal for 15 seconds, but you take 15% more damage.",
+		"name": "Dark Pact", "school": "dark", "level": 24, "icon": 12, "shape": "twincast", "magic": true,
+		"mana": 20.0, "cooldown": 24.0, "window": 8.0, "health_cost": 0.1, "share": 0.8,
+		"color": Color(0.55, 0.3, 0.75), "text": "Pay in blood: your next spell is cast twice.",
 	},
 	"spell_holy_lance": {
-		"name": "Holy Lance", "school": "light", "level": 1, "icon": 63, "shape": "shot", "magic": true,
-		"damage": 1.6, "mana": 12.0, "cooldown": 2.0, "count": 1, "spread": 0.0, "color": Color(1.0, 0.92, 0.6),
-		"projectile": {"sprite": 1, "speed": 1000.0, "radius": 10.0, "range": 600.0, "knockback": 160.0, "pierce": true, "color": Color(1.0, 0.92, 0.6)},
-		"text": "A lance of light that passes through every enemy in a line.",
+		"name": "Holy Lance", "school": "light", "level": 1, "icon": 63, "shape": "beam", "magic": true,
+		"damage": 1.6, "mana": 14.0, "cooldown": 6.0, "duration": 1.6, "length": 440.0, "half": 14.0, "heat": 0.25,
+		"color": Color(1.0, 0.92, 0.6), "text": "Hold to pour out a lance of light you can steer; it burns hotter the longer it rests on one foe.",
 	},
 	"spell_radiant_burst": {
 		"name": "Radiant Burst", "school": "light", "level": 8, "icon": 27, "shape": "spin", "magic": true,
@@ -403,16 +397,16 @@ const BASE_ABILITIES := {
 		"text": "A burst of cold around you that slows everything it touches.",
 	},
 	"spell_glacial_spike": {
-		"name": "Glacial Spike", "school": "frost", "level": 16, "icon": 28, "shape": "slam", "magic": true,
-		"damage": 3.0, "mana": 30.0, "cooldown": 11.0, "radius": 95.0, "distance": 140.0, "knockback": 520.0,
-		"status": {"status": "chill", "duration": 4.0, "power": 0.65}, "color": Color(0.65, 0.9, 1.0),
-		"text": "A spike of ice bursts up from the ground ahead.",
+		"name": "Glacial Spike", "school": "frost", "level": 16, "icon": 28, "shape": "launch", "magic": true,
+		"damage": 2.8, "mana": 28.0, "cooldown": 12.0, "reach": 2.2, "arc": 70.0, "knockback": 0.0, "air": 1.4,
+		"status": {"status": "chill", "duration": 3.0, "power": 0.5}, "color": Color(0.7, 0.9, 1.0),
+		"text": "A spike of ice bursts up under your foes and throws them into the air.",
 	},
 	"spell_ice_armor": {
-		"name": "Ice Armour", "school": "frost", "level": 24, "icon": 59, "shape": "buff", "magic": true,
-		"mana": 25.0, "cooldown": 30.0, "duration": 20.0, "color": Color(0.7, 0.92, 1.0),
-		"mods": {"armor": {"percent": 0.35}, "frost_resist": {"flat": 0.25}, "knockback_resistance": {"flat": 0.3}},
-		"text": "+35% armor, +25% frost resistance and steady footing for 20 seconds.",
+		"name": "Ice Armour", "school": "frost", "level": 24, "icon": 59, "shape": "soak", "magic": true,
+		"damage": 1.2, "mana": 30.0, "cooldown": 28.0, "duration": 5.0, "most": 0.4, "radius": 140.0, "knockback": 500.0,
+		"status": {"status": "chill", "duration": 3.0, "power": 0.6}, "color": Color(0.7, 0.9, 1.0),
+		"text": "Armour of ice soaks up the harm you take, then shatters outward and chills all near.",
 	},	# --- class abilities added with class levels (see HeroClasses.TREES)
 	"rallying_roar": {
 		"name": "Rallying Roar", "class": "warrior", "level": 10, "shape": "buff", "heal": 0.2,
@@ -420,45 +414,43 @@ const BASE_ABILITIES := {
 		"color": Color(1.0, 0.6, 0.35), "text": "A roar that heals a fifth of your health; then 15% more damage and 12% faster blows for 10 seconds.",
 	},
 	"titan_cleave": {
-		"name": "Titan Cleave", "class": "warrior", "level": 21, "shape": "arc",
-		"damage": 4.2, "stamina": 40.0, "cooldown": 14.0, "reach": 1.7, "arc": 230.0, "knockback": 950.0,
+		"name": "Titan Cleave", "class": "warrior", "level": 21, "shape": "three_step",
+		"damage": 3.0, "stamina": 40.0, "cooldown": 14.0, "reach": 1.7, "arc": 200.0, "knockback": 700.0, "window": 1.5,
 		"status": {"status": "bleed", "duration": 5.0, "power": 0.45}, "color": Color(1.0, 0.75, 0.55),
-		"text": "One enormous sweep that cuts everything before you and leaves it bleeding.",
+		"text": "A titan's form in three steps: thrust, sweep, launch. Press again quickly for each step.",
 	},
 	"shield_wall": {
-		"name": "Shield Wall", "class": "guardian", "level": 10, "shape": "buff",
-		"stamina": 25.0, "cooldown": 30.0, "duration": 8.0, "mods": {"armor": {"percent": 0.6}, "health_regen": {"flat": 4.0}, "knockback_resistance": {"flat": 0.8}},
-		"color": Color(0.75, 0.85, 1.0), "text": "Plant your feet: +60% armour, steady footing and 4 health a second for 8 seconds.",
+		"name": "Shield Wall", "class": "guardian", "level": 10, "shape": "mirror",
+		"damage": 1.2, "stamina": 25.0, "cooldown": 18.0, "duration": 6.0, "length": 180.0, "distance": 60.0, "knockback": 300.0,
+		"color": Color(0.75, 0.85, 1.0), "text": "Raise a wall of shields ahead that throws arrows and spells back at whoever sent them.",
 	},
 	"earthshaker": {
-		"name": "Earthshaker", "class": "guardian", "level": 21, "shape": "slam",
-		"damage": 3.4, "stamina": 40.0, "cooldown": 16.0, "radius": 180.0, "distance": 0.0, "knockback": 900.0,
-		"status": {"status": "chill", "duration": 3.0, "power": 0.8}, "color": Color(0.9, 0.8, 0.6),
-		"text": "Bring your weight down so hard the ground breaks around you, battering and slowing all near.",
+		"name": "Earthshaker", "class": "guardian", "level": 21, "shape": "quicksand",
+		"damage": 1.6, "stamina": 30.0, "cooldown": 16.0, "radius": 150.0, "distance": 120.0, "duration": 5.0, "slow": 0.8, "swallow": 1.6,
+		"color": Color(0.9, 0.8, 0.6), "text": "Shake the ground loose: foes sink, crawl and cannot dodge, then it swallows them in a crushing heave.",
 	},
 	"piercing_shot": {
-		"name": "Piercing Shot", "class": "ranger", "level": 10, "shape": "shot",
-		"damage": 3.0, "stamina": 20.0, "cooldown": 7.0, "count": 1, "spread": 0.0,
+		"name": "Piercing Shot", "class": "ranger", "level": 10, "shape": "charged",
+		"damage": 2.4, "stamina": 20.0, "cooldown": 7.0, "charge": 1.2, "most": 3.0,
 		"projectile": {"sprite": 0, "speed": 1200.0, "radius": 12.0, "range": 820.0, "pierce": true, "knockback": 420.0}, "color": Color(0.95, 0.95, 0.8),
-		"text": "A drawn-out shot that passes through every enemy in a long line.",
+		"text": "Hold to draw a shot that passes through every foe in a long line; let go on a heartbeat for a sure critical hit.",
 	},
 	"snare_trap": {
-		"name": "Snare Trap", "class": "ranger", "level": 21, "shape": "slam",
-		"damage": 1.2, "stamina": 20.0, "cooldown": 16.0, "radius": 110.0, "distance": 170.0, "knockback": -200.0,
-		"status": {"status": "chill", "duration": 5.0, "power": 0.95}, "color": Color(0.7, 0.9, 0.5),
-		"text": "Spring a snare ahead: it drags enemies together and all but roots them for 5 seconds.",
+		"name": "Snare Trap", "class": "ranger", "level": 21, "shape": "decoy",
+		"damage": 1.6, "stamina": 20.0, "cooldown": 18.0, "distance": 150.0, "duration": 5.0, "radius": 120.0, "knockback": -200.0,
+		"status": {"status": "chill", "duration": 5.0, "power": 0.9}, "color": Color(0.7, 0.9, 0.5),
+		"text": "Set a lure ahead: foes leave you for it, and when it springs it drags them together and all but roots them.",
 	},
 	"knife_storm": {
-		"name": "Knife Storm", "class": "assassin", "level": 10, "shape": "shot",
-		"damage": 0.9, "stamina": 25.0, "cooldown": 9.0, "count": 9, "spread": 150.0,
-		"projectile": {"sprite": 0, "speed": 900.0, "radius": 10.0, "range": 380.0, "knockback": 160.0}, "status": {"status": "bleed", "duration": 4.0, "power": 0.3},
-		"color": Color(0.85, 0.85, 0.9), "text": "Nine knives thrown in a wide fan, each leaving a bleeding cut.",
+		"name": "Knife Storm", "class": "assassin", "level": 10, "shape": "ricochet",
+		"damage": 1.1, "stamina": 25.0, "cooldown": 9.0, "count": 3, "spread": 60.0,
+		"projectile": {"sprite": 0, "speed": 620.0, "radius": 10.0, "range": 900.0, "bounces": 4, "speedup": 1.15, "knockback": 160.0}, "status": {"status": "bleed", "duration": 4.0, "power": 0.3},
+		"color": Color(0.85, 0.85, 0.9), "text": "Three knives that bounce from foe to foe and off the walls, each leaving a bleeding cut.",
 	},
 	"shadow_dance": {
-		"name": "Shadow Dance", "class": "assassin", "level": 21, "shape": "veil",
-		"damage": 1.5, "stamina": 30.0, "cooldown": 40.0, "radius": 110.0, "duration": 8.0, "knockback": 200.0,
-		"mods": {"critical_chance": {"flat": 0.1}, "move_speed": {"percent": 0.3}}, "color": Color(0.55, 0.45, 0.8),
-		"text": "Melt into the dark, cutting all near you: foes lose you, and for 8 seconds +10% crit chance and +30% speed.",
+		"name": "Shadow Dance", "class": "assassin", "level": 21, "shape": "clone",
+		"damage": 1.5, "stamina": 30.0, "cooldown": 30.0, "echoes": 3, "duration": 8.0, "share": 0.7,
+		"color": Color(0.55, 0.45, 0.8), "text": "A shadow of you dances beside you and answers your next three moves with its own.",
 	},
 	"glacial_nova": {
 		"name": "Glacial Nova", "class": "mage", "level": 10, "shape": "spin", "magic": true,
@@ -473,14 +465,14 @@ const BASE_ABILITIES := {
 		"text": "Call a swarm of burning stars down on the ground ahead.",
 	},
 	"runic_ward": {
-		"name": "Runic Ward", "class": "spellblade", "level": 10, "shape": "buff", "magic": true,
-		"mana": 25.0, "cooldown": 30.0, "duration": 12.0, "mods": {"armor": {"percent": 0.3}, "magic_power": {"percent": 0.15}, "damage_taken": {"percent": -0.15}},
-		"color": Color(0.6, 0.8, 1.0), "text": "Runes light along your blade and skin: +30% armour, +15% magic and 15% less damage taken for 12 seconds.",
+		"name": "Runic Ward", "class": "spellblade", "level": 10, "shape": "twincast", "magic": true,
+		"mana": 25.0, "cooldown": 30.0, "window": 8.0, "health_cost": 0.08, "share": 0.7,
+		"color": Color(0.6, 0.8, 1.0), "text": "Runes double your next ability: it fires twice, for a little of your health.",
 	},
 	"spellsunder": {
-		"name": "Spellsunder", "class": "spellblade", "level": 21, "shape": "flurry", "magic": true,
-		"damage": 1.3, "stamina": 20.0, "mana": 25.0, "cooldown": 12.0, "hits": 6, "reach": 1.4, "arc": 120.0, "knockback": 180.0,
-		"color": Color(0.75, 0.6, 1.0), "text": "Six blindingly quick runed cuts.",
+		"name": "Spellsunder", "class": "spellblade", "level": 21, "shape": "steal", "magic": true,
+		"stamina": 20.0, "mana": 20.0, "cooldown": 16.0, "reach": 240.0, "duration": 10.0, "heal": 0.05,
+		"color": Color(0.75, 0.6, 1.0), "text": "Cut the spell off a foe and wear it: take its shield and its strength for 10 seconds.",
 	},
 	"raise_dead": {
 		"name": "Raise Dead", "class": "necromancer", "level": 1, "shape": "summon", "magic": true,
@@ -494,16 +486,16 @@ const BASE_ABILITIES := {
 		"color": Color(0.95, 0.92, 0.85), "text": "A spear of bone that passes through every enemy in its way.",
 	},
 	"corpse_bloom": {
-		"name": "Corpse Bloom", "class": "necromancer", "level": 6, "shape": "slam", "magic": true,
-		"damage": 2.6, "mana": 25.0, "cooldown": 9.0, "radius": 120.0, "distance": 150.0, "knockback": 300.0,
+		"name": "Corpse Bloom", "class": "necromancer", "level": 6, "shape": "seeds", "magic": true,
+		"damage": 2.2, "mana": 22.0, "cooldown": 10.0, "count": 3, "spread": 36.0, "window": 6.0, "bloom": 80.0, "knockback": 300.0,
 		"status": {"status": "poison", "duration": 6.0, "power": 0.45}, "color": Color(0.6, 0.8, 0.3),
-		"text": "Rot bursts from the ground ahead in a sickly bloom, poisoning all it touches.",
+		"text": "Fling rot that takes root in foes; cast again and every root bursts in a sickly bloom.",
 	},
 	"grave_chill": {
-		"name": "Grave Chill", "class": "necromancer", "level": 10, "shape": "spin", "magic": true,
-		"damage": 1.6, "mana": 22.0, "cooldown": 11.0, "radius": 150.0, "hits": 2, "knockback": 200.0,
-		"status": {"status": "chill", "duration": 4.0, "power": 0.6}, "color": Color(0.55, 0.75, 0.85),
-		"text": "The cold of the grave rolls off you twice, slowing everything near.",
+		"name": "Grave Command", "class": "necromancer", "level": 10, "shape": "possess", "magic": true,
+		"damage": 1.6, "mana": 22.0, "cooldown": 18.0, "reach": 260.0, "duration": 8.0,
+		"status": {"status": "chill", "duration": 3.0, "power": 0.5}, "color": Color(0.55, 0.75, 0.85),
+		"text": "Take hold of a weak foe with the cold of the grave: for 8 seconds it fights its friends for you.",
 	},
 	"bone_archers": {
 		"name": "Bone Archers", "class": "necromancer", "level": 15, "shape": "summon", "magic": true,
@@ -522,16 +514,14 @@ const BASE_ABILITIES := {
 		"color": Color(0.75, 0.6, 1.0), "text": "A quick, cheap bolt of raw arcana.",
 	},
 	"hex": {
-		"name": "Hex", "class": "spellcaster", "level": 3, "shape": "shot", "magic": true,
-		"damage": 1.0, "mana": 14.0, "cooldown": 6.0, "count": 1, "spread": 0.0,
-		"projectile": {"sprite": 1, "speed": 600.0, "radius": 14.0, "range": 560.0, "explode": 80.0, "knockback": 60.0, "color": Color(0.85, 0.4, 0.75)},
-		"status": {"status": "chill", "duration": 6.0, "power": 0.7}, "color": Color(0.85, 0.4, 0.75),
-		"text": "A curse that bursts on what it hits and leaves everything near sluggish for 6 seconds.",
+		"name": "Hex", "class": "spellcaster", "level": 3, "shape": "weak_point", "magic": true,
+		"mana": 14.0, "cooldown": 12.0, "reach": 380.0, "duration": 8.0, "hits": 4, "stun": 1.0,
+		"color": Color(0.85, 0.4, 0.75), "text": "Curse a weak spot into a foe: each of your next four blows there stuns it.",
 	},
 	"warding_sigil": {
-		"name": "Warding Sigil", "class": "spellcaster", "level": 6, "shape": "buff", "magic": true, "heal": 0.15,
-		"mana": 30.0, "cooldown": 30.0, "duration": 10.0, "mods": {"damage_taken": {"percent": -0.3}, "health_regen": {"flat": 3.0}},
-		"color": Color(0.6, 0.85, 1.0), "text": "Draw a sigil of warding: heal 15%, then take 30% less damage and heal more for 10 seconds.",
+		"name": "Warding Sigil", "class": "spellcaster", "level": 6, "shape": "catch", "magic": true, "heal": 0.15,
+		"damage": 1.6, "mana": 30.0, "cooldown": 22.0, "duration": 3.0, "radius": 80.0, "heal": 0.1,
+		"color": Color(0.6, 0.85, 1.0), "text": "A sigil that heals you a little and snatches spells and arrows out of the air, throwing them back at their makers.",
 	},
 	"conjure_familiar": {
 		"name": "Conjure Familiar", "class": "spellcaster", "level": 10, "shape": "summon", "magic": true,
@@ -539,15 +529,15 @@ const BASE_ABILITIES := {
 		"color": Color(0.75, 0.6, 1.0), "text": "A small wisp of arcana that floats by you and shoots at your foes, for three minutes.",
 	},
 	"mana_storm": {
-		"name": "Mana Storm", "class": "spellcaster", "level": 15, "shape": "chain", "magic": true,
-		"damage": 1.6, "mana": 35.0, "cooldown": 12.0, "targets": 8, "reach": 380.0, "jump": 200.0,
-		"color": Color(0.7, 0.6, 1.0), "text": "Arcana leaps from foe to foe through up to eight enemies.",
+		"name": "Mana Stream", "class": "spellcaster", "level": 15, "shape": "beam", "magic": true,
+		"damage": 1.6, "mana": 30.0, "cooldown": 12.0, "duration": 2.4, "length": 420.0, "half": 16.0, "heat": 0.3,
+		"color": Color(0.7, 0.6, 1.0), "text": "Hold to pour out a stream of arcana you can steer; it burns hotter the longer it stays on one foe.",
 	},
 	"astral_prison": {
-		"name": "Astral Prison", "class": "spellcaster", "level": 21, "shape": "slam", "magic": true,
-		"damage": 3.0, "mana": 45.0, "cooldown": 20.0, "radius": 140.0, "distance": 170.0, "knockback": -340.0,
-		"status": {"status": "chill", "duration": 5.0, "power": 0.95}, "color": Color(0.8, 0.75, 1.0),
-		"text": "A cage of starlight drags enemies together ahead and holds them almost still.",
+		"name": "Astral Prison", "class": "spellcaster", "level": 21, "shape": "well", "magic": true,
+		"damage": 3.0, "mana": 45.0, "cooldown": 20.0, "radius": 160.0, "distance": 170.0, "duration": 3.0, "pull": 260.0, "knockback": 200.0, "stun": 1.0,
+		"status": {"status": "chill", "duration": 3.0, "power": 0.8}, "color": Color(0.8, 0.75, 1.0),
+		"text": "A well of starlight ahead drags enemies to its heart, then closes on them like a cage.",
 	},
 
 }
@@ -590,18 +580,19 @@ const SLOTS := SET_SIZE
 ## Abilities anyone can use with or without a weapon, unlocked by level
 ## ("u_<id>"). Class abilities join them for their class.
 const UNIVERSAL := {
-	"flash_step": {"name": "Flash Step", "shape": "dash", "icon_from": "arcane_dash", "level": 1, "damage": 0.6, "stamina": 15.0, "cooldown": 6.0,
-		"distance": 200.0, "radius": 30.0, "knockback": 100.0, "color": Color(0.85, 0.95, 1.0), "text": "A blink-quick step you cannot be hit during."},
+	"flash_step": {"name": "Flash Step", "shape": "dash", "icon_from": "arcane_dash", "level": 1, "damage": 0.6, "stamina": 15.0, "cooldown": 6.0, "charges": 2,
+		"distance": 200.0, "radius": 30.0, "knockback": 100.0, "color": Color(0.85, 0.95, 1.0), "text": "A blink-quick step you cannot be hit during. Holds two uses."},
 	"second_wind": {"name": "Second Wind", "shape": "buff", "icon_from": "iron_skin", "level": 3, "heal": 0.25, "stamina": 0.0, "cooldown": 60.0,
 		"duration": 6.0, "mods": {"health_regen": {"flat": 3.0}}, "color": Color(0.6, 1.0, 0.6), "text": "Catch your breath: heal a quarter of your health and more over 6 seconds."},
 	"aegis": {"name": "Aegis", "shape": "buff", "icon_from": "bastion", "level": 6, "stamina": 20.0, "cooldown": 30.0, "duration": 4.0,
 		"mods": {"damage_taken": {"percent": -0.6}}, "color": Color(0.8, 0.9, 1.0), "text": "A shield of force: for 4 seconds take 60% less damage."},
-	"blink": {"name": "Blink", "shape": "blink", "icon_from": "shadow_step", "level": 10, "damage": 0.0, "mana": 15.0, "cooldown": 12.0,
-		"distance": 260.0, "radius": 0.0, "knockback": 0.0, "color": Color(0.75, 0.6, 1.0), "text": "Vanish and reappear where you point."},
+	"blink": {"name": "Blink", "shape": "blink", "icon_from": "shadow_step", "level": 10, "damage": 0.0, "mana": 15.0, "cooldown": 12.0, "charges": 2,
+		"distance": 260.0, "radius": 0.0, "knockback": 0.0, "color": Color(0.75, 0.6, 1.0), "text": "Vanish and reappear where you point. Holds two uses."},
 	"haste": {"name": "Haste", "shape": "buff", "icon_from": "hunters_mark", "level": 15, "stamina": 15.0, "cooldown": 40.0, "duration": 8.0,
 		"mods": {"move_speed": {"percent": 0.3}, "attack_speed": {"percent": 0.15}}, "color": Color(0.9, 1.0, 0.6), "text": "For 8 seconds move 30% and strike 15% faster."},
-	"shockwave": {"name": "Shockwave", "shape": "spin", "icon_from": "war_stomp", "level": 20, "damage": 1.2, "stamina": 25.0, "cooldown": 14.0,
-		"radius": 140.0, "hits": 1, "knockback": 800.0, "color": Color(0.9, 0.85, 0.7), "text": "A burst of force that throws everyone near you back."},
+	"shockwave": {"name": "Shockwave", "shape": "magnet", "icon_from": "war_stomp", "level": 20, "damage": 1.2, "stamina": 25.0, "cooldown": 14.0,
+		"radius": 220.0, "pull_time": 0.45, "knockback": 800.0, "color": Color(0.9, 0.85, 0.7),
+		"text": "Draw loot, shots and small foes in around you, then throw them all back with a burst of force."},
 	"smoke_veil": {"name": "Smoke Veil", "shape": "veil", "icon_from": "smoke_bomb", "level": 28, "damage": 0.0, "stamina": 20.0, "cooldown": 45.0,
 		"radius": 0.0, "duration": 5.0, "knockback": 0.0, "mods": {"move_speed": {"percent": 0.25}}, "color": Color(0.6, 0.6, 0.7),
 		"text": "Vanish in smoke: foes lose you, and you move faster for 5 seconds."},
@@ -629,13 +620,23 @@ const UNIVERSAL := {
 	"heartbeat_surge": {"name": "Heartbeat Surge", "shape": "buff", "icon_from": "battle_cry", "level": 400, "stamina": 25.0, "cooldown": 60.0, "duration": 12.0,
 		"mods": {"physical_damage": {"percent": 0.25}, "magic_power": {"percent": 0.25}, "attack_speed": {"percent": 0.12}}, "color": Color(1.0, 0.4, 0.45),
 		"text": "Your heart races: +25% damage and magic and 12% faster blows for 12 seconds."},
-	"rift_step": {"name": "Rift Step", "shape": "blink", "icon_from": "shadow_step", "level": 500, "damage": 0.0, "mana": 12.0, "cooldown": 6.0,
-		"distance": 340.0, "radius": 0.0, "knockback": 0.0, "color": Color(1.0, 0.45, 0.55), "text": "Tear a short rift and step through it, far, often."},
+	"rift_step": {"name": "Rift Step", "shape": "blink", "icon_from": "shadow_step", "level": 500, "damage": 0.0, "mana": 12.0, "cooldown": 6.0, "charges": 3,
+		"distance": 340.0, "radius": 0.0, "knockback": 0.0, "color": Color(1.0, 0.45, 0.55), "text": "Tear a short rift and step through it, far and often. Holds three uses."},
 	"cataclysm": {"name": "Cataclysm", "shape": "slam", "icon_from": "blizzard", "level": 650, "damage": 6.0, "stamina": 50.0, "cooldown": 25.0, "radius": 210.0,
 		"distance": 0.0, "knockback": 900.0, "status": {"status": "chill", "duration": 3.0, "power": 0.7}, "color": Color(0.8, 0.85, 1.0),
 		"text": "Bring the sky down around you: a huge blow, and everything near is chilled."},
 	"thousand_cuts": {"name": "Thousand Cuts", "shape": "spin", "icon_from": "elemental_burst", "level": 800, "damage": 0.9, "stamina": 40.0, "cooldown": 20.0,
 		"radius": 150.0, "hits": 8, "knockback": 120.0, "color": Color(1.0, 0.9, 0.7), "text": "A storm of blows: everything near you is struck eight times."},
+	# --- the newer shapes, for anyone (see AbilityPatterns)
+	"grapple_line": {"name": "Grapple Line", "shape": "grapple", "icon_from": "guardian_charge", "level": 50, "damage": 1.2, "stamina": 18.0, "cooldown": 9.0,
+		"reach": 340.0, "stun": 0.5, "color": Color(0.85, 0.8, 0.7), "text": "Throw a line: tap to pull yourself to a foe or a wall, hold to drag the foe to you."},
+	"straw_double": {"name": "Straw Double", "shape": "decoy", "icon_from": "smoke_bomb", "level": 140, "damage": 1.6, "stamina": 20.0, "cooldown": 24.0,
+		"distance": 90.0, "duration": 5.0, "radius": 120.0, "knockback": 600.0, "color": Color(0.9, 0.8, 0.55),
+		"text": "Leave a straw double that draws foes off you, then bursts when it breaks."},
+	"rune_circle": {"name": "Rune Circle", "shape": "rune_loop", "icon_from": "elemental_burst", "level": 250, "damage": 3.2, "mana": 30.0, "cooldown": 18.0,
+		"window": 4.5, "magic": true, "color": Color(0.95, 0.85, 0.5), "text": "Run a circle round your foes; closing it makes the ground inside erupt."},
+	"echo_of_will": {"name": "Echo of Will", "shape": "twincast", "icon_from": "battle_cry", "level": 700, "stamina": 0.0, "mana": 20.0, "cooldown": 40.0,
+		"window": 10.0, "health_cost": 0.06, "share": 0.8, "color": Color(1.0, 0.6, 0.65), "text": "Your will echoes: your next ability fires twice, for a little of your health."},
 	"ninefold_echo": {"name": "Ninefold Echo", "shape": "chain", "icon_from": "storm_blade", "level": 1000, "damage": 3.0, "mana": 40.0, "cooldown": 18.0,
 		"targets": 9, "reach": 420.0, "jump": 240.0, "magic": true, "color": Color(1.0, 0.95, 0.75), "text": "Nine echoes of a blade that is not yet forged, each finding a foe."},
 }
@@ -673,6 +674,14 @@ static func _all() -> Dictionary:
 		var move: Dictionary = UNIVERSAL[id].duplicate(true)
 		move["universal"] = true
 		all["u_" + id] = move
+	# Abilities of the newer shapes take that shape's numbers for any they
+	# leave out (see AbilityPatterns.DEFAULTS).
+	for id: String in all:
+		var ability: Dictionary = all[id]
+		var defaults: Dictionary = AbilityPatterns.DEFAULTS.get(str(ability.get("shape", "")), {})
+		for key: String in defaults:
+			if not ability.has(key):
+				ability[key] = defaults[key].duplicate(true) if defaults[key] is Dictionary or defaults[key] is Array else defaults[key]
 	return all
 
 

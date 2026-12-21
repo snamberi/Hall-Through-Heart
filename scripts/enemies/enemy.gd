@@ -223,6 +223,13 @@ var _backing_up := false
 ## The Shielded modifier's barrier, used up before health.
 var shield := 0.0
 var shield_max := 0.0
+## Abilities that hold a foe (see PatternRunner): sunk in quicksand it can
+## neither dodge nor blink; possessed it fights for the player, walking where
+## it is told.
+var sunk_left := 0.0
+var possessed_left := 0.0
+var possess_velocity := Vector2.ZERO
+var _aloft: Tween
 var _molten_left := 0.0
 var _summon_left := SUMMON_SECONDS
 var _minions := 0
@@ -561,6 +568,13 @@ func _physics_process(delta: float) -> void:
 		return
 	if dormant:
 		velocity = Vector2.ZERO
+		return
+	sunk_left = maxf(sunk_left - delta, 0.0)
+	if possessed_left > 0.0:
+		possessed_left = maxf(possessed_left - delta, 0.0)
+		_update_statuses(delta)
+		velocity = possess_velocity
+		move_and_slide()
 		return
 	if _rests_this_frame():
 		# Wandering off the screen: it keeps walking as it was, and thinks
@@ -1068,7 +1082,7 @@ func take_damage(
 			_:
 				if int(_lessons["styles"].get("melee", 0)) >= 2:
 					_warn("melee", "Shields up!")
-	if "evasive" in modifiers and state != State.WINDUP and randf() < EVADE_CHANCE:
+	if "evasive" in modifiers and state != State.WINDUP and sunk_left <= 0.0 and randf() < EVADE_CHANCE:
 		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -30), "Evaded", Color(0.85, 0.85, 0.95), 13)
 		velocity = knockback.normalized().rotated(PI / 2.0 * (1 if randf() < 0.5 else -1)) * 260.0
 		return 0.0
@@ -1369,6 +1383,37 @@ func stun(seconds: float, source_peer: int = 0) -> void:
 
 func has_status(id: String) -> bool:
 	return _statuses.has(id)
+
+
+## Takes an ailment off and says what it was ({} if it had none), for the
+## reactions between ailments (PatternRunner.react).
+func consume_status(id: String) -> Dictionary:
+	var status: Dictionary = _statuses.get(id, {})
+	if not status.is_empty():
+		_statuses.erase(id)
+		_refresh_status_tint()
+	return status
+
+
+## Knocked into the air: it hangs there, unable to act and open to harder
+## blows, then drops. Bosses and the great are too heavy to lift.
+func launch(seconds: float) -> void:
+	if state == State.DEAD:
+		return
+	stun(seconds)
+	if net_puppet or rank >= Rank.MINIBOSS:
+		return
+	broken_left = maxf(broken_left, seconds)
+	if _aloft and _aloft.is_valid():
+		_aloft.kill()
+	_aloft = create_tween()
+	_aloft.tween_property(_visual, "position:y", -30.0, seconds * 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_aloft.tween_property(_visual, "position:y", 0.0, seconds * 0.4).set_delay(seconds * 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+## Held down in quicksand for a while.
+func sink(seconds: float) -> void:
+	sunk_left = maxf(sunk_left, seconds)
 
 
 ## Called when this enemy's attack has hurt the player.
@@ -1773,7 +1818,7 @@ func _reset_pursuit() -> void:
 
 
 func _try_blink(delta: float, to_target: Vector2, distance: float) -> void:
-	if not has_trait("blink"):
+	if not has_trait("blink") or sunk_left > 0.0:
 		return
 	_blink_left -= delta
 	if _blink_left > 0.0 or distance < 140.0:

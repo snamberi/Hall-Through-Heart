@@ -534,6 +534,16 @@ func _draw_ability(rect: Rect2, index: int, hovered: bool) -> void:
 			border = Color(0.3, 0.28, 0.26)
 	if hovered:
 		draw_rect(rect, Color(1, 1, 1, 0.08))
+	var user := _player.abilities
+	if user.recast.has(id):
+		# Free to cast again (a Rewind's return, a Three-Step's next step...).
+		border = Color(0.55, 1.0, 0.7).lerp(Color.WHITE, 0.3 + 0.3 * sin(t * 8.0))
+		draw_rect(rect, Color(0.55, 1.0, 0.7, 0.12))
+	if user.charges_of(id) > 1 and reason != "locked":
+		# Uses stored, in the top corner.
+		var stored := "%d" % user.charges_ready(id)
+		draw_string_outline(_font, rect.position + Vector2(4, 15), stored, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 3, Color.BLACK)
+		draw_string(_font, rect.position + Vector2(4, 15), stored, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.6, 0.95, 1.0))
 	var tier := _player.abilities.tier(id)
 	if AbilityMastery.perfected(_player.abilities.mastery_level(id)) and reason != "locked":
 		# Perfected: a gold frame that glints.

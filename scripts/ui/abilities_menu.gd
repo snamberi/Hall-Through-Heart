@@ -574,6 +574,7 @@ func _refresh_inspector() -> void:
 	_fact("Mastery", mastery, UITheme.GOLD if AbilityMastery.perfected(level) else UITheme.TEXT)
 	if level > 1:
 		_fact("Mastery gives", abilities.mastery_text(id))
+	_pattern_facts(id, ability, rank)
 	# The one action that fits.
 	var class_ability := AbilityDB.is_class_ability(id)
 	var where := abilities.class_loadout.find(id) if class_ability else abilities.loadout.find(id)
@@ -596,6 +597,62 @@ func _refresh_inspector() -> void:
 	else:
 		_assign.text = "%s to %s%s" % ["Move" if where != -1 else "Assign", set_word, _key(KEYS[target])]
 		_assign.disabled = false
+
+
+## How the move plays (its shape), what it pairs with, its charges, its
+## Unbound form, the way it took at tier III and its rune slot.
+func _pattern_facts(id: String, ability: Dictionary, rank: int) -> void:
+	var abilities := player.abilities
+	var shape := str(ability.get("shape", ""))
+	var group := AbilityPatterns.group_of(shape)
+	var shape_name := str(AbilityPatterns.SHAPES[shape]["name"]) if AbilityPatterns.is_pattern(shape) else shape.capitalize()
+	_fact("Plays as", "%s (%s)" % [shape_name, AbilityPatterns.GROUPS[group]])
+	match AbilityPatterns.pair_of(ability):
+		"setup":
+			_fact("Sets up", "Foes it strikes are Primed: a payoff move hits them 50% harder.", UITheme.GOOD)
+		"payoff":
+			_fact("Pays off", "Hits Primed foes 50% harder.", UITheme.GOOD)
+	if abilities.charges_of(id) > 1:
+		_fact("Charges", "%d uses stored, one back each cooldown" % abilities.charges_of(id))
+	_fact("Unbound", AbilityPatterns.UNBOUND_TEXT.trim_prefix("Unbound: "), Color("e8a070"))
+	var options: Array = AbilityPatterns.branch_options(ability)
+	if rank < 3:
+		_fact("At tier III", "Choose a way: %s or %s." % [options[0]["name"], options[1]["name"]], UITheme.DIM)
+	else:
+		var chosen := str(abilities.branches.get(id, ""))
+		_fact("Its way", AbilityPatterns.branch_name(ability, chosen) if chosen != "" else "Not chosen yet", UITheme.GOLD if chosen != "" else Color("e8a070"))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		for option: Dictionary in options:
+			var branch := str(option["id"])
+			var button := UITheme.button(str(option["name"]), func() -> void: abilities.choose_branch(id, branch), 150.0)
+			button.disabled = branch == chosen
+			button.tooltip_text = str(option["text"])
+			row.add_child(button)
+		_facts.add_child(row)
+		for option: Dictionary in options:
+			_fact(str(option["name"]), str(option["text"]), UITheme.DIM)
+	if rank < 2:
+		_fact("Rune slot", "Opens at tier II", UITheme.DIM)
+		return
+	var runes := abilities.open_runes()
+	if runes.is_empty():
+		_fact("Rune slot", "Runes open from level %d" % int(AbilityPatterns.RUNES["pull"]["level"]), UITheme.DIM)
+		return
+	var picker := OptionButton.new()
+	picker.custom_minimum_size.x = 314.0
+	picker.add_item("No rune")
+	var current := str(abilities.runes.get(id, ""))
+	for index in runes.size():
+		picker.add_item(str(AbilityPatterns.RUNES[runes[index]]["name"]))
+		if runes[index] == current:
+			picker.select(index + 1)
+	if current == "":
+		picker.select(0)
+	picker.item_selected.connect(func(index: int) -> void:
+		abilities.set_rune(id, "" if index == 0 else runes[index - 1]))
+	_fact("Rune slot", str(AbilityPatterns.RUNES[current]["text"]) if current != "" else "Empty: pick a rune below.", UITheme.GOOD if current != "" else UITheme.DIM)
+	_facts.add_child(picker)
 
 
 func _inspect_style(style: String) -> void:

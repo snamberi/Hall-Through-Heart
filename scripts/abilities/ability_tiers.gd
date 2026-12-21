@@ -124,6 +124,9 @@ static func apply(base: Dictionary, tier: int) -> Dictionary:
 			if tier >= 4:
 				spec["count"] = int(spec["count"]) + 1
 				spec["limit"] = int(spec["limit"]) + 1
+		_:
+			# The forty newer shapes keep their tiers with them.
+			AbilityPatterns.apply_tier(a, tier)
 	return a
 
 
@@ -164,5 +167,8 @@ static func level_for(tier: int, unlock: int, top: int) -> int:
 
 ## What a tier adds to an ability (empty for Tier I).
 static func text(ability: Dictionary, tier: int) -> String:
-	var lines: Array = TEXT.get(str(ability.get("shape", "")), [])
+	var shape := str(ability.get("shape", ""))
+	if AbilityPatterns.is_pattern(shape):
+		return AbilityPatterns.tier_text(shape, tier)
+	var lines: Array = TEXT.get(shape, [])
 	return str(lines[tier]) if tier < lines.size() else ""

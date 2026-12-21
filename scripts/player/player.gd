@@ -787,6 +787,12 @@ func play_attack_animation(duration: float, heavy: bool = false) -> void:
 ## applies the weapon's effects, life steal, and mastery credit.
 func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2, projectile: Dictionary = {}) -> void:
 	var critical := randf() < stats.get_stat("critical_chance")
+	if abilities:
+		# Primed, exposed or aloft foes take more; a weak point or a shot
+		# loosed on the heartbeat is sure to crit.
+		multiplier *= abilities.blow_bonus(enemy, projectile)
+		if not critical and abilities.forces_crit(enemy, projectile):
+			critical = true
 	if enemy.exposed_left > 0.0:
 		# A finisher on a reeling foe: a sure, crushing blow, and the end of
 		# anything ordinary that is already badly hurt.
@@ -847,6 +853,7 @@ func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2, projectile: 
 	if abilities:
 		# Ability mastery counts the foes an ability struck and killed.
 		abilities.note_hit(enemy, killed, projectile)
+		abilities.after_blow(enemy, killed, projectile)
 	var big_foe := enemy.rank >= Enemy.Rank.MINIBOSS
 	if critical:
 		FeelFX.crit(enemy.global_position)
@@ -1482,6 +1489,11 @@ func take_damage(amount: float, source_position: Vector2, attacker_level: int = 
 		amount *= 1.0 - Elements.ATTACK_SHARE * Elements.resistance(stats, element)
 	amount = maxf(amount * (1.0 - stats.damage_reduction(attacker_level)) * stats.get_stat("damage_taken") * Difficulty.damage_to_player(), 1.0)
 	amount = Uniques.on_hurt(self, amount)
+	if abilities:
+		# A stance may take the blow (Riposte, Soak Shield, Thorns, Last Stand).
+		amount = abilities.guard_blow(amount, source_position)
+		if amount <= 0.0:
+			return false
 	if talents.has("last_stand") and health.current < health.max_health * 0.3:
 		amount *= 0.7
 	since_hurt = 0.0
@@ -1520,6 +1532,14 @@ func take_damage(amount: float, source_position: Vector2, attacker_level: int = 
 	var resistance := stats.get_stat("knockback_resistance")
 	velocity = source_position.direction_to(global_position) * 300.0 * (1.0 - resistance)
 	return true
+
+
+## Clears every ailment on the player (a Rewind's tier IV).
+func cleanse() -> void:
+	for id: String in _afflictions.keys():
+		buffs.remove(id)
+	_afflictions.clear()
+	buffs.remove("chill")
 
 
 ## Statuses on the player now, for the effects drawn around them.

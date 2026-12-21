@@ -39,6 +39,10 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - Per-weapon ability sets; Tab switches to universal abilities unlocked by level.
   - A third tab for class abilities.
   - The Tab order is yours (Settings, Comfort, or "Tab order" in the Abilities screen): move each set up or down, take a set out of the cycle, skip empty sets, and bind a key to switch backwards.
+  - 52 kinds of ability (the 12 first: swing, flurry, spin, slam, shot, chain, boon, dash, leap, blink, veil, summon; and 40 newer ones in AbilityPatterns), each with its own tiers: movement (Grapple, Rebound, Rewind, Slide, Vault, Tether), zones (burning Trail, Gravity Well, Mirror, Quicksand, Time Bubble, Rune Loop, Totem), shots (Boomerang, Ricochet, Charged Shot, Seed and Bloom, Beam, Orbit), summons (Decoy, Shadow Clone, Turret, Possess, Hunt Pack), combos (Rhythm on the heartbeat, Charge Bank, Reaper, Element Mix, Three-Step, Launch), defense (Riposte, Soak Shield, Thorns, Last Stand, Catch) and tricks (Magnet, Mark and Detonate, Steal, Weak Point, Twincast). Every weapon, combat style, class and school was reworked onto them; ids are unchanged, so saves and bars keep their abilities.
+  - Reactions: two ailments on one foe react (burn+chill Steam blinds and stuns, burn+poison Combust explodes, chill+bleed Shatter, poison+bleed Fester, chill+poison Brittle, burn+bleed Cauterize).
+  - Pairs: Sets up moves leave foes Primed (gold ring); Pays off moves hit Primed foes 50% harder.
+  - Tier III ways (Ruin or Command; Endure or Swift; Many or Long), a rune slot from tier II (10 runes opening from level 20 to 420), Unbound forms while the Ego bar is full, and charges on some moves (Flash Step, Blink, Rift Step, slides and vaults). A green key can be cast again for free.
   - Relic powers and belts.
 - **Combat styles:** 6 styles taught by rare teachers, fists by default (25).
 - **Magic:** 5 schools (Pyromancy, Stormcalling, Shadowcraft, Radiance, Cryomancy) with 4 spells each, taken up at the Altar of Magic (250).

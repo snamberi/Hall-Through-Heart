@@ -130,6 +130,8 @@ static func shapes_for(ability: Dictionary, weapon_reach: float, aim: Vector2, p
 			else:
 				out.append({"kind": "self", "radius": 22.0})
 		_:
+			if AbilityPatterns.is_pattern(str(ability.get("shape", ""))):
+				return AbilityPatterns.preview(ability, weapon_reach, dir, pointer)
 			# Boons and summons work on the player, not on a place.
 			out.append({"kind": "self", "radius": 22.0})
 	return out
