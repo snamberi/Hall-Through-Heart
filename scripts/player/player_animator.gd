@@ -385,6 +385,9 @@ func _process(delta: float) -> void:
 		position.y = _rest_y
 		_set_water_line(9999.0)
 		_water.position.y = 0.0
+	_step_motion(delta)
+	if not _player.swimming:
+		position.y = _rest_y + _motion_lift
 
 
 func _draw() -> void:
@@ -618,6 +621,91 @@ const ATTACK_ROWS := {
 	# By the weapon's own look, where it differs from its kind.
 	"halberd": ["thrust", "smash"], "club": ["smash", "smash"],
 }
+
+
+## The motion laid over a cast of the newer ability kinds (play_cast):
+## its name, how far through it is, and how long it lasts.
+var _motion := ""
+var _motion_time := 0.0
+var _motion_length := 0.0
+var _motion_lift := 0.0
+
+
+## A cast of one of the newer ability kinds (AbilityPatterns): a row of the
+## body sheet (thrust, smash, shoot, cast, dodge, attack, heavy) fitted into
+## `duration`, with a motion of the whole figure over it:
+##   lunge (step in), crouch (low, sliding in), hop (an arc, turning over
+##   it), spin (turning about), lean (swaying in a circle), stomp (rise and
+##   drop), kneel (dip down), brace (pull back, trembling), throw (wind back
+##   and snap forward), rise (float up, swaying), beat (bounce on the
+##   heartbeat), reap (a long sweep), uppercut (spring up).
+func play_cast(row: String, motion: String, duration: float) -> void:
+	_busy = row
+	if not sprite_frames or not sprite_frames.has_animation(_busy):
+		_busy = "attack"
+	if _player and not _player.swimming:
+		_view = view_of(_player.facing)
+		_busy = _viewed(_busy)
+	_play_for(_busy, duration, true)
+	_motion = motion
+	_motion_time = 0.0
+	_motion_length = maxf(duration, 0.2)
+
+
+## The figure's shift, lift and turn for the motion under way, all in
+## whole pixels (and whole mirror turns), so the body stays on the pixel
+## grid while it moves.
+func _step_motion(delta: float) -> void:
+	if _motion == "":
+		return
+	_motion_time += delta
+	var t := clampf(_motion_time / _motion_length, 0.0, 1.0)
+	var swell := sin(t * PI)
+	var shift := 0.0
+	var lift := 0.0
+	var turned := false
+	var tremble := 1.0 if int(_motion_time * 20.0) % 2 == 0 else -1.0
+	match _motion:
+		"lunge":
+			shift = 3.0 * swell
+			lift = 1.0 * swell
+		"crouch":
+			shift = 2.0 * swell
+			lift = 5.0 * swell
+		"hop":
+			lift = -16.0 * swell
+			turned = t > 0.3 and t < 0.7
+		"spin":
+			turned = int(t * 8.0) % 2 == 1
+		"lean":
+			shift = 3.0 * sin(t * TAU * 2.0)
+		"stomp":
+			lift = -8.0 * sin(t * 2.0 * PI) if t < 0.5 else 3.0 * sin((t - 0.5) * 2.0 * PI)
+		"kneel":
+			lift = 5.0 * swell
+		"brace":
+			shift = -2.0 * swell + tremble * swell
+			lift = 2.0 * swell
+		"throw":
+			shift = -3.0 * sin(t * 2.0 * PI) if t < 0.5 else 4.0 * sin((t - 0.5) * 2.0 * PI)
+		"rise":
+			lift = -7.0 * swell
+			shift = roundf(sin(_motion_time * 9.0)) * swell
+		"beat":
+			lift = -4.0 * absf(sin(t * TAU * 2.0))
+		"reap":
+			shift = 4.0 * sin(t * PI * 1.5)
+			turned = t > 0.45 and t < 0.6
+		"uppercut":
+			lift = -12.0 * sin(minf(t * 1.6, 1.0) * PI)
+	position.x = roundf(shift)
+	scale.x = -1.0 if turned else 1.0
+	_motion_lift = roundf(lift)
+	if t >= 1.0:
+		_motion = ""
+		position.x = 0.0
+		scale.x = 1.0
+		_motion_lift = 0.0
 
 
 ## Plays the blow for what is in hand, fitted into `duration` seconds.

@@ -22,6 +22,22 @@ const BEAT_WINDOW := 0.13
 const PRIMED_SECONDS := 6.0
 const PRIMED_POWER := 1.5
 const BANK_MOST := 12
+## Each kind's own cast: a row of the body sheet and a motion of the
+## figure over it (PlayerAnimator.play_cast).
+const POSES := {
+	"grapple": ["thrust", "lunge"], "rebound": ["dodge", "spin"], "rewind": ["cast", "rise"], "slide": ["dodge", "crouch"],
+	"vault": ["dodge", "hop"], "tether": ["attack", "lean"], "ember_trail": ["cast", "stomp"], "well": ["cast", "kneel"],
+	"mirror": ["cast", "brace"], "quicksand": ["smash", "kneel"], "bubble": ["cast", "rise"], "rune_loop": ["cast", "stomp"],
+	"totem": ["smash", "kneel"], "boomerang": ["attack", "throw"], "ricochet": ["attack", "throw"], "charged": ["shoot", "brace"],
+	"seeds": ["cast", "throw"], "beam": ["cast", "brace"], "orbit": ["cast", "rise"], "decoy": ["cast", "throw"],
+	"clone": ["cast", "rise"], "turret": ["smash", "kneel"], "possess": ["cast", "lunge"], "pack": ["cast", "beat"],
+	"rhythm": ["attack", "beat"], "charge_bank": ["smash", "stomp"], "reaper": ["heavy", "reap"], "mix": ["cast", "lunge"],
+	"three_step": ["thrust", "lunge"], "launch": ["heavy", "uppercut"], "riposte": ["attack", "brace"], "soak": ["cast", "brace"],
+	"thorns": ["cast", "brace"], "last_stand": ["heavy", "stomp"], "catch": ["cast", "brace"], "magnet": ["cast", "stomp"],
+	"detonate": ["cast", "lunge"], "steal": ["thrust", "lunge"], "weak_point": ["shoot", "lean"], "twincast": ["cast", "rise"],
+}
+## The shot each kind throws (PatternArt.Shot).
+const SHOT_ART := {"boomerang": "boomerang", "ricochet": "ricochet", "charged": "charged", "seeds": "seeds", "orbit": "blade", "turret": "bolt"}
 const REACTIONS := {
 	"burn+chill": "Steam", "burn+poison": "Combust", "bleed+chill": "Shatter",
 	"bleed+poison": "Fester", "chill+poison": "Brittle", "bleed+burn": "Cauterize",
@@ -58,6 +74,8 @@ var _rewinds: Dictionary = {}
 var _backstab := false
 var _depth := 0
 var _layer: Node2D
+## The kind being cast now, for its body row and motion (POSES).
+var _shape_now := ""
 var _last_beat := -1
 var _beat_cue := false
 
@@ -71,7 +89,7 @@ func _ready() -> void:
 	if player == null:
 		return
 	var layer := MarkLayer.new()
-	layer.runner = self
+	layer._runner = self
 	_layer = layer
 	player.get_parent().add_child.call_deferred(layer)
 
@@ -118,6 +136,17 @@ func _physics_process(delta: float) -> void:
 
 func _wait(seconds: float) -> bool:
 	return await user._wait(seconds)
+
+
+## The cast's own body row and motion, fitted into `seconds`.
+func _anim(seconds: float) -> void:
+	var pose: Array = POSES.get(_shape_now, ["attack", "lunge"])
+	player.play_cast_animation(str(pose[0]), str(pose[1]), seconds)
+
+
+## A rope, chain, zap or beam in the kind's own colours (PatternArt.Line).
+func _line(style: String, from: Vector2, to: Vector2, look: String, tint: Color, seconds: float = 0.3) -> PatternArt.Line:
+	return PatternArt.Line.make(player.get_parent(), style, from, to, PatternArt.palette(look, tint), seconds)
 
 
 ## Whether the key that cast the ability is still held down.
@@ -195,8 +224,8 @@ func lay_status(a: Dictionary, enemies: Array, damage: float) -> void:
 	user._apply_status(a, enemies, damage)
 
 
-func zap(from: Vector2, enemy: Enemy, damage: float, color: Color) -> void:
-	user._draw_lightning(PackedVector2Array([from, enemy.global_position + Vector2(0, -14)]), color)
+func zap(from: Vector2, enemy: Enemy, damage: float, color: Color, look: String = "totem") -> void:
+	_line("zap", from, enemy.global_position + Vector2(0, -14), look, color, 0.22)
 	player.hit_enemy(enemy, damage, Vector2.ZERO)
 	HitSpark.spawn(player.get_parent(), enemy.global_position + Vector2(0, -14), color)
 
@@ -264,6 +293,10 @@ func _shot_config(a: Dictionary, id: String) -> Dictionary:
 	config["color"] = _color(a)
 	config["ability_id"] = id
 	config["ability_ref"] = a
+	var shape := str(a.get("shape", ""))
+	if SHOT_ART.has(shape):
+		config["art"] = SHOT_ART[shape]
+		config["art_look"] = shape
 	return config
 
 
@@ -298,7 +331,14 @@ func _stun_all(enemies: Array, seconds: float) -> void:
 # --------------------------------------------------------------- casts
 
 func run(id: String, a: Dictionary, direction: Vector2, damage: float) -> void:
-	match str(a["shape"]):
+	_shape_now = str(a["shape"])
+	# Each kind's own flourish as it goes off (PatternArt), and its own pose
+	# for the kinds that play out in a moment.
+	PatternArt.cast(player.get_parent(), player.global_position, _shape_now, _color(a), direction, player, float(a.get("radius", 40.0)))
+	if _shape_now in ["ember_trail", "well", "mirror", "quicksand", "bubble", "rune_loop", "totem", "orbit", "decoy", "clone", "turret",
+			"possess", "pack", "riposte", "soak", "thorns", "last_stand", "catch", "detonate", "steal", "weak_point", "twincast"]:
+		_anim(0.4)
+	match _shape_now:
 		"grapple":
 			await _grapple(a, direction, damage)
 		"rebound":
@@ -314,7 +354,6 @@ func run(id: String, a: Dictionary, direction: Vector2, damage: float) -> void:
 		"ember_trail":
 			AbilityField.spawn(self, "patches", player.global_position, a, damage, float(a["duration"]) + float(a["patch_life"]), {"follow": float(a["duration"])})
 			player.buffs.add("ember_trail", str(a["name"]), float(a["duration"]), {"move_speed": {"percent": 0.15}})
-			FX.play(player.get_parent(), player.global_position, user._style, "aura", _color(a), 50.0, player)
 		"well":
 			_place(a, direction, "well", damage, float(a["duration"]))
 		"mirror":
@@ -334,7 +373,7 @@ func run(id: String, a: Dictionary, direction: Vector2, damage: float) -> void:
 			_place(a, direction, "totem", damage, float(a["duration"]))
 		"boomerang", "ricochet":
 			player.begin_ability()
-			player.play_attack_animation(0.3)
+			_anim(0.3)
 			if await _wait(0.1):
 				_fire(a, id, direction, damage)
 				await _wait(0.12)
@@ -386,7 +425,6 @@ func run(id: String, a: Dictionary, direction: Vector2, damage: float) -> void:
 			_weak_point(a, direction)
 		"twincast":
 			_twin = {"left": float(a["window"]), "a": a}
-			FX.play(player.get_parent(), player.global_position, user._style, "aura", _color(a), 60.0, player)
 			_words("Your next ability fires twice", _color(a))
 
 
@@ -402,7 +440,7 @@ func _place(a: Dictionary, direction: Vector2, kind: String, damage: float, seco
 
 func _grapple(a: Dictionary, direction: Vector2, damage: float) -> void:
 	player.begin_ability()
-	player.play_attack_animation(0.25)
+	_anim(0.25)
 	var reach := float(a["reach"])
 	var target := pick(direction, reach)
 	var from := player.global_position + Vector2(0, -14)
@@ -414,13 +452,14 @@ func _grapple(a: Dictionary, direction: Vector2, damage: float) -> void:
 		var query := PhysicsRayQueryParameters2D.create(player.global_position, player.global_position + direction * reach, TerrainTiles.WALL_COLLISION)
 		var hit := space.intersect_ray(query)
 		if hit.is_empty():
-			user._draw_lightning(PackedVector2Array([from, from + direction * reach]), _color(a))
+			_line("rope", from, from + direction * reach, "grapple", _color(a))
 			return
 		var point: Vector2 = hit["position"]
-		user._draw_lightning(PackedVector2Array([from, point]), _color(a))
+		_line("rope", from, point, "grapple", _color(a))
+		PatternArt.hit(player.get_parent(), point, "grapple", _color(a), direction)
 		await _travel(point - direction * 22.0, 0.22)
 		return
-	user._draw_lightning(PackedVector2Array([from, target.global_position + Vector2(0, -14)]), _color(a))
+	_line("rope", from, target.global_position + Vector2(0, -14), "grapple", _color(a), 0.45)
 	if dragging and target.rank < Enemy.Rank.MINIBOSS:
 		var elapsed := 0.0
 		while elapsed < 0.24 and is_instance_valid(target):
@@ -451,7 +490,7 @@ func _rebound(a: Dictionary, direction: Vector2, damage: float) -> void:
 	var leg_time := 0.2
 	var speed := float(a["distance"]) / leg_time
 	player.begin_ability(leg_time * legs + 0.1, true)
-	player.play_attack_animation(leg_time * legs)
+	_anim(leg_time * legs)
 	var heading := direction
 	var power := damage
 	var bounced := 0
@@ -489,7 +528,7 @@ func _rewind(id: String, a: Dictionary, damage: float) -> void:
 		user.close_recast(id)
 		var field: Variant = held_mark.get("field")
 		var back: Vector2 = held_mark["at"]
-		FX.play(player.get_parent(), player.global_position, user._style, "aura", _color(a), 40.0)
+		PatternArt.hit(player.get_parent(), player.global_position, "rewind", _color(a), Vector2.UP, 30.0)
 		player.global_position = back
 		if is_instance_valid(field):
 			(field as AbilityField).queue_free()
@@ -519,7 +558,7 @@ func rewind_gone(field: AbilityField) -> void:
 func _slide(a: Dictionary, direction: Vector2, damage: float) -> void:
 	var duration := 0.28
 	player.begin_ability(duration + 0.1, true)
-	player.play_attack_animation(duration)
+	_anim(duration)
 	var hit: Array = []
 	var elapsed := 0.0
 	while elapsed < duration:
@@ -551,7 +590,7 @@ func _vault(a: Dictionary, direction: Vector2, damage: float) -> void:
 		landing = target.global_position + over * 52.0
 	if not player.has_line_to(landing):
 		landing = player.global_position + (landing - player.global_position) * 0.5
-	player.play_attack_animation(0.4, true)
+	_anim(0.4)
 	if not await _travel(landing, 0.3):
 		return
 	if is_instance_valid(target):
@@ -582,7 +621,9 @@ func _tether(id: String, a: Dictionary, direction: Vector2, damage: float) -> vo
 	var gap := duration / maxf(float(a["hits"]), 1.0)
 	var next_hit := 0.0
 	var elapsed := 0.0
-	user._draw_lightning(PackedVector2Array([player.global_position + Vector2(0, -14), target.global_position + Vector2(0, -14)]), _color(a))
+	var chain := _line("chain", player.global_position + Vector2(0, -14), target.global_position + Vector2(0, -14), "tether", _color(a))
+	chain.held = true
+	_anim(duration)
 	var swept: Array = [target]
 	while elapsed < duration and is_instance_valid(target) and not target.health.is_dead():
 		angle += 5.5 * 0.03
@@ -591,15 +632,18 @@ func _tether(id: String, a: Dictionary, direction: Vector2, damage: float) -> vo
 		user._spawn_trail()
 		if elapsed >= next_hit:
 			next_hit += gap
-			player.play_attack_animation(0.1)
 			player.show_slash(player.global_position.direction_to(target.global_position), 40.0, 90.0, 0.12, _color(a))
 			player.hit_enemy(target, damage, Vector2.ZERO)
 			if a.get("sweep", false):
 				player.strike_circle(player.global_position, 40.0, damage * 0.5, 160.0, swept)
 				swept = [target]
+		if is_instance_valid(target):
+			chain.set_ends(player.global_position + Vector2(0, -14), target.global_position + Vector2(0, -14))
 		if not await _wait(0.03):
+			chain.queue_free()
 			return
 		elapsed += 0.03
+	chain.queue_free()
 	player.end_ability_motion()
 	if is_instance_valid(target):
 		lay_status(a, [target], damage)
@@ -626,7 +670,8 @@ func erupt_loop(path: PackedVector2Array, a: Dictionary, damage: float) -> void:
 			hit.append(enemy)
 	lay_status(a, hit, damage)
 	RingBurst.spawn(player.get_parent(), center, _color(a), far)
-	FX.play(player.get_parent(), center, user._style, "burst", _color(a), far)
+	PatternArt.hit(player.get_parent(), center, "rune_loop", _color(a), Vector2.UP, far)
+	PatternArt.cast(player.get_parent(), center, "rune_loop", _color(a), Vector2.UP, null, far)
 	player.shake_camera(9.0)
 	_words("The loop erupts!" if not hit.is_empty() else "The loop closes", _color(a), center + Vector2(0, -30))
 
@@ -643,7 +688,7 @@ func caught_shot(config: Dictionary) -> void:
 
 func _charged(id: String, a: Dictionary, direction: Vector2, damage: float) -> void:
 	player.begin_ability(0.0, true)
-	player.play_attack_animation(0.3)
+	_anim(0.3)
 	var charge := float(a["charge"])
 	var elapsed := 0.0
 	var rung := 0
@@ -668,7 +713,7 @@ func _charged(id: String, a: Dictionary, direction: Vector2, damage: float) -> v
 		_words("On the beat!", UITheme.GOLD)
 		if float(a.get("beat_refund", 0.0)) > 0.0 and user.cooldowns.has(id):
 			user.cooldowns[id] = float(user.cooldowns[id]) * (1.0 - float(a["beat_refund"]))
-	player.play_attack_animation(0.2, true)
+	_anim(0.2)
 	_fire(a, id, player.aim_direction() if elapsed > 0.0 else direction, damage * power, config)
 	player.shake_camera(3.0 + 5.0 * share)
 	await _wait(0.12)
@@ -695,7 +740,7 @@ func _seeds(id: String, a: Dictionary, direction: Vector2, damage: float) -> voi
 			_words("No seeds to bloom")
 		return
 	player.begin_ability()
-	player.play_attack_animation(0.3)
+	_anim(0.3)
 	if not await _wait(0.1):
 		return
 	_fire(a, id, direction, damage * 0.6)
@@ -705,14 +750,10 @@ func _seeds(id: String, a: Dictionary, direction: Vector2, damage: float) -> voi
 
 func _beam(a: Dictionary, damage: float) -> void:
 	player.begin_ability(0.0, true)
-	player.play_attack_animation(0.4)
-	var line := Line2D.new()
-	line.width = float(a["half"]) * 1.2
-	line.default_color = Color(_color(a), 0.8)
-	line.z_index = 60
-	line.begin_cap_mode = Line2D.LINE_CAP_ROUND
-	line.end_cap_mode = Line2D.LINE_CAP_ROUND
-	player.get_parent().add_child(line)
+	_anim(0.4)
+	var line := _line("beam", player.global_position + Vector2(0, -14), player.global_position + Vector2(0, -14), "beam", _color(a))
+	line.held = true
+	line.width = float(a["half"]) * 0.8
 	var heat: Dictionary = {}
 	var elapsed := 0.0
 	var end := player.global_position
@@ -727,10 +768,7 @@ func _beam(a: Dictionary, damage: float) -> void:
 		var hit := space.intersect_ray(query)
 		if not hit.is_empty():
 			end = (hit["position"] as Vector2) + Vector2(0, -14)
-		line.clear_points()
-		line.add_point(from)
-		line.add_point(end)
-		line.width = float(a["half"]) * (1.0 + 0.25 * sin(elapsed * 30.0))
+		line.set_ends(from, end)
 		var struck: Array = []
 		for enemy: Enemy in enemies_near((from + end) * 0.5, from.distance_to(end) * 0.5 + 20.0):
 			var body := enemy.global_position + Vector2(0, -14)
@@ -794,7 +832,7 @@ func _possess(id: String, a: Dictionary, direction: Vector2, damage: float) -> v
 	target.lose_track()
 	target.possessed_left = float(a["duration"])
 	AbilityField.spawn(self, "possess", target.global_position, a, damage, float(a["duration"]), {"enemy": target})
-	FX.play(player.get_parent(), target.global_position, user._style, "burst", _color(a), 50.0)
+	PatternArt.hit(player.get_parent(), target.global_position + Vector2(0, -14), "possess", _color(a), Vector2.UP, 30.0)
 	_words("Possessed!", _color(a), target.global_position + Vector2(0, -50))
 
 
@@ -820,7 +858,7 @@ func _pack(a: Dictionary, direction: Vector2, damage: float) -> void:
 
 func _rhythm(id: String, a: Dictionary, direction: Vector2, damage: float) -> void:
 	player.begin_ability()
-	player.play_attack_animation(0.25)
+	_anim(0.25)
 	var stacks := int(rhythm.get(id, 0))
 	var most := int(a["stacks"])
 	if on_beat():
@@ -847,7 +885,7 @@ func _charge_bank(id: String, a: Dictionary, damage: float) -> void:
 		_fizzle(id, "No charges stored: strike first")
 		return
 	player.begin_ability()
-	player.play_attack_animation(0.45, true)
+	_anim(0.45)
 	if not await _wait(0.2):
 		return
 	var spend := {"radius": float(a["radius"]) + float(a.get("grow", 0.0)) * stored, "knockback": float(a["knockback"]), "color": _color(a)}
@@ -868,7 +906,7 @@ func _reaper(id: String, a: Dictionary, direction: Vector2, damage: float) -> vo
 	reaped.erase(id)
 	user.close_recast(id)
 	player.begin_ability()
-	player.play_attack_animation(0.35, true)
+	_anim(0.35)
 	if not await _wait(0.15):
 		return
 	var hit := _cone(a, direction, power)
@@ -889,7 +927,7 @@ func _reaper(id: String, a: Dictionary, direction: Vector2, damage: float) -> vo
 
 func _mix(a: Dictionary, direction: Vector2, damage: float) -> void:
 	player.begin_ability()
-	player.play_attack_animation(0.3)
+	_anim(0.3)
 	if not await _wait(0.12):
 		return
 	var hit := _cone(a, direction, damage)
@@ -911,7 +949,7 @@ func _three_step(id: String, a: Dictionary, direction: Vector2, damage: float) -
 	var step := int(steps.get(id, 0)) if user.recasting else 0
 	var last := 3 if float(a.get("fourth", 0.0)) > 0.0 else 2
 	player.begin_ability()
-	player.play_attack_animation(0.25, step >= 2)
+	_anim(0.25)
 	if not await _wait(0.1):
 		return
 	var hit: Array = []
@@ -944,7 +982,7 @@ func _three_step(id: String, a: Dictionary, direction: Vector2, damage: float) -
 
 func _launch(a: Dictionary, direction: Vector2, damage: float) -> void:
 	player.begin_ability()
-	player.play_attack_animation(0.35, true)
+	_anim(0.35)
 	if not await _wait(0.14):
 		return
 	var hit := _cone(a, direction, damage)
@@ -980,7 +1018,6 @@ func _stance(kind: String, a: Dictionary, damage: float) -> void:
 		player.buffs.add("last_stand", str(a["name"]), float(a["duration"]), a["mods"])
 	elif kind == "thorns":
 		player.buffs.add("thorns", str(a["name"]), float(a["duration"]), {})
-	FX.play(player.get_parent(), player.global_position, user._style, "aura", _color(a), 60.0, player)
 
 
 ## A blow is about to land on the player: a stance may take it.
@@ -1033,7 +1070,7 @@ func _answer(held: Dictionary, source: Vector2) -> void:
 	else:
 		player.show_slash(direction, reach, float(a["arc"]), 0.3, _color(a))
 		player.strike_arc(direction, reach, float(a["arc"]), damage, float(a["knockback"]), hit)
-	player.play_attack_animation(0.25, true)
+	player.play_cast_animation("attack", "lunge", 0.25)
 	player.hit_stop(0.08, true)
 	lay_status(a, hit, damage)
 	_words("Riposte!", UITheme.GOLD)
@@ -1061,7 +1098,7 @@ func _stance_over(kind: String, held: Dictionary) -> void:
 
 func _catch_step(held: Dictionary) -> void:
 	var a: Dictionary = held["a"]
-	var extra := {"pierce": a.get("throw_pierce", false), "explode": float(a.get("throw_burst", 0.0)), "color": _color(a)}
+	var extra := {"pierce": a.get("throw_pierce", false), "explode": float(a.get("throw_burst", 0.0)), "color": _color(a), "art": "shard", "art_look": "catch"}
 	for node in get_tree().get_nodes_in_group("enemy_shots"):
 		var shot := node as EnemyProjectile
 		if shot and not shot.is_queued_for_deletion() and shot.global_position.distance_to(player.global_position + Vector2(0, -14)) < float(a["radius"]):
@@ -1073,7 +1110,7 @@ func _catch_step(held: Dictionary) -> void:
 func _magnet(a: Dictionary, damage: float) -> void:
 	var pull_time := float(a["pull_time"])
 	player.begin_ability(0.0)
-	player.play_attack_animation(pull_time + 0.2, true)
+	_anim(pull_time + 0.2)
 	var radius := float(a["radius"])
 	for node in get_tree().get_nodes_in_group("pickups"):
 		var pickup := node as Node2D
@@ -1151,7 +1188,7 @@ func _steal(a: Dictionary, direction: Vector2) -> void:
 	var might := 0.0
 	for enemy: Variant in victims:
 		var foe := enemy as Enemy
-		user._draw_lightning(PackedVector2Array([foe.global_position + Vector2(0, -14), player.global_position + Vector2(0, -14)]), _color(a))
+		_line("zap", foe.global_position + Vector2(0, -14), player.global_position + Vector2(0, -14), "steal", _color(a), 0.4)
 		if foe.shield > 0.0:
 			shield_taken += foe.shield
 			foe.shield = 0.0
@@ -1227,7 +1264,7 @@ func _echo(a: Dictionary, id: String, direction: Vector2, damage: float) -> void
 	var aim := from.direction_to(player.aim_point(300.0))
 	if aim == Vector2.ZERO:
 		aim = direction
-	FX.play(player.get_parent(), from, user._style, "burst", _color(a), 40.0)
+	PatternArt.cast(player.get_parent(), from, "clone", _color(a), aim, null, 30.0)
 	if a.has("projectile"):
 		var config := _shot_config(a, id)
 		var shot := Projectile.fire(player, aim, config, damage)
@@ -1315,6 +1352,13 @@ func after_statuses(a: Dictionary, enemies: Array, damage: float) -> void:
 		return
 	_depth += 1
 	if _depth == 1:
+		var shape := str(a.get("shape", ""))
+		if AbilityPatterns.is_pattern(shape):
+			# Where a newer kind strikes, its own mark.
+			for i in mini(enemies.size(), 6):
+				if is_instance_valid(enemies[i]):
+					PatternArt.hit(player.get_parent(), (enemies[i] as Enemy).global_position + Vector2(0, -14), shape, _color(a),
+						player.global_position.direction_to((enemies[i] as Enemy).global_position))
 		if AbilityPatterns.pair_of(a) == "setup":
 			for enemy: Variant in enemies:
 				if is_instance_valid(enemy):
@@ -1413,6 +1457,7 @@ func react(enemy: Enemy, power: float = 1.0, spread: float = 0.0) -> void:
 			if tick > 0.0:
 				var whole := tick * left_time * 2.0 * 1.5 * power
 				enemy.take_damage(whole, Vector2.ZERO, true, player.weapon_type, "fire")
+	PatternArt.reaction(player.get_parent(), at, name)
 	_words(name + "!", Color(1.0, 0.8, 0.45), at + Vector2(0, -54))
 	if spread > 0.0:
 		for other: Enemy in enemies_near(at, spread):
@@ -1443,9 +1488,15 @@ func _beat_step() -> void:
 		RingBurst.spawn(player.get_parent(), player.global_position + Vector2(0, 4), Color(1.0, 0.45, 0.5, 0.5), 22.0)
 
 
-## Draws the marks abilities leave on foes, and the charge bank's pips.
+## Draws the marks abilities leave on foes, and the charge bank's pips, as
+## small pixel sprites over each foe (PatternArt): a gold ring for Primed,
+## a red rune for a mark to set off, claw marks for the hunt, sprouts for
+## seeds, a glowing eye for a weak point, a crack for exposed, an arrow for
+## aloft.
 class MarkLayer extends Node2D:
-	var runner: PatternRunner
+	var _runner: PatternRunner
+	const PX := preload("res://scripts/effects/pixel_draw.gd")
+	const MARK_LOOK := {"primed": "rune_loop", "detonate": "detonate", "hunt": "pack", "seed": "seeds", "exposed": "detonate", "aloft": "launch"}
 
 	func _ready() -> void:
 		z_index = 70
@@ -1456,40 +1507,34 @@ class MarkLayer extends Node2D:
 		queue_redraw()
 
 	func _draw() -> void:
-		if runner == null or not is_instance_valid(runner.player):
+		if _runner == null or not is_instance_valid(_runner.player):
 			return
 		var now := Time.get_ticks_msec() / 1000.0
-		for enemy: Variant in runner.marks:
+		for enemy: Variant in _runner.marks:
 			if not is_instance_valid(enemy):
 				continue
 			var foe := enemy as Enemy
-			var kinds: Dictionary = runner.marks[enemy]
-			var head := foe.global_position + Vector2(0, -44)
-			var x := -float(kinds.size() - 1) * 7.0
+			var kinds: Dictionary = _runner.marks[enemy]
+			var head := (foe.global_position + Vector2(0, -46)).floor()
+			var x := -float(kinds.size() - 1) * 5.0
 			for kind: String in kinds:
-				var at := head + Vector2(x, 0)
-				x += 14.0
-				match kind:
-					"primed":
-						draw_arc(at, 5.0, 0.0, TAU, 12, UITheme.GOLD, 2.0)
-					"detonate":
-						draw_colored_polygon(PackedVector2Array([at + Vector2(0, -6), at + Vector2(5, 0), at + Vector2(0, 6), at + Vector2(-5, 0)]), Color(1.0, 0.3, 0.25, 0.9))
-					"hunt":
-						for i in 3:
-							draw_line(at + Vector2(-4 + i * 4, -5), at + Vector2(-2 + i * 4, 5), Color(1.0, 0.35, 0.3), 1.5)
-					"seed":
-						var count := int(runner.seeds.get(enemy, 1))
-						for i in mini(count, 5):
-							draw_circle(at + Vector2(-6 + i * 3, 0), 2.0, Color(0.55, 0.95, 0.45))
-					"weak":
-						var body := foe.global_position + Vector2(0, -14)
-						draw_circle(body, 6.0 + 2.0 * sin(now * 8.0), Color(1.0, 0.9, 0.3, 0.45))
-						draw_arc(body, 9.0, 0.0, TAU, 16, Color(1.0, 0.85, 0.3), 1.5)
-					"exposed":
-						draw_line(at + Vector2(-4, -4), at + Vector2(4, 4), Color(1.0, 0.6, 0.3), 2.0)
-						draw_line(at + Vector2(4, -4), at + Vector2(-4, 4), Color(1.0, 0.6, 0.3), 2.0)
-		if runner.bank > 0 and runner._knows_shape("charge_bank"):
-			var over := runner.player.global_position + Vector2(0, -62)
-			var count := runner.bank
+				var at := head + Vector2(x, roundf(sin(now * 4.0 + x) * 1.0))
+				x += 10.0
+				if kind == "weak":
+					# A glowing eye on the body itself, opening and closing.
+					var body := (foe.global_position + Vector2(0, -16)).floor()
+					var pal := PatternArt.palette("weak_point")
+					PatternArt.sprite(self, "eye", body, pal, 0.75 + 0.25 * sin(now * 8.0))
+					PX.arc(self, body, 9.0 + roundf(sin(now * 8.0)), 0.0, TAU, 0, Color(pal[1], 0.7), 1.0)
+					continue
+				PatternArt.sprite(self, "mark_" + kind, at, PatternArt.palette(str(MARK_LOOK.get(kind, "detonate"))))
+				if kind == "seed":
+					var count := int(_runner.seeds.get(enemy, 1))
+					for i in mini(count, 5):
+						draw_rect(Rect2(at + Vector2(-4 + i * 2, 5), Vector2.ONE), PatternArt.palette("seeds")[1])
+		if _runner.bank > 0 and _runner._knows_shape("charge_bank"):
+			var over := (_runner.player.global_position + Vector2(0, -62)).floor()
+			var pal := PatternArt.palette("charge_bank")
+			var count := _runner.bank
 			for i in count:
-				draw_circle(over + Vector2((i - (count - 1) * 0.5) * 6.0, 0), 2.2, Color(0.55, 0.85, 1.0))
+				PatternArt.sprite(self, "pip", over + Vector2((i - (count - 1) * 0.5) * 4.0, 0).floor(), pal)

@@ -1,5 +1,6 @@
 class_name AbilityField
 extends Node2D
+const PX := preload("res://scripts/effects/pixel_draw.gd")
 ## Something an ability leaves in the world for a while (see PatternRunner):
 ## burning ground, a gravity well, a mirror, quicksand, a time bubble, a rune
 ## loop, a totem, a decoy, a turret, a possessed foe, a hunting pack, orbiting
@@ -21,6 +22,10 @@ var _patches: Array = []
 var _path: PackedVector2Array = PackedVector2Array()
 var _hit_at: Dictionary = {}
 var _done := false
+## Its own palette (PatternArt), four shades and a coloured outline.
+var pal: Array[Color] = []
+
+const LOOK_OF := {"patches": "ember_trail", "sand": "quicksand", "loop": "rune_loop"}
 
 
 static func spawn(p_runner: PatternRunner, p_kind: String, at: Vector2, p_ability: Dictionary, p_damage: float, seconds: float, extra: Dictionary = {}) -> AbilityField:
@@ -34,6 +39,7 @@ static func spawn(p_runner: PatternRunner, p_kind: String, at: Vector2, p_abilit
 	field.life = field.left
 	field.data = extra
 	field.color = p_ability.get("color", p_runner.player.weapon_color())
+	field.pal = PatternArt.palette(str(LOOK_OF.get(p_kind, p_kind)), field.color)
 	field.z_index = 5 if p_kind in ["patches", "sand", "well", "loop", "bubble"] else 40
 	p_runner.player.get_parent().add_child(field)
 	field.global_position = at
@@ -191,7 +197,7 @@ func _mirror_step() -> void:
 			continue
 		var nearest := Geometry2D.get_closest_point_to_segment(shot.global_position, a, b)
 		if nearest.distance_to(shot.global_position) < 14.0:
-			shot.turn_back(player, maxf(damage, 1.0), {"color": color})
+			shot.turn_back(player, maxf(damage, 1.0), {"color": color, "art": "shard", "art_look": "mirror"})
 	if float(ability.get("cuts", 0.0)) > 0.0:
 		var forward: Vector2 = data.get("dir", Vector2.RIGHT)
 		for enemy: Enemy in runner.enemies_near(global_position, half + 20.0):
@@ -316,6 +322,8 @@ func _turret_step() -> void:
 	config["color"] = color
 	config["ability_id"] = str(data.get("id", ""))
 	config["ability_ref"] = ability
+	config["art"] = "bolt"
+	config["art_look"] = "turret"
 	if ability.has("status"):
 		config["status"] = ability["status"]
 	var count := maxi(int(ability.get("count", 1)), 1)
@@ -418,90 +426,148 @@ func _ready_for(enemy: Enemy, gap: float) -> bool:
 
 # ---------------------------------------------------------------- look
 
+func _c(i: int, alpha: float = 1.0) -> Color:
+	return Color(pal[clampi(i, 0, pal.size() - 1)], alpha)
+
+
+## A ring of whole pixels squashed for the ground, broken into dashes that
+## turn (`gaps` share of each dash left out).
+func _ground_ring(r: float, c: Color, gaps: float = 0.0, turn: float = 0.0) -> void:
+	var steps := maxi(12, int(TAU * r * 0.9))
+	for i in steps:
+		var a := TAU * i / steps
+		if gaps > 0.0 and fmod(a * 4.0 / PI + turn, 1.0) < gaps:
+			continue
+		draw_rect(Rect2((Vector2(cos(a), sin(a) * 0.55) * r).floor(), Vector2.ONE), c)
+
+
 func _draw() -> void:
+	if pal.is_empty():
+		return
 	var fade := clampf(left / 0.4, 0.0, 1.0)
 	var now := Time.get_ticks_msec() / 1000.0
-	var soft := Color(color, 0.22 * fade)
-	var edge := Color(color, 0.75 * fade)
 	match kind:
 		"patches":
+			# Scorched ground with flames licking up from each patch.
 			for patch: Array in _patches:
-				var at: Vector2 = (patch[0] as Vector2) - global_position
+				var at: Vector2 = ((patch[0] as Vector2) - global_position).floor()
 				var glow := clampf(float(patch[1]), 0.0, 1.0)
-				draw_circle(at, float(ability["radius"]), Color(color, 0.25 * glow))
-				draw_circle(at + Vector2(sin(now * 9.0 + at.x) * 3.0, -2.0), float(ability["radius"]) * 0.4, Color(1.0, 0.85, 0.4, 0.4 * glow))
+				var r := float(ability["radius"])
+				PX.disc(self, at, r * 0.7, _c(3, 0.35 * glow))
+				for i in 5:
+					var x := (i - 2) * r * 0.25 + roundf(sin(now * 7.0 + i + at.x))
+					var tall := int((4.0 + 3.0 * sin(now * 11.0 + i * 1.7 + at.y)) * glow) + 1
+					for k in tall:
+						var shade := 0 if k >= tall - 1 else (1 if k > tall / 2.0 else 2)
+						draw_rect(Rect2(at + Vector2(x, -k), Vector2.ONE), _c(shade, glow))
 		"well":
 			var r := float(ability["radius"])
-			draw_circle(Vector2.ZERO, r, Color(color, 0.12 * fade))
-			for ring in 3:
-				var share := fmod(now * 0.8 + ring / 3.0, 1.0)
-				draw_arc(Vector2.ZERO, r * (1.0 - share), 0.0, TAU, 40, Color(color, 0.6 * share * fade), 2.0)
-			draw_circle(Vector2.ZERO, 8.0, Color(0.05, 0.02, 0.1, 0.9 * fade))
+			PX.disc(self, Vector2.ZERO, r * 0.55, _c(3, 0.18 * fade))
+			for arm in 4:
+				for k in 22:
+					var share := float(k) / 22.0
+					var a := TAU * arm / 4.0 + share * 5.0 - now * 3.0
+					var at := Vector2(cos(a), sin(a) * 0.55) * r * (1.0 - share)
+					draw_rect(Rect2(at.floor(), Vector2.ONE * (2 if share > 0.6 else 1)), _c(1 + int(share * 2.9), fade))
+			_ground_ring(r, _c(4, 0.8 * fade), 0.35, now * 1.5)
+			PX.disc(self, Vector2.ZERO, 5.0, _c(3, fade))
+			PX.disc(self, Vector2.ZERO, 2.0, _c(0, fade))
 		"mirror":
 			var side: Vector2 = data.get("side", Vector2.DOWN)
 			var half := float(ability["length"]) * 0.5
-			draw_line(-side * half, side * half, Color(color, 0.35 * fade), 9.0)
-			draw_line(-side * half, side * half, edge, 3.0)
-			draw_line(-side * half, side * half, Color(1, 1, 1, (0.4 + 0.3 * sin(now * 10.0)) * fade), 1.0)
+			var count := maxi(int(half * 2.0 / 7.0), 2)
+			for i in count + 1:
+				var at := -side * half + side * (half * 2.0 * i / count) + Vector2(0, -10)
+				PatternArt.sprite(self, "mirror_shard", at, pal, fade)
+			# A glint running along it.
+			var run := fmod(now * 0.8, 1.0)
+			var glint := (-side * half + side * half * 2.0 * run + Vector2(0, -12)).floor()
+			draw_rect(Rect2(glint - Vector2(1, 1), Vector2(3, 3)), Color(1, 1, 1, 0.9 * fade))
 		"sand":
 			var r := float(ability["radius"])
-			draw_circle(Vector2.ZERO, r, Color(color, 0.3 * fade))
-			for i in 3:
-				var spin := now * (0.6 + i * 0.2)
-				draw_arc(Vector2.ZERO, r * (0.35 + i * 0.22), spin, spin + PI * 1.3, 24, Color(0.45, 0.35, 0.2, 0.5 * fade), 2.0)
+			PX.disc(self, Vector2.ZERO, r * 0.95, _c(2, 0.35 * fade))
+			for ring in 3:
+				var share := fmod(now * 0.5 + ring / 3.0, 1.0)
+				_ground_ring(r * (1.0 - share), _c(1 + ring % 3, fade * (0.4 + 0.6 * share)), 0.3, now + ring)
+			for i in 14:
+				var a := float(i) * 2.39 + now * (0.8 + float(i % 3) * 0.3)
+				var d := r * fmod(float(i) * 0.37, 1.0)
+				draw_rect(Rect2((Vector2(cos(a), sin(a) * 0.55) * d).floor(), Vector2.ONE), _c(i % 4, fade))
 		"bubble":
 			var r := float(ability["radius"])
-			draw_circle(Vector2.ZERO, r, Color(color, 0.08 * fade))
-			draw_arc(Vector2.ZERO, r, 0.0, TAU, 56, edge, 2.0)
-			var hand := now * 0.5
-			draw_line(Vector2.ZERO, Vector2.from_angle(hand) * r * 0.5, Color(color, 0.35 * fade), 2.0)
+			# The dome's rim and a clock face on the ground: ticks and a hand
+			# crawling round.
+			PX.arc(self, Vector2(0, -r * 0.25), r, PI, TAU, 0, _c(1, 0.5 * fade), 1.0)
+			_ground_ring(r, _c(2, 0.8 * fade))
+			for i in 12:
+				var d := Vector2.from_angle(TAU * i / 12.0)
+				var at := Vector2(d.x, d.y * 0.55) * (r - 6.0)
+				draw_rect(Rect2(at.floor(), Vector2.ONE * (2 if i % 3 == 0 else 1)), _c(0 if i % 3 == 0 else 3, fade))
+			var hand := Vector2.from_angle(now * 0.6 - PI / 2.0)
+			PX.line(self, Vector2.ZERO, Vector2(hand.x, hand.y * 0.55) * r * 0.6, _c(3, fade), 1.0)
+			for i in 6:
+				var mote := Vector2(sin(i * 2.1) * r * 0.7, cos(i * 1.7) * r * 0.35 - fmod(now * 4.0 + i, 8.0))
+				draw_rect(Rect2(mote.floor(), Vector2.ONE), _c(0, 0.7 * fade))
 		"loop":
 			if _path.size() >= 2:
-				var local := PackedVector2Array()
-				for point in _path:
-					local.append(point - global_position)
-				draw_polyline(local, Color(color, 0.8), 3.0)
-				draw_circle(local[0], 10.0 + 3.0 * sin(now * 8.0), Color(color, 0.5))
+				# The path burns in as runes: dots, and a glyph every so often.
+				var glyphs := ["rune_spark", "rune_echo", "rune_frost", "rune_pull"]
+				for i in _path.size():
+					var at := (_path[i] - global_position).floor()
+					draw_rect(Rect2(at, Vector2(2, 2)), _c(1 if i % 2 == 0 else 2, 0.9))
+					if i % 8 == 0:
+						PatternArt.sprite(self, glyphs[int(i / 8.0) % 4], at + Vector2(0, -5), pal, 0.85)
+				var start := (_path[0] - global_position).floor()
+				PX.arc(self, start, 6.0 + roundf(2.0 * sin(now * 8.0)), 0.0, TAU, 0, _c(0, 0.9), 1.0)
 		"totem":
-			draw_rect(Rect2(-5, -30, 10, 30), Color(0.35, 0.3, 0.25, fade))
-			draw_rect(Rect2(-7, -36, 14, 8), Color(color, fade))
-			draw_circle(Vector2(0, -38), 4.0 + 2.0 * sin(now * 12.0), Color(1, 1, 1, 0.7 * fade))
+			PatternArt.sprite(self, "totem", Vector2.ZERO, pal, fade, false, true)
+			# The crystal on top pulses as it gathers its next strike.
+			var gather := 1.0 - clampf(_tick / maxf(float(ability["interval"]), 0.1), 0.0, 1.0)
+			PX.arc(self, Vector2(0, -16), 3.0 + 4.0 * gather, 0.0, TAU, 0, _c(0, fade * gather), 1.0)
 		"decoy":
-			draw_circle(Vector2(0, -2), 12.0, Color(0, 0, 0, 0.25 * fade))
-			draw_rect(Rect2(-6, -28, 12, 22), Color(0.75, 0.6, 0.4, fade))
-			draw_circle(Vector2(0, -32), 6.0, Color(0.85, 0.72, 0.5, fade))
-			draw_line(Vector2(-12, -22), Vector2(12, -22), Color(0.6, 0.45, 0.3, fade), 3.0)
-			draw_arc(Vector2(0, -14), 22.0 + 4.0 * sin(now * 6.0), 0.0, TAU, 24, Color(color, 0.5 * fade), 1.5)
+			var sway := roundf(sin(now * 3.0))
+			PatternArt.sprite(self, "decoy", Vector2(sway, 0), pal, fade, false, true)
+			_ground_ring(22.0 + 3.0 * sin(now * 5.0), _c(2, 0.6 * fade), 0.4, now)
 		"turret":
-			draw_rect(Rect2(-8, -10, 16, 10), Color(0.4, 0.3, 0.2, fade))
 			var aim := global_position.direction_to(player.aim_point(500.0))
-			draw_line(Vector2(0, -14), Vector2(0, -14) + aim * 14.0, Color(0.75, 0.65, 0.5, fade), 4.0)
-			draw_line(Vector2(0, -14) - aim.orthogonal() * 9.0, Vector2(0, -14) + aim.orthogonal() * 9.0, Color(0.55, 0.45, 0.3, fade), 2.0)
+			PatternArt.sprite(self, "turret", Vector2.ZERO, pal, fade, aim.x < 0.0, true)
 		"possess":
-			draw_arc(Vector2(0, -16), 18.0, now * 3.0, now * 3.0 + PI * 1.5, 20, edge, 2.0)
-			draw_circle(Vector2(0, -42), 3.0, edge)
+			# A ring of spirit chains round the held foe, and wisps.
+			_ground_ring(14.0, _c(2, fade), 0.3, now * 2.0)
+			for i in 4:
+				var a := now * 3.0 + TAU * i / 4.0
+				var at := Vector2(cos(a) * 12.0, sin(a) * 5.0 - 22.0 - 3.0 * sin(now * 5.0 + i))
+				draw_rect(Rect2(at.floor(), Vector2(2, 2)), _c(i % 2, fade))
+			PatternArt.sprite(self, "hand", Vector2(0, -44), pal, 0.7 * fade)
 		"pack":
 			var wolves: Array = data.get("wolves", [])
+			var frame := "wolf_a" if int(now * 8.0) % 2 == 0 else "wolf_b"
 			for wolf: Dictionary in wolves:
 				var at: Vector2 = (wolf["at"] as Vector2) - global_position
-				draw_circle(at + Vector2(0, -6), 7.0, Color(color, 0.55))
-				draw_circle(at + Vector2(5, -10), 4.0, Color(color, 0.7))
-				draw_circle(at + Vector2(7, -11), 1.2, Color(1, 1, 1, 0.9))
+				var going: Vector2 = wolf.get("was", at)
+				wolf["was"] = at
+				PatternArt.sprite(self, frame, at + Vector2(0, -2), pal, 0.85 * fade, at.x < going.x, true)
 		"orbit":
 			var blades := int(data.get("blades", 0))
 			var r := float(ability["radius"])
 			for i in blades:
 				var angle := float(data.get("spin", 0.0)) + TAU * i / float(maxi(blades, 1))
-				var at := Vector2.from_angle(angle) * r
-				var along := Vector2.from_angle(angle + PI / 2.0) * 8.0
-				draw_line(at - along, at + along, Color(color, 0.9), 3.0)
-				draw_circle(at, 3.0, Color(1, 1, 1, 0.8))
+				PatternArt.sprite_turned(self, "blade", Vector2.from_angle(angle) * r, pal, angle + PI / 2.0, fade)
 		"clone", "rewind":
 			var sprite: AnimatedSprite2D = player.get_node_or_null("Visual/Sprite")
 			if sprite and sprite.sprite_frames:
 				var tex := sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
 				if tex:
-					var size := tex.get_size() * sprite.global_scale
-					draw_texture_rect(tex, Rect2(Vector2(-size.x * 0.5, -size.y * 0.85), size), false, Color(color, (0.45 if kind == "clone" else 0.3) * fade))
+					var size := tex.get_size() * sprite.global_scale.abs()
+					var rect := Rect2((Vector2(-size.x * 0.5, -size.y * 0.85)).floor(), size)
+					# The silhouette in the kind's own shade, its outline in another.
+					for offset: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+						draw_texture_rect(tex, Rect2(rect.position + offset, rect.size), false, _c(4, 0.6 * fade))
+					draw_texture_rect(tex, rect, false, _c(1 if kind == "clone" else 2, (0.65 if kind == "clone" else 0.45) * fade))
 			if kind == "rewind":
-				draw_arc(Vector2.ZERO, 18.0, 0.0, TAU * clampf(left / life, 0.0, 1.0), 24, edge, 2.0)
+				PatternArt.sprite(self, "hourglass", Vector2(0, -60), pal, fade)
+				PX.arc(self, Vector2(0, -60), 9.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(left / life, 0.0, 1.0), 0, _c(1, fade), 1.0)
+			else:
+				for i in 3:
+					var y := -fmod(now * 30.0 + i * 12.0, 36.0)
+					draw_rect(Rect2(Vector2(roundf(sin(now * 5.0 + i) * 8.0), y), Vector2.ONE), _c(0, 0.8 * fade))

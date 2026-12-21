@@ -131,3 +131,33 @@ func test_two_ailments_react(t: TestContext) -> void:
 		foe.remove_meta("reacted_at")
 	runner.react(foe)
 	t.check(not foe.has_status("poison"), "burn and poison combust, using up the poison")
+
+
+func test_every_new_shape_has_its_own_look(t: TestContext) -> void:
+	var art := PatternArt.new()
+	for shape: String in AbilityPatterns.SHAPES:
+		t.check(PatternArt.LOOKS.has(shape), "%s has no palette" % shape)
+		t.equal(PatternArt.palette(shape).size(), 5, "%s: four shades and an outline" % shape)
+		t.check(art.has_method("_cast_" + shape), "%s has no cast of its own" % shape)
+		t.check(PatternRunner.POSES.has(shape), "%s has no pose of its own" % shape)
+	for name: String in PatternRunner.REACTIONS.values():
+		t.check(art.has_method("_react_" + name.to_lower()), "the %s reaction has no picture" % name)
+	for rune: String in AbilityPatterns.RUNES:
+		t.check(PatternArt.SPRITES.has("rune_" + rune), "the rune %s has no glyph" % rune)
+		t.check(PatternArt.texture("rune_" + rune, rune) != null, "the rune %s has no icon" % rune)
+	art.free()
+
+
+func test_pattern_sprites_keep_to_the_art_rules(t: TestContext) -> void:
+	for name: String in PatternArt.SPRITES:
+		var rows: Array = PatternArt.SPRITES[name]
+		var colours := {}
+		for row: String in rows:
+			t.equal(row.length(), str(rows[0]).length(), "%s rows are one width" % name)
+			for ch in row:
+				if ch != ".":
+					colours[ch] = true
+		t.check(colours.size() <= 8, "%s uses more than 8 colours" % name)
+	for kind: String in PatternArt.LOOKS:
+		var pal := PatternArt.palette(kind)
+		t.check(pal[4] != Color.BLACK, "%s's outline is coloured, not black" % kind)

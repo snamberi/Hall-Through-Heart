@@ -69,6 +69,16 @@ static func fire_copy(parent: Node, at: Vector2, direction: Vector2, config: Dic
 
 
 func _ready() -> void:
+	if _config.has("art"):
+		# One of the newer kinds' own shots (PatternArt), in its own colours.
+		var shot := PatternArt.Shot.new()
+		shot.art = str(_config["art"])
+		shot.pal = PatternArt.palette(str(_config.get("art_look", _config["art"])), _config.get("color", Color.TRANSPARENT))
+		shot.direction = _direction
+		add_child(shot)
+		_art = shot
+		_bounces = int(_config.get("bounces", 0))
+		return
 	# Drawn by hand for the way it flies, never a turned picture.
 	var art: Node2D = BOLT_ART.new()
 	art.kind = int(_config.get("sprite", 0))
@@ -152,6 +162,8 @@ func _strike(enemy: Enemy) -> void:
 	_hit.append(enemy)
 	_player.hit_enemy(enemy, _multiplier, _direction * _config.get("knockback", 200.0), _config)
 	_apply_status(enemy)
+	if _config.has("art_look") and is_instance_valid(enemy):
+		PatternArt.hit(get_parent(), enemy.global_position + Vector2(0, -14), str(_config["art_look"]), _config.get("color", Color.TRANSPARENT), _direction)
 	if _config.has("ability_ref") and _player.abilities and is_instance_valid(enemy):
 		_player.abilities.projectile_hit(enemy, _config, _multiplier)
 

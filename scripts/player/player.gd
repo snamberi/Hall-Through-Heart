@@ -783,6 +783,12 @@ func play_attack_animation(duration: float, heavy: bool = false) -> void:
 	_animator.play_attack(duration, heavy)
 
 
+## A cast of one of the newer ability kinds: its own body row and motion
+## (PlayerAnimator.play_cast).
+func play_cast_animation(row: String, motion: String, duration: float) -> void:
+	_animator.play_cast(row, motion, duration)
+
+
 ## One blow against one enemy: rolls a critical, deals the damage, and
 ## applies the weapon's effects, life steal, and mastery credit.
 func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2, projectile: Dictionary = {}) -> void:

@@ -644,7 +644,8 @@ func _pattern_facts(id: String, ability: Dictionary, rank: int) -> void:
 	picker.add_item("No rune")
 	var current := str(abilities.runes.get(id, ""))
 	for index in runes.size():
-		picker.add_item(str(AbilityPatterns.RUNES[runes[index]]["name"]))
+		var glyph := PatternArt.texture("rune_" + runes[index], runes[index])
+		picker.add_icon_item(glyph, str(AbilityPatterns.RUNES[runes[index]]["name"]))
 		if runes[index] == current:
 			picker.select(index + 1)
 	if current == "":

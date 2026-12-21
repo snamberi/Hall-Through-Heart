@@ -800,7 +800,11 @@ func _run(id: String, ability: Dictionary) -> void:
 	if float(ability.get("rune_haste", 0.0)) > 0.0:
 		_player.buffs.add("rune_haste", "Rune of Haste", float(ability["rune_haste"]), {"move_speed": {"percent": 0.3}})
 	if ability.get("unbound", false):
-		RingBurst.spawn(_player.get_parent(), _player.global_position + Vector2(0, -14), Color(1.0, 0.45, 0.3), 34.0)
+		# The bigger form: a crown of red-gold fire about you.
+		PatternArt.unbound(_player.get_parent(), _player)
+	if ability.has("rune"):
+		# The rune set in it flares over you as it goes off.
+		PatternArt.rune(_player.get_parent(), _player, str(ability["rune"]))
 	match ability["shape"]:
 		"arc":
 			await _arc(ability, direction, damage, weapon)
