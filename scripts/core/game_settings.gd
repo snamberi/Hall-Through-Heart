@@ -62,6 +62,7 @@ const DEFAULTS := {
 	"remnants": true,
 	"system_window": true,
 	"touch_controls": "auto",
+	"touch_checked": false,
 	"player_name": "",
 	"tutorial": true,
 	"auto_eat": true,
@@ -235,6 +236,12 @@ var system_window := true
 ## On-screen controls for a phone or tablet: "auto" (on when the device is
 ## one), "on" or "off".
 var touch_controls := "auto"
+## Whether a saved "on" for the touch controls has been checked once on a
+## computer (see _ready).
+var touch_checked := false
+## Off while the tests run, so they never write over the player's own
+## settings file.
+var saving := true
 ## The name other players see in a shared game.
 var player_name := ""
 ## The guided tutorial starts by itself in a new world (Tutorial).
@@ -328,6 +335,15 @@ func _ready() -> void:
 		tracker_mode = "full"
 	if not touch_controls in ["auto", "on", "off"]:
 		touch_controls = "auto"
+	if not touch_checked:
+		# Test runs used to write their "on" into the player's settings, which
+		# put the phone controls on a computer's screen. Once, a computer's
+		# saved "on" goes back to "auto"; "Always" can still be picked again.
+		touch_checked = true
+		if touch_controls == "on" and not OS.has_feature("mobile"):
+			touch_controls = "auto"
+		if FileAccess.file_exists(PATH):
+			_save()
 	if not sprint_mode in ["toggle", "hold"]:
 		sprint_mode = "toggle"
 	if not cinematics in ["full", "short", "off"]:
@@ -701,6 +717,8 @@ func _apply() -> void:
 
 
 func _save() -> void:
+	if not saving:
+		return
 	var data := {"bindings": bindings}
 	for setting: String in DEFAULTS:
 		data[setting] = get(setting)

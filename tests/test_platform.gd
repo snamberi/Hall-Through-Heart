@@ -189,3 +189,16 @@ func test_hosting_opens_a_port_and_leaving_closes_it(t: TestContext) -> void:
 	var again := Net.host({"name": "Tester"}, 24690)
 	t.equal(again, "", "the port is free again after")
 	Net.leave("")
+
+
+func test_tests_never_write_the_players_settings(t: TestContext) -> void:
+	var path := GameSettings.PATH
+	var before := FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
+	var was: String = GameSettings.touch_controls
+	t.check(not GameSettings.saving, "the test run keeps settings off the disk")
+	GameSettings.set_value("touch_controls", "on")
+	var after := FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
+	t.equal(after, before, "turning touch on in a test leaves the settings file as it was")
+	GameSettings.set_value("touch_controls", "auto")
+	t.check(OS.has_feature("mobile") or not TouchControls.wanted(), "a computer on 'auto' shows no touch controls")
+	GameSettings.set_value("touch_controls", was)
