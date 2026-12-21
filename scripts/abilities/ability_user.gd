@@ -722,12 +722,21 @@ func use(id: String, slot: int = -1) -> bool:
 
 ## Dev test mode: casts any ability whatever is in hand, learned or not,
 ## for free and with no cooldown, mastery or XP (like a practice cast).
-## Its tier is the one you have, or `tier_override` (1-4). False while busy.
-func dev_cast(id: String, tier_override: int = 0) -> bool:
+## Its tier is the one you have, or `tier_override` (1-4). Its way at tier
+## III is its own (`way` -1), none (0) or the first or second (1, 2); its
+## rune is its own ("?"), none ("") or the one named. False while busy.
+func dev_cast(id: String, tier_override: int = 0, way: int = -1, rune: String = "?") -> bool:
 	if not AbilityDB.ABILITIES.has(id) or _player.state != Player.State.MOVE:
 		return false
 	var at_tier := tier_override if tier_override > 0 else maxi(tier(id), 1)
-	var ability := AbilityPatterns.finish(AbilityDB.shaped(id, at_tier, mastery_level(id)), branches.get(id, ""), runes.get(id, ""), _unbound())
+	var branch := str(branches.get(id, ""))
+	if way == 0:
+		branch = ""
+	elif way > 0:
+		var options: Array = AbilityPatterns.branch_options(AbilityDB.ABILITIES[id])
+		branch = str(options[clampi(way - 1, 0, options.size() - 1)]["id"])
+	var with_rune := str(runes.get(id, "")) if rune == "?" else rune
+	var ability := AbilityPatterns.finish(AbilityDB.shaped(id, at_tier, mastery_level(id)), branch, with_rune, _unbound())
 	held_action = ""
 	recasting = recast.has(id)
 	recast.erase(id)
