@@ -201,6 +201,8 @@ const BLOCK_SPEED := 0.45
 @onready var buffs: Buffs = $Buffs
 ## Pride from fighting well: power that comes with costs (see Ego).
 var ego: Ego
+## Aim held on a boss or elite (LockOn).
+var lock_on: LockOn
 ## The relic bag and the relics worn (see Relics).
 var relics: Relics
 ## Combat styles known and the one in use (see StyleBook).
@@ -283,6 +285,8 @@ func _ready() -> void:
 	stats.set_modifiers_quietly("race", Appearance.race_mods(appearance))
 	stats.set_modifiers_quietly("evolution", EvolutionDB.mods(race(), evolution_path, evolution_stage))
 	buffs.setup(stats)
+	# Timed buffs come back with the save (Well Rested, Sated, a meal...).
+	SaveGame.register("buffs", buffs)
 	StatusFX.attach(self, active_statuses, 44.0, 12.0)
 	var uniques := Uniques.new()
 	uniques.name = "Uniques"
@@ -292,6 +296,10 @@ func _ready() -> void:
 	ego.name = "Ego"
 	add_child(ego)
 	ego.changed.connect(refresh_nameplate)
+	lock_on = LockOn.new()
+	lock_on.name = "LockOn"
+	add_child(lock_on)
+	lock_on.setup(self)
 	relics = Relics.new()
 	relics.name = "Relics"
 	add_child(relics)
@@ -650,7 +658,9 @@ func shake_camera(strength: float = 6.0) -> void:
 	if not GameSettings.screen_shake or GameSettings.shake_strength <= 0.01:
 		return
 	strength *= GameSettings.shake_strength
-	var tween := create_tween()
+	# Shakes run in real time (not dragged out by slow motion), and a new
+	# one takes over from the last rather than both pulling at the camera.
+	var tween := _new_shake()
 	for i in 5:
 		var offset := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * strength * (1.0 - i / 5.0)
 		tween.tween_property(camera, "offset", offset, 0.035)
@@ -686,6 +696,10 @@ func end_ability() -> void:
 
 ## Direction from the player to the mouse, or the facing if the mouse is on them.
 func aim_direction() -> Vector2:
+	if lock_on != null and lock_on.is_locked():
+		var at := lock_on.target.global_position - global_position
+		if at.length() > 1.0:
+			return at.normalized()
 	if TouchControls.active:
 		return TouchControls.aim_for(self)
 	if GameSettings.using_pad:
@@ -694,6 +708,17 @@ func aim_direction() -> Vector2:
 		return stick.normalized() if stick.length() > 0.35 else facing
 	var aim := get_global_mouse_position() - global_position
 	return aim.normalized() if aim.length() > 1.0 else facing
+
+
+## Where a far-reaching move lands or looks (a blink, a shadow swap): the
+## locked foe while locked on, the mouse, or with a gamepad or touch a spot
+## `reach` ahead in the aimed direction.
+func aim_point(reach: float) -> Vector2:
+	if lock_on != null and lock_on.is_locked():
+		return lock_on.target.global_position
+	if GameSettings.using_pad or TouchControls.active:
+		return global_position + aim_direction() * reach
+	return get_global_mouse_position()
 
 
 ## Where the player points: the mouse, or with a gamepad a spot a step
@@ -758,10 +783,22 @@ func play_attack_animation(duration: float, heavy: bool = false) -> void:
 	_animator.play_attack(duration, heavy)
 
 
+## A cast of one of the newer ability kinds: its own body row and motion
+## (PlayerAnimator.play_cast).
+func play_cast_animation(row: String, motion: String, duration: float) -> void:
+	_animator.play_cast(row, motion, duration)
+
+
 ## One blow against one enemy: rolls a critical, deals the damage, and
 ## applies the weapon's effects, life steal, and mastery credit.
 func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2, projectile: Dictionary = {}) -> void:
 	var critical := randf() < stats.get_stat("critical_chance")
+	if abilities:
+		# Primed, exposed or aloft foes take more; a weak point or a shot
+		# loosed on the heartbeat is sure to crit.
+		multiplier *= abilities.blow_bonus(enemy, projectile)
+		if not critical and abilities.forces_crit(enemy, projectile):
+			critical = true
 	if enemy.exposed_left > 0.0:
 		# A finisher on a reeling foe: a sure, crushing blow, and the end of
 		# anything ordinary that is already badly hurt.
@@ -822,6 +859,7 @@ func hit_enemy(enemy: Enemy, multiplier: float, knockback: Vector2, projectile: 
 	if abilities:
 		# Ability mastery counts the foes an ability struck and killed.
 		abilities.note_hit(enemy, killed, projectile)
+		abilities.after_blow(enemy, killed, projectile)
 	var big_foe := enemy.rank >= Enemy.Rank.MINIBOSS
 	if critical:
 		FeelFX.crit(enemy.global_position)
@@ -1038,15 +1076,18 @@ func use_item(item: Item) -> String:
 						stronger[stat][kind] = float(mods[stat][kind]) * 1.25
 				mods = stronger
 		buffs.add(buff_id, use["name"], duration, mods, item.icon(), course if course != "" else "potion")
+		# Its picture, for putting it back after a load.
+		buffs.active[buff_id]["icon_item"] = item.id
 		if course != "":
 			buffs.active[buff_id]["item"] = item.id
 			buffs.active[buff_id]["item_name"] = item.display_name()
 	# Food fills the stomach: a meal well, a handful of berries a little.
+	# (Meal quality: raw food fills a little, a feast fills you up and keeps
+	# you Sated; see Hunger.QUALITY.)
 	if hunger:
-		if str(use.get("buff", "")) == "food":
-			hunger.eat()
-		elif use.has("heal") and not item.id.contains("potion") and not item.id.contains("elixir"):
-			hunger.eat(0.2)
+		var quality := Hunger.quality_of(item)
+		if quality != "":
+			hunger.eat_meal(quality)
 	# Food is seen being eaten: brought up to the mouth, two bites, lowered
 	# (only when standing free; the meal counts either way).
 	if Hotbar.is_food(item.id):
@@ -1454,6 +1495,11 @@ func take_damage(amount: float, source_position: Vector2, attacker_level: int = 
 		amount *= 1.0 - Elements.ATTACK_SHARE * Elements.resistance(stats, element)
 	amount = maxf(amount * (1.0 - stats.damage_reduction(attacker_level)) * stats.get_stat("damage_taken") * Difficulty.damage_to_player(), 1.0)
 	amount = Uniques.on_hurt(self, amount)
+	if abilities:
+		# A stance may take the blow (Riposte, Soak Shield, Thorns, Last Stand).
+		amount = abilities.guard_blow(amount, source_position)
+		if amount <= 0.0:
+			return false
 	if talents.has("last_stand") and health.current < health.max_health * 0.3:
 		amount *= 0.7
 	since_hurt = 0.0
@@ -1492,6 +1538,14 @@ func take_damage(amount: float, source_position: Vector2, attacker_level: int = 
 	var resistance := stats.get_stat("knockback_resistance")
 	velocity = source_position.direction_to(global_position) * 300.0 * (1.0 - resistance)
 	return true
+
+
+## Clears every ailment on the player (a Rewind's tier IV).
+func cleanse() -> void:
+	for id: String in _afflictions.keys():
+		buffs.remove(id)
+	_afflictions.clear()
+	buffs.remove("chill")
 
 
 ## Statuses on the player now, for the effects drawn around them.
@@ -1737,34 +1791,57 @@ func save_data() -> Dictionary:
 	return {"evolution_path": evolution_path, "evolution_stage": evolution_stage, "magic_school": magic_school, "magic_schools": magic_schools.duplicate(), "class_id": class_id, "second_class": second_class, "second_ranks": second_ranks.duplicate(), "show_helmet": show_helmet, "class_chosen_at": class_chosen_at, "class_ranks": class_ranks.duplicate(), "class_level": class_level, "class_xp": class_xp, "appearance": appearance.duplicate(), "flight_unlocked": flight_unlocked, "pinned_recipe": pinned_recipe, "boss_rewards": boss_rewards.save_data(), "early_respec_used": early_respec_used, "favorite_recipes": favorite_recipes.duplicate(), "recipe_sources": recipe_sources.duplicate(true)}
 
 
-## Sleeps on a bedroll till morning, if it is night and no monster is
-## near: healed, Well Rested (a little more experience and faster healing
-## for ten minutes), and this spot is where you wake if you fall.
+## Lies down on a bedroll (the shared rest rules, Rest): by night you
+## sleep till morning, wake with three quarters of your health and Well
+## Rested, and this spot is where you wake if you fall; by day you rest a
+## while. A monster near keeps you up.
 func sleep_rough() -> String:
-	var day_night: DayNight = get_parent().get_node_or_null("DayNight")
+	var day_night := Rest.day_night_of(self)
 	if day_night == null:
 		return "You cannot sleep here."
-	if not day_night.is_night():
-		return "You are not tired yet. Sleep comes after dark."
 	if indoors and not get_parent().get_node("Instances").room.has_meta("house"):
 		return "Not here: it is too dangerous to sleep."
+	if not day_night.is_night_outside():
+		var why := Rest.rest_a_while(self, "bedroll")
+		if why == "":
+			Events.announcement.emit("RESTED", "You lie down a while on your bedroll and get up Well Rested. At night it sleeps you till morning.")
+		return why
+	var problem := Rest.sleep(self, "bedroll")
+	if problem == "" and Rest.night_goes_on():
+		Events.announcement.emit("RESTED", "You sleep a while and wake rested, but the night goes on in this world. If you fall, you wake here.")
+	elif problem == "":
+		Events.announcement.emit("MORNING", "You sleep under the stars and wake rested. If you fall, you wake here.")
+	return problem
+
+
+## How near a monster keeps you from sleeping.
+const SLEEP_CLEAR := 560.0
+
+
+## The monsters near enough to keep you awake, nearest first: only those
+## that could come for you (Enemy.could_threaten).
+func sleep_blockers() -> Array[Enemy]:
+	var near: Array[Enemy] = []
 	for node in get_tree().get_nodes_in_group("enemies"):
 		var enemy := node as Enemy
-		if enemy and not enemy.is_wild() and enemy.state != Enemy.State.DEAD and enemy.global_position.distance_to(global_position) < 560.0:
-			return "You cannot sleep with monsters near."
-	if mount_id != "":
-		dismount()
-	day_night.time = 0.3
-	if day_night.day > 0:
-		day_night.day += 1
-	health.heal_full()
-	stamina.fill()
-	mana.fill()
-	buffs.add("well_rested", "Well Rested", 600.0, {"xp_gain": {"flat": 0.1}, "health_regen": {"flat": 2.0}})
-	Events.checkpoint_set.emit(global_position, "your bedroll")
-	Events.announcement.emit("MORNING", "You sleep under the stars and wake rested. If you fall, you wake here.")
-	SaveGame.request_save()
-	return ""
+		if enemy and not enemy.is_wild() and enemy.could_threaten() and enemy.global_position.distance_to(global_position) < SLEEP_CLEAR:
+			near.append(enemy)
+	near.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.global_position.distance_squared_to(global_position) < b.global_position.distance_squared_to(global_position))
+	return near
+
+
+## Outlines the monsters keeping you awake in red, with a word over each,
+## and says why you cannot sleep.
+func warn_sleep_blockers(blockers: Array[Enemy]) -> String:
+	for enemy: Enemy in blockers:
+		enemy.warn_outline(4.0)
+		DamageNumber.spawn_text(get_parent(), enemy.global_position + Vector2(0, -56), "Keeping you awake", UITheme.ON_WORLD_BAD, 12)
+	var nearest := blockers[0]
+	var tiles := roundi(nearest.global_position.distance_to(global_position) / TerrainTiles.TILE_SIZE)
+	var way := MagicMenu._compass(nearest.global_position - global_position)
+	if blockers.size() == 1:
+		return "You cannot sleep with a monster near: the %s outlined in red, %d tiles to the %s." % [nearest.display_name, tiles, way]
+	return "You cannot sleep with monsters near: %d of them, outlined in red. The nearest is %d tiles to the %s." % [blockers.size(), tiles, way]
 
 
 ## Notes a blow for the death recap: who struck it (the monster nearest
@@ -2313,7 +2390,7 @@ const WEAPON_WEIGHT := {"greatswords": 1.45, "axes": 1.3, "spears": 1.1, "swords
 ## wait their turn; `force` (a kill) always lands.
 func hit_stop(seconds: float, force: bool = false) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
-	if (now < _hit_stop_ready and not force) or Engine.time_scale < 1.0:
+	if (now < _hit_stop_ready and not force) or Engine.time_scale < 1.0 or time_held:
 		return
 	_hit_stop_ready = now + 0.08
 	slow_motion(0.06, clampf(seconds, 0.015, 0.16))
@@ -2325,7 +2402,7 @@ func shake_camera_toward(direction: Vector2, strength: float) -> void:
 	if not GameSettings.screen_shake or GameSettings.shake_strength <= 0.01 or direction == Vector2.ZERO:
 		return
 	strength = minf(strength * GameSettings.shake_strength, 8.0)
-	var tween := create_tween().set_ignore_time_scale(true)
+	var tween := _new_shake()
 	var side := direction.orthogonal()
 	for i in 6:
 		var fall := pow(1.0 - i / 6.0, 2.0)
@@ -2334,10 +2411,34 @@ func shake_camera_toward(direction: Vector2, strength: float) -> void:
 	tween.tween_property(camera, "offset", Vector2.ZERO, 0.04)
 
 
-## Briefly slows the whole game for weight on a big moment.
+## The camera's one shake: a new shake stops the one before it.
+var _shake_tween: Tween
+
+
+func _new_shake() -> Tween:
+	if _shake_tween and _shake_tween.is_valid():
+		_shake_tween.kill()
+	_shake_tween = create_tween().set_ignore_time_scale(true)
+	return _shake_tween
+
+
+## The newest slow-down; only it may set time back to normal.
+var _slow_token := 0
+## A cinematic (a death, a boss's entrance or fall) is running time at its
+## own pace: hit-stops and slow-downs leave the clock to it.
+static var time_held := false
+
+
+## Briefly slows the whole game for weight on a big moment. When it ends,
+## time goes back to normal only if nothing else has changed it meanwhile
+## (a boss's killing-blow slow motion is never cut short by a hit-stop).
 func slow_motion(time_scale: float, seconds: float) -> void:
+	_slow_token += 1
+	var token := _slow_token
 	Engine.time_scale = time_scale
-	get_tree().create_timer(seconds, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
+	get_tree().create_timer(seconds, true, false, true).timeout.connect(func() -> void:
+		if token == _slow_token and is_equal_approx(Engine.time_scale, time_scale) and not time_held:
+			Engine.time_scale = 1.0)
 
 
 func _try_dodge() -> void:

@@ -10,7 +10,24 @@ extends Control
 signal chosen(id: String)
 
 const ART: Texture2D = preload("res://assets/ui/wheel.png")
-const LIT: Texture2D = preload("res://assets/ui/wheel_lit.png")
+## The lit wheel is a big sheet: loaded on a worker thread once the world is
+## up (warm_up), not with the game.
+const LIT_PATH := "res://assets/ui/wheel_lit.png"
+static var _lit: Texture2D
+
+
+static func lit_texture() -> Texture2D:
+	if _lit == null:
+		if ResourceLoader.load_threaded_get_status(LIT_PATH) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_lit = ResourceLoader.load_threaded_get(LIT_PATH) as Texture2D
+		if _lit == null:
+			_lit = load(LIT_PATH) as Texture2D
+	return _lit
+
+
+static func warm_up() -> void:
+	if _lit == null and ResourceLoader.load_threaded_get_status(LIT_PATH) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		ResourceLoader.load_threaded_request(LIT_PATH)
 ## Radii of the ring and hub, and where the icon sockets sit, in pixels.
 const OUTER := 268.0
 const INNER := 104.0
@@ -110,7 +127,7 @@ func _draw() -> void:
 		draw_arc(center, OUTER + 10.0 + ring * 8.0, 0.0, TAU, 96, Color(0, 0, 0, 0.18 * fade * (1.0 - ring / 5.0)), 9.0)
 	draw_texture(ART, corner, Color(1, 1, 1, fade))
 	if _hovered >= 0 and _hovered < count:
-		draw_texture_rect_region(LIT, Rect2(corner, art), Rect2(Vector2(_hovered * art.x, 0), art), Color(1, 1, 1, fade))
+		draw_texture_rect_region(lit_texture(), Rect2(corner, art), Rect2(Vector2(_hovered * art.x, 0), art), Color(1, 1, 1, fade))
 	for index in count:
 		var middle := -PI / 2.0 + index * angle_step
 		var lift: float = _lift[index] if index < _lift.size() else 0.0

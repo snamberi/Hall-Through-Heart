@@ -15,8 +15,6 @@ const MAX_LEVEL := 1200
 const STAT_POINTS_PER_LEVEL := 5
 const LEVELS_PER_TALENT_POINT := 2
 const MILESTONE_INTERVAL := 10
-## Share of progress toward the next level lost on death.
-const DEATH_XP_LOSS := 0.25
 
 var level := 1:
 	set(value):
@@ -40,8 +38,9 @@ func _ready() -> void:
 	SaveGame.register("leveling", self)
 
 
-## Experience needed to go from `from_level` to the next: 49, 147, 281...
-## on the base curve times PACE, then times the band's share (BANDS).
+## Experience needed to go from `from_level` to the next: the base curve
+## (9L^2 + 24L - 8) x 1.15, times PACE, times the band's share (BANDS), so
+## levels 1, 2 and 3 take 49, 147 and 281.
 const PACE := 1.25
 
 ## How each stretch of the climb should feel (docs/PROGRESSION_PLAN.md,
@@ -136,7 +135,8 @@ func add_xp(amount: int, source: String = "") -> void:
 	SaveGame.request_save()
 
 
-## Removes part of the progress toward the next level. Returns the XP lost.
+## Removes part of the progress toward the next level (the share is the
+## difficulty's "death_loss"). Returns the XP lost.
 ## This is the one real loss of experience, so it alone sends xp_lost.
 func apply_death_penalty() -> int:
 	var lost: int = clampi(roundi(xp * float(Difficulty.value("death_loss"))), 0, xp)

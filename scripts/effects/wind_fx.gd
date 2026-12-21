@@ -144,7 +144,9 @@ func _fall(delta: float) -> void:
 		_trees_left = 1.0
 		_trees.clear()
 		var view := _view_rect().grow(60.0)
-		for node in get_tree().get_nodes_in_group("leafy_trees"):
+		for node: Variant in Nearby.still_in(get_tree(), &"leafy_trees", view):
+			if not is_instance_valid(node):
+				continue
 			var tree := node as Node2D
 			if tree and view.has_point(tree.global_position):
 				_trees.append(tree)

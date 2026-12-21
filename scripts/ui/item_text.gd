@@ -145,6 +145,10 @@ static func describe(item: Item, player: Player, bare: bool = false) -> String:
 			lines.append("")
 			lines.append("[color=#%s]+%d bag slots while worn[/color]" % [UITheme.GOOD.to_html(false), int(def["belt"]["bag"])])
 			lines.append("[color=#%s]Wear %d relic%s at once[/color]" % [UITheme.GOOD.to_html(false), 1 + int(def["belt"]["relics"]), "s" if int(def["belt"]["relics"]) > 0 else ""])
+		var meal := Hunger.quality_text(item)
+		if meal != "":
+			lines.append("")
+			lines.append("[color=#%s]%s[/color]" % [UITheme.GOOD.to_html(false), meal])
 		if item.is_relic():
 			lines.append("")
 			lines.append(relic_text(item))

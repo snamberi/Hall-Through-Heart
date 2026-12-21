@@ -61,10 +61,20 @@ func setup(player: Player) -> void:
 	pulse = 0.0
 
 
+var _tension_left := 0.0
+var _wanted := 0.0
+
+
 func _process(delta: float) -> void:
 	if _player == null:
 		return
-	var wanted := 0.0 if _player.is_dead() else _read_tension()
+	# How much there is to fear is weighed ten times a second (it counts
+	# the monsters about); the heart eases toward it every frame.
+	_tension_left -= delta
+	if _tension_left <= 0.0:
+		_tension_left = 0.1
+		_wanted = 0.0 if _player.is_dead() else _read_tension()
+	var wanted := 0.0 if _player.is_dead() else _wanted
 	# The heart quickens fast and settles slowly.
 	tension = move_toward(tension, wanted, delta * (1.6 if wanted > tension else 0.22))
 	bpm = lerpf(REST_BPM, TOP_BPM, tension)

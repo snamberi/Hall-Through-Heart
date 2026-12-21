@@ -35,6 +35,11 @@ var _sell_junk: Button
 ## What was sold on this visit, newest first, to buy back at the same
 ## price: [{"item", "price"}].
 var _sold_back: Array = []
+## How many sales are kept to buy back, newest first.
+const BUY_BACK_KEPT := 6
+## A bulk sale waiting for a second press because it holds worked gear
+## (gems, an enchantment, upgrades): the items it would sell.
+var _confirm_bulk: Array = []
 var _visiting: Npc
 ## Standing with merchants: the tier, a bar toward the next, what this
 ## merchant pays extra for, and the two ways to spend gold here.
@@ -523,7 +528,7 @@ func _remember(item: Item, amount: int, price_each: int) -> void:
 		return
 	copy.count = amount
 	_sold_back.push_front({"item": copy, "price": price_each * amount})
-	while _sold_back.size() > 6:
+	while _sold_back.size() > BUY_BACK_KEPT:
 		_sold_back.pop_back()
 
 
@@ -536,15 +541,27 @@ func _sell_all_junk() -> void:
 
 
 func _sell_all_marked() -> void:
+	var selling: Array = _bag_grid.marked.filter(func(item: Item) -> bool: return item in player.inventory.items and not item.locked)
+	# Gear with work in it (gems, an enchantment, upgrades): the first press
+	# names it, the second sells.
+	var worked: Array = selling.filter(func(item: Item) -> bool: return _worked(item))
+	if not worked.is_empty() and not _same_items(worked, _confirm_bulk):
+		_confirm_bulk = worked
+		var names: Array = worked.slice(0, 3).map(func(item: Item) -> String: return item.display_name())
+		_say("%s ha%s gems, an enchantment or upgrades: press again to sell %s." % [", ".join(names) + (" and %d more" % (worked.size() - 3) if worked.size() > 3 else ""),
+			"s" if worked.size() == 1 else "ve", "it" if selling.size() == 1 else "them all"], false)
+		return
+	_confirm_bulk = []
 	var gold := 0
 	var count := 0
-	for item: Item in _bag_grid.marked.duplicate():
-		if not item in player.inventory.items or item.locked:
-			continue
-		gold += npc.buys_for(item, player) * item.count
+	for item: Item in selling:
+		# The price is read once, before the sale lowers it, so buying back
+		# costs just what was paid.
+		var each := npc.buys_for(item, player)
+		gold += each * item.count
 		npc.note_sold(item, item.count)
 		count += 1
-		_remember(item, item.count, npc.buys_for(item, player))
+		_remember(item, item.count, each)
 		player.inventory.remove(item)
 	_bag_grid.marked.clear()
 	_picking = false
@@ -555,8 +572,18 @@ func _sell_all_marked() -> void:
 		player.trade.note_earned(gold)
 		Events.codex_event.emit("sales", count)
 		Audio.play("pickup", -6.0)
-		_say("Sold %d for %d gold. They can be bought back until you leave." % [count, gold], true)
+		_say("Sold %d for %d gold. %s" % [count, gold, "They can be bought back until you leave." if count <= BUY_BACK_KEPT else
+			"The last %d can be bought back until you leave." % BUY_BACK_KEPT], true)
 	refresh()
+
+
+## Gear with work put into it: gems set, an enchantment or upgrades.
+static func _worked(item: Item) -> bool:
+	return item.upgrade > 0 or not item.enchant.is_empty() or item.sockets.any(func(gem: String) -> bool: return gem != "")
+
+
+static func _same_items(a: Array, b: Array) -> bool:
+	return a.size() == b.size() and a.all(func(item: Item) -> bool: return item in b)
 
 
 func _trade() -> void:

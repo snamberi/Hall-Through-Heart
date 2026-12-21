@@ -39,7 +39,10 @@ func _process(delta: float) -> void:
 		_near_left = 0.6
 		_near_from = _player.global_position
 		_near.clear()
-		for node in get_tree().get_nodes_in_group("occluders"):
+		# From the squares round the player only (Nearby), not every picture loaded.
+		for node: Variant in Nearby.still_around(get_tree(), &"occluders", _near_from, NEAR_REACH):
+			if not is_instance_valid(node):
+				continue
 			var candidate := node as Node2D
 			if candidate and candidate.global_position.distance_squared_to(_near_from) < NEAR_REACH * NEAR_REACH:
 				_near.append(candidate)

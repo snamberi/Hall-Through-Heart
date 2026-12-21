@@ -45,6 +45,23 @@ var _cost_warning_left := 0.0
 var _cost_warning_slot := -1
 var _cost_warning_id := ""
 var _cost_warning_reason := ""
+## The newer shapes (AbilityPatterns) are played out by the runner.
+var runner: PatternRunner
+## ability id -> seconds left to cast it again for free (a Rewind's return,
+## a Three-Step's next step, a Seed's bloom, a Reaper's kill...).
+var recast: Dictionary[String, float] = {}
+## Whether the cast under way is such a free one.
+var recasting := false
+## The key that started the cast under way (for hold-to-charge moves).
+var held_action := ""
+## ability id -> uses stored, for abilities with "charges".
+var charges_left: Dictionary[String, int] = {}
+## ability id -> the way it took at tier III (AbilityPatterns.BRANCHES).
+var branches: Dictionary[String, String] = {}
+## ability id -> the rune set in it (AbilityPatterns.RUNES).
+var runes: Dictionary[String, String] = {}
+## The ability being cast now, as it works (for the blows it lands).
+var _current: Dictionary = {}
 
 @onready var _player: Player = get_parent()
 
@@ -54,6 +71,10 @@ func _ready() -> void:
 	loadout.fill("")
 	class_loadout.resize(AbilityDB.SLOTS)
 	class_loadout.fill("")
+	runner = PatternRunner.new()
+	runner.name = "Patterns"
+	runner.setup(self, _player)
+	add_child(runner)
 	SaveGame.register("abilities", self)
 	Events.mastery_level_up.connect(func(_type: String, _level: int) -> void:
 		_fill_empty_slots()
@@ -76,6 +97,44 @@ func _physics_process(delta: float) -> void:
 		cooldowns[id] -= delta
 		if cooldowns[id] <= 0.0:
 			cooldowns.erase(id)
+			# A move with charges gets one back, and rests again if not full.
+			if charges_left.has(id):
+				charges_left[id] = mini(charges_left[id] + 1, charges_of(id))
+				if charges_left[id] < charges_of(id):
+					cooldowns[id] = cooldown_of(id)
+				changed.emit()
+	for id: String in charges_left.keys():
+		# Short of uses with nothing resting (cooldowns cleared): rest again.
+		if charges_left[id] < charges_of(id) and not cooldowns.has(id):
+			cooldowns[id] = cooldown_of(id)
+	for id: String in recast.keys():
+		recast[id] -= delta
+		if recast[id] <= 0.0:
+			recast.erase(id)
+			changed.emit()
+
+
+## How many uses an ability can store (1 for most).
+func charges_of(id: String) -> int:
+	return maxi(int(AbilityDB.ABILITIES.get(id, {}).get("charges", 1)), 1)
+
+
+## Uses stored now (for the bar).
+func charges_ready(id: String) -> int:
+	return charges_left.get(id, charges_of(id))
+
+
+## Lets an ability be cast again, free, for a few seconds.
+func open_recast(id: String, seconds: float) -> void:
+	if id == "":
+		return
+	recast[id] = seconds
+	changed.emit()
+
+
+func close_recast(id: String) -> void:
+	if recast.erase(id):
+		changed.emit()
 
 
 ## Every ability the player can use somewhere: the moves of every weapon
@@ -285,7 +344,12 @@ func tier(id: String) -> int:
 
 func stamina_cost(id: String) -> float:
 	return AbilityDB.ABILITIES[id].get("stamina", 0.0) * _player.stats.get_stat("stamina_cost_multiplier") * _player.stats.get_stat("ability_stamina_cost") \
-		* (1.0 - AbilityMastery.cost_cut(mastery_level(id)))
+		* (1.0 - AbilityMastery.cost_cut(mastery_level(id))) * _branch_price(id)
+
+
+## The Swift way (tier III) halves a move's cost.
+func _branch_price(id: String) -> float:
+	return 0.5 if branches.get(id, "") == "swift" and tier(id) >= 3 else 1.0
 
 
 ## How long an ability rests after use, after its mastery and cooldown
@@ -295,13 +359,49 @@ func cooldown_of(id: String) -> float:
 
 
 func mana_cost(id: String) -> float:
-	return AbilityDB.ABILITIES[id].get("mana", 0.0) * (1.0 - AbilityMastery.cost_cut(mastery_level(id)))
+	return AbilityDB.ABILITIES[id].get("mana", 0.0) * (1.0 - AbilityMastery.cost_cut(mastery_level(id))) * _branch_price(id)
 
 
-## The ability as it works for you now: its tier's mechanics and its
-## mastery's power.
+## The ability as it works for you now: its tier's mechanics, its
+## mastery's power, the way it took at tier III, its rune, and its bigger
+## form while the Ego bar is full.
 func shaped(id: String) -> Dictionary:
-	return AbilityDB.shaped(id, tier(id), mastery_level(id))
+	return AbilityPatterns.finish(AbilityDB.shaped(id, tier(id), mastery_level(id)), branches.get(id, ""), runes.get(id, ""), _unbound())
+
+
+func _unbound() -> bool:
+	return _player != null and _player.ego != null and _player.ego.unbound_left > 0.0
+
+
+## Picks the way an ability takes at tier III (one of its two branches).
+func choose_branch(id: String, branch: String) -> bool:
+	if not AbilityDB.ABILITIES.has(id) or tier(id) < 3:
+		return false
+	for option: Dictionary in AbilityPatterns.branch_options(AbilityDB.ABILITIES[id]):
+		if option["id"] == branch:
+			branches[id] = branch
+			changed.emit()
+			return true
+	return false
+
+
+## Runes the player may set: those their level has opened.
+func open_runes() -> Array[String]:
+	return AbilityPatterns.runes_open(_player.leveling.level if _player else 1)
+
+
+## Sets a rune in an ability ("" takes it out). From tier II.
+func set_rune(id: String, rune: String) -> bool:
+	if not AbilityDB.ABILITIES.has(id) or tier(id) < 2:
+		return false
+	if rune == "":
+		runes.erase(id)
+	elif rune in open_runes():
+		runes[id] = rune
+	else:
+		return false
+	changed.emit()
+	return true
 
 
 # --------------------------------------------------------------- mastery
@@ -435,7 +535,10 @@ func blocked_reason(id: String) -> String:
 		return "weapon"
 	if ability.has("school") and not _player.holding_magic():
 		return "weapon"
-	if cooldowns.has(id):
+	if recast.has(id):
+		# Cast again for free while its window is open.
+		return ""
+	if cooldowns.has(id) and charges_ready(id) <= 0:
 		return "cooldown"
 	if _player.stamina.current < stamina_cost(id):
 		return "stamina"
@@ -448,6 +551,9 @@ func blocked_reason(id: String) -> String:
 ## key was just pressed, or switches set; returns whether one started.
 func try_use_pressed() -> bool:
 	if Input.is_action_just_pressed("ability_swap"):
+		# The right stick in: a tap switches set when let go, a hold locks on (LockOn).
+		if GameSettings.using_pad and Input.is_joy_button_pressed(0, LockOn.PAD_BUTTON):
+			return false
 		switch_set()
 		return false
 	if InputMap.has_action("ability_swap_back") and Input.is_action_just_pressed("ability_swap_back"):
@@ -497,7 +603,8 @@ func cost_warning(index: int, id: String) -> Color:
 
 
 func save_data() -> Dictionary:
-	return {"loadout": loadout.duplicate(), "class_loadout": class_loadout.duplicate(), "active_set": active_set, "mastery": mastery.duplicate(true)}
+	return {"loadout": loadout.duplicate(), "class_loadout": class_loadout.duplicate(), "active_set": active_set, "mastery": mastery.duplicate(true),
+		"branches": branches.duplicate(), "runes": runes.duplicate()}
 
 
 func load_data(data: Dictionary) -> void:
@@ -528,6 +635,21 @@ func load_data(data: Dictionary) -> void:
 			var entry: Variant = saved_mastery[id]
 			if AbilityDB.ABILITIES.has(str(id)) and entry is Array and (entry as Array).size() >= 2:
 				mastery[str(id)] = [clampi(int(entry[0]), 1, AbilityMastery.MAX_LEVEL), maxf(float(entry[1]), 0.0)]
+	# Older saves have neither: every ability starts with no branch and no rune.
+	branches.clear()
+	var saved_branches: Variant = data.get("branches", {})
+	if saved_branches is Dictionary:
+		for id: Variant in saved_branches:
+			if AbilityDB.ABILITIES.has(str(id)):
+				branches[str(id)] = str(saved_branches[id])
+	runes.clear()
+	var saved_runes: Variant = data.get("runes", {})
+	if saved_runes is Dictionary:
+		for id: Variant in saved_runes:
+			if AbilityDB.ABILITIES.has(str(id)) and AbilityPatterns.RUNES.has(str(saved_runes[id])):
+				runes[str(id)] = str(saved_runes[id])
+	charges_left.clear()
+	recast.clear()
 
 
 ## New abilities go into the first free slots by themselves.
@@ -564,6 +686,19 @@ func use(id: String, slot: int = -1) -> bool:
 			_cost_warning_left = COST_WARNING_SECONDS
 		return false
 	var ability := shaped(id)
+	held_action = "ability_%d" % (slot + 1) if slot >= 0 else ""
+	recasting = recast.has(id)
+	if recasting:
+		# A free cast: no price, and the cooldown already runs.
+		recast.erase(id)
+		_windup_spell = ""
+		_windup_mana = 0.0
+		_windup_interrupted = false
+		_practice_cast = _player.is_practicing()
+		changed.emit()
+		_begin_cast(id, ability)
+		_run(id, ability)
+		return true
 	var mana_price := mana_cost(id)
 	_windup_spell = id if mana_price > 0.0 and ability["shape"] in WINDUP_SHAPES else ""
 	_windup_mana = mana_price
@@ -571,7 +706,12 @@ func use(id: String, slot: int = -1) -> bool:
 	_practice_cast = _player.is_practicing()
 	_player.stamina.spend(stamina_cost(id))
 	_player.mana.spend(mana_price)
-	cooldowns[id] = cooldown_of(id)
+	if charges_of(id) > 1:
+		charges_left[id] = maxi(charges_ready(id) - 1, 0)
+		if not cooldowns.has(id):
+			cooldowns[id] = cooldown_of(id)
+	else:
+		cooldowns[id] = cooldown_of(id)
 	changed.emit()
 	_begin_cast(id, ability)
 	if _windup_spell == "":
@@ -582,12 +722,24 @@ func use(id: String, slot: int = -1) -> bool:
 
 ## Dev test mode: casts any ability whatever is in hand, learned or not,
 ## for free and with no cooldown, mastery or XP (like a practice cast).
-## Its tier is the one you have, or `tier_override` (1-4). False while busy.
-func dev_cast(id: String, tier_override: int = 0) -> bool:
+## Its tier is the one you have, or `tier_override` (1-4). Its way at tier
+## III is its own (`way` -1), none (0) or the first or second (1, 2); its
+## rune is its own ("?"), none ("") or the one named. False while busy.
+func dev_cast(id: String, tier_override: int = 0, way: int = -1, rune: String = "?") -> bool:
 	if not AbilityDB.ABILITIES.has(id) or _player.state != Player.State.MOVE:
 		return false
 	var at_tier := tier_override if tier_override > 0 else maxi(tier(id), 1)
-	var ability := AbilityDB.shaped(id, at_tier, mastery_level(id))
+	var branch := str(branches.get(id, ""))
+	if way == 0:
+		branch = ""
+	elif way > 0:
+		var options: Array = AbilityPatterns.branch_options(AbilityDB.ABILITIES[id])
+		branch = str(options[clampi(way - 1, 0, options.size() - 1)]["id"])
+	var with_rune := str(runes.get(id, "")) if rune == "?" else rune
+	var ability := AbilityPatterns.finish(AbilityDB.shaped(id, at_tier, mastery_level(id)), branch, with_rune, _unbound())
+	held_action = ""
+	recasting = recast.has(id)
+	recast.erase(id)
 	_windup_spell = ""
 	_windup_mana = 0.0
 	_windup_interrupted = false
@@ -650,6 +802,18 @@ func _run(id: String, ability: Dictionary) -> void:
 	_player.face(direction)
 	if ability.has("crit"):
 		_player.stats.set_modifiers("ability_crit", {"critical_chance": {"flat": float(ability["crit"])}})
+	_current = ability
+	if ability.get("rune_trail", false):
+		var trail := {"radius": 26.0, "patch_life": 3.0, "status": {"status": "burn", "duration": 3.0, "power": 0.25}, "color": Color(1.0, 0.55, 0.2)}
+		AbilityField.spawn(runner, "patches", _player.global_position, trail, maxf(damage, 0.6), 3.4, {"follow": 0.4})
+	if float(ability.get("rune_haste", 0.0)) > 0.0:
+		_player.buffs.add("rune_haste", "Rune of Haste", float(ability["rune_haste"]), {"move_speed": {"percent": 0.3}})
+	if ability.get("unbound", false):
+		# The bigger form: a crown of red-gold fire about you.
+		PatternArt.unbound(_player.get_parent(), _player)
+	if ability.has("rune"):
+		# The rune set in it flares over you as it goes off.
+		PatternArt.rune(_player.get_parent(), _player, str(ability["rune"]))
 	match ability["shape"]:
 		"arc":
 			await _arc(ability, direction, damage, weapon)
@@ -675,11 +839,64 @@ func _run(id: String, ability: Dictionary) -> void:
 			_veil(id, ability, damage)
 		"summon":
 			await _summon(ability)
+		_:
+			await runner.run(id, ability, direction, damage)
 	if ability.has("crit"):
 		_player.stats.set_modifiers("ability_crit", {})
 	_gilded = false
+	_current = {}
+	if not is_instance_valid(_player):
+		return
 	_player.end_ability()
+	if ability.get("replay", false):
+		return
 	_settle_cast(id)
+	runner.after_cast(id, ability, direction, damage)
+
+
+## A Twincast's second firing: the same ability again, at no price.
+func replay(id: String, ability: Dictionary) -> void:
+	if _player.state != Player.State.MOVE and _player.state != Player.State.ABILITY:
+		return
+	recasting = false
+	held_action = ""
+	_run(id, ability)
+
+
+# ------------------------------------------------------ blows and harm
+
+## A blow of the player's is about to land: how much harder it hits.
+func blow_bonus(enemy: Enemy, projectile: Dictionary) -> float:
+	return runner.blow_bonus(enemy, _blow_source(projectile))
+
+
+func forces_crit(enemy: Enemy, projectile: Dictionary) -> bool:
+	return runner.forces_crit(enemy, projectile)
+
+
+## A blow of the player's has landed.
+func after_blow(enemy: Enemy, killed: bool, projectile: Dictionary) -> void:
+	runner.after_blow(enemy, killed, _blow_source(projectile))
+
+
+func _blow_source(projectile: Dictionary) -> Dictionary:
+	if not projectile.is_empty():
+		return projectile.get("ability_ref", {})
+	return _current
+
+
+## A blow is about to land on the player: what is left of it after any
+## stance (riposte, soak, thorns, last stand).
+func guard_blow(amount: float, source: Vector2) -> float:
+	return runner.guard_blow(amount, source)
+
+
+func caught_shot(config: Dictionary) -> void:
+	runner.caught_shot(config)
+
+
+func projectile_hit(enemy: Enemy, config: Dictionary, multiplier: float) -> void:
+	runner.projectile_hit(enemy, config, multiplier)
 
 
 func _arc(ability: Dictionary, direction: Vector2, damage: float, weapon: Dictionary) -> void:
@@ -831,7 +1048,8 @@ func _shot(ability: Dictionary, direction: Vector2, damage: float) -> void:
 func _blink(ability: Dictionary, damage: float) -> void:
 	_player.begin_ability(0.2)
 	var from := _player.global_position
-	var offset := (_player.get_global_mouse_position() - from).limit_length(float(ability["distance"]))
+	# Where you aim: the mouse, the stick, or the foe you are locked on to.
+	var offset := (_player.aim_point(float(ability["distance"])) - from).limit_length(float(ability["distance"]))
 	var landing := from + offset
 	if not _player.has_line_to(landing):
 		landing = from + offset * 0.5
@@ -1001,17 +1219,19 @@ func _blast(center: Vector2, ability: Dictionary, damage: float) -> void:
 
 func _apply_status(ability: Dictionary, enemies: Array, damage: float) -> void:
 	if ability.has("stun"):
-		for enemy: Enemy in enemies:
+		for enemy: Variant in enemies:
 			if is_instance_valid(enemy):
-				enemy.stun(float(ability["stun"]))
-	if not ability.has("status"):
+				(enemy as Enemy).stun(float(ability["stun"]))
+	if not ability.has("status") or (ability["status"] as Dictionary).is_empty():
+		runner.after_statuses(ability, enemies, damage)
 		return
 	var effect: Dictionary = ability["status"]
 	var hit_damage := _player.stats.get_stat("physical_damage") * damage
-	for enemy: Enemy in enemies:
+	for enemy: Variant in enemies:
 		if is_instance_valid(enemy):
 			var power: float = effect["power"] if effect["status"] == "chill" else effect["power"] * hit_damage
-			enemy.apply_status(effect["status"], effect["duration"], power, _player.weapon_type)
+			(enemy as Enemy).apply_status(effect["status"], effect["duration"], power, _player.weapon_type)
+	runner.after_statuses(ability, enemies, damage)
 
 
 func _spawn_trail() -> void:

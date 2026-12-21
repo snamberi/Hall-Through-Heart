@@ -1,5 +1,6 @@
 class_name RootMachine
 extends Node2D
+const PX := preload("res://scripts/effects/pixel_draw.gd")
 ## Root-tech: a living stump whose roots do the work. Every so often it
 ## sends a root creeping across the ground to the nearest tree, ore vein
 ## or herb (the Tender also waters, harvests and replants farm plots),
@@ -46,7 +47,8 @@ func _process(delta: float) -> void:
 	var prop := get_parent() as Prop
 	if prop and prop.sprite():
 		prop.sprite().skew = sin(_sway * 1.3) * 0.025
-	queue_redraw()
+	if PX.on_screen(self, 96.0):
+		queue_redraw()
 	if _busy:
 		return
 	_time_left -= delta

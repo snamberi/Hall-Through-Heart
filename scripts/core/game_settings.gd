@@ -65,6 +65,7 @@ const DEFAULTS := {
 	"player_name": "",
 	"tutorial": true,
 	"auto_eat": true,
+	"perf_offer_seen": false,
 	"keep_gathering": true,
 	"bag_warning": true,
 	"fish_hints": true,
@@ -98,7 +99,7 @@ const REBINDABLE: Array[Array] = [
 	["attack", "Attack / break / gather"], ["interact", "Interact / open / talk"], ["parry", "Parry"], ["dodge", "Dash"],
 	["sprint", "Sprint"],
 	["ability_1", "Ability 1"], ["ability_2", "Ability 2"], ["ability_3", "Ability 3"], ["ability_4", "Ability 4"],
-	["ability_swap", "Switch ability set"], ["ability_swap_back", "Switch ability set backwards"], ["ability_preview", "Show ability range (hold with an ability key)"], ["quick_use", "Quick-use potion or food"],
+	["ability_swap", "Switch ability set"], ["ability_swap_back", "Switch ability set backwards"], ["ability_preview", "Show ability range (hold with an ability key)"], ["lock_on", "Lock on to a boss or elite (gamepad: hold the right stick in)"], ["quick_use", "Quick-use potion or food"],
 	["hotbar_1", "Hotbar 1"], ["hotbar_2", "Hotbar 2"], ["hotbar_3", "Hotbar 3"], ["hotbar_4", "Hotbar 4"], ["hotbar_5", "Hotbar 5"],
 	["hotbar_6", "Hotbar 6"], ["hotbar_7", "Hotbar 7"], ["hotbar_8", "Hotbar 8"], ["hotbar_9", "Hotbar 9"], ["hotbar_10", "Hotbar 10"],
 	["toggle_menu", "Menu wheel"], ["build_mode", "Build mode"], ["mount", "Mount / dismount"], ["recall_home", "Recall home"],
@@ -115,7 +116,7 @@ const REBINDABLE: Array[Array] = [
 ]
 ## Actions the game adds itself when it starts (not in the project file):
 ## action -> default physical key (KEY_NONE for pad-only actions).
-const EXTRA_ACTIONS := {"ability_swap_back": KEY_NONE, "toggle_flight": KEY_T, "open_inventory": KEY_I, "open_crafting": KEY_NONE, "open_quests": KEY_J, "open_map": KEY_N, "open_handbook": KEY_F1, "hotbar_prev": KEY_NONE, "hotbar_next": KEY_NONE, "loadout_next": KEY_L, "photo_mode": KEY_F10, "mark_junk": KEY_DELETE, "lock_item": KEY_K, "release_aura": KEY_U, "open_system": KEY_P, "shadow_swap": KEY_Y, "raise_shadow": KEY_E, "open_chat": KEY_ENTER, "auto_run": KEY_O, "craft_again": KEY_PERIOD, "hotbar_back": KEY_COMMA, "dev_console": KEY_SLASH, "dev_lab": KEY_F9, "ability_preview": KEY_CTRL, "ping": KEY_NONE}
+const EXTRA_ACTIONS := {"ability_swap_back": KEY_NONE, "toggle_flight": KEY_T, "open_inventory": KEY_I, "open_crafting": KEY_NONE, "open_quests": KEY_J, "open_map": KEY_N, "open_handbook": KEY_F1, "hotbar_prev": KEY_NONE, "hotbar_next": KEY_NONE, "loadout_next": KEY_L, "photo_mode": KEY_F10, "mark_junk": KEY_DELETE, "lock_item": KEY_K, "release_aura": KEY_U, "open_system": KEY_P, "shadow_swap": KEY_Y, "raise_shadow": KEY_E, "open_chat": KEY_ENTER, "auto_run": KEY_O, "craft_again": KEY_PERIOD, "hotbar_back": KEY_COMMA, "dev_console": KEY_SLASH, "dev_lab": KEY_F9, "ability_preview": KEY_CTRL, "ping": KEY_NONE, "lock_on": KEY_ALT}
 ## Extra actions that start on a mouse button instead: action -> button.
 const EXTRA_MOUSE := {"ping": MOUSE_BUTTON_MIDDLE}
 ## Gamepad layout, kept alongside whatever keys are bound: action ->
@@ -240,6 +241,8 @@ var player_name := ""
 var tutorial := true
 ## Peckish and out of a fight: the food in hotbar slot 0 is eaten by itself.
 var auto_eat := true
+## The offer of lighter graphics (PerfHelper) has been made once.
+var perf_offer_seen := false
 ## Gathering with the button still held moves on to the next tree, rock or
 ## plant of the same kind within reach.
 var keep_gathering := true

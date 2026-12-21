@@ -75,13 +75,33 @@ const DUST_DECAL := 42
 ## tree in WOODEN order, cells of FELL_SIZE with the foot at FELL_FOOT.
 ## Frames: FELL_TILT (three, leaning further), FELL_LYING, FELL_LOG and
 ## FELL_STUMP.
-const FELL: Texture2D = preload("res://assets/sprites/flora_fell.png")
+## The felling frames (and stumps): a big sheet, so it is not loaded with
+## the game but on a worker thread once the world is up (warm_up), and
+## taken from there the first time a tree falls or a stump stands.
+const FELL_PATH := "res://assets/sprites/flora_fell.png"
+static var _fell: Texture2D
 const FELL_SIZE := Vector2(192, 176)
 const FELL_FOOT := Vector2(40, 122)
 const FELL_TILT := 0
 const FELL_LYING := 3
 const FELL_LOG := 4
 const FELL_STUMP := 5
+
+
+## The felling sheet, loaded now if the worker thread has not yet.
+static func fell_texture() -> Texture2D:
+	if _fell == null:
+		if ResourceLoader.load_threaded_get_status(FELL_PATH) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_fell = ResourceLoader.load_threaded_get(FELL_PATH) as Texture2D
+		if _fell == null:
+			_fell = load(FELL_PATH) as Texture2D
+	return _fell
+
+
+## Starts loading the felling sheet on a worker thread.
+static func warm_up() -> void:
+	if _fell == null and ResourceLoader.load_threaded_get_status(FELL_PATH) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		ResourceLoader.load_threaded_request(FELL_PATH)
 
 
 static func fell_region(look: int, frame: int) -> Rect2:
@@ -92,7 +112,7 @@ static func fell_region(look: int, frame: int) -> Rect2:
 ## (mirrored when the tree falls to the left).
 static func fell_sprite(look: int, frame: int, mirrored: bool) -> Sprite2D:
 	var sprite := Sprite2D.new()
-	sprite.texture = FELL
+	sprite.texture = fell_texture()
 	sprite.region_enabled = true
 	sprite.region_rect = fell_region(look, frame)
 	sprite.centered = false

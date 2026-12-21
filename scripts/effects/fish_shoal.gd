@@ -26,7 +26,8 @@ func _process(delta: float) -> void:
 		_jump_left = randf_range(4.0, 10.0)
 		_ring_age = 0.0
 		_ring_at = Vector2.from_angle(randf() * TAU) * Vector2(18.0, 10.0)
-	queue_redraw()
+	if PX.on_screen(self, 48.0):
+		queue_redraw()
 
 
 func _draw() -> void:

@@ -82,7 +82,8 @@ func _draw() -> void:
 	var hot := clampf(_shown / Ego.MAX, 0.0, 1.0)
 	var fill := Color(0.6, 0.42, 0.95).lerp(Color(0.95, 0.25, 0.3), hot)
 	var tier := Ego.index_of(_shown)
-	var beat := pow(maxf(sin(_time * 4.0), 0.0), 6.0) if tier >= 4 else 0.0
+	# The medal's heartbeat rests when flashes are turned down.
+	var beat := pow(maxf(sin(_time * 4.0), 0.0), 6.0) if tier >= 4 and not GameSettings.reduce_flashes else 0.0
 	# The trough, then the fill with a light top and a dark bottom.
 	draw_rect(BAR, fill.darkened(0.84))
 	var filled := Rect2(BAR.position, Vector2(roundf(BAR.size.x * hot), BAR.size.y))
@@ -97,19 +98,25 @@ func _draw() -> void:
 			continue
 		var x := roundf(BAR.position.x + BAR.size.x * at / Ego.MAX)
 		draw_rect(Rect2(x, BAR.position.y, 1.0, BAR.size.y), Color(0.08, 0.03, 0.02, 0.6))
+	# Unbound burns down: a bright strip along the bottom shows the seconds left.
+	if _player.ego.unbound_left > 0.0:
+		var left_share := clampf(_player.ego.unbound_left / Ego.UNBOUND_TIME, 0.0, 1.0)
+		draw_rect(Rect2(BAR.position + Vector2(0, BAR.size.y - 3.0), Vector2(roundf(BAR.size.x * left_share), 3.0)), Color(1.0, 0.9, 0.55, 0.9))
 	draw_style_box(_frame, BAR.grow(6.0))
 	# The medal, glowing as it throbs.
 	if beat > 0.0:
 		draw_circle(MEDAL, 18.0 + beat * 3.0, Color(fill, 0.25 * beat))
 	draw_texture(_emblem, (MEDAL - _emblem.get_size() / 2.0).round())
 	if tier > 0:
-		draw_circle(MEDAL, 4.0 + 0.6 * sin(_time * 6.0), fill.lightened(0.2))
+		draw_circle(MEDAL, 4.0 + (0.0 if GameSettings.reduce_flashes else 0.6 * sin(_time * 6.0)), fill.lightened(0.2))
 	# "Ego · Proud +5%" on the left, how full it is on the right.
 	var size_px := UITheme.px(14)
 	var room := BAR.size.x - 16.0
 	var label := "Ego  ·  %s" % _player.ego.tier()
 	var active := _player.ego.tier_index()
 	var percent := "%d%%" % roundi(_player.ego.value)
+	if _player.ego.unbound_left > 0.0:
+		percent = "%ds left" % ceili(_player.ego.unbound_left)
 	if active > 0:
 		var with_bonus := "%s  +%d%%" % [label, roundi(Ego.DAMAGE[active] * 100.0)]
 		if _font.get_string_size(with_bonus + "    " + percent, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x <= room:

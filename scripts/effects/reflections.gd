@@ -136,16 +136,23 @@ func _process(delta: float) -> void:
 	# The view follows the game's camera exactly, pixel for pixel.
 	var camera := get_viewport().get_camera_2d()
 	var screen := Vector2i(get_viewport().get_visible_rect().size)
-	if _view.size != screen:
-		_view.size = screen
 	var zoom := camera.zoom if camera else Vector2.ONE
+	# Smaller reflections: at a whole-number zoom (2x as usual) every art
+	# pixel is that many screen pixels, so a picture one art pixel to a
+	# pixel holds all of it and costs a quarter as much to draw (at 2x).
+	# Between zooms, full size.
+	var shrink := roundi(zoom.x) if zoom.x >= 2.0 and is_equal_approx(zoom.x, roundf(zoom.x)) else 1
+	var picture := Vector2i(ceili(screen.x / float(shrink)), ceili(screen.y / float(shrink)))
+	if _view.size != picture:
+		_view.size = picture
 	var centre := camera.get_screen_center_position() if camera else _player.global_position
-	_view_camera.zoom = zoom
+	_view_camera.zoom = zoom / float(shrink)
 	_view_camera.global_position = centre
-	var span := Vector2(screen) / zoom
+	var covered := Vector2(picture * shrink)
+	var span := covered / zoom
 	_picture_rect = Rect2(centre - span / 2.0, span)
 	_material.set_shader_parameter("zoom", zoom.x)
-	_material.set_shader_parameter("picture_size", Vector2(screen))
+	_material.set_shader_parameter("picture_size", covered)
 	_look_left -= delta
 	if _look_left <= 0.0:
 		_look_left = 0.3

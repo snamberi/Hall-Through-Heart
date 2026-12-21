@@ -2,7 +2,8 @@ class_name MapMenu
 extends GameMenu
 ## The world map. A heading row names the land you stand in and the zoom;
 ## the map itself (drag to move, scroll to zoom, click a marker to see what
-## it is, right-click to set a waypoint) has a compass and fog over what is
+## it is, right-click to set a waypoint, type in the search box to find the
+## nearest place of a kind or name) has a compass and fog over what is
 ## unexplored; beside it, a legend whose groups can be hidden, and the
 ## chosen marker or spot with its distance and direction. Only places the
 ## player has seen are shown.
@@ -129,6 +130,17 @@ var _discovered_places: Array = []
 var _marker: Array = []
 var _head: HBoxContainer
 
+## The search box: type a kind of place ("cave", "shrine") or a name, press
+## Enter for the nearest one you have found, Enter again for the next.
+var _search: LineEdit
+var _search_request := 0
+var _search_query := ""
+## [tile, name, kind] for each match, nearest first.
+var _search_hits: Array = []
+var _search_index := -1
+## How far the search looks, in map cells each way.
+const SEARCH_REACH := 600
+
 ## Waiting for the map's next opening: [world position, name], or empty.
 static var _focus: Array = []
 
@@ -178,6 +190,17 @@ func _build() -> void:
 	_zoom_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(_zoom_label)
 	head.add_child(_small_button("+", func() -> void: _zoom_by(1)))
+	_search = LineEdit.new()
+	_search.placeholder_text = "Find: cave, shrine..."
+	_search.max_length = 32
+	_search.custom_minimum_size = Vector2(190, 34)
+	_search.tooltip_text = "Type a kind of place or a name and press Enter for the nearest one you have found. Enter again for the next. (Ctrl+F)"
+	UITheme.font_size(_search, 15)
+	# Enter again steps to the next match, so the box keeps the focus.
+	_search.keep_editing_on_text_submit = true
+	_search.text_submitted.connect(_run_search)
+	_search.text_changed.connect(func(_text: String) -> void: _search_query = "")
+	head.add_child(_search)
 	var find_me := UITheme.button("Find me", _find_me, 110.0)
 	find_me.tooltip_text = "Center the map on you (Home)"
 	head.add_child(find_me)
@@ -396,6 +419,7 @@ func refresh() -> void:
 	_center_on_player()
 	_marker = []
 	_picked = {}
+	_search_query = ""
 	if not _focus.is_empty():
 		var tile := _world.world_to_cell(_focus[0])
 		_marker = [tile, _focus[1]]
@@ -670,6 +694,10 @@ func _input(event: InputEvent) -> void:
 	if event.pressed and not event.echo and event.keycode == KEY_HOME and not get_viewport().gui_get_focus_owner() is LineEdit:
 		_find_me()
 		get_viewport().set_input_as_handled()
+	elif event.pressed and not event.echo and event.keycode == KEY_F and event.is_command_or_control_pressed():
+		_search.grab_focus()
+		_search.select_all()
+		get_viewport().set_input_as_handled()
 
 
 func _scale() -> float:
@@ -733,6 +761,120 @@ static func _load_world_point(point: Variant) -> Variant:
 	if point is Array and point.size() == 2:
 		return Vector2(float(point[0]), float(point[1]))
 	return null
+
+
+## Finds what the search box asks for: the nearest match first; the same
+## words again step on to the next nearest.
+func _run_search(text: String) -> void:
+	var query := text.strip_edges().to_lower()
+	if query == "" or _world == null:
+		return
+	if query == _search_query and not _search_hits.is_empty():
+		_search_index = (_search_index + 1) % _search_hits.size()
+		_show_hit()
+		return
+	_search_query = query
+	_search_hits = []
+	_search_index = -1
+	_hover.text = "Searching..."
+	_search_request += 1
+	var request := _search_request
+	var hits: Array = await _find_matches(query, request)
+	if request != _search_request or not is_visible_in_tree():
+		return
+	_search_hits = hits
+	if hits.is_empty():
+		_hover.text = "Nothing called \"%s\" found yet. Only places you have seen are searched." % text.strip_edges()
+		return
+	_search_index = 0
+	_show_hit()
+
+
+## Centres the map on the search's current match, rings and selects it.
+func _show_hit() -> void:
+	var hit: Array = _search_hits[_search_index]
+	var tile: Vector2i = hit[0]
+	_center = Vector2(tile) / Exploration.CELL
+	_marker = [tile, "%s  (%d of %d)" % [hit[1], _search_index + 1, _search_hits.size()]] if _search_hits.size() > 1 else [tile, hit[1]]
+	_picked = {"tile": tile, "name": hit[1], "kind": hit[2]}
+	_fill_pin_fields()
+	_show_picked()
+	_hover.text = "Press Enter again for the next nearest." if _search_hits.size() > 1 else "The only one you have found."
+	_view.queue_redraw()
+
+
+## Whether a marker kind answers the search words.
+func _kind_matches(kind: String, query: String) -> bool:
+	return marker_name(kind).to_lower().contains(query) or kind.replace("_", " ").contains(query)
+
+
+## Every seen place that answers the search words, as [tile, name, kind],
+## nearest first.
+func _find_matches(query: String, request: int) -> Array:
+	var hits: Array = []
+	var here := _player_tile()
+	var main := player.get_parent()
+	# Places in the land: villages (also by name), castles, structures,
+	# goblin camps, hermits, Heartroots.
+	var kinds := ["village", "castle", "goblin", "hermit", "heartroot"]
+	kinds.append_array(ICONS.keys())
+	var wanted := query.length() >= 3 or kinds.any(func(kind: String) -> bool: return _kind_matches(kind, query))
+	if wanted:
+		var middle := Vector2i((Vector2(here) / Exploration.CELL).floor())
+		var seen := _exploration.seen_cells_in(Rect2i(middle - Vector2i(SEARCH_REACH, SEARCH_REACH), Vector2i(SEARCH_REACH, SEARCH_REACH) * 2))
+		var places: Array = await _find_discovered_places(seen, true, request, true)
+		if request != _search_request:
+			return []
+		for place: Array in places:
+			var tile: Vector2i = place[0]
+			var kind: String = place[1]
+			if kind == "village":
+				var named := _world.generator.village_name(tile)
+				if named.to_lower().contains(query) or _kind_matches(kind, query):
+					hits.append([tile, "%s (village)" % named if named != "" else marker_name(kind), kind])
+			elif _kind_matches(kind, query):
+				hits.append([tile, marker_name(kind), kind])
+	# The Sanctuary.
+	if _kind_matches("temple", query) and _exploration.is_tile_seen(Vector2i.ZERO):
+		hits.append([Vector2i.ZERO, marker_name("temple"), "temple"])
+	# Woken waystones, by name too.
+	var stones: Waystones = main.get_node_or_null("Waystones")
+	if stones:
+		for key: String in stones.known:
+			var stone_cell: Variant = stones.cell_of(key)
+			var stone_name := str(stones.known[key]["name"])
+			if stone_cell is Vector2i and stone_cell != Vector2i.MAX and (_kind_matches("waystone", query) or stone_name.to_lower().contains(query)):
+				hits.append([stone_cell, stone_name, "waystone"])
+	# Your pins, by name or note.
+	for index in pins.size():
+		var pin: Dictionary = pins[index]
+		if str(pin["name"]).to_lower().contains(query) or str(pin.get("note", "")).to_lower().contains(query) or "pin".contains(query):
+			hits.append([Vector2i(int(pin["tile"][0]), int(pin["tile"][1])), str(pin["name"]), "pin:%d" % index])
+	# Home, treasure and bounties.
+	var buildings: Buildings = main.get_node_or_null("Buildings")
+	if buildings and not buildings.home.is_empty() and _kind_matches("home", query):
+		hits.append([_world.world_to_cell(Vector2(buildings.home["position"][0], buildings.home["position"][1])), marker_name("home"), "home"])
+	var hunts: TreasureMaps = main.get_node_or_null("TreasureMaps")
+	if hunts and _kind_matches("treasure", query):
+		for spot: Dictionary in hunts.spots:
+			hits.append([hunts.cell_of(spot), marker_name("treasure"), "treasure"])
+	var bounties: Bounties = main.get_node_or_null("Bounties")
+	if bounties:
+		for bounty: Dictionary in bounties.active:
+			if _kind_matches("bounty", query) or str(bounty.get("name", "")).to_lower().contains(query):
+				hits.append([bounties.cell_of(bounty), str(bounty.get("name", marker_name("bounty"))), "bounty"])
+	# Your grave, or where you fell.
+	if last_death != null and ("grave".begins_with(query) or "where you fell".contains(query) or query == "death"):
+		hits.append([_world.world_to_cell(last_death), "Your grave" if not DeathGrave.current().is_empty() else "Where you fell", "fell"])
+	# Nearest first; one of each spot.
+	var unique := {}
+	var out: Array = []
+	for hit: Array in hits:
+		if not unique.has(hit[0]):
+			unique[hit[0]] = true
+			out.append(hit)
+	out.sort_custom(func(a: Array, b: Array) -> bool: return Vector2(a[0] - here).length_squared() < Vector2(b[0] - here).length_squared())
+	return out
 
 
 ## Picks the marker under a point, or else the spot itself.
@@ -988,7 +1130,7 @@ func _draw_veins(origin: Vector2i, offset: Vector2, map_scale: float) -> void:
 
 
 ## Generates static landmarks once alongside the terrain, budgeted across frames.
-func _find_discovered_places(seen: Array[Vector2i], detailed: bool, request: int) -> Array:
+func _find_discovered_places(seen: Array[Vector2i], detailed: bool, request: int, searching: bool = false) -> Array:
 	var places: Array = []
 	var generator := _world.generator
 	var villages := func(region: Vector2i) -> Array:
@@ -1020,7 +1162,7 @@ func _find_discovered_places(seen: Array[Vector2i], detailed: bool, request: int
 		for region: Vector2i in Exploration.seen_regions(source[0], seen):
 			if Time.get_ticks_usec() - slice_start >= 2000:
 				await get_tree().process_frame
-				if request != _render_request:
+				if request != (_search_request if searching else _render_request):
 					return []
 				slice_start = Time.get_ticks_usec()
 			places.append_array(source[1].call(region))

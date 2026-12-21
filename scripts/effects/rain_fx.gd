@@ -28,11 +28,26 @@ func _ready() -> void:
 	z_index = 40
 
 
+## The patch of sky kept full of rain follows the size of the view (with a
+## margin for drops coming in from above), and holds as many drops as the
+## old fixed patch did for its size, so the rain is as thick as ever; drops
+## outside the view are not drawn.
+var _extent := EXTENT
+var _view := Rect2()
+
+
 func _process(delta: float) -> void:
-	var wanted := 0 if power <= 0.0 else roundi((360.0 if power < 1.5 else 600.0) * GameSettings.weather_share())
 	var centre: Vector2 = (get_parent() as Node2D).global_position if get_parent() is Node2D else Vector2.ZERO
+	var camera := get_viewport().get_camera_2d()
+	var zoom := camera.zoom if camera else Vector2.ONE
+	var seen := get_viewport_rect().size / zoom
+	var middle := camera.get_screen_center_position() if camera else centre
+	_view = Rect2(middle - seen / 2.0, seen).grow_individual(4.0, 4.0, 4.0, 20.0)
+	_extent = Vector2(maxf(seen.x / 2.0 + 40.0, 120.0), maxf(seen.y / 2.0 + 60.0, 90.0))
+	var share := (_extent.x * _extent.y) / (EXTENT.x * EXTENT.y)
+	var wanted := 0 if power <= 0.0 else roundi((360.0 if power < 1.5 else 600.0) * GameSettings.weather_share() * share)
 	while _drops.size() < wanted:
-		_drops.append(Vector3(centre.x + randf_range(-EXTENT.x, EXTENT.x), centre.y + randf_range(-EXTENT.y, EXTENT.y), randi() % LAYERS.size()))
+		_drops.append(Vector3(centre.x + randf_range(-_extent.x, _extent.x), centre.y + randf_range(-_extent.y, _extent.y), randi() % LAYERS.size()))
 	if _drops.size() > wanted:
 		_drops.resize(wanted)
 	visible = wanted > 0
@@ -40,10 +55,10 @@ func _process(delta: float) -> void:
 		_splashes.clear()
 		return
 	# Splashes on the ground round the player, more in a storm.
-	_splash_debt += delta * (150.0 if power >= 1.5 else 80.0) * GameSettings.weather_share()
+	_splash_debt += delta * (150.0 if power >= 1.5 else 80.0) * GameSettings.weather_share() * share
 	while _splash_debt >= 1.0:
 		_splash_debt -= 1.0
-		_splashes.append(Vector3(roundf(centre.x + randf_range(-EXTENT.x, EXTENT.x)), roundf(centre.y + randf_range(-EXTENT.y, EXTENT.y)), 0.0))
+		_splashes.append(Vector3(roundf(centre.x + randf_range(-_extent.x, _extent.x)), roundf(centre.y + randf_range(-_extent.y, _extent.y)), 0.0))
 	for i in range(_splashes.size() - 1, -1, -1):
 		var splash := _splashes[i]
 		splash.z += delta
@@ -58,8 +73,8 @@ func _process(delta: float) -> void:
 		drop.y += speed * delta
 		drop.x += speed * slant * delta
 		# Keep every drop in the patch round the player, wrapping at its edges.
-		drop.x = centre.x - EXTENT.x + fposmod(drop.x - (centre.x - EXTENT.x), EXTENT.x * 2.0)
-		drop.y = centre.y - EXTENT.y + fposmod(drop.y - (centre.y - EXTENT.y), EXTENT.y * 2.0)
+		drop.x = centre.x - _extent.x + fposmod(drop.x - (centre.x - _extent.x), _extent.x * 2.0)
+		drop.y = centre.y - _extent.y + fposmod(drop.y - (centre.y - _extent.y), _extent.y * 2.0)
 		_drops[i] = drop
 	queue_redraw()
 
@@ -67,6 +82,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var storm := 1.4 if power >= 1.5 else 1.0
 	for drop in _drops:
+		if not _view.has_point(Vector2(drop.x, drop.y)):
+			continue
 		var layer: Array = LAYERS[int(drop.z)]
 		var length := roundi(float(layer[0]) * storm)
 		var colour := Color(COLOUR, float(layer[2]))
@@ -85,6 +102,8 @@ func _draw() -> void:
 		draw_rect(Rect2(head + Vector2(x - 1, -1), Vector2(1, 1)), Color(1, 1, 1, float(layer[2]) + 0.15))
 	for splash in _splashes:
 		var at := Vector2(splash.x, splash.y)
+		if not _view.has_point(at):
+			continue
 		var frame := int(splash.z / SPLASH_SECONDS * 3.0)
 		var fade := 1.0 - splash.z / SPLASH_SECONDS
 		var bright := Color(0.86, 0.92, 1.0, 0.75 * fade)

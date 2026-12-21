@@ -66,7 +66,7 @@ const FEATURES := [
 	{"id": "animal_farming", "level": 325, "name": "Animal farming", "icon": ["item", "egg"],
 		"text": "Lures, pens and a farmhouse; breed animals and raise their young."},
 	{"id": "ego", "level": 375, "name": "Ego", "icon": ["item", "ember_crown"],
-		"text": "The ego gauge fills as you fight well: more damage, speed and crits at every fifth of the bar, and a cost for each."},
+		"text": "The ego gauge fills as you fight well: more damage, speed and crits at every fifth of the bar, and a cost for each. A full bar is Unbound, a 20-second burst."},
 	{"id": "festivals", "level": 375, "name": "Festivals", "icon": ["item", "festival_token"],
 		"text": "Festival games and the blood-moon bazaar."},
 	{"id": "settlers", "level": 400, "name": "Settlers", "icon": ["map", "village"],
@@ -290,6 +290,26 @@ static func milestones() -> Array:
 			levels.append(int(entry["level"]))
 	levels.sort()
 	return levels
+
+
+## The next `count` features the level ladder opens above `level`, nearest
+## first (for the level tag's tooltip).
+static func next_unlocks(level: int, count: int = 3) -> Array:
+	var ahead := ladder().filter(func(f: Dictionary) -> bool: return int(f["level"]) > level)
+	ahead.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["level"]) < int(b["level"]))
+	return ahead.slice(0, count)
+
+
+## A tooltip for the level tag: the next three unlocks, with when and what.
+static func next_unlocks_text(level: int) -> String:
+	var ahead := next_unlocks(level, 3)
+	if ahead.is_empty():
+		return "Level %d. Everything is open." % level
+	var lines: Array[String] = ["Level %d. Next to open:" % level]
+	for entry: Dictionary in ahead:
+		lines.append("  Lv %d  %s: %s" % [int(entry["level"]), str(entry["name"]), str(entry.get("text", ""))])
+	lines.append("(The Progression page shows them all.)")
+	return "\n".join(lines)
 
 
 ## The next milestone above a level, or -1 past the last.

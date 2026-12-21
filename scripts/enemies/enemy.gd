@@ -223,6 +223,13 @@ var _backing_up := false
 ## The Shielded modifier's barrier, used up before health.
 var shield := 0.0
 var shield_max := 0.0
+## Abilities that hold a foe (see PatternRunner): sunk in quicksand it can
+## neither dodge nor blink; possessed it fights for the player, walking where
+## it is told.
+var sunk_left := 0.0
+var possessed_left := 0.0
+var possess_velocity := Vector2.ZERO
+var _aloft: Tween
 var _molten_left := 0.0
 var _summon_left := SUMMON_SECONDS
 var _minions := 0
@@ -403,7 +410,7 @@ func _ready() -> void:
 	# dungeon, a raid or a portal's arena stays inside it.
 	collision_mask = TerrainTiles.WALL_COLLISION if _data.get("flying", false) else TerrainTiles.WALL_COLLISION | TerrainTiles.CLIFF_COLLISION
 	_add_nameplate(rank_data, size)
-	StatusFX.attach(self, func() -> Array: return _statuses.keys(), 40.0 * size, body_radius)
+	_status_fx = StatusFX.attach(self, func() -> Array: return _statuses.keys(), 40.0 * size, body_radius, true)
 	health.died.connect(_on_died)
 	if has_trait("masked"):
 		var lull: Node = get_tree().get_first_node_in_group("saint_lull")
@@ -527,6 +534,23 @@ func xp_value() -> int:
 	return maxi(roundi(value * (0.3 if is_fragment else 0.25 if is_add else 1.0) * Difficulty.value("xp") * (1.5 if DayNight.blood_moon else 1.0) * (1.5 if fleeing else 1.0)), 1)
 
 
+## Calmer far-off monsters: one wandering off the screen, unhurt and with
+## nothing to do, thinks every other frame (with the time of both), still
+## moving every frame. On the screen, in a fight, hurt, fleeing, raiding,
+## or a boss: every frame, as ever.
+var _rest_delta := 0.0
+## The sparks of its statuses (asleep while it has none).
+var _status_fx: StatusFX
+
+
+func _rests_this_frame() -> bool:
+	if _rest_delta > 0.0:
+		return false
+	if state != State.WANDER or brain != null or rank >= Rank.BOSS or raid_goal != Vector2.INF or fleeing or cowed > 0.0 or _since_hurt < 5.0:
+		return false
+	return not PX.on_screen(self, 240.0)
+
+
 func has_trait(id: String) -> bool:
 	return id in _traits
 
@@ -545,6 +569,21 @@ func _physics_process(delta: float) -> void:
 	if dormant:
 		velocity = Vector2.ZERO
 		return
+	sunk_left = maxf(sunk_left - delta, 0.0)
+	if possessed_left > 0.0:
+		possessed_left = maxf(possessed_left - delta, 0.0)
+		_update_statuses(delta)
+		velocity = possess_velocity
+		move_and_slide()
+		return
+	if _rests_this_frame():
+		# Wandering off the screen: it keeps walking as it was, and thinks
+		# on the next frame with both frames' time.
+		_rest_delta += delta
+		move_and_slide()
+		return
+	delta += _rest_delta
+	_rest_delta = 0.0
 	_combat_clock += delta
 	_state_time_left = maxf(_state_time_left - delta, 0.0)
 	_elite_heavy_left = maxf(_elite_heavy_left - delta, 0.0)
@@ -943,6 +982,18 @@ func _tele_shot(direction: Vector2, length: float, progress: float, hot: Color, 
 
 ## Whether this monster's faction is at peace with the player (and it has
 ## not been struck lately).
+## Whether it could come for the player now: not asleep behind a sealed
+## door or frozen by the dev panel, not peaceful (a Peaceful world, or a
+## faction at peace with you) unless you hurt it lately. Only these keep
+## the player from resting (Player.sleep_blockers).
+func could_threaten() -> bool:
+	if state == State.DEAD or dormant:
+		return false
+	if Difficulty.monsters_passive() and _since_hurt >= 30.0:
+		return false
+	return not _at_peace()
+
+
 func _at_peace() -> bool:
 	if faction == "" or _since_hurt < 30.0:
 		return false
@@ -1031,7 +1082,7 @@ func take_damage(
 			_:
 				if int(_lessons["styles"].get("melee", 0)) >= 2:
 					_warn("melee", "Shields up!")
-	if "evasive" in modifiers and state != State.WINDUP and randf() < EVADE_CHANCE:
+	if "evasive" in modifiers and state != State.WINDUP and sunk_left <= 0.0 and randf() < EVADE_CHANCE:
 		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -30), "Evaded", Color(0.85, 0.85, 0.95), 13)
 		velocity = knockback.normalized().rotated(PI / 2.0 * (1 if randf() < 0.5 else -1)) * 260.0
 		return 0.0
@@ -1173,6 +1224,8 @@ func apply_status(id: String, duration: float, power: float, weapon_type: String
 	if weapon_type != "":
 		_last_weapon_type = weapon_type
 	_refresh_status_tint()
+	if is_instance_valid(_status_fx):
+		_status_fx.wake()
 
 
 static var _tops: Dictionary = {}
@@ -1330,6 +1383,37 @@ func stun(seconds: float, source_peer: int = 0) -> void:
 
 func has_status(id: String) -> bool:
 	return _statuses.has(id)
+
+
+## Takes an ailment off and says what it was ({} if it had none), for the
+## reactions between ailments (PatternRunner.react).
+func consume_status(id: String) -> Dictionary:
+	var status: Dictionary = _statuses.get(id, {})
+	if not status.is_empty():
+		_statuses.erase(id)
+		_refresh_status_tint()
+	return status
+
+
+## Knocked into the air: it hangs there, unable to act and open to harder
+## blows, then drops. Bosses and the great are too heavy to lift.
+func launch(seconds: float) -> void:
+	if state == State.DEAD:
+		return
+	stun(seconds)
+	if net_puppet or rank >= Rank.MINIBOSS:
+		return
+	broken_left = maxf(broken_left, seconds)
+	if _aloft and _aloft.is_valid():
+		_aloft.kill()
+	_aloft = create_tween()
+	_aloft.tween_property(_visual, "position:y", -30.0, seconds * 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_aloft.tween_property(_visual, "position:y", 0.0, seconds * 0.4).set_delay(seconds * 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+## Held down in quicksand for a while.
+func sink(seconds: float) -> void:
+	sunk_left = maxf(sunk_left, seconds)
 
 
 ## Called when this enemy's attack has hurt the player.
@@ -1496,7 +1580,7 @@ func _speed_multiplier() -> float:
 
 func _allies_near(reach: float, most: int) -> int:
 	var count := 0
-	for node in get_tree().get_nodes_in_group("enemies"):
+	for node: Enemy in _crowd_near(reach):
 		if node != self and node.global_position.distance_to(global_position) < reach:
 			count += 1
 	return mini(count, most)
@@ -1504,8 +1588,8 @@ func _allies_near(reach: float, most: int) -> int:
 
 ## Whether an ally with the "inspire" trait is close by.
 func _inspired() -> bool:
-	for node in get_tree().get_nodes_in_group("enemies"):
-		var other := node as Enemy
+	for node: Enemy in _crowd_near(220.0):
+		var other := node
 		if other and other != self and other.has_trait("inspire") and other.global_position.distance_to(global_position) < 220.0:
 			return true
 	return false
@@ -1632,8 +1716,8 @@ func _place_in_fight(to_target: Vector2, distance: float, shooter: bool) -> void
 	_chase_push = Vector2.ZERO
 	var lead: Enemy
 	var lead_distance := distance * distance
-	for node in get_tree().get_nodes_in_group("enemies"):
-		var other := node as Enemy
+	for node: Enemy in _crowd_near(maxf(body_radius + _crowd_widest + 64.0, 145.0)):
+		var other := node
 		if other == null or other == self or other.state == State.DEAD or other.dormant:
 			continue
 		var offset := at - other.global_position
@@ -1734,7 +1818,7 @@ func _reset_pursuit() -> void:
 
 
 func _try_blink(delta: float, to_target: Vector2, distance: float) -> void:
-	if not has_trait("blink"):
+	if not has_trait("blink") or sunk_left > 0.0:
 		return
 	_blink_left -= delta
 	if _blink_left > 0.0 or distance < 140.0:
@@ -2058,10 +2142,56 @@ func escape() -> void:
 		_lessons = {"styles": {}, "elements": {}}
 
 
+## Monsters sorted into square cells, rebuilt at most once a physics frame
+## (or when monsters come or go), so each monster asks only the cells around
+## it who is near instead of every monster there is: with 200 monsters that
+## is a handful of checks each, not 40,000 in all.
+const CROWD_CELL := 160.0
+static var _crowd: Dictionary = {}
+static var _crowd_frame := -1
+static var _crowd_count := -1
+## The widest monster in the cells, so spacing checks reach far enough.
+static var _crowd_widest := 13.0
+
+
+## The living monsters whose cells lie within `reach` of this one (self
+## included; the caller checks the real distance).
+func _crowd_near(reach: float) -> Array[Enemy]:
+	var frame := Engine.get_physics_frames()
+	var count := get_tree().get_node_count_in_group("enemies")
+	if frame != _crowd_frame or count != _crowd_count:
+		_crowd_frame = frame
+		_crowd_count = count
+		_crowd.clear()
+		_crowd_widest = 13.0
+		for node in get_tree().get_nodes_in_group("enemies"):
+			var enemy := node as Enemy
+			if enemy == null:
+				continue
+			var key := Vector2i((enemy.global_position / CROWD_CELL).floor())
+			if not _crowd.has(key):
+				_crowd[key] = []
+			(_crowd[key] as Array).append(enemy)
+			_crowd_widest = maxf(_crowd_widest, enemy.body_radius)
+	var near: Array[Enemy] = []
+	var span := ceili(reach / CROWD_CELL)
+	var here := Vector2i((global_position / CROWD_CELL).floor())
+	for x in range(here.x - span, here.x + span + 1):
+		for y in range(here.y - span, here.y + span + 1):
+			var cell: Variant = _crowd.get(Vector2i(x, y))
+			if cell == null:
+				continue
+			# One freed since the cells were made is passed over.
+			for enemy: Variant in cell:
+				if is_instance_valid(enemy):
+					near.append(enemy as Enemy)
+	return near
+
+
 func _separation() -> Vector2:
 	var push := Vector2.ZERO
-	for node in get_tree().get_nodes_in_group("enemies"):
-		var other := node as Enemy
+	for node: Enemy in _crowd_near(body_radius + _crowd_widest + 64.0):
+		var other := node
 		if other == null or other == self:
 			continue
 		var offset := global_position - other.global_position
@@ -2193,6 +2323,35 @@ func _draw_gaze() -> void:
 		draw_rect(Rect2(chip - Vector2(2, 2), Vector2(5, 5)), Color(0.08, 0.06, 0.1, 0.8))
 		draw_rect(Rect2(chip - Vector2(1, 1), Vector2(3, 3)), Color(0.97, 0.96, 0.92) if whole else Color(0.55, 0.2, 0.25))
 	draw_set_transform(Vector2.ZERO)
+
+
+## Outlines it in flickering red for a few seconds, over its rank's own
+## edge: it is what keeps the player from sleeping. Its own edge comes back
+## after.
+func warn_outline(seconds: float = 4.0) -> void:
+	if _look == null or state == State.DEAD:
+		return
+	if _warn_saved.is_empty():
+		_warn_saved = [_look.get_shader_parameter("edge"), _look.get_shader_parameter("glint"), _look.get_shader_parameter("pattern")]
+	_look.set_shader_parameter("edge", Color(1.0, 0.22, 0.18, 1.0))
+	_look.set_shader_parameter("glint", Color(1.0, 0.78, 0.62, 1.0))
+	_look.set_shader_parameter("pattern", 2)
+	_warn_token += 1
+	get_tree().create_timer(seconds).timeout.connect(_end_warn.bind(_warn_token))
+
+
+var _warn_saved: Array = []
+var _warn_token := 0
+
+
+func _end_warn(token: int) -> void:
+	if token != _warn_token or _warn_saved.is_empty() or _look == null:
+		return
+	if state != State.DEAD:
+		_look.set_shader_parameter("edge", _warn_saved[0] if _warn_saved[0] != null else Color(0, 0, 0, 0))
+		_look.set_shader_parameter("glint", _warn_saved[1] if _warn_saved[1] != null else Color.WHITE)
+		_look.set_shader_parameter("pattern", _warn_saved[2] if _warn_saved[2] != null else -1)
+	_warn_saved = []
 
 
 func _flash() -> void:

@@ -53,6 +53,8 @@ var _pops: Array[Dictionary] = []
 const POP_SECONDS := 0.32
 ## A glint over a foe that is about to strike.
 var _glints: Array[Dictionary] = []
+## Whether the last redraw had anything on it.
+var _drew_any := true
 const GLINT_SECONDS := 0.3
 
 
@@ -197,7 +199,11 @@ func _process(delta: float) -> void:
 	_beams = _beams.filter(func(beam: Dictionary) -> bool: return beam["age"] < BEAM_SECONDS)
 	if is_instance_valid(_beam_light):
 		_beam_light.global_position = _player.global_position + Vector2(0, -12)
-	queue_redraw()
+	# Redrawn while anything is showing, and once more to clear the last.
+	var busy := not (_beams.is_empty() and _motes.is_empty() and _blooms.is_empty() and _impacts.is_empty() and _pops.is_empty() and _glints.is_empty() and _stars.is_empty())
+	if busy or _drew_any:
+		queue_redraw()
+	_drew_any = busy
 
 
 func _draw() -> void:

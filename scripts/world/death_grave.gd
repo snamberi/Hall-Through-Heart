@@ -14,10 +14,29 @@ var _player: Player
 ## [position, xp lost, seconds left] or [] for none.
 var _grave: Array = []
 var _bob := 0.0
+## The grave of the world being played, for the minimap, compass and the
+## arrow at the screen's edge.
+static var active: DeathGrave
+
+
+## Where the grave stands (world pixels) and the seconds it has left, or
+## [] when there is none.
+static func current() -> Array:
+	if active == null or not is_instance_valid(active) or active._grave.is_empty():
+		return []
+	return [active._grave[0], maxf(float(active._grave[2]), 0.0)]
+
+
+## Seconds left as "m:ss".
+static func countdown(seconds: float) -> String:
+	var whole := ceili(seconds)
+	@warning_ignore("integer_division")
+	return "%d:%02d" % [whole / 60, whole % 60]
 
 
 func setup(player: Player) -> void:
 	_player = player
+	active = self
 	z_index = -6
 	SaveGame.register("grave", self)
 	player.died.connect(_on_died)

@@ -45,6 +45,12 @@ func _ready() -> void:
 	_show()
 
 
+## Turns the shot to a new heading (a bounce, a boomerang's return).
+func point(new_direction: Vector2) -> void:
+	direction = new_direction
+	_turn = posmod(roundi(direction.angle() / (TAU / DIRECTIONS)), DIRECTIONS)
+
+
 func _show() -> void:
 	_sprite.frame = kind * DIRECTIONS * FRAMES + _turn * FRAMES + int(_time * FPS) % FRAMES
 

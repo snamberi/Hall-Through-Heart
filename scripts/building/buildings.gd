@@ -791,6 +791,39 @@ func dismantle_nearest() -> String:
 
 ## The placed thing under a point (the mouse), if the player standing at
 ## `from` can reach it. {} if there is none.
+## record_at runs every frame the mouse is over the world, and a big base
+## holds hundreds of records: the ones whose things stand near the player
+## are gathered now and then, with room to spare, and the frame's question
+## looks only at those (each still checked for reach). Gathered afresh when
+## the player moves too far, anything is built or taken down, or after a
+## moment (in case something was moved).
+const HOVER_SLACK := 160.0
+var _hover_near: Array[Dictionary] = []
+var _hover_from := Vector2.INF
+var _hover_at := -1000000
+var _hover_sizes := Vector2i(-1, -1)
+var _hover_records: Array[Dictionary] = []
+
+
+func _hover_candidates(from: Vector2) -> Array[Dictionary]:
+	var now := Time.get_ticks_msec()
+	var sizes := Vector2i(records.size(), _props.size())
+	if sizes == _hover_sizes and is_same(records, _hover_records) and now - _hover_at <= 400 and from.distance_to(_hover_from) <= HOVER_SLACK:
+		return _hover_near
+	_hover_sizes = sizes
+	_hover_records = records
+	_hover_at = now
+	_hover_from = from
+	_hover_near = []
+	for record in records:
+		var prop: Variant = _props.get(record["id"])
+		if not is_instance_valid(prop):
+			continue
+		if (prop.global_position as Vector2).distance_to(from) <= maxf(prop.reach, 80.0) + HOVER_SLACK:
+			_hover_near.append(record)
+	return _hover_near
+
+
 func record_at(point: Vector2, from: Vector2) -> Dictionary:
 	# Walls and laid ground: whatever is on the tile under the point.
 	if not _instances.is_inside() and point.distance_to(from) < 4.0 * TerrainTiles.TILE_SIZE:
@@ -802,7 +835,7 @@ func record_at(point: Vector2, from: Vector2) -> Dictionary:
 			return wall
 	var best: Dictionary = {}
 	var best_distance := 34.0
-	for record in records:
+	for record in _hover_candidates(from):
 		var prop: Variant = _props.get(record["id"])
 		if not is_instance_valid(prop):
 			continue
@@ -1343,21 +1376,35 @@ func _use(player: Player, record: Dictionary) -> void:
 			if record["where"] != "world":
 				at = _instances.return_position()
 			home = {"position": [at.x, at.y], "name": "home"}
+			var day_night: DayNight = get_parent().get_node("DayNight")
+			Events.checkpoint_set.emit(at, "home")
+			# A monster at the bedside: home is set, but there is no rest or
+			# healing until it is dealt with (it is outlined in red).
+			var blockers := player.sleep_blockers()
+			if not blockers.is_empty():
+				Events.announcement.emit("HOME SET, BUT NO REST", player.warn_sleep_blockers(blockers))
+				SaveGame.request_save()
+				return
 			player.health.heal_full()
 			player.stamina.fill()
 			player.mana.fill()
-			var day_night: DayNight = get_parent().get_node("DayNight")
-			if day_night.is_night():
-				day_night.time = 0.3
-			Events.checkpoint_set.emit(at, "home")
 			# Home comfort: what is round the bed makes the rest better.
 			var comfort := comfort_of(record)
-			player.buffs.add("well_rested", "Well Rested", 600.0 + 240.0 * comfort, {"xp_gain": {"flat": 0.1}, "health_regen": {"flat": 2.0}})
+			Rest.well_rested(player, "bed", 1.0, 240.0 * comfort)
 			if comfort > 0:
 				player.buffs.add("home_comfort", "Comfort %d" % comfort, 1800.0, {"xp_gain": {"flat": 0.03 * comfort},
 					"health_regen": {"flat": 0.6 * comfort}, "max_health": {"percent": 0.02 * comfort}})
-			Events.announcement.emit("HOME SET", "Comfort: %s%s  -  press H to recall here" % [comfort_label(comfort),
-				"" if comfort >= COMFORT_MAX else "  (furnish round the bed for more)"])
+			var home_words := "Comfort: %s%s  -  press H to recall here" % [comfort_label(comfort),
+				"" if comfort >= COMFORT_MAX else "  (furnish round the bed for more)"]
+			if day_night.is_night_outside():
+				# By night the bed sleeps you to dawn (in a friend's world
+				# the host keeps the clock, and the night goes on).
+				day_night.skip_to(DayNight.WAKE_TIME)
+				Events.announcement.emit("HOME SET", home_words + ("  (the night goes on in this world)" if Rest.night_goes_on() else ""))
+			else:
+				Events.announcement.emit("HOME SET", home_words)
+				# By day: rest until dusk, or through to dawn.
+				Events.screen_requested.emit("bed")
 			SaveGame.request_save()
 
 

@@ -51,6 +51,13 @@ var _center := Vector2i.MAX
 ## few thousand nodes in all) was a hitch every time a chunk border was
 ## crossed. One the player comes back to before its turn is kept.
 var _to_free: Array[Vector2i] = []
+## How long the last chunk took, in milliseconds: laying its ground, and
+## spawning what stands on it (every system that fills a new chunk), and
+## the slowest of either since the count was cleared. For the dev panel's
+## Perf tab: a stutter while walking shows here.
+var last_ground_ms := 0.0
+var last_spawn_ms := 0.0
+var worst_chunk_ms := 0.0
 
 
 func _ready() -> void:
@@ -170,17 +177,79 @@ func _process(_delta: float) -> void:
 			_free_chunk(behind)
 	# One step a frame: spawn what stands on the last chunk laid, or lay
 	# the next one's ground.
-	if not _to_announce.is_empty():
-		var ready_cell: Vector2i = _to_announce.pop_front()
-		if _chunks.has(ready_cell):
-			chunk_built.emit(ready_cell)
+	if not _announce_left.is_empty() or not _to_announce.is_empty():
+		var spawn_from := Time.get_ticks_usec()
+		_announce_step()
+		last_spawn_ms = (Time.get_ticks_usec() - spawn_from) / 1000.0
+		worst_chunk_ms = maxf(worst_chunk_ms, last_spawn_ms)
 		return
+	if _queue.is_empty() and _to_free.is_empty():
+		_load_ahead()
 	_streaming = true
 	for i in chunks_per_frame:
 		if _queue.is_empty():
 			break
+		var ground_from := Time.get_ticks_usec()
 		_build_chunk(_queue.pop_front())
+		last_ground_ms = (Time.get_ticks_usec() - ground_from) / 1000.0
+		worst_chunk_ms = maxf(worst_chunk_ms, last_ground_ms)
 	_streaming = false
+
+
+## A chunk laid while walking is filled one system a frame: the trees and
+## rocks, the villages, the ruins, the people, the camps... each told of the
+## chunk on a frame of its own, in the order they always are, so walking
+## into new land never pays for all of them in one frame. (A teleport still
+## fills everything at once.) The systems still to be told, and the chunk.
+var _announce_left: Array[Callable] = []
+var _announcing := Vector2i.MAX
+var _announcing_layer: TileMapLayer
+
+
+func _announce_step() -> void:
+	if _announce_left.is_empty():
+		var ready_cell: Vector2i = _to_announce.pop_front()
+		if not _chunks.has(ready_cell):
+			return
+		var plain := true
+		for connection: Dictionary in chunk_built.get_connections():
+			plain = plain and (int(connection["flags"]) & (CONNECT_DEFERRED | CONNECT_ONE_SHOT)) == 0
+			_announce_left.append(connection["callable"])
+		if not plain:
+			# Anything listening in an unusual way: the old way, all at once.
+			_announce_left.clear()
+			chunk_built.emit(ready_cell)
+			return
+		_announcing = ready_cell
+		_announcing_layer = _chunks[ready_cell]
+	var listener: Callable = _announce_left.pop_front()
+	# The chunk was freed (or freed and laid again) before its turn came:
+	# the rest are not told of it; a chunk laid again is told anew.
+	if _chunks.get(_announcing) != _announcing_layer:
+		_announce_left.clear()
+		return
+	if listener.is_valid():
+		listener.call(_announcing)
+
+
+## Loading ahead: with nothing else to load, the next ring of chunks in the
+## way the player is going (one past the load radius, which is kept loaded
+## anyway) is laid one a frame, so the land is there before they reach it
+## and crossing into it has nothing left to load. Only while moving.
+func _load_ahead() -> void:
+	var mover := target as CharacterBody2D
+	if mover == null or mover.velocity.length() < 40.0:
+		return
+	var way := Vector2i(signi(roundi(mover.velocity.x * 10.0)), signi(roundi(mover.velocity.y * 10.0)))
+	var reach := load_radius + 1
+	for side in range(0, load_radius + 1):
+		for turn: int in ([side] if side == 0 else [side, -side]):
+			for chunk: Vector2i in [_center + Vector2i(way.x * reach, turn), _center + Vector2i(turn, way.y * reach)]:
+				if (chunk == _center + Vector2i(0, turn) and way.x == 0) or (chunk == _center + Vector2i(turn, 0) and way.y == 0):
+					continue
+				if not _chunks.has(chunk):
+					_queue.append(chunk)
+					return
 
 
 ## `at_once` frees what is left behind now (after a teleport), not a

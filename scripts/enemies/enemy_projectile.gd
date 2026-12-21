@@ -19,6 +19,8 @@ var _owner_enemy: Enemy
 var _element := ""
 var _heavy := false
 var _travelled := 0.0
+## Slowed by a Time Bubble (1 is full speed, 0 stopped dead).
+var slowed := 1.0
 
 
 static func fire(from: Enemy, target: Player, attack: Dictionary, damage: float, direction: Vector2 = Vector2.ZERO) -> void:
@@ -75,6 +77,7 @@ func threat_seconds(player: Player) -> float:
 
 
 func _dress(frame: int, color: Color) -> void:
+	add_to_group("enemy_shots")
 	if _heavy:
 		add_to_group("heavy_enemy_shots")
 	z_index = 30
@@ -87,8 +90,8 @@ func _dress(frame: int, color: Color) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	position += _direction * _speed * delta
-	_travelled += _speed * delta
+	position += _direction * _speed * delta * slowed
+	_travelled += _speed * delta * slowed
 	if _travelled > RANGE or _touches_wall():
 		HitSpark.spawn(get_parent(), global_position, Color(0.8, 0.8, 0.8))
 		queue_free()
@@ -106,6 +109,27 @@ func _physics_process(delta: float) -> void:
 			if is_instance_valid(_owner_enemy):
 				_owner_enemy.on_dealt_damage(_damage)
 		queue_free()
+
+
+## Thrown back by the player (a Mirror, a Catch): it flies at whoever sent
+## it, as the player's own shot.
+func turn_back(player: Player, multiplier: float, extra: Dictionary = {}) -> void:
+	if is_queued_for_deletion() or player == null:
+		return
+	var aim := -_direction
+	if is_instance_valid(_owner_enemy) and not _owner_enemy.health.is_dead():
+		aim = global_position.direction_to(_owner_enemy.global_position + Vector2(0, -14))
+	var config := {"sprite": 0, "speed": maxf(_speed * 1.4, 620.0), "radius": 14.0, "range": 700.0, "knockback": 240.0, "color": Color(0.9, 0.95, 1.0)}
+	config.merge(extra, true)
+	var shot := Projectile.fire(player, aim, config, multiplier)
+	shot.global_position = global_position
+	HitSpark.spawn(get_parent(), global_position, Color(0.9, 0.95, 1.0))
+	queue_free()
+
+
+## Which way it flies.
+func heading() -> Vector2:
+	return _direction
 
 
 func _touches_wall() -> bool:

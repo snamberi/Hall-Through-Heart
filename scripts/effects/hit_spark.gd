@@ -16,8 +16,30 @@ var _chips: Array = []
 var _rays: Array = []
 
 
+## Sparks that have gone out, kept to be lit again: a fight throws dozens
+## a second, and taking one from here is cheaper than making a new node.
+const POOL_MOST := 40
+static var _pool: Array[HitSpark] = []
+
+
 static func spawn(parent: Node, at: Vector2, color: Color = Color(1.0, 0.95, 0.8), is_big: bool = false) -> void:
-	var spark := HitSpark.new()
+	var spark: HitSpark = null
+	for index in range(_pool.size() - 1, -1, -1):
+		var kept: Variant = _pool[index]
+		if not is_instance_valid(kept):
+			_pool.remove_at(index)
+		elif not kept.is_inside_tree():
+			# (One still leaving its parent waits for the next blow.)
+			spark = kept
+			_pool.remove_at(index)
+			break
+	if spark == null:
+		spark = HitSpark.new()
+	spark._time = 0.0
+	spark._rays.clear()
+	spark._chips.clear()
+	spark.visible = true
+	spark.set_process(true)
 	spark.position = at.round()
 	spark.colour = color
 	spark.big = is_big
@@ -34,7 +56,7 @@ static func spawn(parent: Node, at: Vector2, color: Color = Color(1.0, 0.95, 0.8
 func _process(delta: float) -> void:
 	_time += delta
 	if _time >= LIFE:
-		queue_free()
+		_go_out()
 		return
 	for chip: Array in _chips:
 		chip[0] += chip[1] * delta
@@ -59,3 +81,14 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2(-core / 2, -core / 2) - Vector2(0.5, 0.5).floor(), Vector2(core + 1, core + 1)), Color(1, 1, 1, 1.0 - t * 2.0))
 	for chip: Array in _chips:
 		draw_rect(Rect2((chip[0] as Vector2).floor(), Vector2(2, 2) if big else Vector2.ONE), Color(colour, fade))
+
+
+## Out: kept for the next blow if there is room, freed if not.
+func _go_out() -> void:
+	if _pool.size() >= POOL_MOST or get_parent() == null:
+		queue_free()
+		return
+	visible = false
+	set_process(false)
+	get_parent().remove_child.call_deferred(self)
+	_pool.append(self)

@@ -119,7 +119,10 @@ var _highland := FastNoiseLite.new()
 ## in the parts of the world the mask allows.
 var _river := FastNoiseLite.new()
 var _river_mask := FastNoiseLite.new()
-var _cache: Dictionary = {}
+## The land's own ground, remembered in blocks of 16 by 16 tiles, one
+## packed array each (-1 for not yet worked out): far quicker to look up
+## than a dictionary of every tile, which this was.
+var _blocks: Dictionary = {}
 ## Ground the player has laid or dug (paths, decking, turf, ponds...):
 ## cell -> terrain type, over whatever the world would have there.
 var overrides: Dictionary = {}
@@ -168,17 +171,40 @@ func enemy_range_at(cell: Vector2i) -> Vector2i:
 
 
 func tile_type_at(cell: Vector2i) -> int:
-	var forced: Variant = overrides.get(cell)
-	if forced != null:
-		return forced
-	var cached: Variant = _cache.get(cell)
-	if cached != null:
-		return cached
-	if _cache.size() > CACHE_LIMIT:
-		_cache.clear()
+	if not overrides.is_empty():
+		var forced: Variant = overrides.get(cell)
+		if forced != null:
+			return forced
+	var key := Vector2i(cell.x >> 4, cell.y >> 4)
+	var index := ((cell.y & 15) << 4) | (cell.x & 15)
+	var kept: Variant = _blocks.get(key)
+	var block: PackedInt32Array
+	if kept != null:
+		block = kept
+		var known: int = block[index]
+		if known >= 0:
+			return known
+	else:
+		if _blocks.size() > CACHE_LIMIT >> 8:
+			_blocks.clear()
+		block = PackedInt32Array()
+		block.resize(256)
+		block.fill(-1)
 	var type := _compute(cell)
-	_cache[cell] = type
+	block[index] = type
+	_blocks[key] = block
 	return type
+
+
+## Drops one tile's remembered ground.
+func _forget_type(cell: Vector2i) -> void:
+	var key := Vector2i(cell.x >> 4, cell.y >> 4)
+	var kept: Variant = _blocks.get(key)
+	if kept == null:
+		return
+	var block: PackedInt32Array = kept
+	block[((cell.y & 15) << 4) | (cell.x & 15)] = -1
+	_blocks[key] = block
 
 
 ## Which of the look-alike tile variants to draw at this tile.
@@ -498,7 +524,7 @@ func lull_house_cell() -> Vector2i:
 		# Ground worked out during the search is the bare land: forget it.
 		for y in range(-LULL_HOUSE[2], LULL_HOUSE[2] + 1):
 			for x in range(-LULL_HOUSE[2], LULL_HOUSE[2] + 1):
-				_cache.erase(_lull_home + Vector2i(x, y))
+				_forget_type(_lull_home + Vector2i(x, y))
 				_heights.erase(_lull_home + Vector2i(x, y))
 	return _lull_home
 
@@ -575,7 +601,7 @@ func _has_room(cell: Vector2i, room: int) -> bool:
 
 ## Drops a cell's remembered terrain, so it is worked out afresh.
 func forget(cell: Vector2i) -> void:
-	_cache.erase(cell)
+	_forget_type(cell)
 	_heights.erase(cell)
 
 

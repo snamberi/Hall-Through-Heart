@@ -148,7 +148,8 @@ func set_out(value: bool) -> void:
 func swap() -> String:
 	if _swap_left > 0.0:
 		return "Not yet."
-	var pointer := _player.get_global_mouse_position()
+	# Where you aim: the mouse, the stick, or the foe you are locked on to.
+	var pointer := _player.aim_point(220.0)
 	var best: ShadowSoldier = null
 	var best_distance := INF
 	for node: Variant in _nodes.values():

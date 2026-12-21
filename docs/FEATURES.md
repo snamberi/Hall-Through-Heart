@@ -22,7 +22,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 - **Titles:** 69 titles from achievements, levels, power, professions, clans and parties.
   - Each title has a tier (common to mythic) and a small bonus while worn.
   - It has its own Titles screen, and the worn title shows on the hub and HUD.
-- **Ego:** the gauge, the crown, the aura and its dread (375).
+- **Ego:** the gauge, the crown, the aura and its dread (375). Unbound (a full bar) is a 20-second burst, counted down on the Ego bar, after which Ego falls back to Bold.
 - **Echoes:** devour what you defeat, name it, wear its echo (775).
 - **The Pact:** the chapel, the System window, Trials of the Pact, Gates with hunter ranks E to S (725).
 - **Shadows:** the Vigil, Shade Sovereigns raising shadows (825).
@@ -39,6 +39,11 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - Per-weapon ability sets; Tab switches to universal abilities unlocked by level.
   - A third tab for class abilities.
   - The Tab order is yours (Settings, Comfort, or "Tab order" in the Abilities screen): move each set up or down, take a set out of the cycle, skip empty sets, and bind a key to switch backwards.
+  - 52 kinds of ability (the 12 first: swing, flurry, spin, slam, shot, chain, boon, dash, leap, blink, veil, summon; and 40 newer ones in AbilityPatterns), each with its own tiers: movement (Grapple, Rebound, Rewind, Slide, Vault, Tether), zones (burning Trail, Gravity Well, Mirror, Quicksand, Time Bubble, Rune Loop, Totem), shots (Boomerang, Ricochet, Charged Shot, Seed and Bloom, Beam, Orbit), summons (Decoy, Shadow Clone, Turret, Possess, Hunt Pack), combos (Rhythm on the heartbeat, Charge Bank, Reaper, Element Mix, Three-Step, Launch), defense (Riposte, Soak Shield, Thorns, Last Stand, Catch) and tricks (Magnet, Mark and Detonate, Steal, Weak Point, Twincast). Every weapon, combat style, class and school was reworked onto them; ids are unchanged, so saves and bars keep their abilities.
+  - Each of the 40 newer kinds has its own look in whole pixels (PatternArt: its own palette of four shades and a coloured outline): a cast flourish, its own shot in flight (spinning boomerang, bouncing orb, charged star-arrow, seed pod, orbit blade, crossbow bolt, thrown-back shard), its own hit, ropes, chains, zaps and a steered beam, and pixel sprites for what it leaves (burning ground, gravity well, mirror of shards, quicksand, time-bubble clock, rune path, totem, straw decoy, crossbow turret, spirit wolves, orbiting blades, clone and rewind silhouettes). Each also has its own cast pose: a body row (thrust, smash, shoot, cast, dodge, attack, heavy) with a whole-pixel motion over it (lunge, crouch, hop, spin, lean, stomp, kneel, brace, throw, rise, beat, reap, uppercut). Marks over foes, the six reactions, the ten rune glyphs (also in the Abilities screen) and the Unbound crown of fire are drawn the same way.
+  - Reactions: two ailments on one foe react (burn+chill Steam blinds and stuns, burn+poison Combust explodes, chill+bleed Shatter, poison+bleed Fester, chill+poison Brittle, burn+bleed Cauterize).
+  - Pairs: Sets up moves leave foes Primed (gold ring); Pays off moves hit Primed foes 50% harder.
+  - Tier III ways (Ruin or Command; Endure or Swift; Many or Long), a rune slot from tier II (10 runes opening from level 20 to 420), Unbound forms while the Ego bar is full, and charges on some moves (Flash Step, Blink, Rift Step, slides and vaults). A green key can be cast again for free.
   - Relic powers and belts.
 - **Combat styles:** 6 styles taught by rare teachers, fists by default (25).
 - **Magic:** 5 schools (Pyromancy, Stormcalling, Shadowcraft, Radiance, Cryomancy) with 4 spells each, taken up at the Altar of Magic (250).
@@ -73,14 +78,14 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - Cooking with food buffs and potions.
 
 ## Professions and skills
-- **10 skills to level 100:** mining, woodcutting, herbalism, fishing, building, blacksmithing, alchemy, cooking, enchanting, salvaging.
+- **10 skills to level 250:** mining, woodcutting, herbalism, fishing, building, blacksmithing, alchemy, cooking, enchanting, salvaging.
 - **Fishing Journal** (in the Codex): 21 fish on 5 pages. 12 rare fish bite only in their own weather (rain, snow, storm, ash), at their own hour (dawn, midday, night, blood moon) or in their own water (rivers, bogs, caves, deep lakes and sea). A full page pays gold, fishing experience, a better rod or a title; all five make you a Master Angler. When the weather or hour turns right for a rare fish you have the skill for and have not caught, and you carry a rod, a banner says it is biting; while you fish, a line under the float names the rare fish that could bite there, new ones marked (Settings > Interface).
 - **Museum of the Wilds**: a gilded pedestal on every village square is a hall of one shared museum. Give the first of a find to fill four wings: the Aquarium (all 21 journal fish), the Gem Gallery (one gem of each of the 7 kinds), the Reliquary (all 12 relics) and the Hall of the Fallen (a cast of each of the 16 boss trophies; yours stay at home). A full wing pays gold, some a title, and a small lasting bonus; all four make you the Curator. Every gift and wing adds Heartline points. The Museum screen (Collection) shows what is missing from anywhere.
 - **Hearth Dice**: grown-up villagers play five-dice Hearth Dice at dusk and night, or any hour once their village has an inn. Three small stakes that grow with the village, one re-roll, best hand takes the pot. Easygoing players near the start, then Regulars (150), Sharp players (450) and Old Hands who roll twice (800). Three games a villager a day; three wins in a row earn a small prize from that table.
 - **12 professions:** Miner, Woodcutter, Herbalist, Fisher, Cook, Smith, Craftsman, Alchemist, Guard, Hunter, Merchant, Farmer.
-  - One main profession (to level 30) and two side professions (to level 20; sides wake at 175).
+  - One main profession (to level 75) and two side professions (to level 50; sides wake at 175).
   - Each levels by doing its work and gives bonuses every level.
-  - **Perks:** 3 named perks per profession, at levels 10, 20 and 30.
+  - **Perks:** named perks at levels 10, 20, 30, 40 and 50, and two more for the main profession at 60 and 75.
   - **Daily work orders:** one order a day per profession, for its goods, paying profession XP and gold.
 
 ## World
@@ -89,6 +94,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - Most rises are slopes you walk up and down (a little slower uphill, a little quicker down); roads always climb by a slope. Mountains, high drops and stretches of crag stand as cliffs you can only drop down. No ladders on the hillsides.
   - Caves come in four layouts: chambers joined by winding tunnels, one long winding passage with side pockets, a great cavern with pillars and alcoves, and dug mine galleries. Daylight falls in at the mouth.
   - Weather fronts: rain, thunder, snow, blizzards, sandstorms, ash.
+  - Each day has an outlook (Fair, Changeable, Wet, Stormy) fixed by the world, and a weather board beside every village's bounty board tells today's and tomorrow's, and which rare fish of the Fishing Journal tomorrow's weather may bring up.
   - A day and night cycle (twelve real minutes of daylight, twelve of night, twenty-four for a blood moon) with smooth dawns and dusks, and seasons that turn the leaves.
   - Blood moon hunts: a while after the red moon rises, the Crimson Host comes in three waves of Moon-Mad Elites (the last led by a Champion), dropping Moonblood Shards; once world bosses open, the Red Herald follows, a boss found nowhere else, whose first fall always leaves the Red Eclipse ring. Fifteen shards set the ring too.
 - **Land level:** monsters get stronger the further out you go (distance by level).
@@ -103,6 +109,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - Treasure maps (125), bounties and named marks (175), festivals and the blood-moon bazaar (375).
   - Caravans to escort (775), Heartroots to wake and bind (875), oaths at village stones (875).
   - The Heartdeep (1125): an endless shaft of floors that grow harder, with a guardian every fifth floor, a world boss every tenth, hoards and a deepest-floor record.
+  - Heartdeep records board on its page: the deepest floors of every hero who has played on this computer, and of friends met in shared games (each brings their deepest floor when they join). There is no online server, so the board is kept on this computer.
 - **Story:** written lore for every monster and place, a quest book of about 400 quests in chapters, and lesson quests that teach each feature as it opens.
 
 ## Building and home
@@ -129,6 +136,11 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - Party members cannot hurt each other. Clan tags and green party names show on name plates.
 
 ## Interface
+- **Lock-on:** Alt (rebindable), or hold the right stick in on a gamepad (a tap still switches ability set), locks your aim on the nearest boss or elite foe to the pointer (Alt acts when let go alone, so Alt-Tab leaves it be); blinks and shadow swaps go to the locked foe; a gold reticle marks it. Flick the right stick to move the lock; it lets go when the foe dies or gets far away.
+- **Save list:** each world shows a small picture of where you were, taken now and then while you play (never with a menu open).
+- **What's new:** a card when a world loads lists what was added to the game since that world was last played.
+- **Hardcore memorial:** the title screen remembers every hardcore hero who fell on this computer: level, race, class, the day and world they fell in, and what killed them (point at a name for the last blows).
+- **Next unlocks:** point at the level tag beside the health bar to see the next three things your level opens.
 - **Heartwood style:** a dark carved-wood and gold look used on every screen. The six older styles can still be picked in Settings.
 - **Menu hub:**
   - Portrait, name, title, class, race, level, XP and power.
@@ -139,12 +151,23 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - A screen tour in a new world: the game pauses and each part of the screen is framed in gold with a card beside it (health, mana and stamina, experience, the Menu button, the minimap, the quest tracker, the abilities with Tab switching sets, the hotbar), then the Menu opens and its main screens are shown one by one (inventory, crafting, abilities, class and character, quests, map, evolution, the Handbook, settings). Next, Back and Skip tour on every card, or Enter, the arrows and Esc. Worlds already under way never get it.
   - Then the guided tutorial: ten cards above the hotbar (moving, the dash, attacking, the parry, gathering, crafting torches, the bag, the hotbar, the Quest Book, the Handbook), each moving on once you have done it.
   - Settings > Interface plays either again, and the Handbook's Your Screen page has a button for the tour.
+- **Small comforts:**
+  - Map search: type a kind of place ("cave", "shrine") or a name (a village, a waystone, a pin) and press Enter for the nearest one you have found; Enter again for the next (Ctrl+F).
+  - Your grave shows on the minimap (on its rim when far off) and on the compass, with the minutes left to walk back to it.
+  - When a torch burns out at night, the next one in your bag lights from it at once; you are told when you light your last.
+  - Waystones: star your favourites to keep them at the top, with the stones you used last under them.
+  - A small Saved tick in the bottom-right corner each time the game saves.
+  - Your bed by day: rest until dusk, or sleep through to dawn. By night it sleeps you to dawn, unless monsters are near.
+  - Point at Peckish or Hungry to see how full you are, how long until empty, and the food waiting in hotbar slot 0.
+  - When monsters keep you from sleeping (bed or bedroll), each is outlined in red for a few seconds.
+  - One rest system: a bed, a bedroll and a campfire share the same rules. Monsters near keep you up at all three; by night you sleep to dawn and wake healed by the spot's share (bed 100%, bedroll 75%, fire 50%) and Well Rested (bed 10 minutes and +10% XP, bedroll 7 and +7%, fire 5 and +5%); by day a bedroll or fire gives a short rest (half of that, no healing) and the bed offers to rest until dusk or dawn. A village inn rests you for 20 minutes at any hour by the same rules. Only monsters that could come for you keep you up (not bosses asleep behind sealed doors, or a Peaceful world's monsters you have not hurt). A better rest is never cut short by a worse one. Timed buffs (Well Rested, Comfort, Sated, meals, potions) are kept in the save.
+  - Meal quality: raw food fills a little, simple cooking a third, a plain meal about half, hearty and fine meals more and keep you Sated (hunger empties at half speed) for a few hours, and a feast fills you right up and keeps you Sated for most of a day. Every food's tooltip says which it is.
 - **Controls and access:**
   - Phone and touch controls, gamepad support and rebindable keys.
   - Accessibility: text scale, high contrast, reduced flashes.
 - **Settings:** graphics presets, performance options and photo mode.
 - **Dev mode:** "/" opens a command console with tp, locate, summon, boss, give, gold, xp, level, heal, god, speed, kill, time, weather, unlock and pos. Tab completes and Up/Down recalls earlier commands.
-- **Dev test mode:** F9 (while Dev mode is on) opens a test panel beside the game, which keeps running. Mobs: spawn any monster, animal, named foe or boss at any level and rank, frozen or not, and a gallery of every monster in rows. Areas: go to the nearest of every kind of place and every land, to any level of the world, and set the time and weather. Animate: play every player animation and every animation of a monster. Actions: strike, dash, parry, flinch, eat, fly, boat, ride each mount, put any weapon in hand, cast any ability for free; god mode, endless stamina and mana, no cooldowns. Perf: an fps overlay with a graph, a 10-second benchmark (avg, 1% low, worst frame), crowds of 25 to 200 monsters, game speed, frame cap and v-sync. Balance: damage per second dealt and taken, a time-to-kill test, an endless target, and the nearest monster's numbers against yours.
+- **Dev test mode:** F9 (while Dev mode is on) opens a test panel beside the game, which keeps running. Skills: cast one move of each of the 52 kinds of ability at any tier, way and rune; weak, frozen, elite, boss or archer foes to try them on; burn, chill, poison and bleed on the nearest foe and each of the six reactions; Prime foes, fill Ego (Unbound), refill charges, fill the charge bank. Mobs: spawn any monster, animal, named foe or boss at any level and rank, frozen or not, and a gallery of every monster in rows. Areas: go to the nearest of every kind of place and every land, to any level of the world, and set the time and weather. Animate: play every player animation and every animation of a monster. Actions: strike, dash, parry, flinch, eat, fly, boat, ride each mount, put any weapon in hand, cast any ability for free; god mode, endless stamina and mana, no cooldowns. Perf: an fps overlay with a graph, a 10-second benchmark (avg, 1% low, worst frame), how long the last chunk (its ground, then what stands on it) and the last save took with the worst of each, how much is asleep far off, crowds of 25 to 200 monsters, game speed, frame cap and v-sync. States: save your level, worn gear and spot as a test state and load it again in one click (or just its level, gear or place); kept on this computer. Balance: damage per second dealt and taken, a time-to-kill test, an endless target, and the nearest monster's numbers against yours.
 
 ## Art and feel
 - **Pixel art:** hand-drawn monsters, animals, items, props, trees and buildings at whole-pixel scale.

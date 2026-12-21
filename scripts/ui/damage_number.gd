@@ -28,7 +28,18 @@ static func spawn_heal(parent: Node, world_position: Vector2, amount: float) -> 
 static func _spawn_number(parent: Node, world_position: Vector2, words: String, color: Color, big: bool) -> void:
 	# Numbers are drawn in pixel digits, a world pixel at a time (twice as
 	# big for a critical hit); words still use the type.
-	var hit := PixelHit.new()
+	var hit: PixelHit = null
+	for index in range(PixelHit.pool.size() - 1, -1, -1):
+		var kept: Variant = PixelHit.pool[index]
+		if not is_instance_valid(kept):
+			PixelHit.pool.remove_at(index)
+		elif not kept.is_inside_tree():
+			hit = kept
+			PixelHit.pool.remove_at(index)
+			break
+	if hit == null:
+		hit = PixelHit.new()
+	hit.reset()
 	hit.text = words
 	hit.colour = color
 	hit.block = (3 if big else 2) + (1 if GameSettings.damage_number_size >= 1.5 else 0)
@@ -69,14 +80,31 @@ class PixelHit extends Node2D:
 	var big := false
 	var _time := 0.0
 	var _drift := 0.0
+	## Numbers that have faded, kept to be shown again (a fight shows
+	## dozens a second; taking one from here is cheaper than a new node).
+	const POOL_MOST := 40
+	static var pool: Array[PixelHit] = []
 
 	func _ready() -> void:
 		_drift = randf_range(-6.0, 6.0)
 
+	## Ready to show again, from the start.
+	func reset() -> void:
+		_time = 0.0
+		_drift = randf_range(-6.0, 6.0)
+		visible = true
+		set_process(true)
+
 	func _process(delta: float) -> void:
 		_time += delta
 		if _time >= LIFETIME:
-			queue_free()
+			if pool.size() >= POOL_MOST or get_parent() == null:
+				queue_free()
+			else:
+				visible = false
+				set_process(false)
+				get_parent().remove_child.call_deferred(self)
+				pool.append(self)
 			return
 		queue_redraw()
 

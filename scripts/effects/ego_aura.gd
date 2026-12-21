@@ -91,7 +91,7 @@ func _process(delta: float) -> void:
 		_redraw_left = 1.0 / 20.0
 		queue_redraw()
 		# The armour's edges flicker with the flame behind them.
-		var strength := (0.2 + 0.1 * tier) * (0.85 + 0.15 * sin(_time * 9.0))
+		var strength := (0.2 + 0.1 * tier) * (0.85 if GameSettings.reduce_flashes else 0.85 + 0.15 * sin(_time * 9.0))
 		_light_gear(Color(1.0, 0.22, 0.28, strength))
 
 

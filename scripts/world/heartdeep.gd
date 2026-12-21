@@ -174,6 +174,7 @@ func floor_cleared(at_floor: int) -> bool:
 		# The Codex keeps the deepest floor as a count, for its feats.
 		Events.codex_event.emit("heartdeep", at_floor - best_floor)
 		best_floor = at_floor
+		_note_record()
 	changed.emit()
 	SaveGame.request_save()
 	return record
@@ -193,6 +194,14 @@ func _on_left() -> void:
 		Events.announcement.emit("OUT OF THE HEARTDEEP", "Down to floor %d  ·  deepest %d" % [reached, best_floor])
 
 
+## Puts the deepest floor on the records board (DeepRecords).
+func _note_record() -> void:
+	if best_floor <= 0:
+		return
+	var me := DeepRecords.me()
+	DeepRecords.note(me[0], me[1], best_floor, _player.leveling.level if _player else 0)
+
+
 func save_data() -> Dictionary:
 	return {"best": best_floor, "runs": runs, "cleared": floors_cleared}
 
@@ -202,3 +211,5 @@ func load_data(data: Dictionary) -> void:
 	runs = int(data.get("runs", 0))
 	floors_cleared = int(data.get("cleared", 0))
 	current_floor = 0
+	# A record made before the board existed goes up on it too.
+	_note_record.call_deferred()

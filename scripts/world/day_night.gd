@@ -201,16 +201,48 @@ func gloom() -> float:
 	return cave_dark if indoors else darkness()
 
 
-## In the dark, a torch from the bag is lit by itself and burns down.
+## In the dark, a torch from the bag is lit by itself and burns down. When
+## one burns out while it is still night (or still dim in a cave), the next
+## is lit from it at once, so the light never gutters out between them; the
+## last one in the bag says so, and so does running out.
 func _burn_torch(delta: float) -> void:
+	var was_lit := torch_left > 0.0
 	torch_left = maxf(torch_left - delta, 0.0)
-	if torch_left > 0.0 or _player == null or _player.is_dead() or gloom() < 0.5:
+	if torch_left > 0.0 or _player == null or _player.is_dead():
+		return
+	var burned_out := was_lit and (is_night() or gloom() > 0.2)
+	if gloom() < 0.5 and not burned_out:
 		return
 	if _player.inventory.take("torch", 1):
 		torch_left = TORCH_SECONDS
 		_player.buffs.add("torchlight", "Torchlight", TORCH_SECONDS, {})
-		DamageNumber.spawn_text(_player.get_parent(), _player.global_position + Vector2(0, -50), "You light a torch", Color(1.0, 0.8, 0.45), 13)
+		var left := _player.inventory.count_of("torch")
+		var words := "You light a torch"
+		if burned_out:
+			words = "You light the next torch  (%d left)" % left if left > 0 else "You light your last torch"
+		DamageNumber.spawn_text(_player.get_parent(), _player.global_position + Vector2(0, -50), words, Color(1.0, 0.8, 0.45), 13)
 		Audio.play("pickup", -10.0, 0.2)
+	elif burned_out:
+		DamageNumber.spawn_text(_player.get_parent(), _player.global_position + Vector2(0, -50), "Your torch burns out, and there are none left in your bag", Color(1.0, 0.6, 0.45), 13)
+
+
+## Moves the clock on to the next time it reads `target` (resting,
+## sleeping): a new day when that passes midnight.
+func skip_to(target: float) -> void:
+	# In a friend's world the host keeps the clock: a guest's sleep would
+	# only snap back on the host's next tick.
+	if Net.is_guest():
+		return
+	if target <= time:
+		day += 1
+		time = target
+		day_changed.emit(day)
+	else:
+		time = target
+
+
+## The time the clock reads at first light, when sleep ends.
+const WAKE_TIME := 0.3
 
 
 ## A lightning strike lights up the whole land for a moment.

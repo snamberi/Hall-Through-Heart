@@ -3,8 +3,9 @@ extends Node2D
 ## Sit by a fire a while (stand still within reach of any lit fire, out of
 ## doors, with nothing hostile near) and you rest: a ring of embers fills
 ## round your head over ten seconds, then you are Warmed (health comes back
-## faster and the cold bites less), and if it is night you doze until
-## first light. Walking off, fighting or being found empties the ring.
+## faster and the cold bites less) and rested by the shared rules (Rest):
+## by night you doze until first light. Walking off, fighting or being
+## found empties the ring.
 
 const REST_SECONDS := 10.0
 const REACH := 70.0
@@ -43,31 +44,32 @@ func _process(delta: float) -> void:
 
 func _rested() -> void:
 	_player.buffs.add("warmed", "Warmed", WARMED_SECONDS, {"health_regen": {"flat": 2.0}, "frost_resist": {"flat": 0.15}})
+	# The shared rest rules (Rest): by night you doze till dawn and wake
+	# with half your health; by day it is a short rest.
 	if _day_night and _day_night.is_night():
-		_day_night.time = 0.3
-		_day_night.day += 1
-		_player.health.heal_full()
-		_player.stamina.fill()
-		Events.announcement.emit("DAWN", "You doze by the fire until first light, and wake warm.")
-		SaveGame.request_save()
-	else:
-		Events.announcement.emit("WARMED", "You rest by the fire a while. The warmth stays with you.")
+		if Rest.sleep(_player, "campfire") == "":
+			if Rest.night_goes_on():
+				Events.announcement.emit("WARMED", "You doze by the fire and wake warm and rested, but the night goes on in this world.")
+			else:
+				Events.announcement.emit("DAWN", "You doze by the fire until first light, and wake warm and rested.")
+	elif Rest.rest_a_while(_player, "campfire") == "":
+		Events.announcement.emit("WARMED", "You rest by the fire a while. The warmth stays with you, and you get up Well Rested.")
 
 
 func _near_fire() -> bool:
-	for node in get_tree().get_nodes_in_group("props"):
+	for node: Variant in Nearby.still_around(get_tree(), &"props", _player.global_position, REACH):
+		if not is_instance_valid(node):
+			continue
 		var prop := node as Node2D
 		if prop and prop.global_position.distance_to(_player.global_position) < REACH and prop.find_children("*", "PointLight2D", false, false).size() > 0:
 			return true
 	return false
 
 
+## The same monsters that keep you from sleeping in a bed keep you from
+## resting by a fire (Player.sleep_blockers).
 func _foes_near() -> bool:
-	for node in get_tree().get_nodes_in_group("enemies"):
-		var enemy := node as Enemy
-		if enemy and not enemy.is_wild() and enemy.state != Enemy.State.DEAD and enemy.global_position.distance_to(_player.global_position) < 420.0:
-			return true
-	return false
+	return not _player.sleep_blockers().is_empty()
 
 
 ## The ring of embers over the head: twelve pips, lit one by one.

@@ -1,7 +1,8 @@
 extends RefCounted
 ## Abilities, spells and their icons.
 
-const SHAPES := ["shot", "buff", "chain", "arc", "spin", "slam", "dash", "leap", "flurry", "blink", "veil", "summon"]
+## The first twelve shapes and the forty newer ones (AbilityPatterns).
+var SHAPES: Array[String] = AbilityPatterns.all_shapes()
 
 
 func test_abilities_are_complete(t: TestContext) -> void:

@@ -6,6 +6,7 @@ const TRADES := preload("res://scripts/progression/trades.gd")
 ## Loaded by path, so a game whose script cache predates these still runs.
 const SharedWorld := preload("res://scripts/net/net_world.gd")
 const DEV_LAB := preload("res://scripts/ui/dev_lab.gd")
+const SAVE_TICK := preload("res://scripts/ui/save_tick.gd")
 
 const START_NAME := "the Sanctuary"
 
@@ -56,6 +57,11 @@ func _ready() -> void:
 	_day_night.time = clampf(float(saved_world.get("time", _day_night.time)), 0.0, 0.999)
 	_day_night.setup(_player)
 	SaveGame.register("world", self)
+	# A picture of the world now and then, for the save list.
+	var picture := WorldPicture.new()
+	picture.name = "WorldPicture"
+	add_child(picture)
+	picture.setup(_player, _menus)
 
 	var stones := Waystones.new()
 	stones.name = "Waystones"
@@ -213,6 +219,18 @@ func _ready() -> void:
 	unlock_card.name = "UnlockCard"
 	add_child(unlock_card)
 	unlock_card.setup(_player)
+	# What was added to the game since this world was last played.
+	var whats_new := WhatsNew.new()
+	whats_new.name = "WhatsNew"
+	add_child(whats_new)
+	whats_new.setup()
+	# Lighter graphics, offered once if the game keeps running slowly.
+	var perf_helper := PerfHelper.new()
+	perf_helper.name = "PerfHelper"
+	add_child(perf_helper)
+	# Big pictures not needed at once load on worker threads from here.
+	Flora.warm_up()
+	MenuWheel.warm_up()
 	var roots := Heartroots.new()
 	roots.name = "Heartroots"
 	roots.y_sort_enabled = true
@@ -279,6 +297,10 @@ func _ready() -> void:
 	grave.name = "DeathGrave"
 	add_child(grave)
 	grave.setup(_player)
+	# A small tick in the corner each time the game saves.
+	var save_tick := SAVE_TICK.new()
+	save_tick.name = "SaveTick"
+	add_child(save_tick)
 	var steps := Footsteps.new()
 	steps.name = "Footsteps"
 	_player.add_child(steps)
@@ -428,6 +450,11 @@ func _ready() -> void:
 	_player.died.connect(_on_player_died)
 	# Before a boss fight, a save: dying in it never costs the walk there.
 	Events.boss_engaged.connect(func(_boss: Node) -> void: SaveGame.request_save())
+	# A save that couldn't be read was swapped for its newest backup: say so once.
+	if SaveGame.recovered_note != "":
+		var recovered := SaveGame.recovered_note
+		SaveGame.recovered_note = ""
+		get_tree().create_timer(3.0).timeout.connect(func() -> void: Events.announcement.emit("Save recovered", recovered))
 	# Bosses arrive and fall as moments: bars, slow time, a name on a card.
 	Events.boss_engaged.connect(func(boss: Node) -> void:
 		var enemy := boss as Enemy
@@ -501,6 +528,8 @@ func _on_player_died(xp_lost: int) -> void:
 	if Difficulty.hardcore:
 		# One life: the world ends with it.
 		var slot := SaveGame.slot_id
+		# Their name goes on the memorial wall on the title screen.
+		Memorial.remember(_player, _day_night.day)
 		SaveGame.enabled = false
 		await _cinematic.play_death(_player, _hud.show_hardcore_death.bind(_day_night.day))
 		await get_tree().create_timer(2.5, true, false, true).timeout

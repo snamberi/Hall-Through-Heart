@@ -6,6 +6,9 @@ extends CanvasLayer
 ## so you can walk about and fight while it is open.
 ##
 ## Tabs:
+##   Skills   try every one of the 52 kinds of ability at any tier, way and
+##            rune; foes to try them on; ailments and reactions; Primed
+##            marks; a full Ego bar (Unbound); the charge bank; charges.
 ##   Mobs     spawn any monster, animal, named foe or boss at a level and
 ##            rank, frozen if you like; a gallery of every monster in rows.
 ##   Areas    go to any kind of place, the nearest of any land, any level
@@ -15,13 +18,18 @@ extends CanvasLayer
 ##            free; god mode, endless stamina and mana, no cooldowns.
 ##   Perf     a live overlay (fps, frame times, draw calls, nodes), a ten
 ##            second benchmark, crowds of monsters, time speed.
+##   States   save a test state (your level, the gear you wear and where
+##            you stand) and load it again in one click.
 ##   Balance  damage per second dealt and taken, a time-to-kill test, the
 ##            numbers of the nearest monster against yours.
 ##
 ## What it changes in the world (levels, items, gold) is saved like
 ## anything else, so test on a spare world. Its own switches are not saved.
 
-const TABS: Array[String] = ["Mobs", "Areas", "Animate", "Actions", "Perf", "Balance"]
+const TABS: Array[String] = ["Skills", "Mobs", "Areas", "Animate", "Actions", "States", "Perf", "Balance"]
+## Test states (the States tab): saved on this computer, at most this many.
+const STATES_PATH := "user://dev_states.json"
+const MOST_STATES := 10
 const PANEL_WIDTH := 500.0
 const LIVE_EVERY := 0.25
 ## Monsters in one page of the gallery, and how they are laid out.
@@ -56,6 +64,11 @@ static var spawn_rank := 0
 static var spawn_count := 1
 static var chosen_mob := "husk"
 static var overlay_on := false
+## The Skills tab: the tier (0: yours), way (-1 its own, 0 none, 1 or 2)
+## and rune ("?" its own, "" none) every cast from it uses.
+static var skill_tier := 4
+static var skill_way := -1
+static var skill_rune := "?"
 
 var _main: Node
 var _player: Player
@@ -220,10 +233,12 @@ func _show_tab(index: int) -> void:
 	_search = ""
 	_scroll.scroll_vertical = 0
 	match TABS[index]:
+		"Skills": _build_skills()
 		"Mobs": _build_mobs()
 		"Areas": _build_areas()
 		"Animate": _build_animate()
 		"Actions": _build_actions()
+		"States": _build_states()
 		"Perf": _build_perf()
 		"Balance": _build_balance()
 	_refresh_live()
@@ -819,6 +834,161 @@ func _keep_switches() -> void:
 		_player.abilities.changed.emit()
 
 
+# --- Skills -----------------------------------------------------------------
+
+func _build_skills() -> void:
+	_note("Every kind of ability, cast for free at the tier, way and rune picked here. Open the Abilities screen (M for the menu, then Abilities) to see each move's kind, its way at tier III and its rune slot.")
+	var switches := _flow()
+	switches.add_child(_switch("God mode", DevConsole.god, func(on: bool) -> void: _run_console("god " + ("on" if on else "off"))))
+	switches.add_child(_switch("Endless stamina and mana", endless_resources, func(on: bool) -> void: endless_resources = on))
+	switches.add_child(_switch("No cooldowns", no_cooldowns, func(on: bool) -> void: no_cooldowns = on))
+	_heading("Foes to try them on")
+	var foes := _flow()
+	foes.add_child(_button("5 weak foes", func() -> void: _skill_foes(5, Enemy.Rank.NORMAL, false)))
+	foes.add_child(_button("5 frozen foes", func() -> void: _skill_foes(5, Enemy.Rank.NORMAL, true)))
+	foes.add_child(_button("An elite", func() -> void: _skill_foes(1, Enemy.Rank.ELITE, false)))
+	foes.add_child(_button("A boss", func() -> void: _skill_foes(1, Enemy.Rank.BOSS, true)))
+	foes.add_child(_button("Archers (for Mirror, Catch, Orbit)", func() -> void: _skill_archers()))
+	foes.add_child(_button("Clear them", _clear_spawned))
+	_heading("Tier, way and rune")
+	var tiers := _flow()
+	for t in range(1, 5):
+		var b := _switch("Tier " + AbilityTiers.NAMES[t], skill_tier == t, func(_on: bool) -> void:
+			skill_tier = t
+			_show_tab(_tab))
+		tiers.add_child(b)
+	var ways := _flow()
+	for w: Array in [[-1, "Its own way"], [0, "No way"], [1, "First way"], [2, "Second way"]]:
+		ways.add_child(_switch(str(w[1]), skill_way == int(w[0]), func(_on: bool) -> void:
+			skill_way = int(w[0])
+			_show_tab(_tab)))
+	_note("Ways need tier III: Ruin or Command (moves that hit), Endure or Swift (guards and boons), Many or Long (zones and summons).")
+	var runes := _flow()
+	runes.add_child(_switch("Its own rune", skill_rune == "?", func(_on: bool) -> void:
+		skill_rune = "?"
+		_show_tab(_tab)))
+	runes.add_child(_switch("No rune", skill_rune == "", func(_on: bool) -> void:
+		skill_rune = ""
+		_show_tab(_tab)))
+	for rune: String in AbilityPatterns.RUNES:
+		var b := _switch(str(AbilityPatterns.RUNES[rune]["name"]).trim_prefix("Rune of "), skill_rune == rune, func(_on: bool) -> void:
+			skill_rune = rune
+			_show_tab(_tab))
+		b.icon = PatternArt.texture("rune_" + rune, rune)
+		b.expand_icon = false
+		runes.add_child(b)
+	_heading("Unbound, charges, the bank")
+	var extras := _flow()
+	extras.add_child(_button("Fill Ego (Unbound)", func() -> void:
+		_player.ego.add(Ego.MAX)
+		_say("Unbound for %d seconds: every ability plays as its bigger form." % roundi(Ego.UNBOUND_TIME))))
+	extras.add_child(_button("Refill charges", func() -> void:
+		_player.abilities.charges_left.clear()
+		_player.abilities.cooldowns.clear()
+		_player.abilities.changed.emit()
+		_say("Charges full. Turn No cooldowns off and press Flash Step, Blink or Rift Step on the bar twice to see a charge used.")))
+	extras.add_child(_button("Fill the charge bank", func() -> void:
+		_player.abilities.runner.bank = PatternRunner.BANK_MOST
+		_say("Charge bank full (needs a Charge Bank move on your bar to show its pips).")))
+	extras.add_child(_button("Prime the nearest foes", func() -> void:
+		var primed := 0
+		for enemy: Enemy in _player.abilities.runner.enemies_near(_player.global_position, 260.0):
+			_player.abilities.runner.mark(enemy, "primed", PatternRunner.PRIMED_SECONDS)
+			primed += 1
+		_say("%d foes Primed (gold ring): a Pays off move hits them 50%% harder." % primed)))
+	_heading("Ailments and reactions (on the nearest foe)")
+	var ailments := _flow()
+	for status: String in ["burn", "chill", "poison", "bleed"]:
+		ailments.add_child(_button(status.capitalize(), func() -> void: _ail([status])))
+	var reactions := _flow()
+	for pair: String in PatternRunner.REACTIONS:
+		var parts := pair.split("+")
+		reactions.add_child(_button(str(PatternRunner.REACTIONS[pair]), func() -> void: _ail([parts[0], parts[1]], true)))
+	_heading("The 52 kinds (each casts one move of that kind)")
+	_note("Hold the key kinds: Charged Shot and Beam run while held, so cast them from your bar to hold them; from here they fire at once. Rhythm: press on the pink ring's beat. Rune Loop: run a circle round foes. A green key on the bar is a free recast.")
+	var by_group := {}
+	for shape: String in AbilityPatterns.all_shapes():
+		var group := AbilityPatterns.group_of(shape)
+		if not by_group.has(group):
+			by_group[group] = []
+		(by_group[group] as Array).append(shape)
+	for group: String in ["movement", "zone", "shot", "summon", "combo", "defense", "trick", "classic"]:
+		_content.add_child(UITheme.label(str(AbilityPatterns.GROUPS[group]), 14, UITheme.ON_WORLD_GOLD))
+		var row := _flow()
+		for shape: String in by_group.get(group, []):
+			var id := _sample_of(shape)
+			if id == "":
+				continue
+			var shape_name := str(AbilityPatterns.SHAPES[shape]["name"]) if AbilityPatterns.is_pattern(shape) else shape.capitalize()
+			var b := _button(shape_name, func() -> void: _try_kind(id))
+			b.tooltip_text = "%s (%s)" % [str(AbilityDB.ABILITIES[id]["name"]), _ability_group(id)]
+			row.add_child(b)
+
+
+## A move of a kind to show it with: one that needs nothing in hand if
+## there is one, else a weapon or style move.
+func _sample_of(shape: String) -> String:
+	var fallback := ""
+	var ids: Array = AbilityDB.ABILITIES.keys()
+	ids.sort()
+	for id: String in ids:
+		var ability: Dictionary = AbilityDB.ABILITIES[id]
+		if str(ability.get("shape", "")) != shape:
+			continue
+		if not ability.has("weapon_item") and not ability.has("style"):
+			return id
+		if fallback == "":
+			fallback = id
+	return fallback
+
+
+func _try_kind(id: String) -> void:
+	var ability: Dictionary = AbilityDB.ABILITIES[id]
+	if ability.has("weapon_item") and (_player.equipment.weapon() == null or _player.equipment.weapon().id != ability["weapon_item"]):
+		_equip_weapon(str(ability["weapon_item"]))
+	var cast := _player.abilities.dev_cast(id, skill_tier, skill_way, skill_rune)
+	var shape := str(ability["shape"])
+	var words := str(AbilityPatterns.SHAPES[shape]["text"]) if AbilityPatterns.is_pattern(shape) else ""
+	_say(("%s: %s %s" % [str(ability["name"]), words, "Cast again from here for its free second use." if _player.abilities.recast.has(id) else ""]) if cast
+		else "Busy: wait until the last move ends.", cast)
+
+
+func _skill_foes(count: int, rank: Enemy.Rank, frozen: bool) -> void:
+	if _guest_blocked():
+		return
+	var id := "husk"
+	var level := maxi(_player.leveling.level - (5 if rank == Enemy.Rank.NORMAL else 0), 1)
+	var made := spawn_monsters(id, level, RANK_VALUES.find(rank), count, frozen, 150.0)
+	_say("%d to try your abilities on%s. Weak ones can be possessed; frozen ones stand still for reactions and marks." % [made.size(), " (frozen)" if frozen else ""])
+
+
+func _skill_archers() -> void:
+	if _guest_blocked():
+		return
+	var archer := "husk"
+	for id: String in EnemyDB.ENEMIES:
+		if str((EnemyDB.ENEMIES[id] as Dictionary).get("attack", {}).get("kind", "")) == "shoot":
+			archer = id
+			break
+	var made := spawn_monsters(archer, maxi(_player.leveling.level - 5, 1), 0, 3, false, 220.0)
+	_say("%d archers: their shots can be thrown back by Mirror and Catch and stopped by Orbit blades and the Time Bubble." % made.size())
+
+
+func _ail(statuses: Array, react: bool = false) -> void:
+	var foe := _nearest_living()
+	if foe == null:
+		_say("No foe near: spawn some above.", false)
+		return
+	for status: Variant in statuses:
+		var power := 0.4 if str(status) == "chill" else _player.stats.get_stat("physical_damage") * 0.3
+		foe.apply_status(str(status), 4.0, power, _player.weapon_type)
+	if react:
+		if foe.has_meta("reacted_at"):
+			foe.remove_meta("reacted_at")
+		_player.abilities.runner.react(foe)
+	_say("%s on %s." % [" and ".join(PackedStringArray(statuses)).capitalize(), foe.display_name])
+
+
 # --- Perf -------------------------------------------------------------------
 
 func _build_perf() -> void:
@@ -829,6 +999,9 @@ func _build_perf() -> void:
 		overlay_on = on
 		_overlay.queue_redraw()))
 	overlay.add_child(_button("Benchmark %d s" % int(BENCHMARK_SECONDS), _start_benchmark))
+	overlay.add_child(_button("Clear worst times", func() -> void:
+		clear_worst_times()
+		_say("Worst chunk and save times cleared.")))
 	_heading("Crowds (the picked monster, %s)" % str(EnemyDB.ENEMIES.get(chosen_mob, {}).get("name", chosen_mob)))
 	var crowds := _flow()
 	for count: int in CROWDS:
@@ -872,7 +1045,25 @@ func perf_lines() -> PackedStringArray:
 			get_tree().get_nodes_in_group("pickups").size(), _world.loaded_chunk_count()],
 		"Memory %.0f MB · video %.0f MB · game speed x%s" % [Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
 			Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, str(Engine.time_scale)],
+		# Where a stutter comes from: a new chunk (its ground, then what
+		# stands on it) or a save. Worst since the counts were cleared.
+		"Chunk ground %.1f ms · its things %.1f ms · worst %.1f ms" % [_world.last_ground_ms, _world.last_spawn_ms, _world.worst_chunk_ms],
+		"Last save %.1f ms (worst %.1f) · asleep far off %d" % [SaveGame.last_save_ms, SaveGame.worst_save_ms, _asleep_count()],
 	])
+
+
+## How many creatures, villagers and props the active area has put to sleep.
+func _asleep_count() -> int:
+	var active: ActiveArea = null
+	if is_instance_valid(_main):
+		active = _main.get_node_or_null("ActiveArea") as ActiveArea
+	return active.sleeping if active != null else 0
+
+
+## Starts the worst chunk and save times again.
+func clear_worst_times() -> void:
+	_world.worst_chunk_ms = 0.0
+	SaveGame.worst_save_ms = 0.0
 
 
 func _start_benchmark() -> void:
@@ -1184,6 +1375,118 @@ func _keep_endless() -> void:
 
 
 # --- shared ------------------------------------------------------------------
+
+# --- States -----------------------------------------------------------------
+
+func _build_states() -> void:
+	_note("A test state is your level, the gear you wear and the spot you stand on. Save one, then load it again in one click to test the same thing over. Loading puts what you wear now in your bag first. Kept on this computer, across worlds; the spot is only right in the same world.")
+	var top := _flow()
+	top.add_child(_button("Save state now", func() -> void:
+		var states := load_states()
+		states.push_front(capture_state())
+		if states.size() > MOST_STATES:
+			states.resize(MOST_STATES)
+		_store_states(states)
+		_say("State saved.")
+		_show_tab(_tab)))
+	var states := load_states()
+	if states.is_empty():
+		_note("No states saved yet.")
+		return
+	_heading("Saved states")
+	for index in states.size():
+		var state: Dictionary = states[index]
+		var line := UITheme.label(str(state.get("name", "State")), 14, UITheme.ON_WORLD)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size.x = PANEL_WIDTH - 40.0
+		_content.add_child(line)
+		var row := _flow()
+		row.add_child(_button("Load", func() -> void: _say(apply_state(state), true)))
+		row.add_child(_button("Level only", func() -> void: _say(apply_state(state, true, false, false), true)))
+		row.add_child(_button("Gear only", func() -> void: _say(apply_state(state, false, true, false), true)))
+		row.add_child(_button("Place only", func() -> void: _say(apply_state(state, false, false, true), true)))
+		row.add_child(_button("Overwrite", func() -> void:
+			var all := load_states()
+			if index < all.size():
+				all[index] = capture_state()
+				_store_states(all)
+			_say("State overwritten.")
+			_show_tab(_tab)))
+		row.add_child(_button("Delete", func() -> void:
+			var all := load_states()
+			if index < all.size():
+				all.remove_at(index)
+				_store_states(all)
+			_show_tab(_tab)))
+
+
+## The player now, as a test state: level, worn gear, place.
+func capture_state() -> Dictionary:
+	var at := _player.global_position
+	var inside := false
+	var instances: Instances = _main.get_node_or_null("Instances")
+	if instances and instances.is_inside():
+		# Inside a cave or house: the door outside it.
+		at = instances.return_position()
+		inside = true
+	var hand := _player.equipment.in_hand()
+	var world_name := str(SaveGame.get_section("meta").get("name", "World"))
+	var cell := _world.world_to_cell(at)
+	return {"level": _player.leveling.level, "gear": _player.equipment.save_data(), "x": at.x, "y": at.y, "world": world_name,
+		"name": "Level %d  ·  %s  ·  %s, tile %d, %d%s" % [_player.leveling.level, hand.display_name() if hand else "bare hands", world_name,
+			cell.x, cell.y, "  (outside where you were)" if inside else ""]}
+
+
+## Loads a test state (any of its parts); returns what was done.
+func apply_state(state: Dictionary, level: bool = true, gear: bool = true, place: bool = true) -> String:
+	if _guest_blocked():
+		return "Only the host can load a state in a shared game."
+	var done: Array[String] = []
+	if level and _console and int(state.get("level", 0)) > 0 and int(state["level"]) != _player.leveling.level:
+		_console.set_level(int(state["level"]))
+		done.append("level %d" % int(state["level"]))
+	if gear and state.get("gear") is Dictionary:
+		var kept: Array[String] = []
+		for slot: String in _player.equipment.equipped.keys():
+			var worn: Item = _player.equipment.equipped[slot]
+			if not _player.inventory.add(worn, false):
+				kept.append(worn.display_name())
+		if not kept.is_empty():
+			return "No room in the bag for what you wear (%s). Make room and load again." % ", ".join(kept)
+		# Fresh copies, so nothing shares a number with what went in the bag.
+		var gear_data: Dictionary = (state["gear"] as Dictionary).duplicate(true)
+		for slot: Variant in gear_data:
+			if gear_data[slot] is Dictionary:
+				(gear_data[slot] as Dictionary).erase("uid")
+		_player.equipment.load_data(gear_data)
+		_player.equipment._emit_changed()
+		done.append("gear")
+	if place and state.has("x"):
+		if str(state.get("world", "")) != str(SaveGame.get_section("meta").get("name", "World")):
+			done.append("not the place (it was saved in %s)" % state.get("world", "another world"))
+		elif _console:
+			_console.teleport(Vector2(float(state["x"]), float(state["y"])))
+			done.append("place")
+	return "Loaded %s." % ", ".join(done) if not done.is_empty() else "Nothing to change."
+
+
+static func load_states() -> Array:
+	if not FileAccess.file_exists(STATES_PATH):
+		return []
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(STATES_PATH))
+	var found: Array = []
+	if parsed is Array:
+		for entry: Variant in parsed:
+			if entry is Dictionary:
+				found.append(entry)
+	return found
+
+
+static func _store_states(states: Array) -> void:
+	var file := FileAccess.open(STATES_PATH, FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(states))
+
 
 func _run_console(line: String) -> void:
 	if _console == null:

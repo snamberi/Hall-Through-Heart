@@ -56,15 +56,38 @@ func _process(delta: float) -> void:
 	# Redrawn when the player has moved a screen pixel on it, and otherwise
 	# ten times a second for the creatures (it used to be every frame).
 	_redraw_left -= delta
+	_still_left -= delta
 	var moved := _player.global_position.distance_to(_drawn_from) * SCALE / TerrainTiles.TILE_SIZE >= 1.0
 	if moved or _redraw_left <= 0.0:
 		_redraw_left = 0.1
-		_drawn_from = _player.global_position
-		queue_redraw()
+		# Standing still, it rests: redrawn only when a creature's mark or
+		# the way you face has moved a pixel on it, and once a second for
+		# the rest (the time of day, the weather...).
+		var marks := _marks_now()
+		if moved or marks != _drawn_marks or _still_left <= 0.0:
+			_still_left = 1.0
+			_drawn_marks = marks
+			_drawn_from = _player.global_position
+			queue_redraw()
 
 
 var _redraw_left := 0.0
+var _still_left := 0.0
 var _drawn_from := Vector2.INF
+var _drawn_marks := 0
+
+
+## Where the creatures' marks and the player's arrow fall on the map, in
+## whole map pixels, as one number.
+func _marks_now() -> int:
+	var origin := _player.global_position
+	var marks := hash(Vector2i((_player.facing * 8.0).round()))
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := node as Enemy
+		if enemy == null or enemy.health.is_dead():
+			continue
+		marks = hash([marks, Vector2i(((enemy.global_position - origin) / TerrainTiles.TILE_SIZE * SCALE).round())])
+	return marks
 
 
 func _render(center: Vector2i) -> void:
@@ -129,6 +152,7 @@ func _draw() -> void:
 		else:
 			_icon(inner, middle, enemy.global_position - origin, "monster", 8.0)
 	_icon(inner, middle, -origin, "temple", 12.0)
+	_draw_grave(inner, middle, origin)
 	MapIcons.draw_player(self, middle, _player.facing, 14.0)
 	var font := UITheme.body_bold()
 	var font_px := UITheme.px(14)
@@ -157,6 +181,28 @@ func _icon(inner: Rect2, middle: Vector2, offset: Vector2, kind: String, icon_si
 	var point := middle + offset / TerrainTiles.TILE_SIZE * SCALE
 	if inner.grow(-icon_size * 0.4).has_point(point):
 		MapIcons.draw(self, point, kind, icon_size)
+
+
+## Your grave while it stands: a small skull with the minutes left to walk
+## back to it. Beyond the map's edge it sits on the rim, toward the grave.
+func _draw_grave(inner: Rect2, middle: Vector2, origin: Vector2) -> void:
+	var grave := DeathGrave.current()
+	if grave.is_empty():
+		return
+	var point := middle + ((grave[0] as Vector2) - origin) / TerrainTiles.TILE_SIZE * SCALE
+	var room := inner.grow(-9.0)
+	if not room.has_point(point):
+		var way := point - middle
+		var reach := minf(absf(room.size.x / 2.0 / way.x) if way.x != 0.0 else INF, absf(room.size.y / 2.0 / way.y) if way.y != 0.0 else INF)
+		point = middle + way * reach
+	point = point.round()
+	MapMenu._draw_skull(self, point, 0.75)
+	var font := UITheme.body_bold()
+	var words := DeathGrave.countdown(grave[1])
+	var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	var at := Vector2(clampf(point.x - width / 2.0, inner.position.x + 1.0, inner.end.x - width - 1.0), point.y + (17.0 if point.y < middle.y else -9.0))
+	draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 3, Color(0.04, 0.03, 0.03, 0.95))
+	draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("ece4d2") if float(grave[1]) > 60.0 else UITheme.ON_WORLD_BAD)
 
 
 ## Villages and structures within the minimap's reach that the player has

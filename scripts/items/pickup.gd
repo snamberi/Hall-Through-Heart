@@ -2,6 +2,8 @@ class_name Pickup
 extends Node2D
 ## An item or pile of gold on the ground. Flies to the player when close.
 
+const PX := preload("res://scripts/effects/pixel_draw.gd")
+
 ## Loaded by path, so a game whose script cache predates these still runs.
 const SharedWorld := preload("res://scripts/net/net_world.gd")
 
@@ -127,6 +129,8 @@ func _land() -> void:
 	_bounce = 0.3
 	if get_parent():
 		Gore.spray(get_parent(), global_position + Vector2(0, 2), "_dust", Vector2.UP, 2, false)
+	if _join_pile():
+		return
 	if item == null:
 		return
 	if item.rarity >= 2:
@@ -137,6 +141,44 @@ func _land() -> void:
 		RingBurst.spawn(get_parent(), global_position + Vector2(0, -8), item.color(), 60.0 + 20.0 * (item.rarity - 4))
 		DamageNumber.spawn_text(get_parent(), global_position + Vector2(0, -40), "%s!" % ItemDB.RARITIES[item.rarity]["name"].to_upper(), item.color(), 15)
 		Audio.play_note("level_up", 1.1 + 0.15 * (item.rarity - 4), -6.0)
+
+
+## Things that land beside the same thing on the ground join it in one pile
+## (gold with gold; materials, food and the like with the same kind, as they
+## would stack in the bag), so a big fight leaves fewer things to draw and
+## pick up. Gear, relics and anything kept for another player stay apart,
+## and so does everything in a shared world. The pile lasts as long as its
+## newest part would have.
+const PILE_REACH := 28.0
+
+
+func _join_pile() -> bool:
+	if net_id != 0 or net_replica or recipient_peer != 0 or SharedWorld.current != null or not is_inside_tree():
+		return false
+	if item != null and not item.is_stackable():
+		return false
+	for node in get_tree().get_nodes_in_group("pickups"):
+		var other := node as Pickup
+		if other == null or other == self or other.is_queued_for_deletion() or other.airborne() or other.net_id != 0 or other.net_replica or other.recipient_peer != 0:
+			continue
+		if other.global_position.distance_to(global_position) > PILE_REACH or not _piles_with(other):
+			continue
+		if item == null:
+			other.gold += gold
+		else:
+			other.item.count += item.count
+		other._age = minf(other._age, _age)
+		other.queue_redraw()
+		queue_free()
+		return true
+	return false
+
+
+func _piles_with(other: Pickup) -> bool:
+	if item == null or other.item == null:
+		return item == null and other.item == null
+	return other.item.is_stackable() and other.item.id == item.id and other.item.rarity == item.rarity and other.item.fresh == item.fresh \
+		and other.item.junk == item.junk and other.item.count + item.count <= ItemDB.MAX_STACK
 
 
 ## Holding Shift near loot: its name over it, and for the gear nearest the
@@ -205,7 +247,10 @@ func _physics_process(delta: float) -> void:
 	_flash = maxf(_flash - delta, 0.0)
 	_fly(delta)
 	_sprite.position.y = roundf(-8.0 + sin(_age * 4.0) * 2.0) if not airborne() else -8.0
-	queue_redraw()
+	# Its beam and pool are redrawn only while on the screen (a beam can
+	# stand tall above it: the margin reaches its top, flash and all).
+	if PX.on_screen(self, 48.0 + (BEAM_HEIGHT[clampi(item.rarity, 0, BEAM_HEIGHT.size() - 1)] * 2.5 if item else 0.0)):
+		queue_redraw()
 	if _age > LIFETIME:
 		queue_free()
 		return

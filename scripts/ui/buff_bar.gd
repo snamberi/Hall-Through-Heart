@@ -80,7 +80,30 @@ func _draw() -> void:
 		draw_string(_font, Vector2(rect.position.x - 4.0, rect.end.y + 13.0), words, HORIZONTAL_ALIGNMENT_CENTER, CHIP + 8.0, 13, UITheme.ON_WORLD_BAD if low else UITheme.ON_WORLD)
 		index += 1
 	if _hover != "" and _player.buffs.active.has(_hover):
-		_draw_detail(_player.buffs.active[_hover])
+		_draw_detail(_player.buffs.active[_hover], _hover)
+
+
+## For the Peckish and Hungry marks: how full you are, how long until
+## empty, and the food waiting in hotbar slot 0 to be eaten by itself.
+static func hunger_lines(player: Player) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	var hunger := player.hunger
+	if hunger == null:
+		return lines
+	var full := hunger.fullness
+	lines.append("Fullness: %d%%" % roundi(full * 100.0))
+	if full > 0.0:
+		lines.append("Empty in about %d min" % maxi(ceili(full * Hunger.EMPTY_AFTER / 60.0), 1))
+	var hotbar := player.hotbar
+	var food: Item = hotbar.item_in(Hotbar.FOOD_SLOT) if hotbar else null
+	if hotbar == null or hotbar.id_in(Hotbar.FOOD_SLOT) == "":
+		lines.append("Slot 0: empty. Put food there to eat by yourself.")
+	elif food == null:
+		lines.append("Slot 0: none left. Cook or buy more.")
+	else:
+		lines.append("Slot 0: %s x%d%s" % [food.display_name(), hotbar.count_in(Hotbar.FOOD_SLOT),
+			"" if GameSettings.auto_eat else "  (eating by itself is off)"])
+	return lines
 
 
 static func icon_opacity(buff: Dictionary) -> float:
@@ -105,8 +128,10 @@ func _draw_share(rect: Rect2, share: float, color: Color) -> void:
 		left -= length
 
 
-func _draw_detail(buff: Dictionary) -> void:
+func _draw_detail(buff: Dictionary, id: String = "") -> void:
 	var lines: PackedStringArray = [str(buff["name"])]
+	if id in ["peckish", "hungry"]:
+		lines.append_array(hunger_lines(_player))
 	var mods: Dictionary = buff.get("mods", {})
 	for stat: String in mods:
 		for kind: String in mods[stat]:

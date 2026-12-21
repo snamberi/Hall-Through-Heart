@@ -522,7 +522,10 @@ func _xp(args: PackedStringArray) -> bool:
 		_err("Usage: xp <amount>")
 		return false
 	_player.leveling.add_xp(int(args[0]), "dev")
-	_ok("Level %d, %d / %d xp." % [_player.leveling.level, _player.leveling.xp, _player.leveling.xp_to_next()])
+	if _player.leveling.is_max_level():
+		_ok("Level %d, max level." % _player.leveling.level)
+	else:
+		_ok("Level %d, %d / %d xp." % [_player.leveling.level, _player.leveling.xp, _player.leveling.xp_to_next()])
 	return true
 
 
@@ -545,6 +548,24 @@ func set_level(target: int) -> void:
 		_player.attributes.grant_points((target - old) * Leveling.STAT_POINTS_PER_LEVEL)
 		@warning_ignore("integer_division")
 		leveling.talent_points += target / Leveling.LEVELS_PER_TALENT_POINT - old / Leveling.LEVELS_PER_TALENT_POINT
+	elif target < old:
+		# Going down takes back the points of the levels left behind, so a
+		# lower test level plays as that level would: what was spent comes
+		# back first, then the extra is taken away (points from anything else
+		# are kept).
+		_player.attributes.reset()
+		_player.attributes.unspent = maxi(_player.attributes.unspent - (old - target) * Leveling.STAT_POINTS_PER_LEVEL, 0)
+		_player.attributes.grant_points(0)
+		_player.talents.reset()
+		@warning_ignore("integer_division")
+		leveling.talent_points = maxi(leveling.talent_points - (old / Leveling.LEVELS_PER_TALENT_POINT - target / Leveling.LEVELS_PER_TALENT_POINT), 0)
+	# Each level on the way up, as earning it would: the second class's
+	# abilities open and each milestone is reached (one banner at the end).
+	for step in range(old + 1, target + 1):
+		leveling.level = step
+		_player._second_class_grew(step)
+		if step % Leveling.MILESTONE_INTERVAL == 0:
+			Events.milestone_reached.emit(step)
 	leveling.level = target
 	leveling.xp = 0
 	if target > old:

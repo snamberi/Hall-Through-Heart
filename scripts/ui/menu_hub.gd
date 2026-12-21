@@ -364,7 +364,7 @@ func refresh() -> void:
 		lines.append("%s: %s" % [part[0], TitleBook._thousands(int(part[1]))])
 	_power.tooltip_text = "Power rating\n" + "\n".join(lines)
 	if leveling.is_max_level():
-		_xp_text.text = "Highest level"
+		_xp_text.text = "Max level"
 	else:
 		_xp_text.text = "%s / %s XP" % [InventoryMenu._thousands(leveling.xp), InventoryMenu._thousands(leveling.xp_to_next())]
 	_xp.queue_redraw()

@@ -1,5 +1,6 @@
 class_name Livestock
 extends CharacterBody2D
+const PX := preload("res://scripts/effects/pixel_draw.gd")
 ## A farm animal of your own: a sheep, cow or chicken won over with food.
 ##
 ## Feed a wild one (wheat; chickens take seeds too) and it follows you for
@@ -38,6 +39,8 @@ var _time := 0.0
 var _save_left := 1.0
 var _breed_check_left := 0.0
 var _near_breeding_partner := false
+## Whether hearts were drawn last time, so they are cleared once they go.
+var _hearts_drawn := false
 
 
 static func is_farm_animal(id: String) -> bool:
@@ -136,7 +139,12 @@ func _physics_process(delta: float) -> void:
 		_save_left = 1.0
 		state["x"] = global_position.x
 		state["y"] = global_position.y
-	queue_redraw()
+	# Hearts are the only thing drawn: redrawn while they show (and once
+	# after, to clear them), and only on the screen.
+	var hearts: bool = _love_left > 0.0 or (following and _follow_left > 0.0) or (can_breed() and _near_breeding_partner)
+	if (hearts or _hearts_drawn) and PX.on_screen(self, 96.0):
+		_hearts_drawn = hearts
+		queue_redraw()
 
 
 func _home() -> Vector2:
@@ -245,9 +253,12 @@ func can_breed() -> bool:
 
 func _nearby_partner(fed_only: bool = false) -> Livestock:
 	for other: Livestock in get_tree().get_nodes_in_group("livestock"):
-		if other == self or other.species != species or other.farm != farm or not other.can_breed():
+		# The cheap tests first: comparing farms compares whole records.
+		if other == self or other.species != species or other.global_position.distance_squared_to(global_position) >= 160.0 * 160.0:
 			continue
-		if (not fed_only or other._love_left > 0.0) and other.global_position.distance_squared_to(global_position) < 160.0 * 160.0:
+		if other.farm != farm or not other.can_breed():
+			continue
+		if not fed_only or other._love_left > 0.0:
 			return other
 	return null
 

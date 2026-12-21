@@ -5,7 +5,9 @@ extends Control
 ## (green), the Sanctuary (pale), and for a tracked quest whose objective
 ## is a kind of place (a cave, a world boss, a graveyard...) the nearest one
 ## of that kind you have seen (blue). The nearest of them shows its
-## distance. North is the middle; the strip spans every direction.
+## distance. Your grave, while it stands, is a pale mark too, and a line
+## under the strip counts down the minutes left to walk back to it. North
+## is the middle; the strip spans every direction.
 
 const WIDTH := 420.0
 const HEIGHT := 28.0
@@ -68,7 +70,13 @@ func _find_marks() -> Array:
 	var quest := _quest_place(world)
 	if not quest.is_empty():
 		marks.append(quest)
+	var grave := DeathGrave.current()
+	if not grave.is_empty():
+		marks.append([grave[0], GRAVE_COLOR, "Your grave  ·  " + DeathGrave.countdown(grave[1])])
 	return marks
+
+
+const GRAVE_COLOR := Color("ece4d2")
 
 
 ## The nearest seen place a tracked quest is asking for, as a mark, or [].
@@ -164,6 +172,17 @@ func _draw() -> void:
 		var x := clampf(float(nearest[0]) - width / 2.0, 0.0, WIDTH - width)
 		draw_string_outline(font, Vector2(x, HEIGHT + 15.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(0.02, 0.02, 0.04, 0.9))
 		draw_string(font, Vector2(x, HEIGHT + 15.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, nearest[1])
+	# The grave's countdown always shows, on a line of its own when
+	# something else is nearer.
+	var grave := DeathGrave.current()
+	if not grave.is_empty() and (nearest.is_empty() or not str(nearest[2]).begins_with("Your grave")):
+		var offset: Vector2 = (grave[0] as Vector2) - _player.global_position
+		var line := "Your grave  ·  %s  ·  %d tiles" % [DeathGrave.countdown(grave[1]), roundi(offset.length() / TerrainTiles.TILE_SIZE)]
+		var width := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		var x := clampf(_x_for(fposmod(rad_to_deg(atan2(offset.x, -offset.y)), 360.0)) - width / 2.0, 0.0, WIDTH - width)
+		var y := HEIGHT + (30.0 if not nearest.is_empty() else 15.0)
+		draw_string_outline(font, Vector2(x, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0.02, 0.02, 0.04, 0.9))
+		draw_string(font, Vector2(x, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, GRAVE_COLOR)
 
 
 ## Where a bearing (degrees from north, clockwise) falls on the strip.

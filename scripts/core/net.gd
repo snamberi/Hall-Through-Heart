@@ -161,7 +161,8 @@ func describe_character(meta: Dictionary, fallback_name: String) -> Dictionary:
 		hero_name = str(GameSettings.player_name).strip_edges()
 	if hero_name == "":
 		hero_name = fallback_name
-	return {"name": hero_name.left(20), "look": meta.get("appearance", {}), "class": str(meta.get("class", meta.get("class_id", "warrior"))), "level": int(meta.get("level", 1))}
+	return {"name": hero_name.left(20), "look": meta.get("appearance", {}), "class": str(meta.get("class", meta.get("class_id", "warrior"))), "level": int(meta.get("level", 1)),
+		"deep": DeepRecords.best_of(hero_name.left(20))}
 
 
 # --- hosting
@@ -402,7 +403,8 @@ func _hello(protocol: int, info: Dictionary) -> void:
 	if password_hash != "" and str(info.get("password_hash", "")) != password_hash:
 		_refused.rpc_id(peer, "Wrong password.")
 		return
-	var clean := {"name": str(info.get("name", "Wanderer")).left(20), "look": info.get("look", {}), "class": str(info.get("class", "")), "level": int(info.get("level", 1))}
+	var clean := {"name": str(info.get("name", "Wanderer")).left(20), "look": info.get("look", {}), "class": str(info.get("class", "")), "level": int(info.get("level", 1)),
+		"deep": clampi(int(info.get("deep", 0)), 0, 100000)}
 	for other: int in roster:
 		if str(roster[other].get("name", "")) == clean["name"]:
 			_refused.rpc_id(peer, "Someone called %s is already in this world." % clean["name"])
@@ -446,6 +448,8 @@ func _welcome(host_world: Dictionary, everyone: Dictionary) -> void:
 	rules = host_world.get("rules", {}) if host_world.get("rules") is Dictionary else {}
 	roster = everyone
 	mode = "guest"
+	for other: Variant in everyone:
+		_note_deep(everyone[other])
 	roster_changed.emit()
 	status_changed.emit("Joined %s." % str(host_world.get("host_name", name_of(1))))
 	welcomed.emit()
@@ -457,6 +461,17 @@ func _arrived(peer: int, info: Dictionary) -> void:
 	roster_changed.emit()
 	if peer != my_id():
 		chat_received.emit("", "%s joined." % str(info.get("name", "Someone")), UITheme.GOOD)
+		_note_deep(info)
+
+
+## A friend's deepest Heartdeep floor goes up on our records board.
+func _note_deep(info: Variant) -> void:
+	if not (info is Dictionary):
+		return
+	var who := str(info.get("name", "")).left(20)
+	if who == "" or who == str(me.get("name", "")):
+		return
+	DeepRecords.note(who, "shared games", int(info.get("deep", 0)), int(info.get("level", 0)), true)
 
 
 @rpc("authority", "reliable")

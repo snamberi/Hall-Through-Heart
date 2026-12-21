@@ -259,11 +259,13 @@ func _build_project(project: String, plot: Vector2i, center: Vector2i, add: Call
 			add.call(smith)
 		"inn":
 			var inn := Prop.create_building(Prop.People.HUMAN, 4, _at(plot), 34.0, "Rest at the inn", func(player: Player) -> void:
-				player.health.heal_full()
-				player.stamina.fill()
-				player.mana.fill()
-				player.buffs.add("well_rested", "Well Rested", 1200.0, {"xp_gain": {"flat": 0.1}})
-				Events.announcement.emit("WELL RESTED", "+10% experience for 20 minutes")
+				# The shared rest rules (Rest): monsters near keep you up, and a
+				# longer home rest is never cut short.
+				var why := Rest.rest_at_inn(player)
+				if why != "":
+					Events.announcement.emit("YOU CANNOT REST", why)
+				else:
+					Events.announcement.emit("WELL RESTED", "+10% experience and faster healing for 20 minutes")
 			)
 			inn.sprite().material = Wind.roof
 			add.call(inn)
@@ -436,6 +438,8 @@ func _build(center: Vector2i) -> Array:
 	for key: String in ["well", "stall", "fire", "warden", "board", "recruit", "waystone", "banner", "race", "project", "stall2", "middle"]:
 		if L.has(key):
 			used[center + (L[key] as Vector2i)] = true
+	var board_at: Vector2i = L["board"]
+	used[center + board_at + Vector2i(1 if board_at.x >= 0 else -1, 0)] = true
 	used[center + (L["merchant"] as Vector2i)] = true
 	var decor := func(kind: int, cell: Vector2i, solid: float = 8.0) -> Prop:
 		var off := cell - center
@@ -478,6 +482,15 @@ func _build(center: Vector2i) -> Array:
 	)
 	board.sprite().modulate = Color(1.0, 0.8, 0.7)
 	add.call(board)
+	# The weather board beside it: today's and tomorrow's outlook, and the
+	# rare fish tomorrow's weather may bring up (Atmosphere.board_text).
+	var board_cell: Vector2i = L["board"]
+	var weather_cell := center + board_cell + Vector2i(1 if board_cell.x >= 0 else -1, 0)
+	var weather_board := Prop.create_decor(Prop.Decor.SIGNPOST, _at(weather_cell), 6.0, "Read the weather board", func(_player: Player) -> void:
+		Events.screen_requested.emit("weather_board")
+	)
+	weather_board.sprite().modulate = Color(0.7, 0.85, 1.0)
+	add.call(weather_board)
 	# Someone here would move to the player's home, given a bed.
 	var recruit := Npc.create("recruit", _at(center + (L["recruit"] as Vector2i)))
 	recruit.offer = Settlers.offer_for(center, _world.generator.world_seed)

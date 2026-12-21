@@ -102,3 +102,50 @@ func _physics_process(delta: float) -> void:
 			active.erase(id)
 			_stats.clear_modifiers("buff:" + id)
 			changed.emit()
+
+
+## Buffs that are not kept in the save: the ones their own system puts back
+## (hunger's marks, a lit torch, the heartbeat) and the dev panel's.
+const NOT_SAVED: Array[String] = ["hungry", "peckish", "torchlight", "heart", "dev_speed"]
+
+
+## The timed buffs running now, to be put back when the game is loaded
+## (Well Rested, Comfort, Sated, Warmed, food and potion buffs...). Bonds and
+## other lasting marks are worked out again by what wakes them.
+func save_data() -> Dictionary:
+	var kept: Array = []
+	for id: String in active:
+		var buff: Dictionary = active[id]
+		if buff.get("lasting", false) or id in NOT_SAVED or float(buff.get("time", 0.0)) <= 0.5:
+			continue
+		var entry := {"id": id, "name": str(buff.get("name", id)), "time": float(buff["time"]), "total": float(buff.get("total", buff["time"])),
+			"kind": str(buff.get("kind", "")), "mods": buff.get("mods", {})}
+		for extra: String in ["item", "item_name", "icon_item"]:
+			if buff.has(extra):
+				entry[extra] = buff[extra]
+		kept.append(entry)
+	return {"active": kept}
+
+
+func load_data(data: Dictionary) -> void:
+	var kept: Variant = data.get("active", [])
+	if not kept is Array:
+		return
+	for entry: Variant in kept:
+		if not entry is Dictionary:
+			continue
+		var id := str(entry.get("id", ""))
+		var left := float(entry.get("time", 0.0))
+		if id == "" or id in NOT_SAVED or left <= 0.0:
+			continue
+		var mods: Dictionary = entry.get("mods", {}) if entry.get("mods") is Dictionary else {}
+		var icon: Texture2D = null
+		var icon_item := str(entry.get("icon_item", entry.get("item", "")))
+		if icon_item != "" and ItemDB.ITEMS.has(icon_item):
+			icon = Item.create(icon_item).icon()
+		add(id, str(entry.get("name", id)), left, mods, icon, str(entry.get("kind", "")))
+		active[id]["total"] = maxf(float(entry.get("total", left)), left)
+		for extra: String in ["item", "item_name", "icon_item"]:
+			if entry.has(extra):
+				active[id][extra] = entry[extra]
+
