@@ -36,7 +36,7 @@ R = H.Rig(k=1.75, thigh=28.0, shin=28.0, torso=37.0, upper=20.0, fore=20.0, hip_
           head=(0.0, -10.5), shoulder=28.0, feet=23.0, hips=14.0, two_hand=12.0)
 K = R.k
 
-IRON = mat("8a8d98", "3c3e47", "141519")       # his black armour
+IRON = mat("a4a8b4", "50535e", "1a1b22")       # his black armour
 IRON_F = IRON.far(1)
 GOLD = mat("f6d272", "b8862e", "50340e")       # its trim, the crown, the hilt
 FUR = mat("fbf7ee", "c2bab0", "625a54")        # the white fur of his collar
@@ -218,28 +218,30 @@ def _leg(b, J, near, p):
 def _pauldron(b, J, near, p):
     s = J["sh_n"] if near else J["sh_f"]
     P = PAULDRON_N if near else PAULDRON_F
-    m = IRON if near else IRON_F
+    m = IRON
     t = TURN[2]
     shell = Os(s, P["shell"])
     lame = Os(s, P["lame"])
     # White fur hanging from under it.
     lx = [q[0] for q in P["lame"]]
-    x0, x1 = min(lx) + 1.0, max(lx) - 1.0
+    outer = max(lx) if near else min(lx)
+    inner = (min(lx) + max(lx)) / 2
     y0 = max(q[1] for q in P["lame"]) - 2.0
     roots, tips = [], []
-    for i in range(8):
-        f = i / 7
-        x = x0 + (x1 - x0) * f
-        roots.append(O(s, x, y0))
-        tips.append(O(s, x + (F.rnd(i + (3 if near else 9)) - 0.5) * 3.0, y0 + 5.5 + 3.0 * F.rnd(i + 5) - 2.5 * abs(f - 0.5)))
-    _fur(b, roots, tips, [5.0] * 8, tone=4)
+    for i in range(6):
+        f = i / 5
+        x = outer + (inner - outer) * f
+        k = i + (3 if near else 9)
+        roots.append(O(s, x, y0 - 1.0 * f))
+        tips.append(O(s, x + (1.6 if near else -1.6) * (1 - f) + (F.rnd(k) - 0.5) * 2.0, y0 + 7.0 - 4.0 * f + 3.0 * F.rnd(k + 5)))
+    _fur(b, roots, tips, [4.2, 4.6, 4.0, 4.4, 3.8, 3.4], tone=3)
     # The lame under the dome, rimmed in gold.
     flat(b, lame, m, tone=2, band=0.0, ao=1)
     F.inlay(b, [lame[3], lame[2]], GOLD, 4)
     F.inlay(b, [lerp2(lame[3], lame[0], 0.25), lerp2(lame[2], lame[1], 0.25)], GOLD, 3)
     # The dome, its facets meeting at its peak, gold round its rim and over
     # its crown.
-    b.chisel(O(s, *P["peak"]), shell, m, up=0.5, bias=-0.15, sep=True, ao=2)
+    b.chisel(O(s, *P["peak"]), shell, m, up=0.5, bias=0.05 if near else -0.05, sep=True, ao=2)
     rim = shell[-3:] + shell[:2]
     F.inlay(b, rim, GOLD, 4)
     F.inlay(b, [(q[0], q[1] - 0.6) for q in rim], GOLD, 3)
@@ -292,8 +294,8 @@ def _torso(b, J, p):
     core = p["core"]
     gc = O(n, 0.6, 13.2)
     _diamond(b, gc, 6.8, 8.8, GOLD, 4, glint=False)
-    tone = 2 + int(round(3 * core))
-    _diamond(b, gc, 5.2, 7.0, GEM, max(1, min(5, tone)))
+    tone = 1 + int(round(3 * core))
+    _diamond(b, gc, 5.2, 7.0, GEM, max(1, min(4, tone)))
     if core > 0.2:
         b.glow(O(gc, -1.2, -2.0), HI, spill=20 * core, strength=0.45 * core)
     # The belt, its gold buckle with a green stone.
@@ -348,11 +350,9 @@ def _head(b, J, p):
     # The hood of iron behind the skull.
     flat(b, Os(h, [(-16.5, -16.0), (16.0, -16.0), (18.0, -3.0), (16.0, 10.0), (-15.5, 10.0), (-18.0, -3.0)]), IRON_F, tone=1, band=0.0, ao=1)
     # The collar of white fur round it.
-    roots = [(-12.0, -6.0), (-12.5, -1.0), (-13.0, 4.0), (-13.0, 9.0), (-12.0, 13.5), (12.5, -6.0), (13.0, -1.0), (13.5, 4.0),
-             (13.5, 9.0), (12.5, 13.5)]
-    tips = [(-19.0, -11.5), (-22.0, -5.5), (-24.0, 1.0), (-24.0, 7.5), (-21.0, 14.0), (19.5, -11.5), (22.5, -5.5), (24.5, 1.0),
-            (24.5, 7.5), (21.5, 14.0)]
-    _fur(b, Os(h, roots), Os(h, tips), [5.6] * len(roots), tone=4)
+    roots = [(-11.5, -5.0), (-12.5, 1.0), (-13.0, 7.0), (-12.0, 12.5), (12.0, -5.0), (13.0, 1.0), (13.5, 7.0), (12.5, 12.5)]
+    tips = [(-17.5, -11.0), (-20.5, -4.0), (-21.5, 3.0), (-19.0, 11.5), (18.0, -11.0), (21.0, -4.0), (22.0, 3.0), (19.5, 11.5)]
+    _fur(b, Os(h, roots), Os(h, tips), [4.4, 4.8, 4.6, 4.2, 4.4, 4.8, 4.6, 4.2], tone=3)
     # The skull: its crown, its cheeks, a crack.
     rock(b, O(h, 0.8, -6.4), 11.2, 9.2, t, BONE, seed=61, tone=4, bevel=0.3, lift=(-0.08, 0.18), cut0=0.4, chip=0.2, jit=0.04)
     rock(b, O(h, -9.4, -0.8), 3.0, 3.2, t + 0.2, BONE, seed=63, tone=3, bevel=0.42, ao=1, cut0=0.3)
