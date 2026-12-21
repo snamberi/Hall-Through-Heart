@@ -519,7 +519,7 @@ const BASE_ABILITIES := {
 		"color": Color(0.85, 0.4, 0.75), "text": "Curse a weak spot into a foe: each of your next four blows there stuns it.",
 	},
 	"warding_sigil": {
-		"name": "Warding Sigil", "class": "spellcaster", "level": 6, "shape": "catch", "magic": true, "heal": 0.15,
+		"name": "Warding Sigil", "class": "spellcaster", "level": 6, "shape": "catch", "magic": true,
 		"damage": 1.6, "mana": 30.0, "cooldown": 22.0, "duration": 3.0, "radius": 80.0, "heal": 0.1,
 		"color": Color(0.6, 0.85, 1.0), "text": "A sigil that heals you a little and snatches spells and arrows out of the air, throwing them back at their makers.",
 	},
