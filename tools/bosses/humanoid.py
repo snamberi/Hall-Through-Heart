@@ -19,6 +19,9 @@ onto them.
 import copy
 import math
 
+import numpy as np
+
+from bosses import facets as F
 from bosses import king_poses as KING
 from bosses import kit
 
@@ -212,7 +215,6 @@ def eye(b, at, e, hi, mid, deep, k, spill=22):
 def cape(b, J, p, m, blood, holes=True):
     """A cape from the shoulders to the ground, flaring wide at the bottom,
     torn into long points, shown either side of him (the king's cape)."""
-    import numpy as np
     sf, sn, hip = J["sh_f"], J["sh_n"], J["hip"]
     sway = p["cape"]
     foot_y = G - 2 if p["fall"] < 0.5 else hip[1] + 22
@@ -247,3 +249,94 @@ def cape(b, J, p, m, blood, holes=True):
     if blood is not None:
         b.stain(lerp(left, right, 0.22), foot_y - 4, 22, 8, blood, seed=2, ragged=0.3, shift=-1)
         b.stain(lerp(left, right, 0.9), foot_y - 4, 12, 7, blood, seed=5, ragged=0.3, shift=-1)
+
+
+def torn_cape(b, J, p, m, trim, tongues, near=-33.0, far=44.0, centre=(-6.0, -6.0), top_n=((-6.0, -8.0), (18.0, 6.0)),
+              top_f=((-30.0, 7.0), (6.0, -8.0)), holes=((0.2, 0.62, 2.6, 3.4), (0.84, 0.66, 2.0, 2.8)), span=(-70.0, 56.0),
+              free=(-30.0, 34.0), hem_from=6.0, taper=(0.012, 0.97, 0.95)):
+    """The Hollow King's cape, in `m`: from the shoulders to the ground,
+    spreading behind him in a fan of long torn tongues, each folded down its
+    middle, hemmed in `trim` along its torn edges. `tongues` lists, from the
+    near side round to the far side, how far each falls short of the ground
+    and how far up the slit after it runs (to that share of its length from
+    the fan's middle: the smaller, the deeper the slit); `near` and
+    `far` are the fan's edges (degrees from straight down), `centre` its
+    middle from (hip x, far shoulder y). `top_n`, `top_f` are its corners at
+    the shoulders; `holes` (share across `span`, share down, size) are torn
+    in it. The hem runs below `hem_from` under the hips, and up the slits
+    only outside `free` (from the hip), where the tongues hang loose.
+    `taper` sets each tongue's foot: how far in from its sides (radians) its
+    corners lie, and how far down (shares of its length), so the tongues
+    end square or in points.
+    Returns the tongues' angles, the fan's middle and the ground line."""
+    sf, sn, hip = J["sh_f"], J["sh_n"], J["hip"]
+    sway = p["cape"]
+    fall = p["fall"] >= 0.5
+    foot_y = G - 2 if not fall else hip[1] + 22
+    C = (hip[0] + centre[0], sf[1] + centre[1])
+    lift = max(0.0, -sway)
+    a_far = math.radians(far + 8 * lift + 3 * p["walk"])
+    a_near = math.radians(near - 4 * max(0.0, sway) + 8 * lift)
+    hem, folds = [], []
+    n = len(tongues)
+    for i, (rise, cut) in enumerate(tongues):
+        f0, f1 = i / n, (i + 1) / n
+        ta, tb = lerp(a_near, a_far, f0), lerp(a_near, a_far, f1)
+        tm = (ta + tb) / 2
+        ground = (foot_y - C[1]) / max(0.5, math.cos(tm))
+        r_tip = ground - rise - lift * 26 * max(0.0, (tm - a_near) / (a_far - a_near)) ** 2
+        r_cut = min(r_tip, (foot_y - C[1]) / max(0.5, math.cos(tb))) * cut
+        inset, ka, kb = taper
+        hem.append((C[0] - math.sin(ta + inset) * r_tip * ka, C[1] + math.cos(ta + inset) * r_tip * ka))
+        hem.append((C[0] - math.sin(tm) * r_tip, C[1] + math.cos(tm) * r_tip))
+        hem.append((C[0] - math.sin(tb - inset) * r_tip * kb, C[1] + math.cos(tb - inset) * r_tip * kb))
+        if i < n - 1:
+            hem.append((C[0] - math.sin(tb) * r_cut, C[1] + math.cos(tb) * r_cut))
+        folds.append((ta, tb))
+    top_n = [(sn[0] + x, sn[1] + y) for x, y in top_n]
+    top_f = [(sf[0] + x, sf[1] + y) for x, y in top_f]
+    pts = top_n + hem + top_f
+    mask = b._polym([b.P(q) for q in pts])
+    # The same cape without its slits: the gold runs along its hem and its
+    # sides, not up into the slits.
+    whole_cape = top_n + [q for j, q in enumerate(hem) if j % 4 != 3] + top_f
+    slits = b._polym([b.P(q) for q in whole_cape]) & ~mask
+    cx, cy = b.P(C)
+    ang = np.clip(np.arctan2(-(b.XX - cx), np.maximum(1.0, b.YY - cy)), min(a_near, a_far) + 1e-3, max(a_near, a_far) - 1e-3)
+    lit = np.full((b.h, b.w), -0.45)
+    for ta, tb in folds:
+        ph = (ang - ta) / (tb - ta)
+        inside = (ph >= 0) & (ph < 1)
+        side = 0.3 * (((ta + tb) / 2 - a_near) / (a_far - a_near) - 0.5)
+        lit[inside] = np.select([ph[inside] > 0.62, ph[inside] > 0.28], [0.5, 0.16], -0.3) + side
+    mm = b.lay(mask, lit, m)
+    # Holes torn in it.
+    for hx, hy, rx, ry in holes:
+        X0, Y0 = b.P((lerp(C[0] + span[0], C[0] + span[1], hx), lerp(sf[1], foot_y, hy)))
+        hole = b._polym([(X0 - b.S(rx), Y0), (X0 - b.S(rx) * 0.3, Y0 - b.S(ry)), (X0 + b.S(rx), Y0 - b.S(ry) * 0.4),
+                         (X0 + b.S(rx) * 0.6, Y0 + b.S(ry)), (X0 - b.S(rx) * 0.5, Y0 + b.S(ry) * 0.8)]) & mm
+        b.tone[hole] = -1
+        ring = hole.copy()
+        ring[1:, :] |= hole[:-1, :]
+        ring[:, 1:] |= hole[:, :-1]
+        ring &= ~hole & (b.tone >= 0)
+        b.tone[ring] = 0
+    # Its gold hem: a band just inside its torn edges, below his hips (up
+    # the slits only where its tongues hang free at his sides).
+    inner = F.erode(mm, 2)
+    band = inner & ~F.erode(mm, 4)
+    x_far, x_near = b.P((hip[0] + free[0], 0))[0], b.P((hip[0] + free[1], 0))[0]
+    slits &= (b.XX > x_far) & (b.XX < x_near)
+    near_slit = slits.copy()
+    for _ in range(4):
+        g = near_slit.copy()
+        g[1:, :] |= near_slit[:-1, :]
+        g[:-1, :] |= near_slit[1:, :]
+        g[:, 1:] |= near_slit[:, :-1]
+        g[:, :-1] |= near_slit[:, 1:]
+        near_slit = g
+    band &= ~near_slit
+    low = b.P((0, hip[1] + hem_from))[1] if not fall else 0
+    band[:int(max(0, low)), :] = False
+    b.recolour(band, trim)
+    return folds, C, foot_y

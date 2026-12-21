@@ -24,8 +24,6 @@ his own (king_poses.py).
 """
 import math
 
-import numpy as np
-
 from bosses import facets as F
 from bosses import humanoid as H
 from bosses import paint as B
@@ -70,8 +68,8 @@ SPEARS = (((-46, 10), (-66, -14), 3.6, "spike"), ((-46, 8), (-61, -26), 4.2, "st
 PAULDRON_N = dict(c=(0.5, 4.2), w=15.5, h=16.5, tilt=2.2, boss=(-11.0, 3.4), spikes=((28, 7.0), (62, 5.0)))
 PAULDRON_F = dict(c=(-14.0, 5.2), w=20.0, h=17.5, tilt=-2.6, boss=(4.6, 4.0), spikes=((152, 7.5), (118, 5.5)))
 # The cape's tongues, from his near side round to his far side: how far
-# each falls short of the ground, and how deep the slit after it runs (a
-# share of its length).
+# each falls short of the ground, and how far up the slit after it runs (a
+# share of its length; the smaller, the deeper).
 TONGUES = ((9, 0.72), (2, 0.66), (5, 0.8), (0, 0.84), (3, 0.82), (0, 0.86), (8, 0.8), (1, 0.7), (11, 0.6), (3, 0.56), (6, 0.6),
            (0, 0.66))
 # The crown's points: x, top, width at the foot (from the head).
@@ -83,126 +81,12 @@ EYE = ("  ddd  ",
        "  ddd  ")
 
 
-def _erode(mk, n):
-    out = mk.copy()
-    for _ in range(n):
-        e = out.copy()
-        e[1:, :] &= out[:-1, :]
-        e[:-1, :] &= out[1:, :]
-        e[:, 1:] &= out[:, :-1]
-        e[:, :-1] &= out[:, 1:]
-        out = e
-    return out
-
-
-def _tube(b, a, c, w0, w1, m, ao=1, tones=(1, 2, 3, 3, 4, 5, 4)):
-    """A plate wrapped round a limb from a to c (w0 half wide at a, w1 at c):
-    bands along it, darkest on the side turned from the light, brightest
-    just inside its lit edge, so it reads as rounded steel."""
-    u = unit(a, c)
-    v = (-u[1], u[0])
-    if -(v[0] * 0.62 + v[1] * 0.78) < 0:
-        v = (-v[0], -v[1])
-    n = len(tones)
-    faces = []
-    for i in range(n):
-        f0, f1 = -1 + 2 * i / n, -1 + 2 * (i + 1) / n
-        faces.append(([(a[0] + v[0] * w0 * f0, a[1] + v[1] * w0 * f0), (a[0] + v[0] * w0 * f1, a[1] + v[1] * w0 * f1),
-                       (c[0] + v[0] * w1 * f1, c[1] + v[1] * w1 * f1), (c[0] + v[0] * w1 * f0, c[1] + v[1] * w1 * f0)], tones[i], 0))
-    part(b, faces, m, ao=ao, inner=False)
-
-
-def _ring(b, a, c, f, w, m=GOLD, ln=1.0):
-    """A band of gold round a limb, f of the way from a to c."""
-    u = unit(a, c)
-    q = lerp2(a, c, f)
-    b.slab((q[0] - u[0] * ln, q[1] - u[1] * ln), (q[0] + u[0] * ln, q[1] + u[1] * ln), w, w, m, ao=1)
-
-
-def _diamond(b, c, w, h, m, tone, glint=True):
-    """A cut stone: four faces round a point, lit from the upper left."""
-    x, y = c
-    top, rt, bot, lf = (x, y - h), (x + w, y), (x, y + h), (x - w, y)
-    part(b, [([lf, top, c], min(6, tone + 1), 0), ([top, rt, c], tone, 0), ([lf, c, bot], tone - 1, 0), ([c, rt, bot], max(0, tone - 2), 0)],
-         m, ao=0, inner=False)
-    if glint:
-        b.tone_px(lerp2(c, top, 0.45), 6)
-
-
 # ------------------------------------------------------------------ parts
 def _cape(b, J, p):
     """The cape: from his shoulders to the ground, spreading behind him in a
     fan of long torn tongues, each folded down its middle, hemmed in gold
     along its torn edges."""
-    sf, sn, hip = J["sh_f"], J["sh_n"], J["hip"]
-    sway = p["cape"]
-    fall = p["fall"] >= 0.5
-    foot_y = G - 2 if not fall else hip[1] + 22
-    C = (hip[0] - 6, sf[1] - 6)
-    lift = max(0.0, -sway)
-    a_far = math.radians(44 + 8 * lift + 3 * p["walk"])
-    a_near = math.radians(-33 - 4 * max(0.0, sway) + 8 * lift)
-    hem, folds = [], []
-    n = len(TONGUES)
-    for i, (rise, cut) in enumerate(TONGUES):
-        f0, f1 = i / n, (i + 1) / n
-        ta, tb = H.lerp(a_near, a_far, f0), H.lerp(a_near, a_far, f1)
-        tm = (ta + tb) / 2
-        ground = (foot_y - C[1]) / max(0.5, math.cos(tm))
-        r_tip = ground - rise - lift * 26 * max(0.0, (tm - a_near) / (a_far - a_near)) ** 2
-        r_cut = min(r_tip, (foot_y - C[1]) / max(0.5, math.cos(tb))) * cut
-        hem.append((C[0] - math.sin(ta + 0.012) * r_tip * 0.97, C[1] + math.cos(ta + 0.012) * r_tip * 0.97))
-        hem.append((C[0] - math.sin(tm) * r_tip, C[1] + math.cos(tm) * r_tip))
-        hem.append((C[0] - math.sin(tb - 0.012) * r_tip * 0.95, C[1] + math.cos(tb - 0.012) * r_tip * 0.95))
-        if i < n - 1:
-            hem.append((C[0] - math.sin(tb) * r_cut, C[1] + math.cos(tb) * r_cut))
-        folds.append((ta, tb))
-    top_n = [(sn[0] - 6, sn[1] - 8), (sn[0] + 18, sn[1] + 6)]
-    top_f = [(sf[0] - 30, sf[1] + 7), (sf[0] + 6, sf[1] - 8)]
-    pts = top_n + hem + top_f
-    mask = b._polym([b.P(q) for q in pts])
-    # The same cape without its slits: the gold runs along its hem and its
-    # sides, not up into the slits.
-    whole_cape = top_n + [q for j, q in enumerate(hem) if j % 4 != 3] + top_f
-    slits = b._polym([b.P(q) for q in whole_cape]) & ~mask
-    cx, cy = b.P(C)
-    ang = np.clip(np.arctan2(-(b.XX - cx), np.maximum(1.0, b.YY - cy)), min(a_near, a_far) + 1e-3, max(a_near, a_far) - 1e-3)
-    lit = np.full((b.h, b.w), -0.45)
-    for ta, tb in folds:
-        ph = (ang - ta) / (tb - ta)
-        inside = (ph >= 0) & (ph < 1)
-        side = 0.3 * (((ta + tb) / 2 - a_near) / (a_far - a_near) - 0.5)
-        lit[inside] = np.select([ph[inside] > 0.62, ph[inside] > 0.28], [0.5, 0.16], -0.3) + side
-    mm = b.lay(mask, lit, CAPE)
-    # Holes torn in it.
-    for hx, hy, rx, ry in ((0.2, 0.62, 2.6, 3.4), (0.84, 0.66, 2.0, 2.8)):
-        X0, Y0 = b.P((H.lerp(C[0] - 70, C[0] + 56, hx), H.lerp(sf[1], foot_y, hy)))
-        hole = b._polym([(X0 - b.S(rx), Y0), (X0 - b.S(rx) * 0.3, Y0 - b.S(ry)), (X0 + b.S(rx), Y0 - b.S(ry) * 0.4),
-                         (X0 + b.S(rx) * 0.6, Y0 + b.S(ry)), (X0 - b.S(rx) * 0.5, Y0 + b.S(ry) * 0.8)]) & mm
-        b.tone[hole] = -1
-        ring = hole.copy()
-        ring[1:, :] |= hole[:-1, :]
-        ring[:, 1:] |= hole[:, :-1]
-        ring &= ~hole & (b.tone >= 0)
-        b.tone[ring] = 0
-    # Its gold hem: a band just inside its torn edges, below his hips (up
-    # the slits only where its tongues hang free at his sides).
-    inner = _erode(mm, 2)
-    band = inner & ~_erode(mm, 4)
-    x_far, x_near = b.P((hip[0] - 30, 0))[0], b.P((hip[0] + 34, 0))[0]
-    slits &= (b.XX > x_far) & (b.XX < x_near)
-    near_slit = slits.copy()
-    for _ in range(4):
-        g = near_slit.copy()
-        g[1:, :] |= near_slit[:-1, :]
-        g[:-1, :] |= near_slit[1:, :]
-        g[:, 1:] |= near_slit[:, :-1]
-        g[:, :-1] |= near_slit[:, 1:]
-        near_slit = g
-    band &= ~near_slit
-    low = b.P((0, hip[1] + 6))[1] if not fall else 0
-    band[:int(max(0, low)), :] = False
-    b.recolour(band, GOLD)
+    folds, C, foot_y = H.torn_cape(b, J, p, CAPE, GOLD, TONGUES)
     # Runes in gold down its far tongues.
     for i, k in enumerate((1, 3, 5)):
         ta, tb = folds[-1 - k]
@@ -255,12 +139,12 @@ def _leg(b, J, near, p):
     m = IRON if near else IRON_F
     o = 1 if near else -1
     # The thigh and the greave, rounded steel, gold down the greave.
-    _tube(b, O(hp, 0.0, -2.0), kn, 12.0, 9.6, m)
+    F.tube(b, O(hp, 0.0, -2.0), kn, 12.0, 9.6, m)
     an = O(ft, 0.0, -6.0)
-    _tube(b, kn, an, 9.0, 7.6, m)
+    F.tube(b, kn, an, 9.0, 7.6, m)
     F.inlay(b, [lerp2(kn, an, 0.32), lerp2(kn, an, 0.9)], GOLD, 4)
     # The sabaton: a broad dome of steel, its toes in lames, a gold cuff.
-    Ls = _dome(b, ft, 2.2 * o, -1.9, 13.5, 9.6, m, tilt=0.0, ao=2)
+    Ls = F.dome(b, ft, 2.2 * o, -1.9, 13.5, 9.6, m, tilt=0.0, ao=2)
     for y in (-2.4, 0.2):
         F.inlay(b, [Ls(-11.0, y + 1.4), Ls(-5.0, y - 0.6), Ls(5.0, y - 0.6), Ls(11.0, y + 1.4)], m, 1)
     b.slab(O(ft, -6.6, -10.4), O(ft, 6.6, -10.4), 2.0, 2.0, GOLD, ao=1)
@@ -268,44 +152,9 @@ def _leg(b, J, near, p):
     wing = Os(kn, [(5.6 * o, -5.6), (13.0 * o, -9.4), (11.4 * o, 1.6), (5.6 * o, 4.4)])
     flat(b, wing, m, tone=2, band=0.0, ao=1)
     F.inlay(b, wing[1:3], GOLD, 4)
-    Lk = _dome(b, kn, 0.0, 2.8, 8.6, 8.4, m, ao=2)
+    Lk = F.dome(b, kn, 0.0, 2.8, 8.6, 8.4, m, ao=2)
     F.inlay(b, [Lk(-8.2, 0.6), Lk(-3.4, 1.8), Lk(3.4, 1.8), Lk(8.2, 0.6)], GOLD, 4)
     rock(b, Lk(-1.4, -4.6), 1.2, 1.2, TURN[2], GOLD, seed=27, tone=4, bevel=0.5, cut0=0.4, ao=0)
-
-
-def _dome(b, s, cx, base, w, h, m, tilt=0.0, n=8, rings=((0.66, -0.12), (0.34, 0.36)), cap=5, ao=2):
-    """A dome cut in facets over a base line: two rings of facets round a
-    lit cap set toward the upper left, each facet toned by the way it faces.
-    `tilt` lets its outer side down. Returns its placer: a point from the
-    middle of its foot, as the dome is turned and tilted."""
-    def L(x, y):
-        return O(s, cx + x, base + y + tilt * x / w)
-
-    loc = [(w * math.cos(math.pi * (1 - i / n)), -h * math.sin(math.pi * (1 - i / n))) for i in range(n + 1)]
-    loc += [(w * 0.97, h * 0.14), (0.0, h * 0.2), (-w * 0.97, h * 0.14)]
-    pc = (-0.3 * w, -0.46 * h)
-    faces, prev = [], loc
-    for r, bias in rings:
-        inner = [(pc[0] + (x - pc[0]) * r, pc[1] + (y - pc[1]) * r) for x, y in loc]
-        for i in range(len(loc)):
-            j = (i + 1) % len(loc)
-            (x0, y0), (x1, y1) = prev[i], prev[j]
-            nx, ny = y1 - y0, x0 - x1
-            if nx * ((x0 + x1) / 2 - pc[0]) + ny * ((y0 + y1) / 2 - pc[1]) < 0:
-                nx, ny = -nx, -ny
-            faces.append(([L(*prev[i]), L(*prev[j]), L(*inner[j]), L(*inner[i])], F.ftone(nx, ny, bias), 0))
-        prev = inner
-    faces.append(([L(*q) for q in prev], cap, 0))
-    part(b, faces, m, ao=ao, inner=False)
-    return L
-
-
-def _band(L, w, y0, y1, sag, n=8):
-    """A strip along a dome's foot from y0 to y1, sagging in the middle."""
-    xs = [-w + 2 * w * i / n for i in range(n + 1)]
-    top = [L(x, y0 + sag * (1 - (x / w) ** 2)) for x in xs]
-    bot = [L(x, y1 + sag * 1.25 * (1 - (x / w) ** 2)) for x in reversed(xs)]
-    return top + bot
 
 
 def _pauldron(b, J, near, p):
@@ -333,15 +182,15 @@ def _pauldron(b, J, near, p):
             widths.append(8.4 - 1.8 * F.rnd(k + 9))
         _fur(b, roots, tips, widths, tone=tone, crevice=2)
     # The lame under it, rimmed in gold.
-    lame = _band(L, w * 1.02, 1.6, 6.4, 3.4)
+    lame = F.band(L, w * 1.02, 1.6, 6.4, 3.4)
     flat(b, lame, IRON_F, tone=2, band=0.0, ao=1)
     F.inlay(b, lame[9:], GOLD, 4)
     # The dome, gold round its rim, a gold line over its crown.
-    _dome(b, s, cx, base, w, h, IRON, tilt=P["tilt"], ao=2)
+    F.dome(b, s, cx, base, w, h, IRON, tilt=P["tilt"], ao=2)
     F.inlay(b, [L(w * 0.84 * math.cos(math.pi * (1 - i / 8)), -h * 0.84 * math.sin(math.pi * (1 - i / 8)) + 0.6) for i in range(1, 8)], GOLD, 3)
     F.inlay(b, [L(-0.1 * w, -h * 0.98), L(-0.06 * w, -h * 0.6), L(0.04 * w, -h * 0.2)], GOLD, 3)
     # The brim: a broad band of gold along its foot.
-    brim = _band(L, w * 1.05, -0.8, 1.8, 3.2)
+    brim = F.band(L, w * 1.05, -0.8, 1.8, 3.2)
     flat(b, brim, GOLD, tone=4, band=0.55, ao=1)
     F.inlay(b, brim[:9], GOLD, 5)
     for i in range(1, 8, 2):
@@ -358,7 +207,7 @@ def _pauldron(b, J, near, p):
     bc = O(s, *P["boss"])
     rock(b, bc, 5.4, 5.4, t, GOLD, seed=41 if near else 43, tone=4, bevel=0.36, cut0=0.42, chip=0.1, ao=1)
     rock(b, bc, 3.2, 3.2, t + 0.4, IRON, seed=45, tone=2, bevel=0.3, cut0=0.42, chip=0.1, ao=0)
-    _diamond(b, bc, 1.8, 2.2, BLUE if near else GEM, 4)
+    F.gem(b, bc, 1.8, 2.2, BLUE if near else GEM, 4)
 
 
 def _torso(b, J, p):
@@ -384,7 +233,7 @@ def _torso(b, J, p):
         y = 4.4 + r * 2.4
         for c in range(9):
             x = -11.0 + c * 2.9 + (1.45 if r % 2 else 0.0)
-            if not _inside(x, y, panel) or not _inside(x, y + 1.2, panel):
+            if not F.inside(x, y, panel) or not F.inside(x, y + 1.2, panel):
                 continue
             tone = 3 if (c + r) % 3 else 4
             faces.append((Os(n, [(x - 1.4, y - 0.8), (x + 1.4, y - 0.8), (x + 1.4, y + 0.6), (x, y + 1.7), (x - 1.4, y + 0.6)]), tone, r))
@@ -396,9 +245,9 @@ def _torso(b, J, p):
     # The heart-gem in its gold setting, burning with his core.
     core = p["core"]
     gc = O(n, 0.6, 13.2)
-    _diamond(b, gc, 6.8, 8.8, GOLD, 4, glint=False)
+    F.gem(b, gc, 6.8, 8.8, GOLD, 4, glint=False)
     tone = 1 + int(round(2 * core))
-    _diamond(b, gc, 5.2, 7.0, GEM, max(1, min(3, tone)))
+    F.gem(b, gc, 5.2, 7.0, GEM, max(1, min(3, tone)))
     if core > 0.2:
         b.glow(O(gc, -1.2, -2.0), MID, spill=22 * core, strength=0.42 * core)
         b.tone_px(O(gc, -1.6, -3.4), 6)
@@ -408,12 +257,12 @@ def _torso(b, J, p):
         rock(b, O(hp, x, -7.6), 1.4, 1.4, t, GOLD, seed=int(x) + 50, tone=4, bevel=0.5, cut0=0.4, ao=0)
     rock(b, O(hp, 1.5, -7.4), 7.2, 5.6, t, GOLD, seed=53, tone=4, bevel=0.34, cut0=0.36, chip=0.1, ao=1)
     rock(b, O(hp, 1.5, -7.4), 4.6, 3.6, t, GOLD, seed=55, tone=2, bevel=0.3, cut0=0.4, chip=0.1, ao=0)
-    _diamond(b, O(hp, 1.5, -7.4), 2.6, 3.2, GEM, 3)
+    F.gem(b, O(hp, 1.5, -7.4), 2.6, 3.2, GEM, 3)
     # Plates hanging over his thighs, rimmed in gold.
     for x, m in ((-15.2, IRON_F), (16.6, IRON)):
         for y0, y1, w0, w1 in ((-5.0, 4.6, 6.8, 7.4), (3.4, 12.4, 7.4, 8.0), (11.2, 19.4, 8.0, 8.4)):
             a, c = O(hp, x + sway * y0 / 60.0, y0), O(hp, x * 1.04 + sway * y1 / 60.0, y1)
-            _tube(b, a, c, w0, w1, m, tones=(1, 2, 3, 3, 4, 5, 3))
+            F.tube(b, a, c, w0, w1, m, tones=(1, 2, 3, 3, 4, 5, 3))
             u = unit(a, c)
             v = (-u[1], u[0])
             F.inlay(b, [(c[0] - v[0] * w1 * 0.98, c[1] - v[1] * w1 * 0.98), (c[0] + v[0] * w1 * 0.98, c[1] + v[1] * w1 * 0.98)], GOLD, 4)
@@ -438,18 +287,6 @@ def _torso(b, J, p):
     F.inlay(b, Os(n, [(-28.2, 16.0), (-28.2, 27.0)]), GOLD, 4)
     F.inlay(b, Os(n, [(-30.4, 19.0), (-26.0, 19.0)]), GOLD, 4)
     b.slab(O(n, -33.5, 12.6), O(n, -23.0, 12.6), 1.8, 1.8, GOLD, ao=0)
-
-
-def _inside(x, y, poly):
-    c = False
-    j = len(poly) - 1
-    for i in range(len(poly)):
-        xi, yi = poly[i]
-        xj, yj = poly[j]
-        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / ((yj - yi) or 1e-9) + xi:
-            c = not c
-        j = i
-    return c
 
 
 def _head(b, J, p):
@@ -508,12 +345,12 @@ def _head(b, J, p):
     for x, top, w in CROWN:
         rock(b, O(h, x, top - 0.4), 1.1, 1.1, t, GOLD, seed=int(x * 3) + 80, tone=4, bevel=0.5, cut0=0.4, ao=0)
     for x, y, m, s in ((-15.4, -17.6, BLUE, 1.5), (-6.4, -17.2, GEM, 1.5), (2.0, -17.4, GEM, 1.9), (9.6, -17.6, BLUE, 1.5), (2.0, -25.2, GEM, 1.3)):
-        _diamond(b, O(h, x, y), s, s * 1.2, m, 4)
+        F.gem(b, O(h, x, y), s, s * 1.2, m, 4)
 
 
 def _upper(b, J, near, p):
     sh, el = (J["sh_n"], J["el_n"]) if near else (J["sh_f"], J["el_f"])
-    _tube(b, sh, el, 7.6, 6.6, IRON if near else IRON_F)
+    F.tube(b, sh, el, 7.6, 6.6, IRON if near else IRON_F)
 
 
 def _lower(b, J, near, p):
@@ -523,9 +360,9 @@ def _lower(b, J, near, p):
     v = (-u[1], u[0])
     # The vambrace, flaring to a gold cuff; a dome at the elbow.
     wr = lerp2(el, hd, 0.8)
-    _tube(b, el, wr, 6.0, 7.4, m)
-    _ring(b, el, hd, 0.76, 7.8)
-    _dome(b, el, 0.0, 2.8, 6.8, 7.0, m, ao=1)
+    F.tube(b, el, wr, 6.0, 7.4, m)
+    F.ring(b, el, hd, 0.76, 7.8, GOLD)
+    F.dome(b, el, 0.0, 2.8, 6.8, 7.0, m, ao=1)
     if near or p["two"]:
         # A fist on the hilt.
         g = hd
@@ -561,7 +398,7 @@ def _sword(b, J, p):
     for k in (-11.0, -7.0, -3.0, 1.0, 5.0):
         b.slab(at(k), at(k + 1.0), 3.8, 3.8, GOLD, ao=0)
     rock(b, at(-16.6), 2.9, 2.9, TURN[2], GOLD, seed=101, tone=4, bevel=0.4, cut0=0.42, ao=1)
-    _diamond(b, at(-16.6), 1.1, 1.3, GEM, 4)
+    F.gem(b, at(-16.6), 1.1, 1.3, GEM, 4)
     # The blade: broad steel, a ridge down it, its edge ground bright.
     base, shoulder = 13.2, L - 13.0
     up = [at(base, -8.2), at(shoulder, -7.2), at(L, 0.0)]
@@ -585,7 +422,7 @@ def _sword(b, J, p):
     cross = [at(10.6, -10.4), at(12.6, -11.6), at(14.6, -10.2), at(13.6, -3.2), at(14.8, 0.0), at(13.6, 3.2), at(14.6, 10.2),
              at(12.6, 11.6), at(10.6, 10.4), at(11.8, 0.0)]
     part(b, [(cross[:5] + [cross[9]], 4, 0), (cross[4:10], 3, 0)], GOLD, ao=1)
-    _diamond(b, at(12.6, 0.0), 1.6, 1.9, GEM, 4)
+    F.gem(b, at(12.6, 0.0), 1.6, 1.9, GEM, 4)
 
 
 def draw(p):

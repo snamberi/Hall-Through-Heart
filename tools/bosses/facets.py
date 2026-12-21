@@ -446,3 +446,101 @@ def eye(b, at, e, hi, mid, deep, k, spill=18, pattern=EYE):
         for dx, ch in enumerate(row):
             if ch != " " and (hot or ch != "d"):
                 b.glow((at[0] + (dx - cols_n // 2) / k, at[1] + (dy - rows // 2) / k), cols[ch])
+
+
+# ---------------------------------------------------------------- plate armour
+# The Hollow King's pieces, shared by the armoured humanoid bosses.
+def erode(mk, n):
+    """A mask shrunk by n pixels on every side."""
+    out = mk.copy()
+    for _ in range(n):
+        e = out.copy()
+        e[1:, :] &= out[:-1, :]
+        e[:-1, :] &= out[1:, :]
+        e[:, 1:] &= out[:, :-1]
+        e[:, :-1] &= out[:, 1:]
+        out = e
+    return out
+
+
+def inside(x, y, poly):
+    """Whether (x, y) lies inside the polygon."""
+    c = False
+    j = len(poly) - 1
+    for i in range(len(poly)):
+        xi, yi = poly[i]
+        xj, yj = poly[j]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / ((yj - yi) or 1e-9) + xi:
+            c = not c
+        j = i
+    return c
+
+
+def tube(b, a, c, w0, w1, m, ao=1, tones=(1, 2, 3, 3, 4, 5, 4)):
+    """A plate wrapped round a limb from a to c (w0 half wide at a, w1 at c):
+    bands along it, darkest on the side turned from the light, brightest
+    just inside its lit edge, so it reads as rounded steel."""
+    u = unit(a, c)
+    v = (-u[1], u[0])
+    if -(v[0] * 0.62 + v[1] * 0.78) < 0:
+        v = (-v[0], -v[1])
+    n = len(tones)
+    faces = []
+    for i in range(n):
+        f0, f1 = -1 + 2 * i / n, -1 + 2 * (i + 1) / n
+        faces.append(([(a[0] + v[0] * w0 * f0, a[1] + v[1] * w0 * f0), (a[0] + v[0] * w0 * f1, a[1] + v[1] * w0 * f1),
+                       (c[0] + v[0] * w1 * f1, c[1] + v[1] * w1 * f1), (c[0] + v[0] * w1 * f0, c[1] + v[1] * w1 * f0)], tones[i], 0))
+    part(b, faces, m, ao=ao, inner=False)
+
+
+def ring(b, a, c, f, w, m, ln=1.0):
+    """A band round a limb, f of the way from a to c."""
+    u = unit(a, c)
+    q = lerp2(a, c, f)
+    b.slab((q[0] - u[0] * ln, q[1] - u[1] * ln), (q[0] + u[0] * ln, q[1] + u[1] * ln), w, w, m, ao=1)
+
+
+def gem(b, c, w, h, m, tone, glint=True):
+    """A cut stone: four faces round a point, lit from the upper left."""
+    x, y = c
+    top, rt, bot, lf = (x, y - h), (x + w, y), (x, y + h), (x - w, y)
+    part(b, [([lf, top, c], min(6, tone + 1), 0), ([top, rt, c], tone, 0), ([lf, c, bot], tone - 1, 0), ([c, rt, bot], max(0, tone - 2), 0)],
+         m, ao=0, inner=False)
+    if glint:
+        b.tone_px(lerp2(c, top, 0.45), 6)
+
+
+def dome(b, s, cx, base, w, h, m, tilt=0.0, n=8, rings=((0.66, -0.12), (0.34, 0.36)), cap=5, ao=2):
+    """A dome cut in facets over a base line: two rings of facets round a
+    lit cap set toward the upper left, each facet toned by the way it faces.
+    `tilt` lets its outer side down. Returns its placer: a point from the
+    middle of its foot, as the dome is turned and tilted."""
+    def L(x, y):
+        return O(s, cx + x, base + y + tilt * x / w)
+
+    loc = [(w * math.cos(math.pi * (1 - i / n)), -h * math.sin(math.pi * (1 - i / n))) for i in range(n + 1)]
+    loc += [(w * 0.97, h * 0.14), (0.0, h * 0.2), (-w * 0.97, h * 0.14)]
+    pc = (-0.3 * w, -0.46 * h)
+    faces, prev = [], loc
+    for r, bias in rings:
+        inner = [(pc[0] + (x - pc[0]) * r, pc[1] + (y - pc[1]) * r) for x, y in loc]
+        for i in range(len(loc)):
+            j = (i + 1) % len(loc)
+            (x0, y0), (x1, y1) = prev[i], prev[j]
+            nx, ny = y1 - y0, x0 - x1
+            if nx * ((x0 + x1) / 2 - pc[0]) + ny * ((y0 + y1) / 2 - pc[1]) < 0:
+                nx, ny = -nx, -ny
+            faces.append(([L(*prev[i]), L(*prev[j]), L(*inner[j]), L(*inner[i])], ftone(nx, ny, bias), 0))
+        prev = inner
+    faces.append(([L(*q) for q in prev], cap, 0))
+    part(b, faces, m, ao=ao, inner=False)
+    return L
+
+
+def band(L, w, y0, y1, sag, n=8):
+    """A strip along a dome's foot (L its placer) from y0 to y1, sagging in
+    the middle."""
+    xs = [-w + 2 * w * i / n for i in range(n + 1)]
+    top = [L(x, y0 + sag * (1 - (x / w) ** 2)) for x in xs]
+    bot = [L(x, y1 + sag * 1.25 * (1 - (x / w) ** 2)) for x in reversed(xs)]
+    return top + bot
