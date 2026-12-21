@@ -85,7 +85,7 @@ func test_max_level_bar_is_full(t: TestContext) -> void:
 
 
 func test_worked_gear_counts_as_worked(t: TestContext) -> void:
-	var plain := Item.create("rusty_sword")
+	var plain := Item.create("sword")
 	t.check(not ShopMenu._worked(plain), "plain gear sells without a second press")
 	plain.upgrade = 1
 	t.check(ShopMenu._worked(plain), "upgraded gear asks first")

@@ -467,26 +467,45 @@ echo_key_frost
 echo_key_hollow
 echo_key_molten
 echo_key_pale
+<<<<<<< HEAD
 fireward_potion
 greater_health_potion
 greater_mana_potion
 phoenix_potion
 swiftness_draught
+=======
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
 anglers_feast
 clarity_elixir
 elixir_of_fortune
 elixir_of_life
 farmers_feast
 fine_goods
+<<<<<<< HEAD
 frostward_potion
 gale_charm
 giants_draught
+=======
+fireward_potion
+frostward_potion
+gale_charm
+giants_draught
+greater_health_potion
+greater_mana_potion
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
 heroes_banquet
 hunters_draught
 ironhide_tonic
 philosophers_draught
+<<<<<<< HEAD
 star_charm
 stoneskin_potion
+=======
+phoenix_potion
+star_charm
+stoneskin_potion
+swiftness_draught
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
 titans_tonic
 trophy_charm
 verdant_elixir

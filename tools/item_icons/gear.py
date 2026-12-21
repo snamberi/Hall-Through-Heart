@@ -1208,6 +1208,7 @@ def echo_key_eye():
     return icon
 
 
+<<<<<<< HEAD
 # ======================================== pet charms (the later four)
 
 @_item("warding_charm")
@@ -1220,11 +1221,27 @@ def warding_charm():
     inner = {(x, y) for (x, y) in shield if all((x + dx, y + dy) in shield for dx in (-2, 0, 2) for dy in (-2, 0, 2))}
     part(icon, inner, BLUE5[2], lambda x, y: BLUE5[0] if x + y < 26 else BLUE5[1] if x + y < 33 else BLUE5[2])
     paint(icon, [(16, y) for y in range(12, 24)] + [(13, 15), (14, 16), (18, 16), (19, 15)], SILV5[0])
+=======
+# ================================================================ pet charms and goods
+
+@_item("warding_charm")
+def warding_charm():
+    # A little silver shield on a ring, blue enamel and a white cross of
+    # warding on its face.
+    icon = Icon()
+    _charm_ring(icon, 16, 2)
+    sh = {(x, y) for y in range(7, 29) for x in range(32) if abs(x + 0.5 - 16) <= 10 - max(0, y - 15) * 10 / 13.5}
+    part(icon, sh, SILV5[2], _tone4(SILV5, 12, 10, 11, 12))
+    face = {(x, y) for (x, y) in sh if all((x + dx, y + dy) in sh for dx in (-2, 2) for dy in (-2, 2))}
+    part(icon, face, BLUE5[2], lambda x, y: BLUE5[0] if x + y < 24 else BLUE5[1] if x + y < 32 else BLUE5[2] if x + y < 38 else BLUE5[3])
+    paint(icon, [(16, y) for y in range(11, 24) if (16, y) in face] + [(x, 15) for x in range(11, 22) if (x, 15) in face], lambda x, y: "ffffff" if x < 17 and y < 16 else "dce8ff")
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
     return icon
 
 
 @_item("gale_charm")
 def gale_charm():
+<<<<<<< HEAD
     # A swirl of pale wind caught in a silver ring, a feather in its eye.
     icon = Icon()
     _charm_ring(icon, 16, 2)
@@ -1239,11 +1256,28 @@ def gale_charm():
         swirl.add((int(16 + math.cos(a) * r), int(18 + math.sin(a) * r)))
         swirl.add((int(16.5 + math.cos(a) * r), int(18 + math.sin(a) * r)))
     part(icon, swirl, wind[2], lambda x, y: wind[0] if x + y < 31 else wind[1] if x + y < 36 else wind[3])
+=======
+    # A pale teal glass disc on a silver ring with a white spiral of wind
+    # whirling inside it.
+    icon = Icon()
+    _charm_ring(icon, 16, 2)
+    disc = ell(16, 18, 10.5, 10.5)
+    part(icon, disc, "7ad0c8", lambda x, y: SILV5[1] if math.hypot(x + 0.5 - 16, y + 0.5 - 18) > 9.4 and x + y < 34 else SILV5[3]
+         if math.hypot(x + 0.5 - 16, y + 0.5 - 18) > 9.4 else "c8f4ee" if x + y < 28 else "7ad0c8" if x + y < 38 else "4a9a98")
+    for k in range(34):
+        a = k * 0.32
+        r = 0.6 + k * 0.24
+        p = (round(16 + math.cos(a) * r), round(18 + math.sin(a) * r))
+        if math.hypot(p[0] + 0.5 - 16, p[1] + 0.5 - 18) < 9:
+            paint(icon, [p], "ffffff")
+    halo(icon, [(3, 12), (2, 16), (29, 22), (30, 26)], "c8f4ee")
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
     return icon
 
 
 @_item("trophy_charm")
 def trophy_charm():
+<<<<<<< HEAD
     # A curved fang bound in gold wire on a ring: a beast's trophy.
     icon = Icon()
     _charm_ring(icon, 16, 2, GOLD5)
@@ -1253,11 +1287,25 @@ def trophy_charm():
         band = {(x, yy) for (x, yy) in fang if yy in (y, y + 1)}
         part(icon, band, GOLD5[2], lambda x, yy, y=y: GOLD5[1] if yy == y else GOLD5[3])
     paint(icon, [(14, 16), (14, 17), (15, 20)], "ffffff")
+=======
+    # A big curved fang on a leather cord, threaded between two bone beads
+    # and a red one, a hunter's trophy.
+    icon = Icon()
+    _cord(icon, [(3, 4), (8, 9), (12, 12), (16, 13), (20, 12), (24, 9), (29, 4)])
+    for (x, c) in ((10, BONE5), (22, BONE5)):
+        blob(icon, c[2], x, 11.5, 1.9, (c[0], c[1], c[2], c[3]))
+    blob(icon, RED5[2], 16, 13.5, 2, (RED5[0], RED5[1], RED5[2], RED5[3]))
+    fang = {(x, y) for y in range(15, 30) for x in range(32)
+            if abs(x + 0.5 - (16 + (y - 15) ** 1.6 * 0.09)) <= 3.4 * (1 - (y - 15) / 15) ** 0.7}
+    part(icon, fang, BONE5[2], lambda x, y: BONE5[0] if x + 0.5 < 15 + (y - 15) * 0.28 else BONE5[1] if x + 0.5 < 17 + (y - 15) * 0.3 else BONE5[3])
+    paint(icon, [(x, 16) for x in range(13, 20) if (x, 16) in fang], BONE5[3])
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
     return icon
 
 
 @_item("star_charm")
 def star_charm():
+<<<<<<< HEAD
     # A five-pointed gold star on a ring, a pale gem at its heart.
     icon = Icon()
     _charm_ring(icon, 16, 2, GOLD5)
@@ -1271,11 +1319,28 @@ def star_charm():
     gem = ell(16, 18.5, 2.6, 2.6)
     part(icon, gem, "fff0a0", lambda x, y: "ffffff" if x + y < 34 else "f0d860")
     _halo(icon, [(4, 10), (28, 10), (16, 31)], "fff4a0")
+=======
+    # A gold five-pointed star on a ring with a blue gem at its heart,
+    # glinting with light.
+    icon = Icon()
+    _charm_ring(icon, 16, 1, GOLD5)
+    pts = []
+    for k in range(10):
+        a = -math.pi / 2 + k * math.pi / 5
+        r = 12 if k % 2 == 0 else 5
+        pts.append((16 + math.cos(a) * r, 18 + math.sin(a) * r))
+    star = poly(pts)
+    part(icon, star, GOLD5[2], lambda x, y: GOLD5[0] if x + y < 26 else GOLD5[1] if x + y < 33 else GOLD5[2] if x + y < 40 else GOLD5[3])
+    gem = ell(16, 18, 2.8, 2.8)
+    part(icon, gem, BLUE5[2], lambda x, y: BLUE5[0] if x + y < 33 else BLUE5[1] if x + y < 35 else BLUE5[3])
+    halo(icon, [(4, 6), (28, 8), (29, 28)], "fff4c0")
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
     return icon
 
 
 @_item("fine_goods")
 def fine_goods():
+<<<<<<< HEAD
     # A trader's bundle: a bolt of fine cloth tied with cord on a small
     # crate, a wax seal on the cord.
     icon = Icon()
@@ -1289,4 +1354,26 @@ def fine_goods():
     paint(icon, [(16, y) for y in range(8, 19)] + [(17, y) for y in range(8, 19)], "8a2a2a")
     seal = ell(16.5, 13, 2.2, 2.2)
     part(icon, seal, "c03030", lambda x, y: "ff7060" if x + y < 29 else "a02020")
+=======
+    # A merchant's bale: a bolt of red silk and a roll of cream wool tied
+    # with cord, a polished brass ewer standing beside them.
+    icon = Icon()
+    wool = {(x, y) for (x, y) in ell(13, 23, 10, 5.4)}
+    part(icon, wool, CLOTH5[2], lambda x, y: CLOTH5[0] if y < 21 else CLOTH5[1] if y < 24 else CLOTH5[3] if y > 26 else CLOTH5[2])
+    paint(icon, [(x, y) for (x, y) in wool if (x + y) % 4 == 0 and 20 < y < 27], CLOTH5[3])
+    silk = {(x, y) for (x, y) in ell(13, 15, 9.6, 4.8)}
+    part(icon, silk, RED5[2], lambda x, y: RED5[0] if y < 12 and x < 14 else RED5[1] if y < 15 else RED5[2] if y < 18 else RED5[3])
+    paint(icon, [(x, 14) for x in range(5, 22) if (x, 14) in silk and x % 2], "f8c060")
+    for cx in (8, 17):
+        paint(icon, [(cx, y) for y in range(10, 29) if (cx, y) in (silk | wool)], "8a6a40")
+    ewer = {(x, y) for y in range(9, 28) for x in range(21, 31) if abs(x + 0.5 - 26) <= (1.6 if y < 14 else 4.2 - abs(y - 21) * 0.22)}
+    ewer |= {(x, y) for y in (8, 9) for x in range(23, 29)}
+    spout = line((24, 9), (21, 6)) + line((24, 10), (21, 7))
+    part(icon, ewer | set(spout), BRASS5[2], cyl(BRASS5, 21, 30))
+    handle = {(x, y) for (x, y) in ell(30, 16, 2.4, 4.6) - ell(30, 16, 1.0, 3.0) if x >= 30}
+    part(icon, handle, BRASS5[3], lambda x, y: BRASS5[2] if y < 16 else BRASS5[3])
+    paint(icon, [(x, 8) for x in range(23, 29)], BRASS5[0])
+    paint(icon, [(x, 20) for x in range(23, 30) if (x, 20) in ewer], BRASS5[3])
+    halo(icon, [(23, 5), (30, 10)], "fff0b8")
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
     return icon

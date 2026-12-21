@@ -6,7 +6,7 @@ import math
 
 from icon_kit import Icon
 from item_icons import item
-from hand import H, part, paint, poly, line, ell, lit, dome, cyl, bezier, blob, tube, lumps
+from hand import H, part, paint, poly, line, ell, lit, dome, cyl, bezier, blob, tube, lumps, leaf, flame
 
 GLASS = ("eef8fc", "c4dfe8", "a8c8d8", "7ea4ba")
 CORK = ("c89a68", "9e7246", "6e4a2c")
@@ -434,6 +434,7 @@ def stormfin_tonic():
     return icon
 
 
+<<<<<<< HEAD
 # ======================================================= greater potions
 
 @item("greater_health_potion")
@@ -453,11 +454,38 @@ def greater_health_potion():
              (15, 23), (16, 23), (17, 23), (16, 24)}
     paint(icon, heart, lambda x, y: GOLD4[0] if x + y < 32 else GOLD4[1] if x + y < 37 else GOLD4[2])
     _shine(icon, [(8, 15), (7, 16), (7, 17), (10, 13)])
+=======
+# ================================================================ greater brews
+
+def _flask(cx=16, cy=20, rx=9.6, ry=9.4, neck_x=(13, 20), neck_y=(7, 12)):
+    return ell(cx, cy, rx, ry) | {(x, y) for y in range(*neck_y) for x in range(*neck_x)}
+
+
+@item("greater_health_potion")
+def greater_health_potion():
+    # A big round flask of bright red potion with a gold collar on its
+    # neck, a gold-capped cork and a heart of light glowing inside.
+    icon = Icon()
+    _cork(icon, 13, 19, 1, 4)
+    blob(icon, GOLD4[2], 16, 1.5, 1.5, GOLD4)
+    body = ell(16, 20.5, 10.4, 9.8) | {(x, y) for y in range(5, 11) for x in range(13, 20)}
+    liq = _glass(icon, body, ("ffb0b8", "ff6070", "e02840", "b01830", "780c22"), 12, 16, 21, 9, 8.6)
+    collar = {(x, y) for y in (8, 9) for x in range(12, 21)}
+    part(icon, collar, GOLD4[2], lambda x, y: GOLD4[0] if y == 8 and x < 17 else GOLD4[1] if y == 8 else GOLD4[3])
+    core = [(x, y) for (x, y) in liq if math.hypot((x + 0.5 - 16) * 0.9, y + 0.5 - 21) < 4.2]
+    heart = {(14, 19), (15, 19), (17, 19), (18, 19), (13, 20), (14, 20), (15, 20), (16, 20), (17, 20), (18, 20), (19, 20),
+             (14, 21), (15, 21), (16, 21), (17, 21), (18, 21), (15, 22), (16, 22), (17, 22), (16, 23)}
+    paint(icon, core, "ff8a96")
+    paint(icon, heart, lambda x, y: "ffffff" if (x, y) in ((14, 19), (14, 20)) else "ffe0e4")
+    _shine(icon, [(9, 15), (8, 16), (8, 17), (11, 13)])
+    _halo(icon, [(4, 12), (28, 14), (27, 27)], "ffb0b8")
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
     return icon
 
 
 @item("greater_mana_potion")
 def greater_mana_potion():
+<<<<<<< HEAD
     # A tall square-shouldered bottle of deep blue, a silver collar and a
     # crescent moon of light inside it.
     icon = Icon()
@@ -471,11 +499,30 @@ def greater_mana_potion():
             if (x - 15.5) ** 2 + (y - 20.5) ** 2 <= 17 and (x - 17.5) ** 2 + (y - 19.5) ** 2 > 12}
     paint(icon, moon, lambda x, y: "ffffff" if x < 14 and y < 20 else "d8ecff")
     _shine(icon, [(10, 13), (10, 14), (10, 15), (10, 16), (15, 6)])
+=======
+    # A tall deep-blue bottle with square shoulders and a crystal stopper,
+    # a spiral of starlight turning inside.
+    icon = Icon()
+    stopper = {(x, y) for y in range(1, 6) for x in range(15, 18) if abs(x + 0.5 - 16.5) <= 0.5 + (y - 1) * 0.5} | {(x, 5) for x in range(14, 19)}
+    part(icon, stopper, "88d0ff", lambda x, y: "ffffff" if x == 15 else "b8e8ff" if x == 16 else "5a9ae0")
+    body = {(x, y) for y in range(6, 10) for x in range(14, 19)} | {(x, y) for y in range(10, 30) for x in range(7, 26)
+                                                                   if not (y in (10, 29) and x in (7, 25))}
+    liq = _glass(icon, body, ("c0e4ff", "5a9aff", "2e5ee0", "1c3aa8", "101e68"), 13, 13, 18, 8, 10)
+    for k in range(10):
+        a = k * 0.75
+        r = 1 + k * 0.55
+        p = (round(16 + math.cos(a) * r), round(21 + math.sin(a) * r * 0.9))
+        if p in liq:
+            paint(icon, [p], "ffffff" if k < 3 else "b8e0ff")
+    _shine(icon, [(9, 13), (9, 14), (9, 15), (9, 16)])
+    _halo(icon, [(4, 8), (28, 11), (29, 24)], "a8d8ff")
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
     return icon
 
 
 @item("phoenix_potion")
 def phoenix_potion():
+<<<<<<< HEAD
     # A teardrop flask of molten gold-orange fire, a flame licking up out
     # of its open neck and a red feather tied to it.
     icon = Icon()
@@ -488,11 +535,26 @@ def phoenix_potion():
     part(icon, feather, "c83a2a", lambda x, y: "ff8a60" if x - y < 6 and y < 18 else "e85a3a" if x + y < 44 else "a82a22")
     paint(icon, [p for p in line((21, 11), (28, 25)) if p in feather], "fff0a0")
     _shine(icon, [(9, 21), (9, 22), (10, 19), (14, 11)])
+=======
+    # A teardrop flask of molten orange, flames licking up its neck and a
+    # gold feather fanned out behind it.
+    icon = Icon()
+    for k, (tip, w) in enumerate((((28, 6), 2.2), ((30, 13), 2.4), ((29, 21), 2.2))):
+        leaf(icon, (19, 15 + k * 2), tip, w, cols=("fff0a0", "ffc040", "e8801c", "a84a14"), vein=True, bend=-1.2)
+    body = {(x, y) for y in range(28) for x in range(32)
+            if (y >= 8 and math.hypot(x + 0.5 - 14, y + 0.5 - 20) < 8.2) or (6 <= y < 13 and abs(x + 0.5 - 14) <= 1.6 + (y - 6) * 0.45)}
+    liq = _glass(icon, body, ("fff4b0", "ffb030", "f06a1c", "c03c14", "7e1e0c"), 13, 12, 19, 7.5, 7.5)
+    flame(icon, 14, 23, 9, 3.2)
+    blob(icon, "c03c14", 14, 4.5, 1.9, ("ffe0a0", "ff8a30", "c03c14", "7e1e0c"))
+    _shine(icon, [(8, 16), (8, 17), (9, 15)])
+    _halo(icon, [(4, 11), (3, 24), (23, 29)], "ffc070")
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
     return icon
 
 
 @item("swiftness_draught")
 def swiftness_draught():
+<<<<<<< HEAD
     # A slim vial of pale sky-blue draught on its side, leaning forward as
     # if in a hurry, with a little white wing at its neck.
     icon = Icon()
@@ -583,11 +645,66 @@ def frostward_potion():
     flake = [(16, y) for y in range(16, 27)] + [(x, 21) for x in range(11, 22)] + [(16 + d, 21 + d) for d in (-3, -2, 2, 3)] + [(16 + d, 21 - d) for d in (-3, -2, 2, 3)]
     _mark(icon, flake, ("ffffff", "e0f0ff"), body)
     _shine(icon, [(9, 17), (9, 18), (10, 16)])
+=======
+    # A slender teal vial leaning forward, a silver wing swept back from
+    # its shoulder and wind lines trailing behind.
+    icon = Icon()
+    _cork(icon, 15, 18, 2, 5)
+    body = {(x, y) for y in range(6, 9) for x in range(15, 19)}
+    body |= {(x, y) for y in range(8, 30) for x in range(32) if abs(x + 0.5 - (17 - (y - 8) * 0.12)) <= min(4.6, 1.6 + (y - 8) * 0.9)
+             and not (y == 29 and abs(x + 0.5 - 14.5) > 3.5)}
+    _glass(icon, body, ("d0fff0", "5ae0c0", "28b098", "1a8074", "0e5050"), 12, 14, 19, 5, 9)
+    for k, (tip, w) in enumerate((((4, 9), 1.8), ((3, 14), 1.9), ((5, 19), 1.6))):
+        leaf(icon, (12, 13 + k * 2), tip, w, cols=("ffffff", "e4e8f2", "b8c0d0", "8a92a6"), vein=False, bend=1.2)
+    _halo(icon, [(x, 24) for x in (3, 5, 7)] + [(x, 27) for x in (5, 7, 9)] + [(x, 5) for x in (6, 8)], "c8fff0")
+    _shine(icon, [(13, 13), (12, 15), (12, 16)])
+    return icon
+
+
+def _shield(cx, top, w, h):
+    return {(x, y) for y in range(top, top + h) for x in range(32)
+            if abs(x + 0.5 - cx) <= w - max(0, y - top - h * 0.45) * w / (h * 0.62)}
+
+
+@item("fireward_potion")
+def fireward_potion():
+    # A squat round flask of cool amber with a small iron shield on its
+    # front, a flame held back by the shield.
+    icon = Icon()
+    _cork(icon, 13, 19, 3, 7, base="5e4438")
+    body = ell(16, 21, 11, 8.8) | {(x, y) for y in range(8, 13) for x in range(13, 20)}
+    _glass(icon, body, ("ffe8b0", "ffb848", "e8801c", "b05418", "70300c"), 15, 14, 21, 10, 8)
+    flame(icon, 22, 20, 8, 2.6)
+    sh = _shield(14, 15, 5.5, 11)
+    part(icon, sh, IRON4[2], lambda x, y: IRON4[0] if x < 12 and y < 18 else IRON4[1] if x < 15 else IRON4[2] if y < 23 else IRON4[3])
+    paint(icon, [(14, y) for y in range(16, 24) if (14, y) in sh], "e0402c")
+    _shine(icon, [(7, 17), (7, 18), (8, 16)])
+    return icon
+
+
+@item("frostward_potion")
+def frostward_potion():
+    # A round flask of pale ice-blue with frost creeping up the glass and
+    # a six-armed snowflake bright at its middle.
+    icon = Icon()
+    _cork(icon, 13, 19, 2, 6, cols=("e8f4ff", "b8d0e8", "8aa8c8"), base="a0bcd8")
+    body = _flask(16, 20, 9.8, 9.6)
+    liq = _glass(icon, body, ("ffffff", "c8ecff", "8ac8f0", "5a98d0", "34649c"), 13, 16, 20.4, 8.4, 8.2)
+    for k in range(6):
+        a = k * math.pi / 3 + math.pi / 6
+        arm = line((16, 21), (round(16 + math.cos(a) * 5), round(21 + math.sin(a) * 5)))
+        paint(icon, [p for p in arm if p in liq], "ffffff")
+    paint(icon, [(16, 21)], "e8f8ff")
+    paint(icon, [(x, y) for (x, y) in liq if y >= 27 and (x * 7 + y) % 3 == 0], "e8f8ff")
+    _shine(icon, [(10, 13), (9, 14), (9, 15)])
+    _halo(icon, [(4, 10), (28, 12), (3, 26), (29, 26)], "e0f4ff")
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
     return icon
 
 
 @item("stoneskin_potion")
 def stoneskin_potion():
+<<<<<<< HEAD
     # A heavy squat jar of grey stone-draught, a stone plug, a crack-lined
     # pebble shield inside.
     stone = ("c8c4ba", "a29e94", "7c786e", "56524a", "3a3832")
@@ -596,11 +713,29 @@ def stoneskin_potion():
     part(icon, shield, stone[1], lambda x, y: stone[0] if x < 15 and y < 22 else stone[1] if x < 18 else stone[2])
     paint(icon, [(14, 19), (15, 20), (15, 21), (16, 22), (17, 23), (17, 24)], stone[3])
     _shine(icon, [(7, 16), (7, 17), (7, 18)])
+=======
+    # A heavy grey stone jug, rough and chipped, with a thick clay-brown
+    # draught at its lip and a rock plug for a stopper.
+    icon = Icon()
+    STONE4 = ("d8d4dc", "aaa6b2", "7e7a86", "56525e")
+    plug = ell(16, 5, 4, 3)
+    part(icon, plug, STONE4[2], dome(STONE4, 15, 4, 4, 3))
+    jug = {(x, y) for y in range(7, 11) for x in range(12, 21)} | {(x, y) for (x, y) in ell(16, 20, 11, 9.6) if y >= 10}
+    part(icon, jug, STONE4[2], lambda x, y: STONE4[0] if lit(x, y, 14, 18, 10, 9) > 0.6 else STONE4[1] if lit(x, y, 14, 18, 10, 9) > 0.0
+         else STONE4[2] if lit(x, y, 14, 18, 10, 9) > -0.5 else STONE4[3])
+    for (x, y) in ((9, 15), (10, 16), (20, 13), (22, 22), (23, 23), (13, 25), (17, 18)):
+        paint(icon, [(x, y)], STONE4[3])
+    paint(icon, [(x, 8) for x in range(13, 20)], "8a6a48")
+    paint(icon, [(x, 9) for x in range(13, 20)], "6a4a30")
+    handle = ell(26, 17, 3.2, 5) - ell(26, 17, 1.4, 3)
+    part(icon, {(x, y) for (x, y) in handle if x >= 26}, STONE4[2], lambda x, y: STONE4[1] if y < 16 else STONE4[3])
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
     return icon
 
 
 @item("hunters_draught")
 def hunters_draught():
+<<<<<<< HEAD
     # An amber draught in a tall bottle, a leather stopper and a crosshair
     # eye drawn in the glass.
     icon, body = _brew("tall", ("ffe0a0", "e0b060", "b08a40", "7e5e26", "523a14"), "cork", ("a06a3c", "7a4a28", "5a341a"))
@@ -609,11 +744,28 @@ def hunters_draught():
     paint(icon, [p for p in [(16, 15), (16, 16), (16, 27), (16, 28), (9, 21), (10, 21), (22, 21), (23, 21)] if p in body], "5a3a14")
     paint(icon, [(16, 21), (16, 22), (15, 21)], "fff4d0")
     _shine(icon, [(11, 15), (11, 16), (11, 17)])
+=======
+    # A leather-wrapped green flask with an arrowhead tied to its neck and
+    # a target ring painted on its side.
+    icon = Icon()
+    _cork(icon, 13, 18, 2, 6)
+    body = ell(16, 20, 9.2, 9.4) | {(x, y) for y in range(7, 12) for x in range(13, 19)}
+    liq = _glass(icon, body, ("e0ffb0", "90d050", "5a9e2c", "3a7020", "224818"), 13, 15, 20, 8, 8)
+    wrap = {(x, y) for (x, y) in body if 22 <= y <= 24}
+    part(icon, wrap, "8a5a32", lambda x, y: "c88a58" if y == 22 else "8a5a32" if y == 23 else "5e3a20")
+    for r, c in ((3.6, "fff0d0"), (2.2, "c02a2a"), (0.9, "fff0d0")):
+        paint(icon, [(x, y) for (x, y) in liq if math.hypot(x + 0.5 - 16, y + 0.5 - 17) < r], c)
+    tip = poly([(22, 4), (27, 6), (23, 9)])
+    part(icon, tip, IRON4[2], lambda x, y: IRON4[0] if y < 6 else IRON4[1] if x < 25 else IRON4[3])
+    paint(icon, line((19, 8), (23, 7)), "e0cca0")
+    _shine(icon, [(10, 14), (9, 15), (9, 16)])
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
     return icon
 
 
 @item("clarity_elixir")
 def clarity_elixir():
+<<<<<<< HEAD
     # A violet diamond-cut bottle with an open eye of light inside.
     icon, body = _brew("diamond", ("e8e0ff", "b0a0ff", "7a68e0", "5040b0", "302478"), "wax", ("f0e0ff", "b090f0", "7a5ad0", "4a3290"))
     eye = {(x, y) for y in range(17, 25) for x in range(9, 24) if abs(y + 0.5 - 21) <= 3.2 * (1 - abs(x + 0.5 - 16) / 7.2)}
@@ -621,11 +773,27 @@ def clarity_elixir():
     paint(icon, [(15, 20), (16, 20), (15, 21), (16, 21), (17, 21), (16, 22)], "5040b0")
     paint(icon, [(15, 20)], "ffffff")
     _shine(icon, [(9, 17), (10, 16), (11, 15)])
+=======
+    # A faceted crystal bottle of clear violet, a bright eye of light at
+    # its centre and a pointed crystal stopper.
+    icon = Icon()
+    stop = poly([(16, 0), (19, 4), (16, 7), (13, 4)])
+    part(icon, stop, "a878e8", lambda x, y: "f0e0ff" if x < 16 and y < 4 else "c8a8f8" if x < 16 else "7a4ac0")
+    body = poly([(16, 7), (25, 13), (25, 24), (16, 30), (7, 24), (7, 13)])
+    liq = _glass(icon, body, ("f4e8ff", "c098f8", "9060e0", "6a40b8", "40206e"), 12, 14, 18, 8, 9)
+    paint(icon, [p for p in line((16, 8), (16, 29)) if p in liq], "b088f0")
+    paint(icon, [p for p in line((8, 14), (24, 23)) if p in liq], "7a4ac8")
+    eye = {(x, y) for (x, y) in liq if math.hypot((x + 0.5 - 16) * 0.6, y + 0.5 - 19) < 2.1}
+    paint(icon, eye, lambda x, y: "ffffff" if abs(x + 0.5 - 16) < 1.2 else "f0e0ff")
+    paint(icon, [(16, 19)], "40206e")
+    _halo(icon, [(4, 10), (28, 10), (3, 27), (29, 27)], "e0c8ff")
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
     return icon
 
 
 @item("giants_draught")
 def giants_draught():
+<<<<<<< HEAD
     # A great brown jug with a rope handle, a fist pressed in its side.
     icon, body = _brew("jug", ("e0b878", "b08a50", "8a6a40", "60462a", "3e2c18"), "cork", CORK)
     handle = {(x, y) for y in range(10, 22) for x in range(22, 28) if 2.0 <= math.hypot(x + 0.5 - 23, y + 0.5 - 15.5) <= 3.4 and x >= 23}
@@ -635,11 +803,26 @@ def giants_draught():
     for x in (13, 15, 17):
         paint(icon, [(x, 18), (x, 19)], "8a6a40")
     _shine(icon, [(8, 16), (8, 17), (8, 18)])
+=======
+    # A huge pot-bellied bottle of red-brown draught bound with rope, too
+    # big for one hand, a knotted wooden bung.
+    icon = Icon()
+    bung = {(x, y) for y in range(1, 6) for x in range(13, 20)}
+    part(icon, bung, WOODB[2], lambda x, y: WOODB[0] if x == 13 or y == 1 else WOODB[3] if x == 19 else WOODB[1])
+    body = {(x, y) for y in range(5, 9) for x in range(12, 21)} | {(x, y) for (x, y) in ell(16, 20, 13.4, 10.6) if y >= 8}
+    _glass(icon, body, ("ffc8a0", "d8703c", "b04a24", "803018", "501a0c"), 12, 13, 19, 12, 9)
+    for yy in (14, 25):
+        paint(icon, [(x, yy) for (x, y) in body for _ in [0] if y == yy and abs(x + 0.5 - 16) < 13], "e0cca0")
+    paint(icon, [(x, y) for (x, y) in body if y == 15 and x % 2 == 0], "a88a60")
+    paint(icon, [(12, 6), (20, 6)], "e0cca0")
+    _shine(icon, [(6, 15), (5, 16), (5, 17), (6, 18)])
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
     return icon
 
 
 @item("elixir_of_fortune")
 def elixir_of_fortune():
+<<<<<<< HEAD
     # A golden flask of shining fortune, a coin glinting at its heart.
     icon, body = _brew("flask", ("fffad0", "f8e070", "f0c040", "c0901c", "86600e"), "wax", GOLD4)
     coin = ell(16, 23, 4.2, 4.2)
@@ -647,11 +830,28 @@ def elixir_of_fortune():
     paint(icon, [(16, 21), (16, 22), (16, 23), (16, 24), (16, 25), (15, 22), (17, 24)], GOLD4[3])
     _halo(icon, [(6, 14), (27, 18), (25, 11)], "fff4a0")
     _shine(icon, [(8, 24), (9, 22), (10, 20)])
+=======
+    # A gold-green elixir in a bottle shaped like a coin purse, a gold coin
+    # set into its front and coins glinting around it.
+    icon = Icon()
+    tie = {(x, y) for y in range(6, 9) for x in range(12, 21)}
+    part(icon, tie, GOLD4[2], lambda x, y: GOLD4[0] if y == 6 else GOLD4[3] if y == 8 else GOLD4[1])
+    _cork(icon, 14, 18, 2, 5, cols=GOLD4[:3], base=GOLD4[2])
+    body = {(x, y) for y in range(9, 30) for x in range(32) if abs(x + 0.5 - 16) <= min(11, 3 + (y - 9) * 1.4) and not (y == 29 and abs(x + 0.5 - 16) > 9)}
+    _glass(icon, body, ("f8ffc0", "c8e060", "98b830", "6a8a20", "405814"), 12, 14, 20, 9, 8)
+    coin = ell(16, 21, 4.6, 4.6)
+    part(icon, coin, GOLD4[2], lambda x, y: GOLD4[0] if lit(x, y, 16, 21, 4.6, 4.6) > 0.5 else GOLD4[1] if lit(x, y, 16, 21, 4.6, 4.6) > -0.2 else GOLD4[3])
+    paint(icon, [(16, 19), (16, 20), (16, 21), (16, 22), (16, 23), (15, 20), (17, 22)], GOLD4[3])
+    for (x, y) in ((4, 26), (28, 25)):
+        blob(icon, GOLD4[2], x, y, 1.6, GOLD4)
+    _halo(icon, [(5, 12), (27, 11)], "fff0a0")
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
     return icon
 
 
 @item("titans_tonic")
 def titans_tonic():
+<<<<<<< HEAD
     # A square bottle of crimson tonic bound in iron bands, an iron cap.
     icon, body = _brew("square", ("ff9aa0", "e05060", "c03848", "8a2030", "5a1020"), "cap", IRON4)
     for y in (16, 25):
@@ -661,11 +861,27 @@ def titans_tonic():
         paint(icon, [(x, y)], "ffffff")
     paint(icon, [(x, 21) for x in range(12, 21)] + [(16, y) for y in range(19, 24)], "ffc8cc")
     _shine(icon, [(9, 19), (9, 20), (9, 21)])
+=======
+    # A massive iron-banded bottle of dark crimson, gold rivets on its
+    # bands and a heavy iron cap.
+    icon = Icon()
+    cap = {(x, y) for y in range(2, 8) for x in range(11, 22) if not (y == 2 and x in (11, 21))}
+    part(icon, cap, IRON4[2], lambda x, y: IRON4[0] if y == 2 else IRON4[1] if x < 16 else IRON4[2] if y < 7 else IRON4[3])
+    body = {(x, y) for y in range(8, 30) for x in range(5, 27) if not (y in (8, 29) and x in (5, 26))}
+    _glass(icon, body, ("ff9aa0", "c8283c", "961828", "6a0e1c", "400810"), 11, 12, 18, 10, 10)
+    for yy in (12, 24):
+        band = {(x, y) for y in (yy, yy + 1) for x in range(5, 27)}
+        part(icon, band, IRON4[2], lambda x, y: IRON4[1] if y == yy else IRON4[3])
+        for x in (8, 16, 24):
+            paint(icon, [(x, yy)], GOLD4[1])
+    _shine(icon, [(8, 15), (8, 16), (8, 17), (8, 18)])
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
     return icon
 
 
 @item("philosophers_draught")
 def philosophers_draught():
+<<<<<<< HEAD
     # A pale gold round flask with the alchemist's sign, a circle in a
     # triangle, burning in it.
     icon, body = _brew("round", ("fffcf0", "f8eeb8", "f0e0a0", "c8b070", "8a7448"), "wax", ("ffe0a0", "f0a040", "c06a20", "7a3e10"))
@@ -674,11 +890,29 @@ def philosophers_draught():
     paint(icon, [p for p in tri + list(circle) if p in body], "c06a20")
     paint(icon, [(16, 22)], "ff8a30")
     _shine(icon, [(9, 17), (9, 18), (10, 16)])
+=======
+    # A pale gold draught in a round alchemist's flask, a red stone for a
+    # stopper and a ring of old symbols around its belly.
+    icon = Icon()
+    stone = poly([(16, 0), (19, 3), (16, 6), (13, 3)])
+    part(icon, stone, "c02030", lambda x, y: "ffb0b0" if x < 16 and y < 3 else "e04050" if x < 16 else "800c1c")
+    body = _flask(16, 20, 10, 9.6, (13, 20), (6, 12))
+    liq = _glass(icon, body, ("fffcf0", "f8eec0", "e8d488", "c0a860", "806c38"), 13, 16, 20.4, 8.6, 8.2)
+    for k in range(8):
+        a = k * math.pi / 4
+        p = (round(16 + math.cos(a) * 6), round(20.5 + math.sin(a) * 5.6))
+        if p in liq:
+            paint(icon, [p, (p[0], p[1] + 1)] if k % 2 else [p, (p[0] + 1, p[1])], "a0803c")
+    blob(icon, "c02030", 16, 20.5, 1.6, ("ffd0d0", "e04050", "c02030", "800c1c"))
+    _shine(icon, [(10, 13), (9, 14), (9, 15)])
+    _halo(icon, [(4, 12), (28, 12)], "fff4c0")
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
     return icon
 
 
 @item("elixir_of_life")
 def elixir_of_life():
+<<<<<<< HEAD
     # A gourd-shaped flask of shining green life-water, a sprout growing
     # inside it and a golden stopper.
     icon, body = _brew("gourd", ("e0fff0", "90f8c0", "50d090", "2a9a64", "166040"), "cap", GOLD4, fill=12)
@@ -687,11 +921,26 @@ def elixir_of_life():
         part(icon, lf, "3ab070", lambda x, y: "c8ffd8" if x + y < 35 else "3ab070")
     _halo(icon, [(5, 21), (27, 21), (16, 31)], "a0ffc8")
     _shine(icon, [(9, 21), (9, 22), (12, 12)])
+=======
+    # A tall teardrop of glowing green-gold life water, a living sprout
+    # curling out of its open neck, motes of light rising.
+    icon = Icon()
+    body = {(x, y) for y in range(30) for x in range(32)
+            if (y >= 14 and math.hypot(x + 0.5 - 16, y + 0.5 - 22) < 8) or (8 <= y < 16 and abs(x + 0.5 - 16) <= 1.6 + (y - 8) * 0.75)}
+    liq = _glass(icon, body, ("ffffd0", "c8f070", "88d040", "50a030", "2a6820"), 15, 14, 21, 7, 7)
+    paint(icon, [(x, y) for (x, y) in liq if math.hypot(x + 0.5 - 16, y + 0.5 - 23) < 3], lambda x, y: "ffffff" if math.hypot(x + 0.5 - 16, y + 0.5 - 23) < 1.4 else "f0ffb0")
+    paint(icon, line((16, 7), (16, 4)), "4a9a30")
+    leaf(icon, (16, 5), (22, 1), 1.8, vein=False, bend=-0.8)
+    leaf(icon, (16, 6), (10, 3), 1.6, vein=False, bend=0.8)
+    _halo(icon, [(5, 14), (27, 16), (4, 24), (28, 26), (22, 9)], "f0ffb0")
+    _shine(icon, [(11, 19), (10, 20), (10, 21)])
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
     return icon
 
 
 @item("ironhide_tonic")
 def ironhide_tonic():
+<<<<<<< HEAD
     # A grey-steel tonic in a tall bottle, riveted plates down its front.
     icon, body = _brew("tall", ("d0d8e4", "9aa4b4", "707a8a", "4e5664", "323844"), "cap", IRON4)
     for y in (17, 22, 27):
@@ -699,11 +948,26 @@ def ironhide_tonic():
         part(icon, plate, IRON4[1], lambda x, yy, y=y: IRON4[0] if yy == y else IRON4[3] if yy == y + 3 else IRON4[1])
         paint(icon, [(13, y + 1), (18, y + 1)], "ffffff")
     _shine(icon, [(11, 15), (11, 16), (11, 17)])
+=======
+    # A riveted iron flask, square-shouldered like a guard's canteen, a
+    # slate-grey tonic showing through a slot in its side.
+    icon = Icon()
+    _cork(icon, 13, 18, 2, 5, cols=IRON4[:3], base=IRON4[2])
+    body = {(x, y) for y in range(6, 9) for x in range(13, 19)} | {(x, y) for y in range(9, 29) for x in range(6, 26) if not (y in (9, 28) and x in (6, 25))}
+    part(icon, body, IRON4[2], lambda x, y: cyl(IRON4, 6, 25)(x, y) if y < 27 else IRON4[3])
+    slot = {(x, y) for y in range(14, 24) for x in range(13, 19)}
+    part(icon, slot, "5a6478", lambda x, y: "c8d4e8" if y == 14 else "8a98b0" if x < 16 else "5a6478")
+    for (x, y) in ((8, 11), (23, 11), (8, 26), (23, 26), (8, 18), (23, 18)):
+        paint(icon, [(x, y)], "eef2f8")
+        paint(icon, [(x + 1, y + 1)], IRON4[3])
+    paint(icon, [(x, 10) for x in range(7, 25)], IRON4[0])
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
     return icon
 
 
 @item("verdant_elixir")
 def verdant_elixir():
+<<<<<<< HEAD
     # A leafy green elixir in a flask wound with a living vine.
     icon, body = _brew("flask", ("d8ffb0", "90e070", "60c050", "3a9034", "22601e"), "cork", CORK)
     vine = [(9 + k, 27 - int(round(3 * math.sin(k * 0.7)))) for k in range(15)]
@@ -716,3 +980,20 @@ def verdant_elixir():
 
 
 # ============================================================== feasts
+=======
+    # A bright green elixir in a slim bottle wound round with a living
+    # vine, its leaves fresh, a flower bud on the stopper.
+    icon = Icon()
+    blob(icon, "e05a8a", 16, 3, 2.3, ("ffd0e0", "f080a8", "c84070", "8a2048"))
+    _cork(icon, 14, 17, 5, 8)
+    body = {(x, y) for y in range(9, 30) for x in range(32) if abs(x + 0.5 - 16) <= min(7, 2 + (y - 9) * 1.1) and not (y == 29 and abs(x + 0.5 - 16) > 6)}
+    _glass(icon, body, ("e8ffc8", "70e060", "38b040", "228030", "14501e"), 13, 14, 20, 6, 9)
+    vine = [(round(16 + math.sin(t * 0.55) * 7.5), 10 + t) for t in range(19)]
+    paint(icon, vine, "2e6a20")
+    for k, t in enumerate((3, 8, 13, 17)):
+        x, y = vine[t]
+        side = 1 if math.sin(t * 0.55) > 0 else -1
+        leaf(icon, (x, y), (x + side * 5, y - 2), 1.7, vein=False, bend=-side * 0.6)
+    _shine(icon, [(12, 15), (11, 17)])
+    return icon
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d

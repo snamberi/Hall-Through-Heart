@@ -27,8 +27,13 @@ const LIST := [
 		"name": "Look: Ironbound", "text": "Ash and charcoal under a steel hood, for the Wardrobe."},
 	{"level": 400, "kind": "recipe", "key": "grinders_feast",
 		"name": "Recipe: Grinder's Feast", "text": "A cook's meal for long hunts: +10% maximum HP and armour for 10 minutes. Cooking 30."},
+<<<<<<< HEAD
 	{"level": 450, "kind": "title", "key": "the Undaunted", "tier": 2, "bonus": "hardy",
 		"name": "Title: the Undaunted", "text": "Halfway through the grind and still standing. +3% maximum HP while worn."},
+=======
+	{"level": 450, "kind": "title", "key": "the Enduring", "tier": 2, "bonus": "hardy",
+		"name": "Title: the Enduring", "text": "Halfway through the grind and still standing. +3% maximum HP while worn."},
+>>>>>>> 00c120582ebf8dcdda72de33cdab0f11b51eb55d
 	{"level": 500, "kind": "recipe", "key": "wardens_draught",
 		"name": "Recipe: Warden's Draught", "text": "A potion for hard fights: +15% damage and armour for 2 minutes. Alchemy 35."},
 	{"level": 550, "kind": "look", "key": "grave_warden",
