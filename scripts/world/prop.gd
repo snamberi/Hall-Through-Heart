@@ -384,7 +384,7 @@ func _ready() -> void:
 	var flat: Array[int] = FLAT_DECOR if _sprite.texture == DECOR else FLAT_ART if _sprite.texture == SHEET else NOT_FLAT
 	if not _sprite.frame in flat:
 		SunShadow.cast(_sprite)
-		var ground: Variant = get_meta("ground", get_meta("footprint", null))
+		var ground: Variant = get_meta("ground") if has_meta("ground") else (get_meta("footprint") if has_meta("footprint") else null)
 		if is_house() and ground is Rect2:
 			# A building stands on worn ground in its own shadow.
 			BuildingGround.under(self, ground as Rect2, float(get_meta("door", 0.0)))

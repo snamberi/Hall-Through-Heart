@@ -184,8 +184,8 @@ func test_select_mode_ends_after_acting_on_marked_items(t: TestContext) -> void:
 	var menus := main.get_node("Menus")
 	menus.open("inventory")
 	var bag: InventoryMenu = menus.get_menu("inventory")
-	var first := Item.create("rusty_sword")
-	var second := Item.create("rusty_sword")
+	var first := Item.create("sword")
+	var second := Item.create("sword")
 	player.inventory.add(first)
 	player.inventory.add(second)
 	bag._toggle_picking()
@@ -203,7 +203,7 @@ func test_select_mode_ends_after_acting_on_marked_items(t: TestContext) -> void:
 	var shop: ShopMenu = menus.get_menu("shop")
 	shop.npc = npc
 	menus.open("shop")
-	var spare := Item.create("rusty_sword")
+	var spare := Item.create("sword")
 	player.inventory.add(spare)
 	shop._picking = true
 	shop._bag_grid.marked.assign([spare])

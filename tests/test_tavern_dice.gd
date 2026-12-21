@@ -71,7 +71,7 @@ func test_later_villages_play_harder(t: TestContext) -> void:
 
 
 func test_stakes_stay_small_and_prizes_are_real(t: TestContext) -> void:
-	for level in [1, 50, 300, 700, 1200]:
+	for level: int in [1, 50, 300, 700, 1200]:
 		var stakes := TavernDice.stakes(level)
 		t.equal(stakes.size(), 3, "three stakes at level %d" % level)
 		t.check(stakes[0] >= 5 and stakes[0] < stakes[1] and stakes[1] < stakes[2], "stakes rise at level %d" % level)
