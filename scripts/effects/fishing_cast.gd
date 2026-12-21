@@ -194,6 +194,13 @@ func advance(delta: float) -> void:
 		_rod_tip = to_local(rod.call())
 	var previous := _elapsed
 	_elapsed += delta
+	# Spray already in the air falls first, so a splash thrown up this
+	# frame starts fresh however long the frame was.
+	for drop: Array in _drops:
+		drop[1].y += 260.0 * delta
+		drop[0] += drop[1] * delta
+		drop[2] -= delta
+	_drops = _drops.filter(func(drop: Array) -> bool: return drop[2] > 0.0)
 	if previous < CAST_TIME and _elapsed >= CAST_TIME:
 		Audio.play("step_water", -12.0, 0.08)
 		_splash(5, 40.0)
@@ -209,11 +216,6 @@ func advance(delta: float) -> void:
 	# The fish thrashes while it is on, throwing up a little more spray.
 	if bite_left() > 0.0 and fposmod(_elapsed, 0.3) < fposmod(previous, 0.3):
 		_splash(2, 45.0)
-	for drop: Array in _drops:
-		drop[1].y += 260.0 * delta
-		drop[0] += drop[1] * delta
-		drop[2] -= delta
-	_drops = _drops.filter(func(drop: Array) -> bool: return drop[2] > 0.0)
 	queue_redraw()
 
 

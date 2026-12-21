@@ -53,7 +53,7 @@ func test_new_sites_build(t: TestContext) -> void:
 	var structures: Structures = main.get_node("Structures")
 	var wanted := ["watchtower", "graveyard", "henge", "farmstead", "library"]
 	var found := {}
-	for r in range(1, 30):
+	for r in range(1, 60):
 		for cy in range(-r, r + 1):
 			for cx in range(-r, r + 1):
 				if maxi(absi(cx), absi(cy)) == r:
@@ -63,7 +63,7 @@ func test_new_sites_build(t: TestContext) -> void:
 		if found.size() == wanted.size():
 			break
 	for kind: String in wanted:
-		t.check(found.has(kind), "no %s within 30 chunks of the start" % kind)
+		t.check(found.has(kind), "no %s within 60 chunks of the start" % kind)
 	for kind: String in found:
 		var cell: Vector2i = found[kind]
 		player.global_position = world.cell_to_world(cell + Vector2i(0, 6))

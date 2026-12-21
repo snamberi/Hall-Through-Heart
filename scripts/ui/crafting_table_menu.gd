@@ -351,6 +351,7 @@ func _show_recipe() -> void:
 	_text.text = "Item level %d. Its rarity and bonuses are rolled when it is made." % _recipe["item_level"] if _recipe.has("equipment") else str(made.definition().get("text", ""))
 	# The ingredients, laid out on the bench, each with held / needed.
 	for child in _parts.get_children():
+		_parts.remove_child(child)
 		child.queue_free()
 	var inputs := Crafting.inputs_for(player, _recipe)
 	for item_id: String in inputs:

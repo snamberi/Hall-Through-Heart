@@ -10,8 +10,11 @@ func test_every_fifty_levels_of_the_grind_pays(t: TestContext) -> void:
 		expected.append(level)
 	t.equal(levels, expected, "a reward at 300, 350 ... 600")
 	t.check(Leveling.band_of(MilestoneRewards.FIRST + 1) == Leveling.GRIND_BAND and Leveling.band_of(MilestoneRewards.LAST) == Leveling.GRIND_BAND, "they span the grind band")
+	# Settlers open at 400 (moved there on purpose), beside that level's
+	# recipe; every other reward level stands alone.
 	for level: int in levels:
-		t.check(not level in Unlocks.milestones(), "level %d is not also a feature milestone" % level)
+		if level != Unlocks.level_of("settlers"):
+			t.check(not level in Unlocks.milestones(), "level %d is not also a feature milestone" % level)
 	var kinds := {}
 	for reward: Dictionary in MilestoneRewards.LIST:
 		kinds[reward["kind"]] = true

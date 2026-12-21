@@ -114,7 +114,9 @@ func _fall(delta: float) -> void:
 	for k in range(_crumbs.size() - 1, -1, -1):
 		var crumb: Dictionary = _crumbs[k]
 		var at: Vector2 = crumb["p"]
-		if at.y < crumb["ground"]:
+		# A small allowance: the position is kept in 32-bit floats and can
+		# sit a hair above the ground forever otherwise.
+		if at.y < float(crumb["ground"]) - 0.01:
 			crumb["v"] = Vector2(crumb["v"].x * 0.96, crumb["v"].y + GRAVITY * delta)
 			at += crumb["v"] * delta
 			crumb["p"] = Vector2(at.x, minf(at.y, crumb["ground"]))

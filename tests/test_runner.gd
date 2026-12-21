@@ -49,9 +49,12 @@ func _run() -> void:
 			var test_name: String = method["name"]
 			if not test_name.begins_with("test_"):
 				continue
+			var label := "%s.%s" % [file.get_basename(), test_name]
+			_fresh_start()
+			_watch(label)
 			t.begin()
 			await suite.call(test_name, t)
-			var label := "%s.%s" % [file.get_basename(), test_name]
+			_watching = ""
 			if t.failures.is_empty():
 				passed += 1
 				print("pass  %s  (%d checks)" % [label, t.checks])
@@ -64,3 +67,32 @@ func _run() -> void:
 	print("")
 	print("%d passed, %d failed in %.1fs" % [passed, failed, (Time.get_ticks_msec() - started) / 1000.0])
 	get_tree().quit(1 if failed > 0 else 0)
+
+
+## What one test leaves behind in the engine's shared state (a pause, slowed
+## time, a held key) is cleared before the next, so tests do not depend on
+## the order they run in.
+func _fresh_start() -> void:
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+	Player.time_held = false
+	for action: StringName in InputMap.get_actions():
+		if Input.is_action_pressed(action):
+			Input.action_release(action)
+
+
+## A test that never finishes (waiting on a timer that cannot fire) fails
+## the run after a few minutes instead of hanging it.
+const TEST_LIMIT := 180.0
+var _watching := ""
+var _watch_serial := 0
+
+
+func _watch(label: String) -> void:
+	_watching = label
+	_watch_serial += 1
+	var serial := _watch_serial
+	get_tree().create_timer(TEST_LIMIT, true, false, true).timeout.connect(func() -> void:
+		if _watching == label and serial == _watch_serial:
+			print("FAIL  %s  (still running after %d seconds)" % [label, int(TEST_LIMIT)])
+			get_tree().quit(1))

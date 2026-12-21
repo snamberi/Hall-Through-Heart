@@ -105,7 +105,12 @@ func test_things_off_the_screen_are_told_apart(t: TestContext) -> void:
 	main.add_child(away)
 	here.global_position = player.global_position
 	away.global_position = player.global_position + Vector2(6000, 0)
+	# Earlier tests leave the camera zoomed and shifted in ways of their
+	# own, so "by the player" is taken as the middle of the screen itself.
 	await t.frames(1)
+	var view := main.get_viewport()
+	here.global_position = view.canvas_transform.affine_inverse() * (view.get_visible_rect().size / 2.0)
+	away.global_position = here.global_position + Vector2(6000, 0)
 	var px := preload("res://scripts/effects/pixel_draw.gd")
 	t.check(px.on_screen(here), "a thing by the player is on the screen")
 	t.check(not px.on_screen(away), "one far off is not, so it need not redraw")

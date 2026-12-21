@@ -245,6 +245,8 @@ const MAX_LAND_STEPS := 4
 ## round it stay on flat ground.
 const HOME_FLAT := 60.0
 const HOME_HILLS_FULL := 120.0
+## How far past HOME_FLAT the mountains take to rise to their full height.
+const HOME_ROCK_EASE := 24.0
 ## A village sits level on its own step of ground, which eases back into
 ## the hills over this many tiles beyond its edge.
 const VILLAGE_EASE := 16.0
@@ -942,6 +944,10 @@ func _natural(cell: Vector2i) -> int:
 	var elevation := _elevation.get_noise_2d(x, y)
 	if distance < SANCTUARY_OUTER:
 		elevation = lerpf(0.05, elevation, smoothstep(SANCTUARY_INNER, SANCTUARY_OUTER, distance))
+	if distance < HOME_FLAT + HOME_ROCK_EASE:
+		# No rock or peaks on the level ground round the Sanctuary: the
+		# mountains start a little beyond it.
+		elevation = minf(elevation, lerpf(0.4, 1.0, smoothstep(HOME_FLAT, HOME_FLAT + HOME_ROCK_EASE, distance)))
 	var temperature := _temperature.get_noise_2d(x, y)
 	if distance < HOME_CLIMATE_RADIUS:
 		temperature = lerpf(-0.05, temperature, smoothstep(HOME_CLIMATE_RADIUS * 0.5, HOME_CLIMATE_RADIUS, distance))
