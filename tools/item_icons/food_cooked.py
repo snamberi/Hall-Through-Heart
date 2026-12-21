@@ -6,7 +6,7 @@ import math
 
 from icon_kit import Icon
 from item_icons import item
-from hand import H, part, paint, poly, line, ell, lit, dome, cyl, bezier, blob, tube, lumps
+from hand import H, part, paint, poly, line, ell, lit, dome, cyl, bezier, blob, tube, lumps, leaf
 
 # shine, lit, shade, dark
 PLATE = ("ffffff", "eeeae2", "ccc6ba", "9a9488")
@@ -682,4 +682,70 @@ def thornberry_jam():
     part(icon, cloth, "c04040", lambda x, y: "ffffff" if (x // 2 + y // 2) % 2 == 0 and y < 9 else "e06060" if x < 16 else "b03030")
     string = {(x, 9) for x in range(6, 26)}
     paint(icon, string, "f0e0c0")
+    return icon
+
+
+@item("heroes_banquet")
+def heroes_banquet():
+    # A great gold platter: a whole roast bird, a golden goblet of wine and
+    # a round of bread, laid out for heroes.
+    icon = Icon()
+    _plate(icon, cy=23, rx=14.5, ry=6.5, cols=GOLDEN)
+    goblet_cup = {(x, y) for y in range(4, 11) for x in range(21, 29) if abs(x + 0.5 - 25) <= 4 - max(0, y - 7) * 0.9}
+    part(icon, goblet_cup, GOLDEN[2], cyl(GOLDEN, 21, 28))
+    paint(icon, [(x, 4) for x in range(22, 28)], "a01830")
+    stem = {(25, y) for y in range(11, 17)} | {(x, 17) for x in range(23, 28)}
+    part(icon, stem, GOLDEN[2], lambda x, y: GOLDEN[1] if y < 17 else GOLDEN[3])
+    bird = ell(13, 17, 8, 5.6)
+    part(icon, bird, ROAST[2], dome(ROAST, 11, 15, 8, 5.6, hi=0.68, mid=0.05, lo=-0.5))
+    _drumstick(icon, 7, 19, 2.6, (3, 15))
+    _drumstick(icon, 19, 19, 2.6, (23, 16))
+    loaf = ell(23, 22, 4, 2.8)
+    part(icon, loaf, CRUST[2], dome(CRUST, 22, 21, 4, 2.8, hi=0.7, mid=0.05, lo=-0.5))
+    _steam(icon, (11, 15), 3, 6)
+    icon.sparkle(4, 8)
+    return icon
+
+
+@item("anglers_feast")
+def anglers_feast():
+    # A long blue-rimmed dish with a whole baked fish, lemon slices along
+    # its side and a sprig of herbs on top.
+    icon = Icon()
+    _plate(icon, cy=21, rx=14.5, ry=7, cols=("f4fbff", "d8ecf8", "a8c8e0", "6a90b0"))
+    body = {(x, y) for y in range(13, 26) for x in range(5, 24) if ((x + 0.5 - 14) / 9.5) ** 2 + ((y + 0.5 - 19) / 4.6) ** 2 < 1}
+    part(icon, body, "c88a48", dome(("ffe0a0", "e0a858", "b87a38", "7e5024"), 12, 17, 9.5, 4.6))
+    tail = poly([(23, 19), (29, 14), (28, 19), (29, 24)])
+    part(icon, tail, "b87a38", lambda x, y: "e0a858" if y < 19 else "7e5024")
+    paint(icon, [(x, 19) for x in range(9, 20) if x % 3 == 0], "7e5024")
+    paint(icon, [(7, 17)], "2a1a10")
+    paint(icon, [(6, 17)], "ffffff")
+    for cx in (9, 15, 21):
+        blob(icon, LEMON[2], cx, 26, 1.8, LEMON)
+    leaf(icon, (13, 15), (18, 11), 1.4, vein=False, bend=-0.6)
+    leaf(icon, (13, 15), (10, 11), 1.2, vein=False, bend=0.6)
+    _steam(icon, (8, 20), 3, 6)
+    return icon
+
+
+@item("farmers_feast")
+def farmers_feast():
+    # A farm table board heaped with a pumpkin, a loaf, carrots and a jug
+    # of milk.
+    icon = Icon()
+    _board(icon, 2, 30, 18, 29)
+    jug = {(x, y) for y in range(7, 21) for x in range(3, 10) if not (y == 7 and x in (3, 9))}
+    part(icon, jug, "d8d2c4", cyl(("ffffff", "f2ede2", "cfc6b4", "9a9282"), 3, 9))
+    paint(icon, [(x, 7) for x in range(4, 9)], "fffcf4")
+    pumpkin = ell(19, 15, 7.5, 5.8)
+    part(icon, pumpkin, "e07a20", lambda x, y: "ffc070" if lit(x, y, 18, 14, 7.5, 5.8) > 0.6 else "f09a38" if lit(x, y, 18, 14, 7.5, 5.8) > 0.0 else
+         "c85a18" if lit(x, y, 18, 14, 7.5, 5.8) > -0.5 else "8e3a10")
+    for dx in (-3, 0, 3):
+        paint(icon, [(19 + dx, y) for y in range(11, 20) if (19 + dx, y) in pumpkin and abs(y - 15) > 1 + abs(dx) * 0], "c85a18")
+    paint(icon, [(19, 8), (19, 9), (20, 8)], "4a7a28")
+    loaf = ell(11, 22, 5.5, 3.2)
+    part(icon, loaf, CRUST[2], dome(CRUST, 10, 21, 5.5, 3.2, hi=0.7, mid=0.05, lo=-0.5))
+    for k in range(3):
+        tube(icon, [(22 + t * 0.9, 23 + k * 1.6 - t * 0.25) for t in range(8)], 1.4, 0.4, ("ffc080", "f08a30", "c86018", "8a3e10"))
+        paint(icon, [(21, 23 + round(k * 1.6))], "5a9a30")
     return icon
