@@ -24,7 +24,7 @@ func _run() -> void:
 	# Tests change settings to try them; none of that may reach the
 	# player's own settings file, and touch play is only on when a test
 	# turns it on.
-	GameSettings.saving = false
+	GameSettings.path = "user://tests_settings.json"
 	GameSettings.touch_controls = "auto"
 	# The suites test features, not when they open: everything is open for
 	# them (the progression tests close it again for themselves).

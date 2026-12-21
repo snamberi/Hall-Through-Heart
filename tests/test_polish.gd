@@ -8,7 +8,7 @@ func test_settings_and_map_navigation(t: TestContext) -> void:
 	menus.open("settings")
 	var panel: SettingsPanel = menus.get_menu("settings").content.get_child(0)
 	panel._tab_buttons["Graphics"].pressed.emit()
-	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(GameSettings.PATH))
+	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(GameSettings.path))
 	t.check(saved is Dictionary and saved.get("settings_tab") == "Graphics", "the chosen tab persists in settings")
 	var other := SettingsPanel.new()
 	main.add_child(other)

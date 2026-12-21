@@ -239,9 +239,9 @@ var touch_controls := "auto"
 ## Whether a saved "on" for the touch controls has been checked once on a
 ## computer (see _ready).
 var touch_checked := false
-## Off while the tests run, so they never write over the player's own
-## settings file.
-var saving := true
+## Where settings are written: the tests point this at a file of their
+## own, so they never write over the player's settings.
+var path := PATH
 ## The name other players see in a shared game.
 var player_name := ""
 ## The guided tutorial starts by itself in a new world (Tutorial).
@@ -717,12 +717,10 @@ func _apply() -> void:
 
 
 func _save() -> void:
-	if not saving:
-		return
 	var data := {"bindings": bindings}
 	for setting: String in DEFAULTS:
 		data[setting] = get(setting)
-	var file := FileAccess.open(PATH, FileAccess.WRITE)
+	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data, "\t"))
 

@@ -195,7 +195,7 @@ func test_tests_never_write_the_players_settings(t: TestContext) -> void:
 	var path := GameSettings.PATH
 	var before := FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
 	var was: String = GameSettings.touch_controls
-	t.check(not GameSettings.saving, "the test run keeps settings off the disk")
+	t.check(GameSettings.path != GameSettings.PATH, "the test run writes its settings to a file of its own")
 	GameSettings.set_value("touch_controls", "on")
 	var after := FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
 	t.equal(after, before, "turning touch on in a test leaves the settings file as it was")
