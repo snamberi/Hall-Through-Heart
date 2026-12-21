@@ -54,7 +54,11 @@ func test_a_new_necromancer_starts_with_its_kit_and_raises_the_dead(t: TestConte
 	var minion: Summons.Minion = summons.minions.filter(func(m: Variant) -> bool: return is_instance_valid(m))[0]
 	t.check(minion.life > Summons.LIFETIME - 1.0 and Summons.LIFETIME == 180.0, "each lasts three minutes")
 	minion.life = 0.01
-	await t.frames(3)
+	# Its life runs down on physics frames, which a fast run of plain frames
+	# can outpace.
+	for step in 3:
+		await t.tree.physics_frame
+	await t.frames(1)
 	t.check(not is_instance_valid(minion), "and then crumbles")
 	player.class_ranks["necro_horde"] = 2
 	t.equal(summons.limit("zombie", 3), 5, "The Horde lets more stand")

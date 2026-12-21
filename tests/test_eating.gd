@@ -47,13 +47,17 @@ func test_eating_plays_and_ends(t: TestContext) -> void:
 		node.queue_free()
 	await t.frames(2)
 	var animator: PlayerAnimator = player.get_node("Visual/Sprite")
-	player.velocity = Vector2.ZERO
 	player.hunger.fullness = 0.1
 	player.inventory.add(Item.create("bread", 2), false)
 	var bread: Item = null
 	for item: Item in player.inventory.items:
 		if item.id == "bread":
 			bread = item
+	# The game is shared with the tests before: start from a player standing
+	# still, with no swing or dash of theirs still under way.
+	player.state = Player.State.MOVE
+	player.velocity = Vector2.ZERO
+	animator._busy = ""
 	player.use_item(bread)
 	await t.frames(2)
 	t.equal(String(animator.animation), "eat", "eating bread plays the eating animation")

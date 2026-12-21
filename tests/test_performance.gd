@@ -298,6 +298,14 @@ func test_far_off_wanderers_think_every_other_frame(t: TestContext) -> void:
 	far._since_hurt = 99.0
 	near.state = Enemy.State.WANDER
 	near._since_hurt = 99.0
+	# Whether a physics frame came during the wait above is down to timing:
+	# if one did, the far one already rested and carries that frame's time.
+	# Start both from a frame with nothing carried over.
+	for enemy: Enemy in [far, near]:
+		enemy._rest_delta = 0.0
+		enemy.fleeing = false
+		enemy.cowed = 0.0
+		enemy.raid_goal = Vector2.INF
 	t.check(far._rests_this_frame(), "one wandering off the screen rests a frame")
 	far._rest_delta = 0.016
 	t.check(not far._rests_this_frame(), "and thinks on the next")
