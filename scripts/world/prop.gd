@@ -319,7 +319,43 @@ static func join_runs(props: Array) -> void:
 			cells[join_cell(prop.position)] = prop
 	for cell: Vector2i in cells:
 		var prop: Prop = cells[cell]
-		prop.set_join(join_mask(cell, prop.base_decor(), cells))
+		var kind := prop.base_decor()
+		prop.set_join(join_mask(cell, kind, cells))
+		var toward: Array[Vector2] = []
+		for step: Vector2i in JOIN_STEPS:
+			var other: Prop = cells.get(cell + step)
+			if other and other.base_decor() == kind:
+				toward.append(other.position - prop.position)
+		prop.set_rails(toward)
+
+
+## Gives a solid fence or palisade a wall along each of its rails, out to
+## halfway toward each neighbour in `toward` (offsets to them), where the
+## neighbour's own rail starts: a joined run blocks along its whole length,
+## not just at its posts, and a gap left in a run stays a way through. A
+## piece you walk through (solid 0) gets none.
+func set_rails(toward: Array[Vector2]) -> void:
+	var old := get_node_or_null("Rails")
+	if old:
+		remove_child(old)
+		old.queue_free()
+	if solid_radius <= 0.0 or toward.is_empty():
+		return
+	var body := StaticBody2D.new()
+	body.name = "Rails"
+	var thick := 2.0 * minf(solid_radius, RAIL_HALF_THICKNESS)
+	for offset: Vector2 in toward:
+		var length := offset.length() * 0.5
+		if length <= 0.0:
+			continue
+		var rect := RectangleShape2D.new()
+		rect.size = Vector2(length, thick)
+		var shape := CollisionShape2D.new()
+		shape.shape = rect
+		shape.position = offset * 0.25
+		shape.rotation = offset.angle()
+		body.add_child(shape)
+	add_child(body)
 
 
 ## The tile a piece stands on, for joining.
@@ -344,6 +380,9 @@ static func join_mask(cell: Vector2i, kind: int, cells: Dictionary) -> int:
 
 
 const TILE_STEP := 44.0
+## Half the thickness of the wall along a fence's rails (no more than the
+## post's own radius).
+const RAIL_HALF_THICKNESS := 8.0
 
 
 ## Lies flat on the ground (rugs, soil, rubble, bones, doors in the

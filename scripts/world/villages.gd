@@ -664,9 +664,9 @@ func _build(center: Vector2i) -> Array:
 			# and a lamp at the gate.
 			if people == "human":
 				for k in [-3, -2, 2, 3]:
-					decor.call(Prop.Decor.FENCE, center + spot + Vector2i(k, 2), 0.0)
-				decor.call(Prop.Decor.FENCE, center + spot + Vector2i(-3, 1), 0.0)
-				decor.call(Prop.Decor.FENCE, center + spot + Vector2i(3, 1), 0.0)
+					decor.call(Prop.Decor.FENCE, center + spot + Vector2i(k, 2), 8.0)
+				decor.call(Prop.Decor.FENCE, center + spot + Vector2i(-3, 1), 8.0)
+				decor.call(Prop.Decor.FENCE, center + spot + Vector2i(3, 1), 8.0)
 			elif people == "dwarf":
 				decor.call(Prop.Decor.ANVIL if random.randf() < 0.4 else Prop.Decor.BARREL, center + spot + Vector2i(-3, 1), 8.0)
 			match random.randi_range(0, 2):

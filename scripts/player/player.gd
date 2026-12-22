@@ -595,6 +595,12 @@ func has_line_to(point: Vector2) -> bool:
 		if hit.is_empty():
 			return true
 		var collider := hit["collider"] as Node
+		# A fence's rails are low: shots and sight pass over them (a
+		# palisade's stakes do not).
+		if collider is StaticBody2D and collider.name == "Rails" and collider.get_parent() is Prop \
+				and (collider.get_parent() as Prop).base_decor() == Prop.Decor.FENCE:
+			skip.append(hit["rid"])
+			continue
 		if collider is StaticBody2D and collider.get_parent() is Prop and collider.get_child_count() > 0:
 			var shape := (collider.get_child(0) as CollisionShape2D).shape as CircleShape2D
 			if shape != null and shape.radius < 20.0:
