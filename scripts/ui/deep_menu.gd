@@ -1,6 +1,6 @@
 class_name DeepMenu
 extends GameMenu
-## The Heartdeep's page, at its shaft just outside the Sanctuary: your deepest floor,
+## The Heartdeep's page, from the Sanctuary's waystone: your deepest floor,
 ## runs and floors cleared, what waits below, and where a run may start.
 
 var _body: VBoxContainer

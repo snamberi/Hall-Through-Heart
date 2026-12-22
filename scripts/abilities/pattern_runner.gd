@@ -1353,6 +1353,26 @@ func after_blow(enemy: Enemy, killed: bool, from: Dictionary) -> void:
 		player.health.heal(player.health.max_health * float(a["leech"]))
 
 
+## A count to show on an ability's slot for the uses it holds right now,
+## beyond its own stored charges: the Charge Bank's stored hits, the Shadow
+## Clone's answers left, and which step of a Three-Step comes next.
+## "" when there is nothing to show.
+func slot_count(id: String) -> String:
+	if not AbilityDB.ABILITIES.has(id):
+		return ""
+	match str(AbilityDB.ABILITIES[id].get("shape", "")):
+		"charge_bank":
+			return str(mini(bank, int(user.shaped(id).get("most", BANK_MOST))))
+		"clone":
+			if is_instance_valid(_clone) and _clone_left > 0:
+				return str(_clone_left)
+		"three_step":
+			if steps.has(id) and user.recast.has(id):
+				var last := 3 if float(user.shaped(id).get("fourth", 0.0)) > 0.0 else 2
+				return "%d/%d" % [int(steps[id]) + 1, last + 1]
+	return ""
+
+
 func _knows_shape(shape: String) -> bool:
 	for id: String in user.slots():
 		if id != "" and AbilityDB.ABILITIES.has(id) and str(AbilityDB.ABILITIES[id]["shape"]) == shape:

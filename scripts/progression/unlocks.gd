@@ -118,7 +118,7 @@ const FEATURES := [
 	{"id": "mythic", "level": 1025, "name": "Mythic gear", "icon": ["item", "orb_of_awakening"],
 		"text": "Mythic items drop and can be crafted."},
 	{"id": "heartdeep", "level": 1125, "name": "The Heartdeep", "icon": ["map", "dungeon"],
-		"text": "An endless shaft at the Sanctuary: floor after floor, harder each time, with hoards, bosses and a deepest-floor record."},
+		"text": "An endless descent below the Sanctuary, from its waystone: floor after floor, harder each time, with hoards, bosses and a deepest-floor record."},
 	{"id": "eight_echoes", "level": 1175, "name": "The Eight Echoes", "icon": ["map", "boss"],
 		"text": "Stronger echoes of the eight great bosses wait in their own lands. Each leaves a key; all eight open the Heart's chamber."},
 	{"id": "heart_chamber", "level": 1200, "name": "The Heart Chamber", "icon": ["item", "heart_shard"],

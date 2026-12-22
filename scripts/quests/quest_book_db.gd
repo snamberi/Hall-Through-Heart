@@ -387,7 +387,7 @@ static func _lessons() -> void:
 		["sword_keeper", "The Keeper", "Defeat the Sword Keeper.", "Its arena stands where the land is around level 975.", [_o("boss", {"boss": "sword_keeper", "count": 1})], 23.0, "boss"],
 		["weapon_awakening", "Awakened Steel", "Train one weapon to mastery 400.", "Every weapon has its own mastery track.", [_o("mastery_any", {"level": 400})], 24.0, ""],
 		["mythic", "Beyond Legend", "Wear a mythic item.", "Mythic gear drops and can be crafted now.", [_o("equip_rarity", {"rarity": 5})], 25.0, ""],
-		["heartdeep", "Into the Heartdeep", "Reach floor 10 of the Heartdeep and beat its boss.", "The shaft stands just outside the Sanctuary's pillars.", [_stat("heartdeep", 10, "Deepest floor")], 26.0, ""],
+		["heartdeep", "Into the Heartdeep", "Reach floor 10 of the Heartdeep and beat its boss.", "Touch the Sanctuary's waystone and choose Go down.", [_stat("heartdeep", 10, "Deepest floor")], 26.0, ""],
 	]
 	for lesson: Array in lessons:
 		var feature: String = lesson[0]

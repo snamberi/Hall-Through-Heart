@@ -208,7 +208,7 @@ const MORE := {
 	"settlers": {"text": ["Each settler lives in a house you built, with a bed inside, and brings a trade: a blacksmith or an alchemist sells wares, a trader buys and sells, a farmer waters your plots and gathers what is ripe, a guard shoots at monsters near your home, a trainer drills you once a day, and an elder sets you tasks for growing your home into a village.",
 		"Invite one from a village for gold, or leave an empty house with a bed: each morning a newcomer may move in.",
 		"Talk to a blacksmith, alchemist or farmer at home to grow their house into a workshop: a forge, a laboratory or a stable, three levels each. Each level costs gold and rare finds (blood moon shards, journal fish, boss trophies, heart shards), opens new gear, brews or tack, and makes forged gear stronger, brews richer or pets and mounts better."]},
-	"heartdeep": {"text": ["The Heartdeep drops from a lit shaft just outside the Sanctuary's pillars, floor after floor. Clear a floor and the stairs down open with the way out beside them. There is no clock and no way back up, so leave with what you carry or go deeper.",
+	"heartdeep": {"text": ["The Heartdeep drops below the Sanctuary, floor after floor: touch the Sanctuary's waystone and choose Go down. Clear a floor and the stairs down open with the way out beside them. There is no clock and no way back up, so leave with what you carry or go deeper.",
 		"Every floor is harder than the last. A guardian waits every fifth floor and a world boss every tenth, and every fifth floor leaves a hoard, richer the deeper you go. Your deepest floor is kept as a record."]},
 	"relics": {"screen": "relics", "keys": [["relic_ability", "Relic power"]]},
 	"evolution": {"screen": "evolution"},

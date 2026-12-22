@@ -1,6 +1,6 @@
 class_name HeartDeep
 extends Node
-## The Heartdeep: an endless shaft at the Sanctuary,
+## The Heartdeep: an endless descent below the Sanctuary (from its waystone),
 ## dropping toward the heart. Opens at level 1125.
 ##
 ## A run goes floor by floor. Clear a floor's monsters and the stairs down

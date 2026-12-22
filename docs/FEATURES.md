@@ -43,7 +43,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
   - Each of the 40 newer kinds has its own look in whole pixels (PatternArt: its own palette of four shades and a coloured outline): a cast flourish, its own shot in flight (spinning boomerang, bouncing orb, charged star-arrow, seed pod, orbit blade, crossbow bolt, thrown-back shard), its own hit, ropes, chains, zaps and a steered beam, and pixel sprites for what it leaves (burning ground, gravity well, mirror of shards, quicksand, time-bubble clock, rune path, totem, straw decoy, crossbow turret, spirit wolves, orbiting blades, clone and rewind silhouettes). Each also has its own cast pose: a body row (thrust, smash, shoot, cast, dodge, attack, heavy) with a whole-pixel motion over it (lunge, crouch, hop, spin, lean, stomp, kneel, brace, throw, rise, beat, reap, uppercut). Marks over foes, the six reactions, the ten rune glyphs (also in the Abilities screen) and the Unbound crown of fire are drawn the same way.
   - Reactions: two ailments on one foe react (burn+chill Steam blinds and stuns, burn+poison Combust explodes, chill+bleed Shatter, poison+bleed Fester, chill+poison Brittle, burn+bleed Cauterize).
   - Pairs: Sets up moves leave foes Primed (gold ring); Pays off moves hit Primed foes 50% harder.
-  - Tier III ways (Ruin or Command; Endure or Swift; Many or Long), a rune slot from tier II (10 runes opening from level 20 to 420), Unbound forms while the Ego bar is full, and charges on some moves (Flash Step, Blink, Rift Step, slides and vaults). A green key can be cast again for free.
+  - Tier III ways (Ruin or Command; Endure or Swift; Many or Long), a rune slot from tier II (10 runes opening from level 20 to 420), Unbound forms while the Ego bar is full, and charges on some moves (Flash Step, Blink, Rift Step, slides and vaults). A move's slot shows how many uses it has ready (with the next one filling in under the number), and the Charge Bank's stored hits, a Shadow Clone's answers left and a Three-Step's next step show there too. A green key can be cast again for free.
   - Relic powers and belts.
 - **Combat styles:** 6 styles taught by rare teachers, fists by default (25).
 - **Magic:** 5 schools (Pyromancy, Stormcalling, Shadowcraft, Radiance, Cryomancy) with 4 spells each, taken up at the Altar of Magic (250).
@@ -108,7 +108,7 @@ feature opens at a level (see `docs/PROGRESSION_PLAN.md`), the level is given.
 - **Living world:**
   - Treasure maps (125), bounties and named marks (175), festivals and the blood-moon bazaar (375).
   - Caravans to escort (775), Heartroots to wake and bind (875), oaths at village stones (875).
-  - The Heartdeep (1125): an endless shaft of floors that grow harder, with a guardian every fifth floor, a world boss every tenth, hoards and a deepest-floor record.
+  - The Heartdeep (1125), entered from the Sanctuary's waystone: an endless run of floors that grow harder, with a guardian every fifth floor, a world boss every tenth, hoards and a deepest-floor record.
   - Heartdeep records board on its page: the deepest floors of every hero who has played on this computer, and of friends met in shared games (each brings their deepest floor when they join). There is no online server, so the board is kept on this computer.
 - **Story:** written lore for every monster and place, a quest book of about 400 quests in chapters, and lesson quests that teach each feature as it opens.
 

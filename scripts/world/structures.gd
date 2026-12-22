@@ -370,9 +370,9 @@ static func compass(step: Vector2) -> String:
 func is_reserved(cell: Vector2i) -> bool:
 	if Vector2(cell).length() < 10.0:
 		return true
-	# The training ring and the Heartdeep's shaft, just outside the pillars.
+	# The training ring, just outside the pillars.
 	if Vector2(cell).length() < 18.0 and _world != null:
-		if Vector2(cell - training_ring_cell()).length() <= TRAINING_RING_REACH + 1.5 or Vector2(cell - heartdeep_shaft_cell()).length() <= SHAFT_REACH + 1.5:
+		if Vector2(cell - training_ring_cell()).length() <= TRAINING_RING_REACH + 1.5:
 			return true
 	if _story_grounds(cell):
 		return true
@@ -530,34 +530,25 @@ func _build_temple(placed: Array) -> Array[Prop]:
 	placed.append(_rest_spot(Prop.Art.ALTAR, Vector2i(0, -3), "the Sanctuary"))
 	placed.append(_waystones().make_stone("sanctuary", "The Sanctuary", Waystones.SANCTUARY_CELL))
 	# (A new character's first weapon now comes in its class's starter kit.)
-	_build_heartdeep_shaft(placed)
+	# (The Heartdeep's ladder pad no longer stands here: the Heartdeep is
+	# entered from the Sanctuary's waystone.)
 	return _build_training_ring(placed)
 
 
-## Where the training ring and the Heartdeep's shaft stand, worked out once
-## per world: just outside the Sanctuary's pillars, on dry ground off the
-## road and clear of the roadside cave.
+## Where the training ring stands, worked out once per world: just outside
+## the Sanctuary's pillars, on dry ground off the road and clear of the
+## roadside cave.
 var _training_ring := NO_SPOT
-var _heartdeep_shaft := NO_SPOT
 ## Places the ring may take, nearest first: east of the pillars, then west.
 const TRAINING_RING_SPOTS: Array[Vector2i] = [Vector2i(11, 1), Vector2i(11, -2), Vector2i(11, 4), Vector2i(-11, 1), Vector2i(-11, -2), Vector2i(-11, 4)]
 ## Tiles the ring reaches from its middle (a ring seven tiles across).
 const TRAINING_RING_REACH := 3
-## Places the Heartdeep's shaft may take: across from the ring first, then behind the temple.
-const SHAFT_SPOTS: Array[Vector2i] = [Vector2i(-10, 0), Vector2i(-10, -3), Vector2i(10, 0), Vector2i(10, -3), Vector2i(-4, -10), Vector2i(4, -10)]
-const SHAFT_REACH := 2
 
 
 func training_ring_cell() -> Vector2i:
 	if _training_ring == NO_SPOT:
 		_training_ring = _open_spot(TRAINING_RING_SPOTS, TRAINING_RING_REACH, [])
 	return _training_ring
-
-
-func heartdeep_shaft_cell() -> Vector2i:
-	if _heartdeep_shaft == NO_SPOT:
-		_heartdeep_shaft = _open_spot(SHAFT_SPOTS, SHAFT_REACH, [training_ring_cell()])
-	return _heartdeep_shaft
 
 
 ## The first of `spots` whose ground, `reach` tiles round, is dry, off the
@@ -579,20 +570,6 @@ func _open_spot(spots: Array[Vector2i], reach: int, taken: Array) -> Vector2i:
 		if open:
 			return spot
 	return spots[0]
-
-
-## The Heartdeep: a lit shaft on a little worn floor just outside the
-## pillars, dropping toward the heart.
-func _build_heartdeep_shaft(placed: Array) -> void:
-	var cell := heartdeep_shaft_cell()
-	_floor(placed, cell, 1, "basalt")
-	_decor(placed, Prop.Decor.BRAZIER, cell + Vector2i(-2, -1), 8.0, true)
-	_decor(placed, Prop.Decor.BRAZIER, cell + Vector2i(2, -1), 8.0, true)
-	var shaft := Prop.create(Prop.Art.LADDER, _at(cell), 0.0, "Look down the Heartdeep", func(_p: Player) -> void:
-		Events.screen_requested.emit("heartdeep")
-	)
-	shaft.add_light(0.8, 1.4, Color(1.0, 0.3, 0.4))
-	placed.append(shaft)
 
 
 ## A small round fence with three practice dummies inside, its gap facing

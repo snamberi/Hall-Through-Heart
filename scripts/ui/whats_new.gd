@@ -8,7 +8,7 @@ extends CanvasLayer
 
 ## Oldest first: [date added, name, what it is].
 const ENTRIES: Array[Array] = [
-	["2026-12-14", "The Heartdeep", "An endless shaft at the Sanctuary from level 1125: clear a floor, go deeper."],
+	["2026-12-14", "The Heartdeep", "An endless descent below the Sanctuary from level 1125, entered from its waystone: clear a floor, go deeper."],
 	["2026-12-14", "The Eight Echoes", "Eight boss echoes, each a key to the Heart's chamber (1175)."],
 	["2026-12-14", "The Heart", "The final boss at level 1200, with two endings and credits."],
 	["2026-12-14", "Handbook and tutorial", "A guided start and an in-game Handbook (F1) that fills as you unlock things."],
@@ -28,7 +28,7 @@ const ENTRIES: Array[Array] = [
 	["2026-12-20", "Lock-on", "Alt (or hold the right stick in) locks your aim on a boss or elite."],
 	["2026-12-20", "One rest system", "Bed, bedroll and campfire share the same rules; the bed rests best."],
 	["2026-12-20", "Weather boards", "Village boards tell today's and tomorrow's weather, and which rare fish it may bring."],
-	["2026-12-20", "Heartdeep records", "A records board of the deepest floors at the Heartdeep's shaft."],
+	["2026-12-20", "Heartdeep records", "A records board of the deepest floors on the Heartdeep's page."],
 	["2026-12-20", "World pictures", "Each world on the save list shows a picture of where you were."],
 	["2026-12-20", "What's new", "This card."],
 	["2026-12-20", "Meal quality", "Feasts keep you full longer, raw food fills you less."],
@@ -36,6 +36,7 @@ const ENTRIES: Array[Array] = [
 	["2026-12-20", "Dev test states", "Save and load a level, gear and place in one click (F9 panel)."],
 	["2026-12-20", "Next unlocks", "Point at your level for the next three things it opens."],
 	["2026-12-20", "Smoother play", "New land fills in over a few frames, saves no longer pause the game, and a slow game offers lighter graphics once."],
+	["2026-12-22", "Ability uses", "Abilities that hold more than one use show how many are ready on their slot."],
 ]
 ## Lines shown at most; the rest are counted.
 const MOST := 8

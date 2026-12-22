@@ -235,6 +235,8 @@ func _ability_text(id: String) -> String:
 	if _player.abilities.mana_cost(id) > 0.0:
 		costs.append("%d mana" % roundi(_player.abilities.mana_cost(id)))
 	parts.append("Costs %s. Cooldown %.1fs." % [" and ".join(costs) if not costs.is_empty() else "nothing", _player.abilities.cooldown_of(id)])
+	if _player.abilities.charges_of(id) > 1:
+		parts.append("Uses: %d of %d ready, one back each cooldown." % [_player.abilities.charges_ready(id), _player.abilities.charges_of(id)])
 	var tier := _player.abilities.tier(id)
 	if tier > 0:
 		var level := _player.abilities.mastery_level(id)
@@ -503,8 +505,10 @@ func _draw_ability(rect: Rect2, index: int, hovered: bool) -> void:
 				wedge.append(center + direction * reach)
 			draw_colored_polygon(wedge, Color(0.0, 0.0, 0.02, 0.62))
 			var seconds := "%.1f" % left if left < 10.0 else "%d" % ceili(left)
-			draw_string_outline(UITheme.bold(), rect.position + Vector2(0, 34), seconds, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 17, 4, Color.BLACK)
-			draw_string(UITheme.bold(), rect.position + Vector2(0, 34), seconds, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 17, Color.WHITE)
+			# A little higher when the uses badge sits below it.
+			var at := rect.position + Vector2(0, 28 if _player.abilities.charges_of(id) > 1 else 34)
+			draw_string_outline(UITheme.bold(), at, seconds, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 17, 4, Color.BLACK)
+			draw_string(UITheme.bold(), at, seconds, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 17, Color.WHITE)
 			border = Color(0.4, 0.37, 0.32)
 		"mana", "stamina":
 			# Short of what it costs: tinted that colour, with the shortfall shown.
@@ -539,25 +543,57 @@ func _draw_ability(rect: Rect2, index: int, hovered: bool) -> void:
 		# Free to cast again (a Rewind's return, a Three-Step's next step...).
 		border = Color(0.55, 1.0, 0.7).lerp(Color.WHITE, 0.3 + 0.3 * sin(t * 8.0))
 		draw_rect(rect, Color(0.55, 1.0, 0.7, 0.12))
-	if user.charges_of(id) > 1 and reason != "locked":
-		# Uses stored, in the top corner.
-		var stored := "%d" % user.charges_ready(id)
-		draw_string_outline(_font, rect.position + Vector2(4, 15), stored, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 3, Color.BLACK)
-		draw_string(_font, rect.position + Vector2(4, 15), stored, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.6, 0.95, 1.0))
 	var tier := _player.abilities.tier(id)
 	if AbilityMastery.perfected(_player.abilities.mastery_level(id)) and reason != "locked":
 		# Perfected: a gold frame that glints.
 		border = AbilityUser.PERFECTED_GOLD.lerp(Color.WHITE, 0.25 * (0.5 + 0.5 * sin(t * 3.0)))
 	draw_rect(rect, border, false, 2.0)
-	if tier >= 2:
-		# Its tier in a corner, from II up.
+	var padlocked := reason != "" and reason != "cooldown" and reason != "mana" and reason != "stamina"
+	if tier >= 2 and not padlocked:
+		# Its tier in the top right corner, from II up (the key sits top left).
 		var mark := AbilityTiers.NAMES[tier]
-		draw_string_outline(_font, Vector2(rect.position.x + 3.0, rect.position.y + 13.0), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, Color.BLACK)
-		draw_string(_font, Vector2(rect.position.x + 3.0, rect.position.y + 13.0), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.95, 0.85, 0.55))
+		draw_string_outline(_font, Vector2(rect.position.x, rect.position.y + 13.0), mark, HORIZONTAL_ALIGNMENT_RIGHT, rect.size.x - 3.0, 12, 3, Color.BLACK)
+		draw_string(_font, Vector2(rect.position.x, rect.position.y + 13.0), mark, HORIZONTAL_ALIGNMENT_RIGHT, rect.size.x - 3.0, 12, Color(0.95, 0.85, 0.55))
+	if not padlocked:
+		# Above the shortfall bar when short of mana or stamina.
+		_uses_badge(rect, id, 8.0 if reason == "mana" or reason == "stamina" else 0.0)
 	var warning := _player.abilities.cost_warning(index, id)
 	if warning.a > 0.0:
 		draw_rect(rect.grow(2.0), warning, false, 3.0)
 	_key_badge(rect, _key("ability_%d" % (index + 1)))
+
+
+## How many uses an ability holds right now, in a badge in the bottom right
+## corner: its stored charges (with the next one filling in beneath), or what
+## its shape keeps (the Charge Bank's stored hits, a Shadow Clone's answers,
+## a Three-Step's next step).
+func _uses_badge(rect: Rect2, id: String, lift: float = 0.0) -> void:
+	var user := _player.abilities
+	var text := ""
+	var color := Color(0.6, 0.95, 1.0)
+	var filling := -1.0
+	var most := user.charges_of(id)
+	if most > 1:
+		var stored := user.charges_ready(id)
+		text = "%d/%d" % [stored, most]
+		if stored < most and user.cooldowns.has(id):
+			filling = 1.0 - clampf(float(user.cooldowns[id]) / maxf(user.cooldown_of(id), 0.01), 0.0, 1.0)
+		if stored <= 0:
+			color = Color(0.75, 0.75, 0.8)
+	else:
+		text = user.runner.slot_count(id) if user.runner else ""
+		color = UITheme.GOLD
+	if text == "":
+		return
+	var font_size := 13
+	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 8.0
+	var badge := Rect2(rect.end - Vector2(width + 1.0, 17.0 + lift), Vector2(width, 16.0))
+	draw_rect(badge, Color(UITheme.SHADE, 0.92))
+	draw_rect(badge, color.darkened(0.25), false, 1.0)
+	draw_string(_font, badge.position + Vector2(0, 12), text, HORIZONTAL_ALIGNMENT_CENTER, badge.size.x, font_size, color)
+	if filling >= 0.0:
+		# The next charge coming back, as a thin bar under the number.
+		draw_rect(Rect2(badge.position + Vector2(1, badge.size.y - 3.0), Vector2((badge.size.x - 2.0) * filling, 2.0)), color)
 
 
 func _slot(rect: Rect2, item: Item, ghost: int, missing: bool, active: bool, hovered: bool, flash: float) -> void:

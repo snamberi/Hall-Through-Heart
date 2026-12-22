@@ -55,6 +55,7 @@ func refresh() -> void:
 	lately.sort_custom(func(a: String, b: String) -> bool: return stones.recent.find(a) < stones.recent.find(b))
 	gates.sort_custom(nearest_first)
 	rest.sort_custom(nearest_first)
+	_heartdeep_row(stones)
 	_group("Favourites", starred, stones, here)
 	_group("Recent", lately, stones, here)
 	_group("Your waygates" if not starred.is_empty() or not lately.is_empty() else "", gates, stones, here)
@@ -105,3 +106,22 @@ func _row(key: String, stones: Waystones, here: Vector2i) -> void:
 	button.disabled = key == stones.current
 	row.add_child(button)
 	_list.add_child(row)
+
+
+## At the Sanctuary's stone, once it opens at level 1125: the way down into
+## the Heartdeep (it has no shaft of its own in the world).
+func _heartdeep_row(stones: Waystones) -> void:
+	if stones.current != "sanctuary" or not Unlocks.is_open(player, "heartdeep"):
+		return
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_child(UITheme.heading("The Heartdeep", 17))
+	info.add_child(UITheme.label("The endless descent below the Sanctuary", 13, UITheme.DIM))
+	row.add_child(info)
+	row.add_child(UITheme.button("Go down", func() -> void:
+		Events.screen_requested.emit("heartdeep")
+	, 170.0))
+	_list.add_child(row)
+	_list.add_child(UITheme.rule())

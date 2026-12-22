@@ -415,6 +415,19 @@ func _style_slot(button: Button, name_label: Label, id: String, chosen: bool, de
 		lock.offset_top = -26.0
 		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		button.add_child(lock)
+	elif player.abilities.charges_of(id) > 1:
+		# How many uses it stores, in the corner.
+		var uses := UITheme.label("x%d" % player.abilities.charges_of(id), 14, Color(0.6, 0.95, 1.0))
+		uses.add_theme_color_override("font_outline_color", Color.BLACK)
+		uses.add_theme_constant_override("outline_size", 4)
+		uses.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		uses.offset_left = -26.0
+		uses.offset_top = -20.0
+		uses.offset_right = -3.0
+		uses.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		uses.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(uses)
+		button.tooltip_text = "%s  ·  %d uses" % [ability["name"], player.abilities.charges_of(id)]
 
 
 func _refresh_library() -> void:
@@ -484,6 +497,8 @@ func _row(id: String) -> Button:
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(name_label)
+	if player.abilities.charges_of(id) > 1:
+		row.add_child(UITheme.badge("%d uses" % player.abilities.charges_of(id), "info"))
 	if where != -1:
 		row.add_child(UITheme.badge("On %s" % _key(KEYS[where]), "gold"))
 	elif not known:
