@@ -708,6 +708,11 @@ static func preview(ability: Dictionary, weapon_reach: float, dir: Vector2, _poi
 			out.append({"kind": "lane", "from": Vector2.ZERO, "dir": dir, "length": length, "half": maxf(float(ability.get("half", 16.0)), 1.0)})
 		"rhythm", "reaper", "mix", "three_step", "launch", "riposte":
 			var swing := maxf(weapon_reach * float(ability.get("reach", 1.0)), 1.0)
+			if str(ability.get("twist", "")) == "pulse":
+				# Pulse beats a ring all round you (SwordTwists).
+				out.append({"kind": "range", "radius": swing})
+				out.append({"kind": "disc", "at": Vector2.ZERO, "radius": swing})
+				return out
 			out.append({"kind": "range", "radius": swing})
 			out.append({"kind": "cone", "dir": dir, "reach": swing, "arc": float(ability.get("arc", 90.0))})
 		_:

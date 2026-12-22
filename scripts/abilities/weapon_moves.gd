@@ -97,6 +97,13 @@ static func bleed(power: float = 0.25) -> Dictionary:
 	return {"status": {"status": "bleed", "duration": 4.0, "power": power}, "color": BLOOD}
 
 
+## A move's extras with more laid over them.
+static func _with(base: Dictionary, more: Dictionary) -> Dictionary:
+	var out := base.duplicate(true)
+	out.merge(more, true)
+	return out
+
+
 static func poison(power: float = 0.3) -> Dictionary:
 	return {"status": {"status": "poison", "duration": 4.0, "power": power}, "color": POISON}
 
@@ -107,10 +114,10 @@ static func _moves() -> Dictionary:
 	# as one of the newer shapes (AbilityPatterns), so no two weapons fight
 	# quite alike.
 	return {
-		"ninefold_blade": [arc("Nine Cuts", "blade_dance", 1.2, 4.0, 160.0, 1.3, 400.0, "Nine strikes that land as one, each from a different boss's piece.", {"color": Color(1.0, 0.95, 0.8)}),
-			p("rebound", "Oathstride", "shadow_dash", 2.2, 6.0, "Cross the field in a flash of nine colours; walls and trees throw you back, each bounce harder.", {"color": Color(1.0, 0.9, 0.6)}),
-			p("rhythm", "Ninefold Beat", "cleaving_storm", 1.6, 0.9, "Strike on the heartbeat: nine kings keep time with you, each beat harder.", {"color": Color(0.9, 0.8, 1.0), "status": {"status": "burn", "duration": 3.0, "power": 0.3}}),
-			p("three_step", "Kingsfall", "earthshatter", 2.6, 12.0, "Thrust, sweep and launch, the weight of nine fallen kings behind each.", {"color": Color(1.0, 0.85, 0.5), "stun": 0.4})],
+		"ninefold_blade": [arc("Nine Cuts", "blade_dance", 1.2, 4.0, 160.0, 1.3, 400.0, "Nine cuts from nine sides in one breath, each in a fallen king's colour; the ninth lands hardest.", {"color": Color(1.0, 0.95, 0.8), "twist": "nine_cuts"}),
+			p("rebound", "Oathstride", "shadow_dash", 2.2, 6.0, "Cross the field in a flash; walls and trees throw you back, harder each time, and a beat later an echo of you runs every leg again.", {"color": Color(1.0, 0.9, 0.6), "twist": "oath_echo"}),
+			p("rhythm", "Ninefold Beat", "cleaving_storm", 1.6, 0.9, "Strike on the heartbeat: for every beat in time another fallen king swings beside you, each from a new side.", {"color": Color(0.9, 0.8, 1.0), "status": {"status": "burn", "duration": 3.0, "power": 0.3}, "twist": "kings_beat"}),
+			p("three_step", "Kingsfall", "earthshatter", 2.6, 12.0, "Thrust, sweep and launch: each step crowns the foes it strikes, and the last brings a king's blade down on every crown.", {"color": Color(1.0, 0.85, 0.5), "stun": 0.4, "twist": "kingsfall"})],
 		"club": [arc("Skull Knock", "palm_strike", 2.2, 4.0, 80.0, 1.1, 700.0, "A crack on the head that leaves the foe dazed.", {"stun": 1.2}),
 			p("launch", "Uppercut Swing", "dragon_kick", 1.8, 7.0, "Swing up under the chin and send them into the air."),
 			p("charge_bank", "Pound Away", "rapid_blows", 1.4, 8.0, "Every plain swing builds a charge; bring them all down at once.", {"stun": 0.5}),
@@ -119,36 +126,36 @@ static func _moves() -> Dictionary:
 			p("riposte", "Riposte", "heavy_slash", 2.2, 6.0, "Hold your guard: the next blow on you is turned aside and answered with a cut."),
 			p("three_step", "Sword Form", "piercing_thrust", 1.5, 7.0, "Thrust, sweep, launch: press again quickly for each step."),
 			p("reaper", "Final Cut", "execution", 2.2, 8.0, "A cut that, if it kills, lets you swing again at once.")],
-		"flame_sword": [arc("Searing Cut", "heavy_slash", 2.0, 3.5, 130.0, 1.25, 400.0, "A wide cut that sets what it touches alight.", burn()),
+		"flame_sword": [arc("Searing Cut", "heavy_slash", 2.0, 3.5, 130.0, 1.25, 400.0, "A wide cut that sets what it touches alight and leaves a crescent of fire burning on the ground.", _with(burn(), {"twist": "searing_wake"})),
 			p("ember_trail", "Flame Trail", "shadow_dash", 0.9, 12.0, "Run, and the ground behind you burns."),
-			p("mix", "Combust Cut", "frost_nova", 1.6, 9.0, "A cut that leaves fire and venom together, so they combust.", {"mix": ["burn", "poison"], "color": FIRE}),
-			slam("Pyre", "meteor", 3.2, 12.0, 120.0, 80.0, "Plunge the blade down and raise a pillar of flame.", burn(0.5))],
-		"frost_sword": [arc("Rime Slash", "heavy_slash", 1.9, 3.5, 120.0, 1.25, 350.0, "A cold cut that slows what it touches.", chill()),
+			p("mix", "Combust Cut", "frost_nova", 1.6, 9.0, "A cut that lights a fuse in every foe it touches; a moment later each bursts and lights the foes round it.", {"mix": ["burn", "poison"], "color": FIRE, "twist": "fuse"}),
+			slam("Pyre", "meteor", 3.2, 12.0, 120.0, 80.0, "Plunge the blade down and raise a pillar of flame that stands, scorching all round it, then falls in a last burst.", _with(burn(0.5), {"twist": "pyre"}))],
+		"frost_sword": [arc("Rime Slash", "heavy_slash", 1.9, 3.5, 120.0, 1.25, 350.0, "A cold cut that slows; foes already chilled freeze solid in a block of ice.", _with(chill(), {"twist": "rime_freeze"})),
 			p("boomerang", "Frost Boomerang", "piercing_arrow", 1.5, 6.0, "Fling a curved shard of frost that cuts going out and coming back. Catch it to throw it sooner.", chill(0.5)),
 			p("bubble", "Frozen Moment", "frost_nova", 0.5, 22.0, "A dome of frost: foes and their shots crawl, and you strike faster.", {"color": FROST}),
-			p("mix", "Shatter Dance", "blade_dance", 1.4, 10.0, "Cuts that leave frost and bleeding together, so they shatter.", {"mix": ["chill", "bleed"], "color": FROST})],
-		"dark_sword": [arc("Night Cut", "backstab", 2.1, 3.5, 100.0, 1.2, 300.0, "A cut that drinks a little of the life it spills.", {"color": DARK, "heal": 0.03}),
+			p("mix", "Shatter Dance", "blade_dance", 1.4, 10.0, "Three turning cuts that lay frost; the last draws blood and shatters every frozen foe into flying ice.", {"mix": ["chill", "bleed"], "color": FROST, "twist": "shatter_dance"})],
+		"dark_sword": [arc("Night Cut", "backstab", 2.1, 3.5, 100.0, 1.2, 300.0, "A cut your shadow answers behind you; every foe either strikes gives up a wisp of life that flies back to you.", {"color": DARK, "drain": 0.015, "twist": "night_cut"}),
 			p("clone", "Shadow Self", "shadow_step", 1.0, 25.0, "Leave a shadow of yourself that answers your next three moves with its own.", {"color": DARK}),
 			p("possess", "Night Whisper", "whirlwind", 1.2, 20.0, "Whisper to a weak foe in the dark: it turns on its friends.", {"color": DARK}),
 			p("well", "Black Hole", "spell_void_rift", 2.2, 14.0, "Tear open a hole that drags every foe to its heart, then bursts.", {"color": DARK})],
-		"katana": [arc("Iaido", "execution", 2.6, 4.0, 60.0, 1.4, 250.0, "One draw, one cut, long and true."),
-			p("rhythm", "Petal Rhythm", "blade_flurry", 1.3, 0.8, "Cut on the heartbeat: each cut in time falls harder, like petals in a gust."),
+		"katana": [arc("Iaido", "execution", 2.6, 4.0, 60.0, 1.4, 250.0, "Hold to keep the blade sheathed, let go to draw: you flash forward and, a breath later, all you passed is cut. Wait the full draw for a perfect cut.", {"twist": "iaido"}),
+			p("rhythm", "Petal Rhythm", "blade_flurry", 1.3, 0.8, "Cut on the heartbeat: each cut in time throws petals that drift out and cut; at five beats a storm of petals whirls round you.", {"twist": "petals"}),
 			p("vault", "Wind Step", "shadow_dash", 1.6, 6.0, "Leap over a foe and land behind it: your next cut is a backstab.", {"charges": 2}),
-			p("three_step", "Moon Form", "heavy_slash", 2.0, 10.0, "Thrust, crescent, rising cut: three steps of a silver moon.")],
-		"stormcaller": [arc("Thunder Cut", "storm_blade", 2.0, 3.5, 110.0, 1.2, 400.0, "A cut that cracks with lightning.", {"color": STORM}),
+			p("three_step", "Moon Form", "heavy_slash", 2.0, 10.0, "Three steps of a silver moon: a crescent flies from the thrust, two from the sweep, and the rising cut rings you with a full moon that lifts every foe.", {"twist": "moon"})],
+		"stormcaller": [arc("Thunder Cut", "storm_blade", 2.0, 3.5, 110.0, 1.2, 400.0, "A cut the sky answers: a moment later a bolt falls on each foe it struck and leaps to one more.", {"color": STORM, "twist": "thunder_call"}),
 			{"name": "Chain Spark", "shape": "chain", "icon_from": "lightning_chain", "damage": 1.4, "mana": 16.0, "cooldown": 6.0, "targets": 4, "reach": 320.0, "jump": 170.0, "color": STORM, "magic": true, "text": "Lightning leaps from the blade between four foes."},
 			p("totem", "Storm Spike", "spell_thunderclap", 1.0, 14.0, "Plant a spike of the storm that strikes the nearest foe every second.", {"color": STORM}),
-			p("rebound", "Storm Rush", "spell_storm_rush", 1.8, 6.0, "Ride the lightning; walls throw you back into the crowd, harder each time.", {"color": STORM, "stun": 0.3})],
+			p("rebound", "Storm Rush", "spell_storm_rush", 1.8, 6.0, "Ride the lightning: each bounce off a wall plants a storm node, and when you stop, lightning joins them all.", {"color": STORM, "stun": 0.3, "twist": "storm_nodes"})],
 		"greatsword": ["ground_breaker",
 			p("charge_bank", "Overhead", "heavy_slash", 1.6, 8.0, "Each plain swing builds a charge; the overhead spends them all."),
 			p("launch", "Uplift", "cleaving_storm", 2.0, 8.0, "Heave a foe into the air on the flat of the blade.", {"arc": 110.0}),
 			p("soak", "Brace", "iron_skin", 1.0, 22.0, "Brace behind the blade: it stores the harm you take and lets it out as a blast.")],
 		"executioner": [arc("Sentence", "execution", 3.4, 6.0, 70.0, 1.3, 600.0, "A headsman's blow, heaviest of all.", bleed(0.3)),
-			p("reaper", "Sentence Carried", "earthshatter", 2.6, 9.0, "If the blow kills, the next one comes at once.", bleed()),
+			p("reaper", "Sentence Carried", "earthshatter", 2.6, 9.0, "If the blow kills, the sentence carries: you leap on the next foe and bring the blade down, harder each time, up to three.", _with(bleed(), {"twist": "sentence"})),
 			p("last_stand", "Grim Resolve", "battle_cry", 0.0, 45.0, "For a few seconds you cannot fall, and every blow heals you.", {"color": BLOOD}),
 			p("weak_point", "Headsman's Eye", "bloodbath", 0.0, 16.0, "Find where the neck is weakest: blows there stun.", {"color": BLOOD})],
 		"pulsebrand": [arc("Heartbeat Cleave", "heavy_slash", 2.6, 4.5, 140.0, 1.3, 600.0, "A cleave that pulses with stolen life.", {"color": BLOOD, "heal": 0.04}),
-			p("rhythm", "Pulse", "frost_nova", 1.4, 0.8, "Swing on your heartbeat: each beat in time strikes harder and bleeds.", bleed()),
+			p("rhythm", "Pulse", "frost_nova", 1.4, 0.8, "Beat on your heartbeat: each swing is a ring of blood all round you, wider each beat in time, and it heals you.", _with(bleed(), {"twist": "pulse", "arc": 360.0, "reach": 1.3})),
 			p("seeds", "Blood Seeds", "earthshatter", 1.4, 10.0, "Bolts of blood take root in foes; cast again and each one bursts.", {"color": BLOOD}),
 			p("rewind", "Second Heart", "iron_skin", 1.0, 18.0, "Mark a heartbeat; cast again to return to it and win back the health you lost.", {"color": BLOOD})],
 		"axe": ["rend",

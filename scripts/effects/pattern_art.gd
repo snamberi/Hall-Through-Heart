@@ -57,6 +57,24 @@ const LOOKS := {
 	"steal": ["fff8d0", "f0d060", "8a6ad8", "3a2a7a", "5a3a9a"],
 	"weak_point": ["ffffff", "fff07a", "f0a020", "8a4a10", "a05a10"],
 	"twincast": ["ffffff", "ffd0e8", "c88ae8", "5a3aa0", "7a3aa0"],
+	# The swords' own twists (SwordTwists, TwistArt).
+	"searing_wake": ["fff4b0", "ffb040", "f0581e", "8a2010", "b03414"],
+	"rime_freeze": ["ffffff", "d0f4ff", "8ad4f4", "3a8ac8", "3a7ab8"],
+	"night_cut": ["f0e0ff", "b48aff", "6a3ac8", "241048", "4a2490"],
+	"thunder_call": ["ffffff", "fff6a0", "8ad8ff", "3a6ad8", "3a5ac0"],
+	"iaido": ["ffffff", "f0f4ff", "c0c8e0", "6a7090", "5a6088"],
+	"nine_cuts": ["fffbe8", "ffe08a", "e0a040", "8a5a20", "9a6a24"],
+	"moon": ["ffffff", "e8eeff", "b8c4e8", "6a78a8", "5a68a0"],
+	"kingsfall": ["fff8d8", "ffd860", "d89a2a", "7a4a14", "8a5a18"],
+	"petals": ["fff0f6", "ffb0cc", "f07aa0", "a0405a", "b0486a"],
+	"kings_beat": ["fffbe8", "ffd0e0", "c890f0", "6a40a0", "7a4ab0"],
+	"pulse": ["ffd8dc", "ff6a7a", "d01a3a", "5a0a1a", "8a1428"],
+	"storm_nodes": ["ffffff", "f4fca0", "7ad4ff", "2a5ad0", "3a4ab8"],
+	"oath_echo": ["ffffff", "fff0b0", "e8c060", "8a6a2a", "9a7a2a"],
+	"fuse": ["fff2a0", "ffb030", "e8501e", "5a8a2a", "8a2414"],
+	"shatter_dance": ["ffffff", "c0f0ff", "6ac0f0", "2a6aa8", "2a5a9a"],
+	"sentence": ["f8f0f0", "c8b8c0", "7a5a6a", "2a1420", "6a1a28"],
+	"pyre": ["fff8c0", "ffd040", "ff7a1e", "a02a10", "c03a14"],
 }
 
 ## The reactions between ailments, each its own picture.
@@ -470,6 +488,52 @@ const SPRITES := {
 		"o.o1o.o",
 		".o...o.",
 		"..ooo..",
+	],
+	# The swords' own twists (TwistArt).
+	"petal": [
+		"..oo.",
+		".o1wo",
+		"o122o",
+		"o23o.",
+		".oo..",
+	],
+	"mark_crown": [
+		"o..o..o",
+		"oo1o1oo",
+		"o12w21o",
+		"o12221o",
+		"o33333o",
+		"ooooooo",
+	],
+	"king_blade": [
+		"..ooo..",
+		"..o1o..",
+		"..ooo..",
+		"..o4o..",
+		"..o4o..",
+		"ooooooo",
+		"o12w21o",
+		"ooooooo",
+		".o1w2o.",
+		".o122o.",
+		".o122o.",
+		".o1w2o.",
+		".o123o.",
+		".o123o.",
+		".o233o.",
+		"..o3o..",
+		"..o3o..",
+		"...o...",
+	],
+	"guillotine": [
+		"ooooooooooo",
+		"o4o44444o4o",
+		"ooooooooooo",
+		"o12222223oo",
+		"o1222223o..",
+		"o122223o...",
+		"o1w23o.....",
+		"oooo.......",
 	],
 }
 
@@ -1133,6 +1197,14 @@ class Shot extends Node2D:
 				PatternArt.sprite_turned(self, "seed", Vector2.ZERO, pal, sin(_time * 8.0) * 0.6)
 			"blade":
 				PatternArt.sprite_turned(self, "blade", Vector2.ZERO, pal, _time * 26.0)
+			"crescent":
+				# Moon Form: a silver crescent, its horns trailing.
+				var facing := direction.angle()
+				PX.arc(self, -direction * 5.0, 11.0, facing - 1.25, facing + 1.25, 0, _c(1), 3.0)
+				PX.arc(self, -direction * 5.0, 12.0, facing - 0.9, facing + 0.9, 0, _c(0), 1.0)
+				draw_rect(Rect2((direction * 6.0).floor(), Vector2.ONE * 2), Color.WHITE)
+			"petal":
+				PatternArt.sprite_turned(self, "petal", Vector2.ZERO, pal, _time * 7.0)
 			"bolt":
 				PX.line(self, -direction * 8.0, direction * 2.0, _c(3), 2.0)
 				PX.line(self, -direction * 8.0, -direction * 5.0 + direction.orthogonal() * 2.0, _c(1), 1.0)

@@ -905,11 +905,19 @@ func _arc(ability: Dictionary, direction: Vector2, damage: float, weapon: Dictio
 	if not await _release_after(0.18):
 		return
 	var reach: float = weapon["range"] * ability["reach"]
+	# A sword's own twist (SwordTwists): some play the whole swing their way.
+	var twist := SwordTwists.of(ability)
+	if twist in SwordTwists.TAKES_OVER:
+		await SwordTwists.arc_swing(runner, ability, direction, damage, reach)
+		return
+	var before := SwordTwists.before_arc(runner, ability, direction, reach)
 	_player.show_slash(direction, reach, ability["arc"], 0.32, _color(ability))
 	var hit: Array = []
 	if _player.strike_arc(direction, reach, ability["arc"], damage, ability["knockback"], hit, ability.get("weapon", "") == "spears") > 0:
 		_player.shake_camera(5.0)
 	_apply_status(ability, hit, damage)
+	if twist != "":
+		SwordTwists.after_arc(runner, ability, direction, reach, hit, damage, before)
 	if ability.has("wave"):
 		# Tier IV: a cutting wave flies on ahead of the swing.
 		Projectile.fire(_player, direction, {"sprite": 0, "speed": 700.0, "radius": 22.0, "range": reach * 3.0, "pierce": true,
@@ -975,6 +983,8 @@ func _slam(ability: Dictionary, direction: Vector2, damage: float) -> void:
 		return
 	var center: Vector2 = _player.global_position + direction * ability["distance"]
 	_blast(center, ability, damage)
+	if SwordTwists.of(ability) == "pyre":
+		SwordTwists.pyre(runner, ability, center, direction, damage)
 	await _aftershock(center, ability, damage)
 	await _wait(0.25)
 

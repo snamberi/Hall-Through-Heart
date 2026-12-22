@@ -334,7 +334,11 @@ func run(id: String, a: Dictionary, direction: Vector2, damage: float) -> void:
 	_shape_now = str(a["shape"])
 	# Each kind's own flourish as it goes off (PatternArt), and its own pose
 	# for the kinds that play out in a moment.
-	PatternArt.cast(player.get_parent(), player.global_position, _shape_now, _color(a), direction, player, float(a.get("radius", 40.0)))
+	# A sword's own twist (SwordTwists) has a flourish of its own instead.
+	if TwistArt.has_cast(SwordTwists.of(a)):
+		TwistArt.cast(player.get_parent(), player, SwordTwists.of(a), _color(a), direction, float(a.get("radius", 40.0)))
+	else:
+		PatternArt.cast(player.get_parent(), player.global_position, _shape_now, _color(a), direction, player, float(a.get("radius", 40.0)))
 	if _shape_now in ["ember_trail", "well", "mirror", "quicksand", "bubble", "rune_loop", "totem", "orbit", "decoy", "clone", "turret",
 			"possess", "pack", "riposte", "soak", "thorns", "last_stand", "catch", "detonate", "steal", "weak_point", "twincast"]:
 		_anim(0.4)
@@ -496,6 +500,8 @@ func _rebound(a: Dictionary, direction: Vector2, damage: float) -> void:
 	var bounced := 0
 	var hit: Array = []
 	var elapsed := 0.0
+	# Where it began, bounced and stopped, for a sword's twist (SwordTwists).
+	var points: Array[Vector2] = [player.global_position]
 	while elapsed < leg_time * legs:
 		player.velocity = heading * speed
 		player.strike_circle(player.global_position, float(a["radius"]), power, float(a["knockback"]), hit)
@@ -507,6 +513,7 @@ func _rebound(a: Dictionary, direction: Vector2, damage: float) -> void:
 			var normal := player.get_last_slide_collision().get_normal()
 			heading = heading.bounce(normal).normalized()
 			bounced += 1
+			points.append(player.global_position)
 			power *= 1.0 + float(a["growth"])
 			if bounced > 0 and not hit.is_empty():
 				if float(a.get("bounce_stun", 0.0)) > 0.0:
@@ -519,6 +526,9 @@ func _rebound(a: Dictionary, direction: Vector2, damage: float) -> void:
 				blast(player.global_position, {"radius": 70.0, "knockback": 300.0, "color": _color(a)}, power * float(a["bounce_blast"]))
 	player.end_ability_motion()
 	lay_status(a, hit, power)
+	points.append(player.global_position)
+	if SwordTwists.of(a) != "":
+		SwordTwists.after_rebound(self, a, points, power)
 
 
 func _rewind(id: String, a: Dictionary, damage: float) -> void:
@@ -861,7 +871,8 @@ func _rhythm(id: String, a: Dictionary, direction: Vector2, damage: float) -> vo
 	_anim(0.25)
 	var stacks := int(rhythm.get(id, 0))
 	var most := int(a["stacks"])
-	if on_beat():
+	var in_time := on_beat()
+	if in_time:
 		stacks = mini(stacks + 1, most)
 		_words("Beat x%d" % stacks, UITheme.GOLD)
 		RingBurst.spawn(player.get_parent(), player.global_position + Vector2(0, -14), Color(1.0, 0.45, 0.5), 30.0 + stacks * 6.0)
@@ -872,8 +883,10 @@ func _rhythm(id: String, a: Dictionary, direction: Vector2, damage: float) -> vo
 	if not await _wait(0.12):
 		return
 	var power := damage * (1.0 + float(a["per_stack"]) * stacks)
-	var hit := _cone(a, direction, power)
+	var hit := SwordTwists.rhythm_swing(self, a, direction, power, stacks)
 	lay_status(a, hit, power)
+	if SwordTwists.of(a) != "":
+		SwordTwists.after_rhythm(self, a, direction, power, stacks, in_time)
 	if stacks >= most and float(a.get("shockwave", 0.0)) > 0.0:
 		blast(player.global_position, {"radius": 130.0, "knockback": 500.0, "color": Color(1.0, 0.45, 0.5)}, power * float(a["shockwave"]))
 	await _wait(0.12)
@@ -912,10 +925,17 @@ func _reaper(id: String, a: Dictionary, direction: Vector2, damage: float) -> vo
 	var hit := _cone(a, direction, power)
 	lay_status(a, hit, power)
 	var kills := 0
+	var kill_at := player.global_position
 	for enemy: Variant in hit:
 		if is_instance_valid(enemy) and (enemy as Enemy).health.is_dead():
 			kills += 1
-	if kills > 0:
+			kill_at = (enemy as Enemy).global_position
+	if kills > 0 and SwordTwists.of(a) == "sentence":
+		# The sentence is carried on to the next foe at once (SwordTwists).
+		if float(a.get("kill_heal", 0.0)) > 0.0:
+			player.health.heal(player.health.max_health * float(a["kill_heal"]) * kills)
+		await SwordTwists.carry_sentence(self, a, kill_at, power)
+	elif kills > 0:
 		if float(a.get("kill_heal", 0.0)) > 0.0:
 			player.health.heal(player.health.max_health * float(a["kill_heal"]) * kills)
 		if not free:
@@ -926,6 +946,9 @@ func _reaper(id: String, a: Dictionary, direction: Vector2, damage: float) -> vo
 
 
 func _mix(a: Dictionary, direction: Vector2, damage: float) -> void:
+	if SwordTwists.of(a) != "":
+		await SwordTwists.mix(self, a, direction, damage)
+		return
 	player.begin_ability()
 	_anim(0.3)
 	if not await _wait(0.12):
@@ -971,6 +994,8 @@ func _three_step(id: String, a: Dictionary, direction: Vector2, damage: float) -
 			blast(ahead, {"radius": 100.0, "knockback": 700.0, "color": _color(a), "stun": 0.6}, damage * float(a["fourth"]))
 			_words("Crush!")
 	lay_status(a, hit, damage)
+	if SwordTwists.of(a) != "":
+		SwordTwists.after_step(self, a, direction, damage, step, last, hit)
 	if step < last:
 		steps[id] = step + 1
 		user.open_recast(id, float(a["window"]))
@@ -1496,7 +1521,7 @@ func _beat_step() -> void:
 class MarkLayer extends Node2D:
 	var _runner: PatternRunner
 	const PX := preload("res://scripts/effects/pixel_draw.gd")
-	const MARK_LOOK := {"primed": "rune_loop", "detonate": "detonate", "hunt": "pack", "seed": "seeds", "exposed": "detonate", "aloft": "launch"}
+	const MARK_LOOK := {"primed": "rune_loop", "detonate": "detonate", "hunt": "pack", "seed": "seeds", "exposed": "detonate", "aloft": "launch", "crown": "kingsfall"}
 
 	func _ready() -> void:
 		z_index = 70
