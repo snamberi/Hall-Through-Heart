@@ -117,6 +117,9 @@ static func is_leafy(tall: int) -> bool:
 
 ## The material a broadleaf tree or bush wears (it sways like every tree).
 static func material_for(tall: int) -> ShaderMaterial:
+	# The dusk pictures have no sway frames: they stand still.
+	if Flora.is_dusk(tall):
+		return Wind.still
 	if not SPECIES.has(tall):
 		return Wind.trees
 	if not _materials.has(tall):
